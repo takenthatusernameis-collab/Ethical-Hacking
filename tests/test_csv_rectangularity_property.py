@@ -29,6 +29,7 @@ import csv
 import io
 import json
 import random
+from typing import Any, cast
 import string
 
 from ethscan import (
@@ -374,7 +375,6 @@ def _mac_data(rng: random.Random) -> dict[str, object]:
         "error": None,
         "timeout": 5.0,
         "use_cache": True,
-        "offline_fallback": True,
     }
 
 
@@ -458,7 +458,7 @@ def _netbios_data(rng: random.Random) -> dict[str, object]:
     }
 
 
-def _nmap_data(rng: random.Random) -> dict[str, object]:
+def _nmap_data(rng: random.Random) -> Any:
     return {
         "host": _rand_str(rng),
         "findings": [
@@ -881,7 +881,7 @@ def test_rectangular_csv_formatters_stay_rectangular() -> None:
     for _ in range(100):
         for name, formatter, builder in _RECTANGULAR_FORMATTERS:
             data = builder(rng)
-            _assert_rectangular(name, formatter(data))
+            _assert_rectangular(name, formatter(cast(Any, data)))
 
 
 def test_rectangular_csv_formatters_empty_sections_stay_rectangular() -> None:
@@ -908,7 +908,7 @@ def test_rectangular_csv_formatters_empty_sections_stay_rectangular() -> None:
         "mssql": mssql.format_mssql_report_csv({}),
         "mysql": mysql.format_mysql_report_csv({}),
         "netbios": netbios.format_netbios_report_csv({}),
-        "nmap": nmap.format_nmap_report_csv({"findings": []}),
+        "nmap": nmap.format_nmap_report_csv(cast(Any, {"findings": []})),
         "ntp": ntp.format_ntp_report_csv({}),
         "oracle": oracle.format_oracle_report_csv({}),
         "osdetect": osdetect.format_osdetect_report_csv({}),
@@ -990,4 +990,4 @@ def test_json_formatters_emit_valid_json_for_rectangular_data() -> None:
     for _ in range(50):
         for formatter, builder in json_formatters:
             data = builder(rng)
-            json.loads(formatter(data))
+            json.loads(formatter(cast(Any, data)))
