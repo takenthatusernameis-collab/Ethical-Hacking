@@ -4,11 +4,12 @@ None blocking. Repository is fully green (verified first-hand this session).
 
 ## Last completed session (Sat Nov 28 2026)
 
-Re-verification only. All four gate commands exit 0:
+Re-verification only. All five gate commands exit 0:
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python -m mypy ethscan/ tests/` -> Success: no issues in 303 source files.
 - `python check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
 - `python -m pytest -q` -> 50156 passed, 147 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
 
 The five modules without independent oracles (brute, dns, headers, recon, report) were confirmed clean under a strong property oracle (CSV rectangularity, JSON round-trip, sort correctness, port-resolution equivalence); no genuine defect found.
 
@@ -27,10 +28,12 @@ The five modules without independent oracles (brute, dns, headers, recon, report
 - Test deps are NOT preinstalled. Run:
   `pip install --quiet pytest mypy ruff coverage dnspython` (installs to `~/.local/bin`, not on PATH; use `python -m <tool>`). `click`/`pyyaml` preinstalled; `dnspython` is not. `hashlib.md4` is NOT available here.
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.5.
-- Full pytest gate ~2.9 min (50156 tests).
+- Full pytest gate ~3 min (50156 tests).
 - Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand rather than trusting the "green" claim — prior handoffs were repeatedly stale.
 
 ## Next task
 
 None blocking. If future work is needed, pick a single bounded, high-value, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. The five modules without an independent oracle (brute, dns, headers, recon, report) were confirmed clean this session under a strong property oracle (CSV rectangularity, JSON round-trip, sort correctness, port-resolution equivalence); do NOT re-hunt them expecting a source defect, and do NOT add an `oracle_verify_*.py` that merely re-confirms green. If no genuine gap is demonstrated, leave a "None blocking" handoff instead of adding redundant tests.
+
+(End of file - total 36 lines)
