@@ -63,18 +63,6 @@ def _make_snippet(rng: random.Random) -> tuple[str, str | None]:
     for _ in range(rng.randrange(0, 4)):
         lines.append(rng.choice(_NOISE_LINES))
     text = "\n".join(lines)
-    if not include or referral_host is None:
-        expected = None
-    elif referral_host.lower().rstrip(".") == "whois.iana.org":
-        expected = None
-    else:
-        # Normalize expected like the function: lowercase, strip trailing dot, drop path.
-        h = referral_host.lower().rstrip(".")
-        if ":" in h and not h.startswith("whois://"):
-            h = h.split(":", 1)[0]
-        expected = h
-        # Re-add port if present in value? Function keeps port. Reconstruct port handling:
-        # The function returns server.lower() which may include ":43". Re-evaluate based on value form.
     return text, referral_host
 
 
