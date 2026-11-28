@@ -292,12 +292,12 @@ def generate_hostile_whois_raw() -> list[str]:
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def verify_parse_whois() -> list[tuple[str, dict, dict]]:
+def verify_parse_whois() -> list[tuple]:
     """Verify parse_whois against oracle.
 
     Returns list of mismatches: (raw, our_result, oracle_result)
     """
-    mismatches = []
+    mismatches: list[tuple] = []
     raw_inputs = generate_hostile_whois_raw()
 
     # Add random combinations for broader coverage
@@ -341,12 +341,12 @@ def verify_parse_whois() -> list[tuple[str, dict, dict]]:
     return mismatches
 
 
-def verify_extract_referral_server() -> list[tuple[str, str | None, str | None]]:
+def verify_extract_referral_server() -> list[tuple]:
     """Verify extract_referral_server against oracle.
 
     Returns list of mismatches: (raw, our_result, oracle_result)
     """
-    mismatches = []
+    mismatches: list[tuple] = []
     raw_inputs = generate_hostile_whois_raw()
 
     # Add random referral combinations
