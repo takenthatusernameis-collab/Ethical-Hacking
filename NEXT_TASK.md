@@ -4,25 +4,27 @@ None pending. Repository is fully green.
 
 ## Last completed session (Sat Nov 28 2026)
 
-Extended independent-oracle verification to the `ethscan.hash` pure helpers:
-- New file `oracle_verify_hash.py`: stdlib-only (`hashlib`/`hmac`/`string`)
-  oracles for `_md4_digest` (RFC 1320 known-answer vectors + `hashlib.md4`
-  cross-check when available), `_compute_ntlm` (well-known NTLM vectors),
-  `_infer_algorithm` (from-scratch reimpl over a hostile digest matrix),
-  `_compute_hash` (direct hashlib, incl. alias spellings), and
-  `_compute_password_hash` (direct hashlib/hmac salt/pepper/PBKDF2 matrix).
-- New file `tests/test_oracle_verify_hash.py`: 5 pytest regression tests
-  wrapping the oracle verification.
-- No `ethscan/` source changed; test-only addition.
+Extended independent-oracle verification to `ethscan.passwords` and fixed a
+genuine defect it exposed:
+- New file `oracle_verify_passwords.py`: stdlib-only (`hashlib`/`hmac`/`re`/`math`)
+  oracles for `_character_pool`, `estimate_entropy`, `is_common_password`,
+  `has_repeated_patterns` (regex-based, independent of the impl loop),
+  `_compute_peppered_hash`, `_compute_password_hash` (value+error parity),
+  `evaluate_password` (full report parity), and `_sort_audit_pairs`.
+- New file `tests/test_oracle_verify_passwords.py`: 1 pytest wrapper.
+- Defect fixed in `ethscan/passwords.py`: `_sort_audit_pairs` crashed with
+  `TypeError` on rows whose eval_data lacked the sort key; now falls back to
+  `_SORT_DEFAULTS = {"score": 0.0, "verdict": "", "length": 0}` (matching the
+  formatters' `.get()` defaults). Valid-pipeline behavior unchanged.
+- 2 regression tests added to `tests/test_passwords.py`.
 
 ## Full gate (all green, this session, first-hand)
 
-- `python oracle_verify_hash.py` → ALL VERIFICATIONS PASSED, exit 0.
-- `python -m pytest -q` → 50118 passed, 147 skipped, 0 failed (baseline 50113;
-  +5 new oracle tests).
-- `python -m mypy ethscan/ tests/` → Success: no issues in 293 source files.
+- `python oracle_verify_passwords.py` → ALL VERIFICATIONS PASSED, exit 0.
+- `python -m pytest -q` → 50132 passed, 147 skipped, 0 failed.
+- `python -m mypy ethscan/ tests/` → Success: no issues in 296 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python check_readme.py` → 0 drift both directions.
+- `python check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
 
 ## Constraints / do-not-touch
 
@@ -36,15 +38,13 @@ Extended independent-oracle verification to the `ethscan.hash` pure helpers:
 
 ## Environment / critical notes
 
-- **Test deps are NOT preinstalled in this environment.** Run:
+- Test deps are NOT preinstalled. Run:
   `pip install --quiet pytest mypy ruff coverage dnspython` (installs to
-  `~/.local/bin`, not on PATH; use `python -m <tool>`). `click`/`pyyaml` are
-  preinstalled; `dnspython` is not. `hashlib.md4` is NOT available here, so the
-  pure-Python MD4 path is the only one exercised (RFC 1320 vectors are the
-  oracle).
+  `~/.local/bin`, not on PATH; use `python -m <tool>`). `click`/`pyyaml`
+  preinstalled; `dnspython` is not. `hashlib.md4` is NOT available here.
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.5.
-  `coverage` is not on PATH; use `python -m coverage ...`. `python` works here.
-- Full pytest gate takes ~4.2 min (50118 tests).
+  `coverage` not on PATH; use `python -m coverage ...`.
+- Full pytest gate ~4.3 min (50132 tests).
 - Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand (install deps, run the gate) rather than
   trusting the "green" claim — prior handoffs were repeatedly stale.
@@ -53,7 +53,6 @@ Extended independent-oracle verification to the `ethscan.hash` pure helpers:
 
 None pending. If future work is needed, pick a single bounded, high-value,
 verifiable improvement and reproduce it first — do not speculate or weaken
-safety controls. Natural remaining candidates for independent-oracle
-verification (pure-helper modules not yet covered): `ethscan.jwt`
-(base64url/claim parsing), `ethscan.radix`, `ethscan.passwords`, `ethscan.geo`
-— but only if a genuine defect-hunting gap is identified first.
+safety controls. Remaining pure-helper candidate for independent-oracle
+verification: `ethscan.geo` — but only if a genuine defect-hunting gap is
+identified first.

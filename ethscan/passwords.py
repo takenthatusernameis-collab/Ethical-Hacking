@@ -274,6 +274,10 @@ def evaluate_password(
 
 VALID_SORT_KEYS = ("score", "verdict", "length")
 
+# Defaults used when a row's eval data is missing the sort key, matching the
+# ``.get()`` fallbacks used by the report formatters.
+_SORT_DEFAULTS: dict[str, object] = {"score": 0.0, "verdict": "", "length": 0}
+
 
 def _sort_audit_pairs(
     results: list[tuple[str, dict[str, object]]],
@@ -297,6 +301,10 @@ def _sort_audit_pairs(
     def sort_key(item: tuple[str, dict[str, object]]) -> Any:
         _, eval_data = item
         value = eval_data.get(sort_by)
+        if value is None:
+            # Mirror the formatters' defensive defaults so a row with missing
+            # eval data sorts deterministically instead of raising TypeError.
+            value = _SORT_DEFAULTS.get(sort_by)
         if sort_by == "verdict":
             # Verdicts are strings; sort alphabetically (case-insensitive).
             return str(value).lower()

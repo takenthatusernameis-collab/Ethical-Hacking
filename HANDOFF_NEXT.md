@@ -1,75 +1,78 @@
 # Handoff
 
-## Session (Sat Nov 28 2026, `ethscan.hash` oracle verification)
+## Session (Sat Nov 28 2026, `ethscan.passwords` oracle verification + fix)
 
 ## This session
-- No prior agent assignment existed (NEXT_TASK/HANDOFF_NEXT both said "None
-  pending"); inspected the repository and selected a bounded, high-value task:
-  extend independent-oracle verification to the `ethscan.hash` pure helpers,
-  following the established `oracle_verify_*.py` + `tests/test_oracle_verify_*.py`
-  convention (already used for target/service/mac/cidr/validate/dnssec/whois).
-- Chose `ethscan.hash` specifically because it ships a hand-rolled RFC 1320
-  MD4 implementation (the most likely spot for a subtle defect) plus
-  `_infer_algorithm` with tricky edge cases — genuine defect-hunting value.
-- Wrote `oracle_verify_hash.py`: stdlib-only (`hashlib`/`hmac`/`string`)
-  independent oracles for `_md4_digest` (RFC 1320 known-answer vectors +
-  `hashlib.md4` cross-check when available), `_compute_ntlm` (well-known NTLM
-  vectors), `_infer_algorithm` (from-scratch reimpl over hostile matrix),
-  `_compute_hash` (direct hashlib, incl. alias spellings), and
-  `_compute_password_hash` (direct hashlib/hmac salt/pepper/PBKDF2 matrix).
-- Wrote `tests/test_oracle_verify_hash.py`: 5 pytest regression tests wrapping
-  the oracle verification.
-- No `ethscan/` source changed; test-only + root-script addition.
+- No fresh assignment existed; prior handoff (HANDOFF_NEXT/NEXT_TASK) was stale
+  (it only mentioned `ethscan.hash`, but `radix` and `jwt` oracles were already
+  committed by later sessions: 5669389, 721ff8b). Verified HEAD first-hand.
+- Continued the established independent-oracle convention to `ethscan.passwords`
+  (pure helpers not yet covered; genuine defect-hunting value: HMAC crypto,
+  entropy heuristic, repeated-pattern scan, scoring, sort).
+- Wrote `oracle_verify_passwords.py`: stdlib-only oracles using `hashlib`/`hmac`/
+  `re`/`math`. Notably the repeated-pattern oracle uses a regex (`(.{2,})\1` with
+  DOTALL) — genuinely independent of the impl's nested-loop scan. Crypto oracles
+  use `hashlib.new`/`hmac.new` directly and compare value+error-type parity.
+- Wrote `tests/test_oracle_verify_passwords.py`: 1 pytest wrapper.
+
+## Defect found and fixed (genuine, demonstrated)
+- `_sort_audit_pairs` raised `TypeError: '<' not supported between instances of
+  'float' and 'NoneType'` when a row's eval_data lacked the sort key (e.g.
+  `("missing", {})` with `sort_by="score"`). The module defensively coerces
+  hostile eval_data with `.get()` defaults in `_as_audit_rows`/`_as_dict` and in
+  every formatter, but the sort helper was the lone outlier that crashed.
+- Fix (minimal, reversible, source-only in `ethscan/passwords.py`): added
+  `_SORT_DEFAULTS = {"score": 0.0, "verdict": "", "length": 0}` and, in
+  `sort_key`, fall back to that default when the key is missing/None — matching
+  the formatters' `.get()` fallbacks. Real pipeline data always has these keys,
+  so behavior is unchanged for valid input; only degenerate rows now sort
+  deterministically instead of crashing.
+- Added 2 focused regression tests to `tests/test_passwords.py`
+  (`test_sort_audit_pairs_missing_keys_sorts_without_error`,
+  `test_sort_audit_pairs_missing_score_sorts_last_desc`).
 
 ## What changed
-- New file: `oracle_verify_hash.py` (~290 lines).
-- New file: `tests/test_oracle_verify_hash.py` (5 tests).
-- No production code touched; working tree has only the two new untracked files.
+- Modified: `ethscan/passwords.py` (+8), `tests/test_passwords.py` (+28).
+- New: `oracle_verify_passwords.py` (~327 lines), `tests/test_oracle_verify_passwords.py` (1 test).
+- No other source touched. Controller commits; nothing committed manually.
 
 ## What was actually verified (full gate, this session, first-hand)
-- `python oracle_verify_hash.py` → ALL VERIFICATIONS PASSED, exit 0. The
-  hand-rolled MD4 matches all 7 RFC 1320 vectors; NTLM matches known vectors;
-  `_infer_algorithm`/`_compute_hash`/`_compute_password_hash` match the
-  independent hashlib/hmac oracles across the hostile matrix (0 mismatches).
-- `python -m pytest tests/test_oracle_verify_hash.py -q` → 5 passed.
-- `python -m pytest -q` → 50118 passed, 147 skipped, 0 failed (baseline this
-  session was 50113; +5 new tests).
-- `python -m mypy ethscan/ tests/` → Success: no issues in 293 source files.
-- `python -m mypy oracle_verify_hash.py tests/test_oracle_verify_hash.py` → clean.
+- `python oracle_verify_passwords.py` → ALL VERIFICATIONS PASSED, exit 0
+  (scoring helpers 4026 cases; crypto 84000; evaluate_password 75000; sort 10).
+- `python -m pytest tests/test_oracle_verify_passwords.py tests/test_passwords.py -q`
+  → 65 passed.
+- `python -m pytest -q` → 50132 passed, 147 skipped, 0 failed (257s).
+- `python -m mypy ethscan/ tests/` → Success: no issues in 296 source files.
+- `python -m mypy ethscan/passwords.py oracle_verify_passwords.py tests/test_oracle_verify_passwords.py tests/test_passwords.py` → clean.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python -m ruff check oracle_verify_hash.py tests/test_oracle_verify_hash.py`
-  → All checks passed.
-- `python check_readme.py` → 0 drift both directions.
-- `git status` → only the two new files untracked; nothing committed
-  (controller commits).
+- `python check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- First approach worked: independent oracles matched the implementation on all
-  hostile cases (0 mismatches). No source defect found, so no source change.
-- Two minor harness typing/lint issues (tuple-vs-str mismatch element; unused
-  `typing.Any` import) were caught by mypy/ruff and fixed in the oracle script
-  — not source defects.
+- First approach worked: independent oracles matched the impl on all scoring/
+  crypto/evaluate cases (0 mismatches); the only mismatch was the `_sort_audit_pairs`
+  TypeError, which was a real defect and was fixed.
+- mypy flagged variable-reuse type inference in the oracle/test harness (not
+  source defects); fixed by using distinct names / `object` annotations and
+  explicit `list[tuple[str, dict[str, object]]]` row annotations.
 
 ## Next task
-- None pending. Repository is fully green. If future work is needed, pick a
-  single bounded, high-value, verifiable improvement and reproduce it first —
-  do not speculate or weaken safety controls. Natural remaining candidates for
-  independent-oracle verification (pure-helper modules not yet covered):
-  `ethscan.jwt` (base64url/claim parsing), `ethscan.radix`, `ethscan.passwords`,
-  `ethscan.geo` — but only if a genuine defect-hunting gap is identified first.
+- None pending. Repository is fully green. If future work is needed, pick a single
+  bounded, high-value, verifiable improvement and reproduce it first. Remaining
+  pure-helper candidates for independent-oracle verification: `ethscan.geo`
+  (only if a genuine defect-hunting gap is identified first). Do NOT fabricate
+  work, repeat verification-only sessions as progress, or make control-marker commits.
 
 ## Environment / critical notes
-- **Test deps are NOT preinstalled in this environment.** Run:
+- Test deps are NOT preinstalled. Run:
   `pip install --quiet pytest mypy ruff coverage dnspython` (installs to
-  `~/.local/bin`, not on PATH; use `python -m <tool>`). `click`/`pyyaml` are
-  preinstalled; `dnspython` is not. `hashlib.md4` is NOT available here, so the
-  pure-Python MD4 path is the only one exercised (RFC vectors are the oracle).
+  `~/.local/bin`, not on PATH; use `python -m <tool>`). `click`/`pyyaml`
+  preinstalled; `dnspython` is not. `hashlib.md4` NOT available here.
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.5.
-  `coverage` is not on PATH; use `python -m coverage ...`. `python` works here.
-- Full pytest gate takes ~4.2 min (50118 tests). Do not commit manually; the
-  workflow controller stages and commits.
+  `coverage` not on PATH; use `python -m coverage ...`.
+- Full pytest gate ~4.3 min (50132 tests). Do not commit manually; the workflow
+  controller stages and commits.
 - ALWAYS re-verify HEAD first-hand (install deps, run the gate) rather than
   trusting this handoff's "green" claim — prior handoffs were repeatedly stale.

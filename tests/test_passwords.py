@@ -662,3 +662,31 @@ def test_evaluate_password_score_and_verdict_invariants() -> None:
             else "very weak"
         )
         assert result["verdict"] == expected_verdict, numeric
+
+
+def test_sort_audit_pairs_missing_keys_sorts_without_error() -> None:
+    from ethscan.passwords import _sort_audit_pairs
+
+    rows: list[tuple[str, dict[str, object]]] = [
+        ("a", {"score": 10.0, "verdict": "weak", "length": 3}),
+        ("b", {"score": 90.0, "verdict": "strong", "length": 20}),
+        ("missing", {}),
+        ("partial", {"score": 50.0}),
+    ]
+    for sort_by in ("score", "verdict", "length"):
+        for sort_desc in (True, False):
+            result = _sort_audit_pairs(rows, sort_by, sort_desc)
+            assert len(result) == len(rows)
+            assert {pwd for pwd, _ in result} == {pwd for pwd, _ in rows}
+
+
+def test_sort_audit_pairs_missing_score_sorts_last_desc() -> None:
+    from ethscan.passwords import _sort_audit_pairs
+
+    rows: list[tuple[str, dict[str, object]]] = [
+        ("missing", {}),
+        ("low", {"score": 1.0}),
+        ("high", {"score": 99.0}),
+    ]
+    result = _sort_audit_pairs(rows, "score", True)
+    assert [pwd for pwd, _ in result] == ["high", "low", "missing"]
