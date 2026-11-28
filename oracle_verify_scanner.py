@@ -199,7 +199,7 @@ def generate_hostile_port_specs() -> list[str]:
 
 def generate_hostile_port_specs_with_profiles() -> list[tuple[str, str | None]]:
     """Generate hostile (ports, profile) pairs."""
-    pairs = []
+    pairs: list[tuple[str, str | None]] = []
 
     # No profile
     for spec in generate_hostile_port_specs():
@@ -231,8 +231,8 @@ def generate_hostile_port_specs_with_profiles() -> list[tuple[str, str | None]]:
                 end = rng.randint(-1000, 70000)
                 parts.append(f"{start}-{end}")
         spec = ",".join(parts)
-        profile = rng.choice(["fast", "normal", "full", None, None, None])  # Weight None higher
-        pairs.append((spec, profile))
+        prof: str | None = rng.choice(["fast", "normal", "full", None, None, None])  # Weight None higher
+        pairs.append((spec, prof))
 
     return pairs
 
