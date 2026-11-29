@@ -2166,3 +2166,27 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Do NOT fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
 ## Next task
 - None blocking. Repo fully green, 100% coverage (50171 passed). Reproduce a concrete gap first (focused failing check / behavioral evidence vs documented contract), apply smallest safe fix, rerun focused then full gate (pytest/coverage/mypy/ruff/check_readme). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Nov 29 2026, independent baseline re-verification — no gap)
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Independently re-verified the FULL gate first-hand at HEAD `fb64fae` (working tree clean; empty-message control-marker commit on top of verified `843b1c5`) rather than trusting the handoff claim. Confirmed the handoff's green claim was accurate, not stale.
+- Inspected the repository for a genuine bounded, high-value gap: every `ethscan/*.py` module has a matching `tests/test_*.py` (no module without tests); coverage is 100%; the property-test track is exhausted (17+ `*_property.py` files); all prior "leads not yet done" (whois referral, wifi proc-net-wireless, mac is_mac_address, cert subdomains) are already implemented. No reproducible defect, no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap was found.
+- Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress) and the explicit do-not-touch constraints, no source or test changes were made.
+
+## What was actually verified (evidence)
+- `python -m pytest -q` -> 50171 passed, 147 skipped, 0 failed (matches handoff claim exactly; baseline not stale).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 305 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
+- `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor hostile contracts, CLI target/option hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, `cert._extract_subdomains`, `snmp` varbinds, `wifi`/`mac` helpers: clean in prior sessions; not repeated.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
+
+## Next task
+- None blocking. Repository is fully green with no demonstrated gap (50171 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
