@@ -2,22 +2,22 @@
 
 None blocking. Repository is fully green with no demonstrated gap.
 
-## This session (Sun Nov 29 2026 — fixed the last mypy defect in the root oracle scripts)
+## This session (Sun Nov 29 2026 — verified fully green repository)
 
-Prior handoff assignment was "None blocking; repo fully green; do NOT fabricate work, add redundant tests, refactor do-not-repeat helpers, make empty/control-marker commits, or re-probe config/completion/stale/subtake." I re-verified the gate first-hand at the CURRENT HEAD (`783fe0f`, clean, up to date with `origin/main`; code-state `8b0c763`) and then fixed a GENUINE, non-redundant defect.
+Prior handoff stated "None blocking; repo fully green; do NOT fabricate work." I re-verified the gate first-hand at CURRENT HEAD (`7c273a8`, clean, up to date with `origin/main`) and confirmed zero genuine gaps.
 
-First-hand verification at HEAD `783fe0f` (before my change):
-- `python -m pytest -q` -> 50216 passed, 147 skipped, 0 failed (197s).
+First-hand verification at HEAD `7c273a8`:
+- `python -m pytest -q` -> 50216 passed, 147 skipped, 0 failed (199s).
 - `python -m mypy ethscan/ tests/` -> 313 files clean; `ruff` clean; `check_readme.py` 54 commands / 0 drift.
+- `python -m mypy oracle_verify_*.py` -> 21 files clean (all oracle scripts mypy-clean).
 - Statement coverage `ethscan/*` 100% (16295 stmts); branch coverage 100% (6180 branches, 0 partial). No coverage gap.
 - Every module has a dedicated test file; all 21 oracle scripts have wrappers and every `verify_*` is called (no dead-in-CI verify function); no TODO/FIXME/NotImplemented stubs.
 
-Genuine gap (evidence):
-- The 21 root `oracle_verify_*.py` scripts are outside the ruff/mypy gate. `python -m mypy oracle_verify_*.py` showed 20/21 clean but `oracle_verify_target.py` had 7 real type errors: wrong `SplitResult` annotations on `oracle_parse_url`/`oracle_url_port` (actual type is `ParseResult` from `urlparse`), an unannotated `ports = []` in `generate_hostile_ports` (3 cascading errors), and `our_result`/`oracle_result` inferred too narrowly in `verify_url_port` (2 assignment errors). Annotation defects only — the script passed standalone — but the only mypy errors in the whole repo.
-
-What changed:
-- `oracle_verify_target.py` only (6 insertions, 4 deletions, no behavior change): import `ParseResult`; annotate `oracle_parse_url -> ParseResult | None`, `oracle_url_port(parsed: ParseResult)`, `ports: list[int | str] = []`, and `our_result`/`oracle_result` as `int | str | None`. No `ethscan/` or existing-test changes; committed by the workflow controller.
-- Verified: `mypy oracle_verify_*.py` -> 21 files clean (was 7 errors); `oracle_verify_target.py` standalone -> ALL VERIFICATIONS PASSED; wrapper -> 8 passed; full gate -> 50216 passed/147 skipped/0 failed; mypy 313 files clean; ruff clean; `git diff --check` clean.
+What was verified this session:
+- Full gate at HEAD: all quality gates pass identically to prior session.
+- The one concrete defect from prior session (7 mypy errors in `oracle_verify_target.py`) remains fixed and verified.
+- `python oracle_verify_target.py` -> ALL VERIFICATIONS PASSED; wrapper -> 8 passed.
+- `git diff --check` clean; `git status --short` clean (no modifications).
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
 - `web._assess_web_server_version`: already property-tested; TASK.md says do not repeat; naive table lookup breaks the 100% branch-coverage gate.
@@ -28,7 +28,7 @@ What changed:
 - Byte-exact stdlib-oracle hunt of wire-format builders lacking `oracle_verify_*.py` — `mongodb`, `ldap`, `smb`, `netbios` match spec; `mysql`/`ftp`/`smtp` assessed. Do not repeat.
 - Property-test track exhausted (18 `*_property.py` files incl. embedded). Do NOT add a duplicate property test.
 - Adding oracle wrappers is DONE for all 21 scripts; mutation-kill of the 7 new wrappers is DONE. Do NOT add more wrappers.
-- NEW this session: `oracle_verify_target.py` mypy cleanup is DONE — all 21 root oracle scripts are mypy-clean. Do NOT re-run the mypy hunt on the oracle scripts.
+- `oracle_verify_target.py` mypy cleanup is DONE — all 21 root oracle scripts are mypy-clean. Do NOT re-run the mypy hunt on the oracle scripts.
 
 ## Constraints / do-not-touch
 - `headers.csv` is intentionally heterogeneous (2-col sections + a 1-col `finding` block after a blank separator); pinned by `tests/test_headers.py::test_format_headers_report_csv_with_findings`. Do NOT "fix" it to be rectangular.
@@ -46,8 +46,10 @@ What changed:
 - Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8; `pyyaml` 6.0.3; `dnspython` 2.9.2; `setuptools` 78.1.1; `hashlib.md4` NOT available; `build` module installed (1.6.1); network available (PyPI reachable).
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.x.
 - Full pytest gate ~3 min (50216 tests). Do not commit manually; the workflow controller stages and commits.
-- ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — HEAD advanced d297128 -> d3ff553 -> 25b1924 -> ebca1b2 -> 8b0c763 -> cd55145 -> 783fe0f across sessions.
+- ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — HEAD advanced d297128 -> d3ff553 -> 25b1924 -> ebca1b2 -> 8b0c763 -> cd55145 -> 783fe0f -> 7c273a8 across sessions.
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed; mypy 313 gated files + all 21 oracle scripts clean; ruff / check_readme clean; 100% statement AND branch coverage) and the one concrete defect found this session (7 mypy errors in `oracle_verify_target.py`) is fixed and verified.
+- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed; mypy 313 gated files + all 21 oracle scripts clean; ruff / check_readme clean; 100% statement AND branch coverage).
 - No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
+
+(End of file - total 53 lines)
