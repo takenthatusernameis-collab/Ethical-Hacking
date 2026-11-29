@@ -4,11 +4,10 @@
 
 ## This session
 - No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per the reliability rules I did NOT repeat a verification-only session as progress and did NOT make a control-marker commit. I re-verified the baseline first-hand and found no genuine gap to fix.
-- Re-verified baseline first-hand at HEAD `fb64fae`/`843b1c5` (working tree clean): `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (matches prior handoff; not stale).
+- Re-verified baseline first-hand at HEAD (working tree clean): `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (matches prior handoff; not stale).
 - `python -m mypy ethscan/ tests/` -> Success: no issues in 306 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- Due diligence on oracle verification tooling (outside the ruff gate): `oracle_verify_target.py`, `oracle_verify_cidr.py`, `oracle_verify_hash.py`, `oracle_verify_jwt.py` all exit 0 / ALL VERIFICATIONS PASSED.
 - No production or test changes made; no genuine gap demonstrated. Leave "None blocking" rather than adding redundant tests.
 
 ## What changed
@@ -18,14 +17,13 @@
 - Full pytest gate: 50179 passed, 147 skipped, 0 failed.
 - mypy ethscan/ tests/: clean (306 source files).
 - ruff check ethscan/ tests/ check_readme.py: all checks passed.
-- check_readme.py: 54 commands, 0 drift both directions.
-- oracle_verify_target/cidr/hash/jwt.py: all pass.
+- check_readme.py: 54 commands, 0 drift both directions, exit 0.
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- No fix attempted; no defect was found. The prior-session cve property test (tests/test_cve_extract_summary_property.py) is already committed in HEAD and 100% branch coverage is held — do not add a duplicate property test or another oracle_verify_*.py.
+- No fix attempted; no defect was found. Do not add a duplicate property test or another oracle_verify_*.py.
 - CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor hostile contracts, CLI target/option hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, `cert._extract_subdomains`, `snmp` varbinds, `wifi`/`mac` helpers, `redis` resp/info/config, `osdetect` matchers, `validate`/`scanner` port-spec parity: clean in prior sessions; not repeated.
 - Making the skipped flaky UDP assertion (`test_scanner.py:437`) deterministic: rejected — environment-dependent (ICMP Port Unreachable); forcing it green would weaken the assertion.
 
