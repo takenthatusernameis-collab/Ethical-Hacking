@@ -1,24 +1,23 @@
 # Next task
 
-One precise, bounded, high-value lead. Repository is otherwise fully green at HEAD `b3a97eb` (a docs/control-marker commit on top of `7ac7c33`, which added `tests/test_oracle.py`).
+One precise, bounded, high-value lead. Repository is fully green at HEAD `1f8b236` (control-marker + packaging-metadata commit on top of `7ac7c33`, which added `tests/test_oracle.py`). Verified first-hand this session: `pytest -q` -> 50240 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` -> clean (313 files); `ruff check ethscan/ tests/ check_readme.py` -> all passed; `check_readme.py` -> 54 commands, 0 drift.
 
 ## This session's change (the one real improvement)
-- `pyproject.toml`: added `readme = "README.md"` and `license = "MIT"` under `[project]`. The built distribution previously shipped with an empty `License:` and no long description; now the wheel METADATA carries `License-Expression: MIT`, `Description-Content-Type: text/markdown`, `License-File: LICENSE`, and the full README as the long description. No `ethscan/` source touched.
+- None. Independently re-verified the baseline at HEAD `1f8b236`; no gap was reproduced, so no source/test change was made (per reliability rules 6/8 — do not fabricate work or repeat verification-only sessions as progress). Working tree clean.
 
-## First-hand verification at HEAD `b3a97eb` + this change (this session)
-- `python3 -m pytest -q` -> 50240 passed, 147 skipped, 0 failed (198s; identical before/after the change).
+## Verification at HEAD `1f8b236` (this session, first-hand)
+- `python3 -m pytest -q` -> 50240 passed, 147 skipped, 0 failed (199.58s; matches prior claim exactly).
 - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 313 source files.
-- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `check_readme.py` -> 54 commands / 0 drift.
-- Focused gate (`test_coverage_config_gate`, `test_readme_sync`, `test_version`) -> 31 passed. Coverage config gate intact (pyproject `[tool.coverage]` untouched); no source change so 100% coverage unchanged.
-- NEW: clean-venv `pip install .` + `ethscan` entry point + offline commands (version/validate/cidr/hash/radix/dns) all work; bad input exits 2. `python -m build` succeeds; wheel METADATA verified (see above).
+- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands / 0 drift both directions, exit 0.
 
 ## Next task
-- None pending. The only demonstrated gap (packaging metadata) is FIXED and verified. If future work is needed, pick a single bounded, verifiable improvement and reproduce the gap first — do not speculate or weaken safety controls.
+- None pending. The repository is fully green with no demonstrated gap. If future work is needed, pick a single bounded, verifiable improvement and reproduce the gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract) — do not speculate or weaken safety controls.
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
-- oracle.py audit is done; do not re-add wrappers or repeat it.
-- Port-spec parity is ALREADY tested (`tests/test_validate_port_spec_parity_property.py`); README<->CLI sync is ALREADY tested (`tests/test_readme_sync.py`); coverage gate is ALREADY tested (`tests/test_coverage_config_gate.py`). Do not duplicate.
-- Packaging metadata fix is DONE; do not re-add.
+- oracle.py audit done; do not re-add wrappers or repeat it.
+- Port-spec parity already tested (`tests/test_validate_port_spec_parity_property.py`); README<->CLI sync already tested (`tests/test_readme_sync.py`); coverage gate already tested (`tests/test_coverage_config_gate.py`). Do not duplicate.
+- Packaging metadata fix (readme/license) DONE and verified at `b3a97eb`/`1f8b236`; do not re-add.
 - All prior fresh-angle sweeps (CSV injection, parser/STRING fuzz, formatter/assessor/CLI hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, cert/snmp/wifi/mac helpers, stale/subtake/validate semantic reads): clean; not repeated.
 - Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
 
