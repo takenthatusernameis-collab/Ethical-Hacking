@@ -2,7 +2,17 @@
 
 None blocking. Repository is fully green with no demonstrated gap.
 
-## Last completed session (Sun Nov 29 2026)
+## This session (Sun Nov 29 2026 — None blocking)
+
+No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per the reliability rules I did NOT repeat a verification-only session as progress and did NOT make a control-marker commit. I re-verified the baseline first-hand and found no genuine gap to fix:
+- `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (HEAD `cce996e`/`3268423`, working tree clean; matches prior handoff; not stale).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 306 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
+- `oracle_verify_target.py`, `oracle_verify_cidr.py`, `oracle_verify_hash.py`, `oracle_verify_jwt.py` -> all pass.
+- No production or test changes made; no genuine gap demonstrated. Leave "None blocking" rather than adding redundant tests.
+
+## Last completed session (prior, already committed in HEAD `3268423`)
 
 Closed ONE genuine non-redundant gap: `ethscan.cve._extract_cve_summary` (parses untrusted NVD API JSON -> vulnerability report) had only 3 fixed example tests and no property test. Confirmed correct first with a 200k-case differential fuzz vs an independent oracle (0 mismatches), then added durable regression protection:
 - `tests/test_cve_extract_summary_property.py` (new, 8 tests, seed 20261129): independent from-scratch oracle + 3000-case seeded random test + 7 deterministic edge tests (non-dict/empty/malformed, English-description preference, first-description fallback, CVSS priority v3.1>v3.0>v2, severity upper-casing + None, references filtering, first-vulnerability-only).
