@@ -140,8 +140,10 @@ def _build_buildinfo_request() -> bytes:
     OP_QUERY = 2004
 
     # Build the buildInfo command document: { buildInfo: 1 }
-    # In BSON format: \x05\x00\x00\x00\x02buildInfo\x00\x01\x00\x00\x00\x00
-    buildinfo_doc = b'\x0e\x00\x00\x00\x02buildInfo\x00\x01\x00\x00\x00\x00'
+    # In BSON format (int32 size, element 0x02 "buildInfo\0", int32 length
+    # including the null terminator, content, string null, document terminator):
+    # \x16\x00\x00\x00 \x02 buildInfo\0 \x02\x00\x00\x00 \x31 \x00 \x00
+    buildinfo_doc = b'\x16\x00\x00\x00\x02buildInfo\x00\x02\x00\x00\x00\x31\x00\x00'
 
     # OP_QUERY message structure:
     #   ZERO (4 bytes) - reserved

@@ -82,6 +82,27 @@ def test_build_buildinfo_request():
     assert opcode == 2004
 
 
+def test_build_buildinfo_request_document_decodes_buildinfo_one():
+    """The OP_QUERY body embeds a BSON document { buildInfo: 1 } that a real
+    MongoDB server must be able to parse: the declared document size must match
+    its actual length, and the buildInfo string value must be "1" (not "")."""
+    request = _build_buildinfo_request()
+    # OP_QUERY body: ZERO(4) + collectionName cstring + numberToSkip(4) +
+    # numberToReturn(4) + BSON document
+    collection = b"admin.$cmd\x00"
+    doc_offset = 16 + 4 + len(collection) + 4 + 4
+    doc = request[doc_offset:]
+    doc_size = int.from_bytes(doc[0:4], byteorder="little")
+    assert doc_size == len(doc), f"declared size {doc_size} != actual {len(doc)}"
+    assert doc[4] == 0x02  # BSON string element
+    name_end = doc.index(b"\x00", 5)
+    assert doc[5:name_end] == b"buildInfo"
+    str_len = int.from_bytes(doc[name_end + 1:name_end + 5], byteorder="little")
+    assert str_len == 2  # "1" + null terminator
+    assert doc[name_end + 5:name_end + 5 + str_len - 1] == b"1"
+    assert doc[-1] == 0x00  # document terminator
+
+
 def test_parse_buildinfo_response_empty():
     assert _parse_buildinfo_response(cast(Any, None)) == {}
     assert _parse_buildinfo_response(b"") == {}
