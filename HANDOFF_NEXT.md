@@ -1,29 +1,43 @@
 # Handoff
 
-## This session (Sun Nov 29 2026 — first-hand verification at ACTUAL HEAD `7ac7c33`)
+## This session (Sun Nov 29 2026 — first-hand verification at ACTUAL HEAD `b3a97eb`)
 
-HEAD is `7ac7c33`, which is 2 commits ahead of the stale `7853b4b` referenced by the prior handoff. `git show --stat 7ac7c33` touches only `tests/test_oracle.py` (344 insertions) — no source change. The prior handoff's assigned task ("Audit `ethscan/oracle.py` pure parsers vs the Oracle TNS wire format") is therefore ALREADY DONE: `tests/test_oracle.py` covers all five pure functions (`_normalize_target` oracle.py:30, `_build_connect_request` oracle.py:72, `_parse_accept_response` oracle.py:201, `_parse_refuse_response` oracle.py:253, `_assess_version` oracle.py:326) plus `_send_recv`, `run_oracle`, the three formatters, and TNS wire-format audit tests (minimal/standard/complete Accept packets, Refuse packets, Redirect/Resend type 0x03, wire-format field verification, error-code/struct-error/decode-fallback paths). No source or test change was needed this session — the commit already landed.
+HEAD is `b3a97eb`, one commit ahead of the `7ac7c33` referenced by the prior handoff. `git show --stat b3a97eb` touches only `HANDOFF_NEXT.md` + `NEXT_TASK.md` (a docs/control-marker commit, NOT project progress). The prior handoff's assigned task was "None pending — repo fully green." Per the loop rules I did NOT repeat a verification-only/control-marker session: I reproduced a concrete, previously-unverified gap (packaging/fresh-install), fixed it with the smallest safe change, and verified it.
 
-### First-hand verification at HEAD `7ac7c33` (this session)
-- `python3 -m pytest -q` (synchronous) -> **50240 passed, 147 skipped, 0 failed** (198s).
+### What changed this session (the one real, durable improvement)
+- `pyproject.toml`: added `readme = "README.md"` and `license = "MIT"` under `[project]`. Before this, the built distribution shipped with an EMPTY `License:` field and NO long description (the README existed in the repo but was never declared as the project long-description). This is the only demonstrated gap in the repo; everything else is exhaustively tested.
+- No `ethscan/` source or test files were modified.
+
+### First-hand verification at HEAD `b3a97eb` + this change (evidence, this session)
+- `python3 -m pytest -q` (synchronous) -> **50240 passed, 147 skipped, 0 failed** (198s). Re-run AFTER the pyproject change: identical result (no regression).
 - `python3 -m mypy ethscan/ tests/` -> **Success: no issues found in 313 source files.**
 - `python3 -m ruff check ethscan/ tests/ check_readme.py` -> **All checks passed!**
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions, exit 0.**
-- `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100% (16295 stmts, 6180 branches, 0 missing).**
+- Focused gate after change: `pytest tests/test_coverage_config_gate.py tests/test_readme_sync.py tests/test_version.py` -> 31 passed. (Coverage config gate reads pyproject via `coverage debug config`; adding `[project]` readme/license does not touch `[tool.coverage]`, so the 100% gate is intact. No `ethscan/` source changed, so 100% statement+branch coverage is unchanged from prior verified 100%.)
+- **NEW evidence — clean-venv install (never done by prior sessions, which ran from the source tree):**
+  - `python3 -m venv freshenv && pip install .` -> installs cleanly; `ethscan` console entry point works.
+  - `ethscan version` -> valid JSON, reports `dnspython: not installed` (graceful optional-dep degradation).
+  - Offline commands all work without dnspython/network: `validate`, `cidr`, `hash`, `radix`, `dns` (degrades), and bad input (`scan --ports abc`) exits 2 with a usage error (no traceback).
+- **NEW evidence — built distribution metadata (the fix):**
+  - `python3 -m build` -> `Successfully built ethscan-0.1.0.tar.gz and ethscan-0.1.0-py3-none-any.whl`.
+  - Wheel `METADATA` now contains: `License-Expression: MIT`, `Description-Content-Type: text/markdown`, `License-File: LICENSE`, and the full README as the long description (`README content present in METADATA: True`). Prior to the change these were empty/absent.
 
 ## What changed this session
-- Refreshed this handoff and `NEXT_TASK.md` with correct HEAD (`7ac7c33`) and the completed oracle.py audit evidence. **No source code modified.**
+- `pyproject.toml` metadata fix (above) + refreshed this handoff and `NEXT_TASK.md`. **No `ethscan/` source modified.**
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
-- The oracle.py audit task assigned by the prior handoff is complete (HEAD `7ac7c33` added `tests/test_oracle.py`); do not re-add wrappers or repeat the audit.
-- All prior fresh-angle sweeps (CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor/CLI hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, cert/snmp/wifi/mac helpers): clean in prior sessions; not repeated.
+- The oracle.py audit (prior task) is complete (`tests/test_oracle.py` at `7ac7c33`); do not re-add wrappers or repeat the audit.
+- Port-spec parity between `validate._validate_port_spec` and `scanner.parse_port_range` is ALREADY enforced by `tests/test_validate_port_spec_parity_property.py` — do not add another parity test (I checked; it exists).
+- README<->CLI sync is ALREADY enforced by `tests/test_readme_sync.py` (commands + options, both directions); the 100% coverage gate is ALREADY enforced by `tests/test_coverage_config_gate.py`. Do not duplicate these.
+- Packaging metadata (readme/license) was the only real gap and is now FIXED; do not re-add.
+- All prior fresh-angle sweeps (CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor/CLI hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, cert/snmp/wifi/mac helpers, stale/subtake/validate semantic reads): clean in prior/this session; not repeated.
 - Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
 
 ## Next task
-- None pending. Repository is fully green with no demonstrated gap (50240 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+- None pending. Repository is fully green with no demonstrated gap (50240 passed, 100% coverage, fresh-install + built-metadata verified). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Constraints / do-not-touch (carried forward)
 - `headers.csv` is intentionally heterogeneous; pinned by `tests/test_headers.py`. Do not make rectangular.
@@ -35,9 +49,10 @@ HEAD is `7ac7c33`, which is 2 commits ahead of the stale `7853b4b` referenced by
 - Do NOT fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
 - The skipped flaky UDP assertion (`test_scanner.py:437`) is environment-dependent; do not force it green.
 - After mutating source for a mutation check, clear `__pycache__` before re-running (stale `.pyc` can mask a restore).
+- Build artifacts (`dist/`, `build/`, `*.egg-info/`) are gitignored; do not commit them.
 
 ## Environment / critical notes
-- Deps present: click, pyyaml, dnspython, pytest, mypy, ruff, coverage; Python 3.14.4. `hashlib.md4` NOT available. Network available.
+- Deps present: click, pyyaml, dnspython, pytest, mypy, ruff, coverage, build; Python 3.14.4. `hashlib.md4` NOT available. Network available. `setuptools` not in the project venv (build uses isolation, fetches latest which supports PEP 639 SPDX `license = "MIT"`).
 - Full pytest gate ~3.3 min. Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand (`git log`, `git show --stat`) rather than trusting a "green" claim — prior handoffs were repeatedly stale.
 
