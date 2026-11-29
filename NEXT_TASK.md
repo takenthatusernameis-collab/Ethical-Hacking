@@ -2,22 +2,19 @@
 
 None blocking. Repository is fully green with no demonstrated gap.
 
-## This session (Sun Nov 29 2026 — verified fully green repository)
+## This session (Sun Nov 29 2026 — first-hand verification at ACTUAL HEAD `345b2e9`)
 
-Prior handoff stated "None blocking; repo fully green; do NOT fabricate work." I re-verified the gate first-hand at CURRENT HEAD (`7c273a8`, clean, up to date with `origin/main`) and confirmed zero genuine gaps.
+Prior handoff claimed "fully green" but referenced HEAD `7c273a8`, which **does not exist in this repository**. First-hand inspection shows this repo is a single squashed commit `345b2e9` (empty message, author `kilo-autonomous`), clean, up to date with `origin/main`. The prior "green" conclusion held, but its HEAD reference was stale. I re-verified the entire gate first-hand at `345b2e9` rather than trusting the stale handoff.
 
-First-hand verification at HEAD `7c273a8`:
-- `python -m pytest -q` -> 50216 passed, 147 skipped, 0 failed (199s).
+First-hand verification at HEAD `345b2e9`:
+- `python -m pytest -q` -> 50216 passed, 147 skipped, 0 failed (203s).
 - `python -m mypy ethscan/ tests/` -> 313 files clean; `ruff` clean; `check_readme.py` 54 commands / 0 drift.
 - `python -m mypy oracle_verify_*.py` -> 21 files clean (all oracle scripts mypy-clean).
-- Statement coverage `ethscan/*` 100% (16295 stmts); branch coverage 100% (6180 branches, 0 partial). No coverage gap.
-- Every module has a dedicated test file; all 21 oracle scripts have wrappers and every `verify_*` is called (no dead-in-CI verify function); no TODO/FIXME/NotImplemented stubs.
+- `coverage run --branch` -> TOTAL 100% (16295 stmts, 0 miss; 6180 branches, 0 partial). No coverage gap.
+- Every module has a dedicated test file; `ethscan/py.typed` present; no TODO/FIXME/NotImplemented stubs; all 21 oracle scripts have wrappers and every `verify_*` is called.
 
-What was verified this session:
-- Full gate at HEAD: all quality gates pass identically to prior session.
-- The one concrete defect from prior session (7 mypy errors in `oracle_verify_target.py`) remains fixed and verified.
-- `python oracle_verify_target.py` -> ALL VERIFICATIONS PASSED; wrapper -> 8 passed.
-- `git diff --check` clean; `git status --short` clean (no modifications).
+What changed this session:
+- Corrected the stale HEAD reference in this file and `HANDOFF_NEXT.md` (was `7c273a8`, actual `345b2e9`; history was squashed to a single commit). No source code was modified — no genuine defect exists and fabricating one is explicitly forbidden.
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
 - `web._assess_web_server_version`: already property-tested; TASK.md says do not repeat; naive table lookup breaks the 100% branch-coverage gate.
@@ -43,13 +40,13 @@ What was verified this session:
 - Do NOT re-probe `config.py`, `completion.py`, `stale.py`, `subtake.py` or the 13 semantic-hunt functions listed above.
 
 ## Environment / critical notes
-- Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8; `pyyaml` 6.0.3; `dnspython` 2.9.2; `setuptools` 78.1.1; `hashlib.md4` NOT available; `build` module installed (1.6.1); network available (PyPI reachable).
-- Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.x.
-- Full pytest gate ~3 min (50216 tests). Do not commit manually; the workflow controller stages and commits.
-- ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — HEAD advanced d297128 -> d3ff553 -> 25b1924 -> ebca1b2 -> 8b0c763 -> cd55145 -> 783fe0f -> 7c273a8 across sessions.
+- Dev deps were NOT preinstalled in this fresh environment; installed via `pip install pytest mypy ruff coverage dnspython`. `click` 8.1.8; `pyyaml` 6.0.3; `dnspython` 2.9.2; `setuptools` 78.1.1; `hashlib.md4` NOT available; `build` module installed (1.6.1); network available (PyPI reachable).
+- Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.18.0.
+- Full pytest gate ~3.5 min (50216 tests). Do not commit manually; the workflow controller stages and commits.
+- ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — this session proved the prior handoff's HEAD (`7c273a8`) does not even exist in the current squashed history (actual HEAD `345b2e9`).
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed; mypy 313 gated files + all 21 oracle scripts clean; ruff / check_readme clean; 100% statement AND branch coverage).
+- None blocking. Repository is fully green at `345b2e9` (50216 passed, 147 skipped, 0 failed; mypy 313 gated files + all 21 oracle scripts clean; ruff / check_readme clean; 100% statement AND branch coverage).
 - No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
 
-(End of file - total 53 lines)
+(End of file - total 55 lines)
