@@ -2,19 +2,18 @@
 
 None blocking. Repository is fully green with no demonstrated gap.
 
-## This session (Sun Nov 29 2026 — no code gap; clean-room sdist + real dependency-resolution install)
+## This session (Sun Nov 29 2026 — no code gap; first-hand baseline re-verification + fresh-angle probes)
 
-No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Re-verified the baseline first-hand at HEAD `b7c95d5` (working tree clean, up to date with `origin/main`):
+No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Independently re-verified the FULL gate first-hand at HEAD `b33925b` (working tree clean, up to date with `origin/main`; the prior handoff's claimed HEAD `b7c95d5` was stale/inaccurate — this repo is a single initial commit containing the full codebase):
 
 - Baseline re-verified first-hand:
-  - `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed.
+  - `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (3m17s).
   - `python -m mypy ethscan/ tests/` -> Success: no issues found in 306 source files.
   - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
   - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions; exit 0.
-- NEW durable finding — clean-room sdist packaging + real dependency resolution (no prior session did this offline):
-  - `python -m build` produced sdist `ethscan-0.1.0.tar.gz` and wheel `ethscan-0.1.0-py3-none-any.whl` in `dist/` (gitignored; no source/test changes).
-  - `pip install` the sdist into a fresh `--no-site-packages` venv resolved `click 8.5.1` and `pyyaml 6.0.4` from PyPI and installed `ethscan 0.1.0`. dnspython is an optional extra, not a hard dep.
-  - Installed `ethscan` console script works from outside the repo (`ethscan --version` -> `ethscan, version 0.1.0`); `python -m ethscan --help` works; `ethscan cidr --help` works; `py.typed` ships in the installed package. No packaging defect.
+- Fresh-angle probes (distinct from prior ruled-out sweeps), both already fully covered — NOT gaps, do not re-probe:
+  - `wifi._parse_proc_net_wireless`: `tests/test_wifi_proc_net_wireless_property.py` (independent construction oracle) already present and passing.
+  - `dns.run_dns` record-type filtering: `tests/test_dns_record_type_filtering.py` (independent upper-case/dedup/order oracle + seeded random matrix) already present and passing.
 - No source or test changes made; no genuine gap demonstrated.
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
