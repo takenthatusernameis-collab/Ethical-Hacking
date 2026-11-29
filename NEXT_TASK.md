@@ -4,15 +4,18 @@ None blocking. Repository is fully green with no demonstrated gap.
 
 ## Last completed session (Sun Nov 29 2026)
 
-Independent first-hand re-verification of HEAD `2aaf3e6` (working tree clean; source byte-identical to the previously-verified `fb64fae`; the only commits since `fb64fae` are handoff-doc-only control markers `5ed5be3`/`2aaf3e6`). Prior HANDOFF_NEXT.md green claim was accurate, not stale — all gates exit 0 first-hand:
-- `python -m pytest -q -rs` -> 50171 passed, 147 skipped, 0 failed.
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 305 source files.
+Closed ONE genuine non-redundant gap: `ethscan.cve._extract_cve_summary` (parses untrusted NVD API JSON -> vulnerability report) had only 3 fixed example tests and no property test. Confirmed correct first with a 200k-case differential fuzz vs an independent oracle (0 mismatches), then added durable regression protection:
+- `tests/test_cve_extract_summary_property.py` (new, 8 tests, seed 20261129): independent from-scratch oracle + 3000-case seeded random test + 7 deterministic edge tests (non-dict/empty/malformed, English-description preference, first-description fallback, CVSS priority v3.1>v3.0>v2, severity upper-casing + None, references filtering, first-vulnerability-only).
+- Mutation-checked (CVSS-order swap -> 1 fail; English-lang break -> 2 fails); source restored clean.
+
+First-hand full gate at HEAD `3268423` (working tree clean before my change):
+- `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (baseline 50171; +8).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 306 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
 - `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
-- `python -m pip wheel --no-deps --no-build-isolation` -> wheel builds; contains all 60 `ethscan/*.py` + `ethscan/py.typed`; entry point `ethscan = ethscan.cli:cli`; no missing/extra modules.
 
-All 147 skips are benign by design (96x "formatter has no secondary container"; ~40x "no input file options"/"excluded from sweep"; 1x known flaky UDP/ICMP assertion). No source or test changes made (no reproducible gap; no redundant property test added — fileio/jwt/target already carry embedded property tests).
+All 147 skips are benign by design (96x "formatter has no secondary container"; ~40x "no input file options"/"excluded from sweep"; 1x known flaky UDP/ICMP assertion). No production code changed (only new test file + handoff docs; not committed — controller commits).
 
 ## Constraints / do-not-touch
 
@@ -23,18 +26,20 @@ All 147 skips are benign by design (96x "formatter has no secondary container"; 
 - Root `oracle_verify_*.py` scripts are outside the ruff gate target and carry pre-existing BLE001 warnings — expected, out of scope.
 - Do not modify `.github/workflows/**`.
 - Do NOT fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
-- The property-test track is exhausted, including embedded property tests inside main test files (fileio/jwt/target). Do NOT add a duplicate property test or another `oracle_verify_*.py` that merely re-confirms green.
+- The property-test track is near-exhausted (18 `*_property.py` files incl. embedded property tests in fileio/jwt/target). Do NOT add a duplicate property test or another `oracle_verify_*.py` that merely re-confirms green.
+- The thin `_normalize_domain`/`_normalize_host` wrappers (subdomains/stale/cve) delegate to the already-property-tested `target.normalize_host` — not a gap.
 - The skipped flaky UDP assertion (`test_scanner.py:437`) is environment-dependent; do not force it green (that would weaken the assertion).
+- After mutating source for a mutation check, clear `__pycache__` before re-running (stale `.pyc` can mask a restore).
 
 ## Environment / critical notes
 
 - Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8 preinstalled; `hashlib.md4` is NOT available here.
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.x.
-- Full pytest gate ~3 min (50171 tests). Do not commit manually; the workflow controller stages and commits.
+- Full pytest gate ~3 min (50179 tests). Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — prior handoffs were repeatedly stale.
 
 ## Next task
 
 None blocking. Repository is fully green with no demonstrated gap. If future work is needed, pick ONE bounded, high-value, verifiable improvement and reproduce it first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract) — do not speculate or weaken safety controls. If no genuine gap is demonstrated, leave a "None blocking" handoff instead of adding redundant tests.
 
-(End of file - total 39 lines)
+(End of file - total 44 lines)
