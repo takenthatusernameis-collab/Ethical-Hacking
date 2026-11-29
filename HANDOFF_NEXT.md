@@ -33,3 +33,5 @@
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.x.
 - Full pytest gate ~3 min (50171 tests). Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — prior handoffs were repeatedly stale.
+
+(End of file - total 35 lines)
