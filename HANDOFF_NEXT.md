@@ -34,6 +34,19 @@ Prior handoff assignment was "None blocking; repo fully green; do NOT fabricate 
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions.**
 - `git status --short` -> only the 7 new untracked test files; no source/temp changes.
 
+## What was actually verified (evidence, this session — mutation-kill checks)
+- Injected a deliberate 1-line bug into one representative `ethscan/` helper per new script, confirmed the matching wrapper test FAILED, then restored the source and cleared `__pycache__`:
+  - `ethscan/memcached.py:_coerce_int` (`return int(value) + 1`) -> `test_coerce_int_matches_oracle` FAILED (10 mismatches).
+  - `ethscan/mssql.py:_build_prelogin_request` (flags byte `0x01` -> `0x00`) -> `test_build_prelogin_request_matches_oracle` FAILED (1 mismatch).
+  - `ethscan/ntp.py:_format_ref_id` (`reversed(range(4))` -> `range(4)`) -> `test_format_ref_id_matches_oracle` + `test_parse_time_response_matches_oracle` FAILED (byte order `1.1.168.192` vs `192.168.1.1`).
+  - `ethscan/postgresql.py:_build_startup_request` (`b"user\x00"` -> `b"xuser\x00"`) -> `test_build_startup_request_matches_oracle` FAILED (1 mismatch).
+  - `ethscan/redis.py:_build_resp_array` (`"*"` -> `"$"`) -> `test_build_resp_array_matches_oracle` FAILED (10 mismatches).
+  - `ethscan/snmp.py:_encode_length` (`"big"` -> `"little"`) -> `test_encode_length_matches_oracle` + `test_encode_octet_string_matches_oracle` FAILED (3 + 1 mismatches).
+  - `ethscan/ssh.py:_parse_ssh_banner` (`split("-", 2)` -> `split("-", 1)`) -> `test_parse_ssh_banner_matches_oracle` FAILED (all-None dict vs parsed).
+- All 7 mutations killed their wrapper tests -> the 7 new wrappers are **non-vacuous** (they catch regressions). All source restored; `git status --short` empty; `git diff` empty.
+- `__pycache__` cleared after each mutation and at session end.
+- Full gate: `python -m pytest -q` -> **50216 passed, 147 skipped, 0 failed** (201.91s). Tree clean at HEAD `8b0c763` (up to date with `origin/main`).
+
 ## Blockers
 - None.
 
@@ -44,12 +57,11 @@ Prior handoff assignment was "None blocking; repo fully green; do NOT fabricate 
 - Semantic-correctness hunt on vuln/tls/ssl/resolve/nmap/osdetect/trace/fuzz/brute/subdomains/target: clean; do not repeat on those functions.
 - Byte-exact stdlib-oracle hunt of wire-format builders lacking `oracle_verify_*.py` — `mongodb`, `ldap`, `smb`, `netbios` all match spec; `mysql`/`ftp`/`smtp` assessed (no hand-rolled binary builder). Do not repeat on these functions.
 - The skipped flaky UDP assertion (`test_scanner.py:437`) is environment-dependent (ICMP Port Unreachable); forcing it green would weaken the assertion — do not.
-- NEW this session: adding oracle wrappers is now DONE for all 21 `oracle_verify_*.py` scripts (14 old + 7 new). Do NOT add more wrappers for these same scripts.
+- NEW this session: adding oracle wrappers is DONE for all 21 `oracle_verify_*.py` scripts (14 old + 7 new), and mutation-kill check of the 7 new wrappers is DONE (all 7 kill their tests). Do NOT add more wrappers or repeat these checks.
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `ebca1b2` + 7 new wrappers; mypy/ruff/check_readme clean) and the bounded task — wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate — is complete.
-- Precise next task (only if a genuine gap is demonstrated, do NOT fabricate): **mutation-kill check the 7 new wrappers to prove they are non-vacuous.** For one representative helper per new script (e.g. `ethscan/redis._build_resp_array`, `ethscan/snmp._encode_length`, `ethscan/ssh._parse_ssh_banner`), inject a deliberate 1-line bug, confirm the matching `tests/test_oracle_verify_*.py` test FAILS, then restore the source and `rm -rf __pycache__ tests/__pycache__ ethscan/__pycache__` before re-running (stale `.pyc` can mask a restore). This validates the new regression net actually catches regressions. Do NOT commit the injected bug; leave the tree clean.
-- Do NOT add redundant tests, refactor explicitly-"do-not-repeat" helpers, or make empty/control-marker commits.
+- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `8b0c763` + 7 committed wrappers; mypy/ruff/check_readme clean) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
+- No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
 
 ## Environment / critical notes
 - Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8; `pyyaml` 6.0.3; `dnspython` 2.9.2; `setuptools` 78.1.1; `hashlib.md4` NOT available here; `build` module installed (1.6.1); network available (PyPI reachable).

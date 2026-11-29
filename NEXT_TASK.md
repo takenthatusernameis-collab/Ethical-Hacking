@@ -16,7 +16,8 @@ Genuine gap (evidence):
 - Each of the 7 passes standalone (`ALL VERIFICATIONS PASSED`, exit 0) and is import-safe (`if __name__ == "__main__"` guard; only stdlib + `ethscan.*` imports).
 
 What changed:
-- Added 7 wrapper files mirroring `test_oracle_verify_cidr.py`/`test_oracle_verify_whois.py`: `test_oracle_verify_{memcached,mssql,ntp,postgresql,redis,snmp,ssh}.py` (4+2+6+3+4+14+3 = 36 tests). No source or existing-test changes; 7 new files only; no commit (controller stages/commits).
+- Added 7 wrapper files mirroring `test_oracle_verify_cidr.py`/`test_oracle_verify_whois.py`: `test_oracle_verify_{memcached,mssql,ntp,postgresql,redis,snmp,ssh}.py` (4+2+6+3+4+14+3 = 36 tests). No source or existing-test changes; 7 new files only; committed in `8b0c763`.
+- Mutation-kill check of the 7 new wrappers: injected a 1-line bug into one representative `ethscan/` helper per script, confirmed each matching wrapper test FAILED, then restored source and cleared `__pycache__`. All 7 kill their tests -> wrappers are non-vacuous. Tree clean at HEAD `8b0c763`.
 
 ## Approaches already tried / ruled out (do not repeat unchanged)
 - `web._assess_web_server_version`: already property-tested; TASK.md says do not repeat.
@@ -48,5 +49,5 @@ What changed:
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — HEAD advanced d297128 -> d3ff553 -> 25b1924 -> ebca1b2 across sessions.
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `ebca1b2` + 7 new wrappers; mypy 313 files / ruff / check_readme clean) and the bounded task — wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate — is complete.
-- Precise next task (only if a genuine gap is demonstrated; do NOT fabricate): mutation-kill check the 7 new wrappers to prove non-vacuousness. For one representative helper per new script (e.g. `ethscan/redis._build_resp_array`, `ethscan/snmp._encode_length`, `ethscan/ssh._parse_ssh_banner`), inject a deliberate 1-line bug, confirm the matching `tests/test_oracle_verify_*.py` test FAILS, then restore the source and `rm -rf __pycache__ tests/__pycache__ ethscan/__pycache__` before re-running. Do NOT commit the injected bug; leave the tree clean. Do NOT add redundant tests, refactor explicitly-"do-not-repeat" helpers, or make empty/control-marker commits.
+- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `8b0c763` + 7 committed wrappers; mypy 313 files / ruff / check_readme clean) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
+- No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
