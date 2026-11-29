@@ -2120,3 +2120,27 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor hostile contracts, CLI target/option hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, `cert._extract_subdomains`, `snmp` varbinds, `wifi`/`mac` helpers: clean in prior sessions; not repeated. No remaining un-probed deterministic lead in the handoff lists.
 ## Next task
 - None pending. Repository fully green with 100% coverage (50156 passed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Nov 29 2026, mac normalize-target property hardening)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green"). Per the task rules I did NOT repeat a verification-only session; I independently re-verified the true baseline first-hand at HEAD `8b6d70b`, ran a fresh-angle differential fuzz (reproduced NO defect), and added durable test hardening for the last non-redundant gap (checksum/netbios/nmap/passwords/scanner/redis/cert/whois/urlcheck/wifi/mac-is-mac precedent).
+- Independently re-verified baseline: `pytest -q` -> 50156 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (303 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; coverage TOTAL 100% (16295 stmts, 6180 branches, 0 missing); `git status` clean. Handoff accurate, not stale (only commit past prior handoff `d0db2d5` is `8b6d70b`, handoff-docs only).
+- Confirmed the property-test track is essentially exhausted: `tests/` has 16+ `*_property.py` files; the handoff's "NOT yet done" leads (whois referral, wifi, urlcheck, mac is_mac_address) are ALL already implemented (stale handoff). `test_csv_rectangularity_property.py` covers geo/mac/urlcheck/wifi CSV shape; `test_mac_is_mac_address_property.py` covers `_is_mac_address`/`_normalize_mac_for_api`/`_extract_oui`.
+- Fresh-angle evidence (NOT a defect): differential-fuzzed `mac._strip_mac_port` and `mac._normalize_target` (the only two security-relevant mac helpers lacking a property test) against independent oracles over ~45,000 cases -> 0 mismatches, 0 crashes. Implementation correct.
+## What changed (test-only, fully reversible; no production code)
+- `tests/test_mac_normalize_target_property.py` (new, 9 tests, seed 20261129): independent-oracle property tests for `_normalize_target` (bare MAC any separator/case -> lowercased; appended `:port` bare and in URL authority -> MAC; hostless `""`/`"   "`/`"https://"`/`"://no-host"` -> `TargetSpecError`) and `_strip_mac_port` (oracle agreement over 20k random strings + round-trip `MAC:port`->`MAC`, `MAC`->`MAC`), plus end-to-end `_normalize_mac_for_api(_normalize_target(x))` is 12 hex digits for any MAC form.
+## What was actually verified (evidence)
+- Mutation checks (each caught; source restored, `git diff ethscan/mac.py` empty): (1) `if False and sep and _is_mac_address(head)` in `_strip_mac_port` -> 4 tests FAIL; (2) removing the final `normalized = _strip_mac_port(normalized.strip())` in `_normalize_target` -> 2 tests FAIL.
+- `python -m pytest tests/test_mac_normalize_target_property.py -q` -> 9 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 50165 passed, 147 skipped, 0 failed (baseline 50156; +9); TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success (304 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `git status` -> only new `tests/test_mac_normalize_target_property.py` (untracked) + handoff docs. No production code changed. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- `mac._strip_mac_port`/`_normalize_target` differential fuzz: correct, not a defect; now property-tested — do not re-probe unchanged.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: the track is exhausted (16+ files; csv_rectangularity + mac_is_mac_address cover the siblings) — would be redundant. Do not.
+- All prior fresh-angle sweeps (see HANDOFF_NEXT.md) clean; not repeated.
+## Next task
+- None pending. Repo fully green with 100% coverage (50165 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
