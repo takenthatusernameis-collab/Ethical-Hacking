@@ -23,7 +23,7 @@ import ipaddress
 import random
 import re
 import sys
-from urllib.parse import urlparse, SplitResult
+from urllib.parse import ParseResult, urlparse
 
 from ethscan.target import (
     TargetSpecError,
@@ -88,7 +88,7 @@ def oracle_normalize_host(target: str, default_scheme: str = "https://") -> str 
     return host if host else None
 
 
-def oracle_parse_url(url: str) -> SplitResult | None:
+def oracle_parse_url(url: str) -> ParseResult | None:
     """Oracle for parse_url using stdlib only.
 
     Returns the parsed URL with IPv6 bracketing applied, or None if unparsable.
@@ -236,7 +236,7 @@ def oracle_format_host_header(host: str) -> str:
     return host
 
 
-def oracle_url_port(parsed: SplitResult) -> int | None:
+def oracle_url_port(parsed: ParseResult) -> int | None:
     """Oracle for url_port using stdlib only.
 
     Returns the port number if valid, None if invalid (no port or unparsable).
@@ -434,7 +434,7 @@ def generate_hostile_targets() -> list[str]:
 
 def generate_hostile_ports() -> list[int | str]:
     """Generate hostile port inputs."""
-    ports = []
+    ports: list[int | str] = []
 
     # Valid range
     ports.extend(range(-10, 65545))  # covers boundaries
@@ -805,6 +805,8 @@ def verify_url_port() -> list[tuple[str, str, str]]:
         targets.append(url)
 
     for url in targets:
+        our_result: int | str | None
+        oracle_result: int | str | None
         try:
             our_parsed = parse_url(url)
             try:
