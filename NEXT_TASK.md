@@ -4,14 +4,15 @@ None blocking. Repository is fully green with no demonstrated gap.
 
 ## Last completed session (Sun Nov 29 2026)
 
-Independent first-hand re-verification of HEAD `fb64fae` (working tree clean; empty-message control-marker commit on top of verified `843b1c5`). Prior HANDOFF_NEXT.md green claim was accurate, not stale — all gates exit 0:
-- `python -m pytest -q` -> 50171 passed, 147 skipped, 0 failed.
+Independent first-hand re-verification of HEAD `2aaf3e6` (working tree clean; source byte-identical to the previously-verified `fb64fae`; the only commits since `fb64fae` are handoff-doc-only control markers `5ed5be3`/`2aaf3e6`). Prior HANDOFF_NEXT.md green claim was accurate, not stale — all gates exit 0 first-hand:
+- `python -m pytest -q -rs` -> 50171 passed, 147 skipped, 0 failed.
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 305 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
 - `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
+- `python -m pip wheel --no-deps --no-build-isolation` -> wheel builds; contains all 60 `ethscan/*.py` + `ethscan/py.typed`; entry point `ethscan = ethscan.cli:cli`; no missing/extra modules.
 
-No source or test changes made this session (no reproducible gap found; no redundant property test added per the exhausted property-test track).
+All 147 skips are benign by design (96x "formatter has no secondary container"; ~40x "no input file options"/"excluded from sweep"; 1x known flaky UDP/ICMP assertion). No source or test changes made (no reproducible gap; no redundant property test added — fileio/jwt/target already carry embedded property tests).
 
 ## Constraints / do-not-touch
 
@@ -22,7 +23,8 @@ No source or test changes made this session (no reproducible gap found; no redun
 - Root `oracle_verify_*.py` scripts are outside the ruff gate target and carry pre-existing BLE001 warnings — expected, out of scope.
 - Do not modify `.github/workflows/**`.
 - Do NOT fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
-- The property-test track is exhausted (17+ `tests/*_property.py` files). Do NOT add a duplicate property test or another `oracle_verify_*.py` that merely re-confirms green.
+- The property-test track is exhausted, including embedded property tests inside main test files (fileio/jwt/target). Do NOT add a duplicate property test or another `oracle_verify_*.py` that merely re-confirms green.
+- The skipped flaky UDP assertion (`test_scanner.py:437`) is environment-dependent; do not force it green (that would weaken the assertion).
 
 ## Environment / critical notes
 
@@ -35,4 +37,4 @@ No source or test changes made this session (no reproducible gap found; no redun
 
 None blocking. Repository is fully green with no demonstrated gap. If future work is needed, pick ONE bounded, high-value, verifiable improvement and reproduce it first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract) — do not speculate or weaken safety controls. If no genuine gap is demonstrated, leave a "None blocking" handoff instead of adding redundant tests.
 
-(End of file - total 36 lines)
+(End of file - total 39 lines)
