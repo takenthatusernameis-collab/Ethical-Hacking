@@ -4,7 +4,7 @@
 
 ## This session
 - No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per the reliability rules I did NOT repeat a verification-only session as progress and did NOT make a control-marker commit. I re-verified the baseline first-hand and found no genuine gap to fix.
-- Re-verified baseline first-hand at HEAD `cce996e`/`3268423` (working tree clean): `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (matches prior handoff; not stale).
+- Re-verified baseline first-hand at HEAD `fb64fae`/`843b1c5` (working tree clean): `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (matches prior handoff; not stale).
 - `python -m mypy ethscan/ tests/` -> Success: no issues in 306 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
@@ -38,3 +38,5 @@
 - Full pytest gate ~3 min (50179 tests). Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — prior handoffs were repeatedly stale.
 - After mutating source for a mutation check, clear `__pycache__` before re-running: a stale `.pyc` can mask a restore and produce phantom failures.
+
+(End of file - total 40 lines)
