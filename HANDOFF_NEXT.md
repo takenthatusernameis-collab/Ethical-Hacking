@@ -1,43 +1,34 @@
 # Handoff
 
-## This session (Sun Nov 29 2026 — first-hand verification at ACTUAL HEAD `1f8b236`)
+## This session (Sun Nov 29 2026, working from HEAD `9fadc4c`)
 
-HEAD is `1f8b236`, one control-marker commit ahead of `b3a97eb`/`7ac7c33` (handoff docs + `pyproject.toml` readme/license packaging metadata, already applied and verified). `git show --stat 1f8b236` touches only HANDOFF_NEXT.md/NEXT_TASK.md/pyproject.toml — NOT project progress. Working tree clean. No source or test changes this session.
+### What changed
+- Fixed a certificate validity boundary bug in `ethscan/ssl.py:255` and `ethscan/web.py:338`: `valid` now compares the parsed expiry timestamp directly with the current UTC time instead of requiring `days_remaining > 0`. A certificate with 12 hours remaining previously had `days_remaining == 0` and was incorrectly reported invalid.
+- Added regression tests in `tests/test_ssl.py` and `tests/test_web.py` for certificates expiring within one day. `days_remaining` remains the elapsed full-day count; validity is determined by the actual expiry instant.
+- No other source or test files changed. No commit was created.
 
-Per the reliability rules I did NOT repeat a verification-only session as progress OR fabricate work; I independently re-verified the true baseline rather than trusting the "fully green" claim (prior handoffs were repeatedly stale).
+### What was verified first-hand
+- Before the fix, both SSL paths returned `days_remaining: 0, valid: false` for a certificate expiring in 12 hours.
+- After the fix, the same reproduction returned `days_remaining: 0, valid: true` for both paths.
+- `python3 -m pytest tests/test_ssl.py tests/test_web.py -q -k expiring_within_one_day` -> 2 passed.
+- `python3 -m pytest -q` -> 50242 passed, 147 skipped, 0 failed (199.01s; baseline was 50240 passed).
+- `python3 -m mypy ethscan/ tests/` -> Success: no issues in 313 source files.
+- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions.
+- `git diff --check` -> clean. Working tree contains only the four intended modified files.
 
-### What was verified first-hand this session (evidence)
-- `python3 -m pytest -q` -> **50240 passed, 147 skipped, 0 failed** (199.58s). Matches NEXT_TASK.md claim exactly; baseline not stale.
-- `python3 -m mypy ethscan/ tests/` -> **Success: no issues found in 313 source files.**
-- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> **All checks passed.**
-- `python3 check_readme.py` -> **54 commands; 0 drift both directions; exit 0.** (In README but not CLI: set(); In CLI but not README: set())
+### Unresolved / evidence for the next task
+- Both certificate paths still ignore `notBefore`. A not-yet-valid certificate with a future `notAfter` can therefore be marked valid. The next agent should first reproduce this with `notBefore` in the future and `notAfter` farther in the future, then make the smallest validity-window fix and add focused tests.
 
-### What changed this session
-- Nothing in `ethscan/` or `tests/`. No source, no tests, no commits. Baseline left intact.
+### Approaches already tried / ruled out
+- No failed approach occurred this session.
+- Do not repeat verification-only sessions or claim progress without a source/test change. Prior formatter/hostile-sweep and README-presence campaigns are exhausted; adding another duplicate oracle/property file is not useful.
+- `oracle`/`postgresql` empty-target handling remains intentional and out of scope.
 
-### Blockers
-- None.
-
-### Approaches already tried / ruled out (do not repeat unchanged)
-- All prior sweeps are exhausted and clean: CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor/CLI hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes, `cert._extract_subdomains`, `snmp` varbinds, `wifi`/`mac` helpers.
-- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted (17+ property files); would be redundant. Do not.
-- No reproducible gap found after inspection; per reliability rules 6/8, no speculative change was made to a fully green repository.
-
-### Constraints / do-not-touch (carried forward)
-- `oracle`/`postgresql` empty-target handling is intentional (exit 0, in-band error); out of scope.
-- `ethscan/cli.py` unreachable defensive guard (`cli.py` ~4318) is a documented known limitation; do not game coverage or weaken validation.
-- `headers.csv` heterogeneous by design (pinned by `tests/test_headers.py`). Do not make rectangular.
-- Root `oracle_verify_*.py` outside ruff gate with expected BLE001; mypy-clean. Do not force ruff clean.
+### Constraints
 - Do not modify `.github/workflows/**`.
 - Do not commit manually; the workflow controller stages and commits.
-- Build artifacts (`dist/`, `build/`, `*.egg-info/`) are gitignored; do not commit them.
-- After mutating source for a mutation check, clear `__pycache__` before re-running.
-
-### Environment / critical notes
-- Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.18.0; click 8.1.8; pyyaml 6.0.3; dnspython 2.9.2; build 1.6.1. `hashlib.md4` NOT available. Network available. Deps installed. Full pytest gate ~3.3 min.
-- ALWAYS re-verify HEAD first-hand (`git log`, `git show --stat`) rather than trusting a "green" claim — prior handoffs were repeatedly stale. This session's claim was verified accurate.
-
-## Next task
-- None pending. Repository fully green (50240 passed, 100% coverage per prior verified baseline, mypy/ruff/README clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+- Preserve valid-output behavior and the existing `days_remaining` full-day semantics.
+- After any mutation check, clear `__pycache__` before rerunning tests.
 
 (End of file)

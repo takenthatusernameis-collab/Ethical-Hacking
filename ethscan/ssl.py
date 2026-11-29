@@ -252,7 +252,7 @@ def inspect_certificate(
                     now_utc = datetime.now(timezone.utc)
                     expiry_tz = expiry.replace(tzinfo=timezone.utc)
                     result["days_remaining"] = (expiry_tz - now_utc).days
-                    result["valid"] = result["days_remaining"] > 0
+                    result["valid"] = expiry_tz > now_utc
                 except (ValueError, TypeError):
                     result["valid"] = False
     except (ssl.SSLError, OSError, ValueError, RuntimeError) as exc:

@@ -335,7 +335,7 @@ def check_ssl_configuration(host: str, port: int = 443, timeout: float = 5.0) ->
                             expiry_tz = expiry.replace(tzinfo=timezone.utc)
                             days_remaining = (expiry_tz - now_utc).days
                             result["days_remaining"] = days_remaining
-                            result["valid"] = days_remaining > 0
+                            result["valid"] = expiry_tz > now_utc
                         except (ValueError, TypeError):
                             result["valid"] = False
     except Exception as exc:  # noqa: BLE001 - TLS/connection failures are heterogeneous

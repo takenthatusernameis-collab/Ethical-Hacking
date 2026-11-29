@@ -2,6 +2,7 @@
 
 
 import ssl
+from datetime import datetime, timedelta, timezone
 from typing import Any, cast
 
 from ethscan.ssl import (
@@ -499,6 +500,22 @@ def test_inspect_certificate_expired_cert(monkeypatch):
     res = _sslmod.inspect_certificate('x.com')
     assert res['valid'] is False
     assert res['days_remaining'] is not None and res['days_remaining'] <= 0
+
+
+def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch):
+    from ethscan import ssl as _sslmod
+
+    not_after = (datetime.now(timezone.utc) + timedelta(hours=12)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    monkeypatch.setattr(
+        _sslmod,
+        "_wrap_socket",
+        lambda ctx, h, p, t: (None, {"notAfter": not_after}, 1),
+    )
+    res = _sslmod.inspect_certificate("x.com")
+    assert res["days_remaining"] == 0
+    assert res["valid"] is True
 
 
 def test_inspect_certificate_bad_date(monkeypatch):
