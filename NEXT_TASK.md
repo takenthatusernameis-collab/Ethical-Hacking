@@ -4,14 +4,14 @@ None blocking. Repository is fully green (verified first-hand this session).
 
 ## Last completed session (Sun Nov 29 2026)
 
-Independent first-hand re-verification of HEAD `8b6d70b` (working tree clean). The prior HANDOFF_NEXT.md green claim was accurate, not stale — all gates exit 0:
-- `python -m pytest -q` -> 50156 passed, 147 skipped, 0 failed.
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 303 source files.
+Independent first-hand re-verification of HEAD `843b1c5` (working tree clean). Prior HANDOFF_NEXT.md green claim was accurate, not stale — all gates exit 0:
+- `python -m pytest -q` -> 50165 passed, 147 skipped, 0 failed.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 304 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
 - `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16295 stmts, 6180 branches, 0 missing).
 
-Then added durable test hardening (no production change) for the last non-redundant gap: `tests/test_mac_normalize_target_property.py` (9 tests) property-tests `mac._normalize_target` and `mac._strip_mac_port` (the only security-relevant mac helpers lacking a property test; they gate MAC extraction from URLs and prevent fabricated-OUI API calls). Evidence-first differential fuzz (45k cases, 0 mismatches) confirmed the implementation correct; mutation checks (break `_strip_mac_port`; drop the port-strip in `_normalize_target`) each fail the new tests. Full gate after: 50165 passed / 147 skipped / 0 failed; mypy clean (304 files); ruff clean; check_readme 54/54; coverage TOTAL 100%.
+Then closed a genuine non-redundant test gap (no production change): `tests/test_validate_port_spec_parity_property.py` (6 tests). `ethscan.validate._validate_port_spec` documents (validate.py:59-62) that it must accept exactly the specs `scanner.parse_port_range` accepts, but the contract was only pinned by 18 fixed examples. New property test generalizes the parity to 40,000 random specs (validity + port set + count + error-None). Evidence-first differential fuzz (200k cases each) confirmed both `_validate_port_spec`/`parse_port_range` and `_validate_cidr`/ipaddress-oracle correct (0 mismatches). Mutation checks (disable single-port range check; disable inverted-range check) each fail the new tests. Full gate after: 50171 passed / 147 skipped / 0 failed; mypy clean (305 files); ruff clean; check_readme 54/54; coverage TOTAL 100%.
 
 ## Constraints / do-not-touch
 
@@ -22,13 +22,13 @@ Then added durable test hardening (no production change) for the last non-redund
 - Root `oracle_verify_*.py` scripts are outside the ruff gate target and carry pre-existing BLE001 warnings — expected, out of scope.
 - Do not modify `.github/workflows/**`.
 - Do NOT fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
-- The property-test track is exhausted (16+ `tests/*_property.py` files; `test_csv_rectangularity_property.py` covers geo/mac/urlcheck/wifi; `test_mac_is_mac_address_property.py` covers `_is_mac_address`/`_normalize_mac_for_api`/`_extract_oui`). Do NOT add a duplicate property test.
+- The property-test track is exhausted (17+ `tests/*_property.py` files; `test_csv_rectangularity_property.py` covers geo/mac/urlcheck/wifi; `test_mac_is_mac_address_property.py` covers `_is_mac_address`/`_normalize_mac_for_api`/`_extract_oui`; `test_validate_port_spec_parity_property.py` covers validate/scanner port-spec parity). Do NOT add a duplicate property test.
 
 ## Environment / critical notes
 
 - Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8 preinstalled; `dnspython` is not preinstalled in a fresh env; `hashlib.md4` is NOT available here.
 - Python 3.14.4; pytest 9.2.0; mypy 2.4.1; ruff 0.17.6; coverage 7.17.x.
-- Full pytest gate ~3 min (50165 tests). Do not commit manually; the workflow controller stages and commits.
+- Full pytest gate ~3 min (50171 tests). Do not commit manually; the workflow controller stages and commits.
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — prior handoffs were repeatedly stale.
 
 ## Next task
