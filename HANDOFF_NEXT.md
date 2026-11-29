@@ -60,7 +60,7 @@ Prior handoff assignment was "None blocking; repo fully green; do NOT fabricate 
 - NEW this session: adding oracle wrappers is DONE for all 21 `oracle_verify_*.py` scripts (14 old + 7 new), and mutation-kill check of the 7 new wrappers is DONE (all 7 kill their tests). Do NOT add more wrappers or repeat these checks.
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `8b0c763` + 7 committed wrappers; mypy/ruff/check_readme clean) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
+- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed re-verified first-hand at HEAD `cd55145` / code-state `8b0c763`; mypy 313 files / ruff / check_readme clean; coverage 100%; all 21 `oracle_verify_*.py` scripts have wrappers) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
 - No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
 
 ## Environment / critical notes

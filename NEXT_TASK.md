@@ -49,5 +49,5 @@ What changed:
 - ALWAYS re-verify HEAD first-hand rather than trusting a "green" claim — HEAD advanced d297128 -> d3ff553 -> 25b1924 -> ebca1b2 across sessions.
 
 ## Next task
-- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed at HEAD `8b0c763` + 7 committed wrappers; mypy 313 files / ruff / check_readme clean) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
+- None blocking. Repository is fully green (50216 passed, 147 skipped, 0 failed re-verified first-hand at HEAD `cd55145`, which is a doc-only control-marker commit over code-state `8b0c763`; mypy 313 files / ruff / check_readme clean; coverage 100% across all ethscan modules) and both bounded tasks are complete: (1) wire the 7 untested `oracle_verify_*.py` scripts into the pytest gate, and (2) mutation-kill check the 7 new wrappers to prove non-vacuousness (all 7 kill their tests).
 - No further fabricated work. If the next agent finds a genuine gap, inspect `git status`/`git log` first-hand at HEAD rather than trusting stale handoffs.
