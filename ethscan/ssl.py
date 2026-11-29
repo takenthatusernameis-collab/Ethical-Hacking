@@ -242,17 +242,29 @@ def inspect_certificate(
 
         if cert:
             result["cert"] = _parse_cert(cert)
+            not_before = cert.get("notBefore")
             not_after = cert.get("notAfter")
             if not_after:
-                from datetime import datetime
+                from datetime import datetime, timezone
 
                 try:
                     expiry = datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z")
-                    from datetime import timezone
                     now_utc = datetime.now(timezone.utc)
                     expiry_tz = expiry.replace(tzinfo=timezone.utc)
                     result["days_remaining"] = (expiry_tz - now_utc).days
                     result["valid"] = expiry_tz > now_utc
+                except (ValueError, TypeError):
+                    result["valid"] = False
+            if result["valid"] and not_before:
+                from datetime import datetime, timezone
+
+                try:
+                    valid_from = datetime.strptime(
+                        not_before, "%b %d %H:%M:%S %Y %Z"
+                    )
+                    now_utc = datetime.now(timezone.utc)
+                    valid_from_tz = valid_from.replace(tzinfo=timezone.utc)
+                    result["valid"] = valid_from_tz <= now_utc
                 except (ValueError, TypeError):
                     result["valid"] = False
     except (ssl.SSLError, OSError, ValueError, RuntimeError) as exc:

@@ -370,6 +370,31 @@ def test_check_ssl_configuration_expiring_within_one_day_is_valid(
     assert result["valid"] is True
 
 
+@patch("ethscan.web.socket.create_connection")
+@patch("ethscan.web.ssl.create_default_context")
+def test_check_ssl_configuration_not_before_in_future_is_invalid(
+    mock_ssl_context, mock_socket
+) -> None:
+    mock_sock = MagicMock()
+    mock_socket.return_value.__enter__.return_value = mock_sock
+    mock_ctx = MagicMock()
+    mock_ssl_context.return_value = mock_ctx
+    mock_ssock = MagicMock()
+    mock_ctx.wrap_socket.return_value.__enter__.return_value = mock_ssock
+    mock_ssock.get_verified_chain.return_value = []
+    not_before = (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    not_after = (datetime.now(timezone.utc) + timedelta(days=3)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    mock_ssock.getpeercert.return_value = {"notBefore": not_before, "notAfter": not_after}
+
+    result = check_ssl_configuration("example.com", timeout=5.0)
+    assert cast(int, result["days_remaining"]) >= 0
+    assert result["valid"] is False
+
+
 # ---------------------------------------------------------------------------
 # fetch_headers
 # ---------------------------------------------------------------------------

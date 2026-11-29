@@ -324,18 +324,29 @@ def check_ssl_configuration(host: str, port: int = 443, timeout: float = 5.0) ->
                     )
                     result["subject"] = subject.get("commonName") or subject or None
                     result["issuer"] = issuer.get("commonName") or issuer or None
+                    not_before = cert.get("notBefore")
                     not_after = cert.get("notAfter")
                     result["not_after"] = not_after
                     if not_after:
-                        from datetime import datetime
+                        from datetime import datetime, timezone
                         try:
                             expiry = datetime.strptime(cast(str, not_after), "%b %d %H:%M:%S %Y %Z")
-                            from datetime import timezone
                             now_utc = datetime.now(timezone.utc)
                             expiry_tz = expiry.replace(tzinfo=timezone.utc)
                             days_remaining = (expiry_tz - now_utc).days
                             result["days_remaining"] = days_remaining
                             result["valid"] = expiry_tz > now_utc
+                        except (ValueError, TypeError):
+                            result["valid"] = False
+                    if result["valid"] and not_before:
+                        from datetime import datetime, timezone
+                        try:
+                            valid_from = datetime.strptime(
+                                cast(str, not_before), "%b %d %H:%M:%S %Y %Z"
+                            )
+                            now_utc = datetime.now(timezone.utc)
+                            valid_from_tz = valid_from.replace(tzinfo=timezone.utc)
+                            result["valid"] = valid_from_tz <= now_utc
                         except (ValueError, TypeError):
                             result["valid"] = False
     except Exception as exc:  # noqa: BLE001 - TLS/connection failures are heterogeneous

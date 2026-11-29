@@ -518,6 +518,29 @@ def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch):
     assert res["valid"] is True
 
 
+def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch):
+    from ethscan import ssl as _sslmod
+
+    not_before = (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    not_after = (datetime.now(timezone.utc) + timedelta(days=3)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    monkeypatch.setattr(
+        _sslmod,
+        "_wrap_socket",
+        lambda ctx, h, p, t: (
+            None,
+            {"notBefore": not_before, "notAfter": not_after},
+            1,
+        ),
+    )
+    res = _sslmod.inspect_certificate("x.com")
+    assert cast(int, res["days_remaining"]) >= 0
+    assert res["valid"] is False
+
+
 def test_inspect_certificate_bad_date(monkeypatch):
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'invalid date'}, 1))
