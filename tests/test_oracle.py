@@ -1349,3 +1349,347 @@ def test_format_oracle_report_csv_non_dict_input() -> None:
     lines = output.strip().splitlines()
     assert lines[0] == "target,host,port,accessible,version,error"
     assert lines[1] == f",,{DEFAULT_PORT},false,,"
+
+
+# ---------------------------------------------------------------------------
+# TNS wire format audit tests
+# ---------------------------------------------------------------------------
+
+
+def _tns_header_audit(pkt_type: int, total_length: int) -> bytes:
+    """Build a TNS header (shared helper for audit tests)."""
+    return struct.pack("!HHBBH", total_length, 0x0000, pkt_type, 0x00, 0x0000)
+
+
+def _build_accept_minimal(version: int) -> bytes:
+    """Minimal Accept packet: header + version only (2 bytes)."""
+    payload = struct.pack("!H", version)
+    return _tns_header_audit(0x02, 8 + len(payload)) + payload
+
+
+def _build_accept_standard(version: int) -> bytes:
+    """Standard Accept packet: header + version + basic protocol params.
+
+    Matches the fields echoed from a Connect packet per TNS protocol:
+    Version (2), Service Options (2), SDU (2), TDU (2), NT Protocol (2),
+    Line Turnaround (2), Value of 1 in Hardware (2).
+    """
+    payload = bytearray()
+    payload.extend(struct.pack("!H", version))        # Version (agreed)
+    payload.extend(struct.pack("!H", 0x0000))         # Service Options
+    payload.extend(struct.pack("!H", 0x0800))         # SDU (2048)
+    payload.extend(struct.pack("!H", 0xFFFF))         # TDU (65535)
+    payload.extend(struct.pack("!H", 0x7F08))         # NT Protocol Characteristics
+    payload.extend(struct.pack("!H", 0x0000))         # Line Turnaround
+    payload.extend(struct.pack("!H", 0x0001))         # Value of 1 in Hardware
+    return _tns_header_audit(0x02, 8 + len(payload)) + bytes(payload)
+
+
+def _build_accept_complete(version: int) -> bytes:
+    """Complete Accept packet mirroring full Connect structure (without connect data)."""
+    payload = bytearray()
+    payload.extend(struct.pack("!H", version))                # Version
+    payload.extend(struct.pack("!H", 0x0000))                 # Service Options
+    payload.extend(struct.pack("!H", 0x0800))                 # SDU
+    payload.extend(struct.pack("!H", 0xFFFF))                 # TDU
+    payload.extend(struct.pack("!H", 0x7F08))                 # NT Protocol
+    payload.extend(struct.pack("!H", 0x0000))                 # Line Turnaround
+    payload.extend(struct.pack("!H", 0x0001))                 # Value of 1
+    payload.extend(struct.pack("!H", 0x0000))                 # Connect Data Length
+    payload.extend(struct.pack("!H", 0x003A))                 # Offset to Connect Data (58)
+    payload.extend(struct.pack("!I", 0x00000000))             # Max Receivable
+    payload.extend(b"\x00\x00")                               # Connect Flags
+    payload.extend(struct.pack("!I", 0x00000000))             # Trace Cross Facility 1
+    payload.extend(struct.pack("!I", 0x00000000))             # Trace Cross Facility 2
+    payload.extend(struct.pack("!Q", 0x0000000000000000))     # Unique Connection ID
+    payload.extend(b"\x00" * 8)                               # Reserved
+    return _tns_header_audit(0x02, 8 + len(payload)) + bytes(payload)
+
+
+def _build_refuse_standard(error_data: str = "(DESCRIPTION=(ERR=12514))") -> bytes:
+    """Standard Refuse packet per TNS protocol: reason(2) + data_len(2) + data."""
+    error_bytes = error_data.encode("utf-8")
+    data_length = len(error_bytes)
+    payload = bytearray()
+    payload.extend(struct.pack("!H", 0x0000))      # Reason (unused)
+    payload.extend(struct.pack("!H", data_length)) # Data length
+    payload.extend(error_bytes)
+    return _tns_header_audit(0x04, 8 + len(payload)) + bytes(payload)
+
+
+def _build_refuse_with_reason(error_data: str, reason: int = 0x0000) -> bytes:
+    """Refuse packet with non-zero reason code."""
+    error_bytes = error_data.encode("utf-8")
+    data_length = len(error_bytes)
+    payload = bytearray()
+    payload.extend(struct.pack("!H", reason))
+    payload.extend(struct.pack("!H", data_length))
+    payload.extend(error_bytes)
+    return _tns_header_audit(0x04, 8 + len(payload)) + bytes(payload)
+
+
+def _build_redirect(data: bytes = b"") -> bytes:
+    """Redirect/Resend packet (type 0x03)."""
+    return _tns_header_audit(0x03, 8 + len(data)) + data
+
+
+def test_parse_accept_response_minimal():
+    """Minimal Accept packet (header + 2-byte version) parses correctly."""
+    for version in (0x0000, 0x0100, 0x03EF, 0x03FF, 0xFFFF):
+        pkt = _build_accept_minimal(version)
+        parsed = _parse_accept_response(pkt)
+        assert parsed["version"] == str(version), f"Failed for version {version:#06x}"
+        assert parsed["error"] is None
+
+
+def test_parse_accept_response_standard():
+    """Standard Accept packet (version + protocol params) parses correctly."""
+    for version in (0x0100, 0x03EF, 0x03FF):
+        pkt = _build_accept_standard(version)
+        parsed = _parse_accept_response(pkt)
+        assert parsed["version"] == str(version), f"Failed for version {version:#06x}"
+        assert parsed["error"] is None
+
+
+def test_parse_accept_response_complete():
+    """Complete Accept packet (full Connect echo) parses correctly."""
+    for version in (0x0100, 0x03EF):
+        pkt = _build_accept_complete(version)
+        parsed = _parse_accept_response(pkt)
+        assert parsed["version"] == str(version), f"Failed for version {version:#06x}"
+        assert parsed["error"] is None
+
+
+def test_parse_accept_response_version_zero_audit():
+    """Version 0x0000 is a valid (if unusual) protocol version."""
+    pkt = _build_accept_standard(0x0000)
+    parsed = _parse_accept_response(pkt)
+    assert parsed["version"] == "0"
+    assert parsed["error"] is None
+
+
+def test_parse_accept_response_max_version():
+    """Maximum version 0xFFFF parses correctly."""
+    pkt = _build_accept_standard(0xFFFF)
+    parsed = _parse_accept_response(pkt)
+    assert parsed["version"] == "65535"
+    assert parsed["error"] is None
+
+
+def test_parse_refuse_response_standard():
+    """Standard Refuse packet parses error message and code."""
+    pkt = _build_refuse_standard("(DESCRIPTION=(ERR=12514))")
+    parsed = _parse_refuse_response(pkt)
+    assert parsed["error"] == "(DESCRIPTION=(ERR=12514))"
+    assert parsed["error_code"] == 12514
+
+
+def test_parse_refuse_response_various_errors():
+    """Refuse packet handles various error message formats."""
+    test_cases = [
+        ("(DESCRIPTION=(ERR=12541))", 12541),
+        ("(DESCRIPTION=(ERR=12560))", 12560),
+        ("(DESCRIPTION=(ERR=12154))", 12154),
+        ("Simple error message", None),
+        ("Error (ERR=999) with text", 999),
+        ("", None),  # zero-length error data
+    ]
+    for error_msg, expected_code in test_cases:
+        pkt = _build_refuse_standard(error_msg)
+        parsed = _parse_refuse_response(pkt)
+        assert parsed["error"] == error_msg, f"Failed for {error_msg!r}"
+        assert parsed["error_code"] == expected_code, f"Code mismatch for {error_msg!r}"
+
+
+def test_parse_refuse_response_nonzero_reason():
+    """Refuse packet with non-zero reason field still parses error data."""
+    pkt = _build_refuse_with_reason("(DESCRIPTION=(ERR=12514))", reason=0x0001)
+    parsed = _parse_refuse_response(pkt)
+    assert parsed["error"] == "(DESCRIPTION=(ERR=12514))"
+    assert parsed["error_code"] == 12514
+
+
+def test_parse_refuse_response_zero_length_data():
+    """Refuse packet with zero-length error data."""
+    pkt = _build_refuse_standard("")
+    parsed = _parse_refuse_response(pkt)
+    assert parsed["error"] == ""
+    assert parsed["error_code"] is None
+
+
+def test_parse_redirect_packet():
+    """Redirect/Resend packet (type 0x03) is recognized as unexpected type."""
+    pkt = _build_redirect(b"redirect data")
+    # _parse_accept_response should reject it
+    parsed_accept = _parse_accept_response(pkt)
+    assert parsed_accept["version"] is None
+    assert "Expected Accept response" in parsed_accept["error"]
+    assert "0x03" in parsed_accept["error"]
+
+    # _parse_refuse_response should reject it
+    parsed_refuse = _parse_refuse_response(pkt)
+    assert parsed_refuse["error_code"] is None
+    assert "Expected Refuse response" in parsed_refuse["error"]
+    assert "0x03" in parsed_refuse["error"]
+
+
+def test_run_oracle_redirect_packet():
+    """run_oracle handles Redirect packet (type 0x03) gracefully."""
+    def connector(host, port, request, timeout):
+        return _build_redirect(b""), None
+
+    results = run_oracle("localhost", port=1521, connector=connector)
+    assert results["accessible"] is True
+    assert results["version"] is None
+    assert "Unexpected packet type 0x03" in results["error"]
+
+
+def test_build_connect_request_wire_format():
+    """_build_connect_request produces correct TNS wire format."""
+    cd = "(DESCRIPTION=(CONNECT_DATA=(SERVICE_NAME=TEST)))"
+    req = _build_connect_request(connect_data=cd)
+
+    # Verify TNS header
+    pkt_len, chk_sum, pkt_type, reserved, hdr_chk_sum = struct.unpack("!HHBBH", req[:8])
+    assert pkt_len == len(req)
+    assert chk_sum == 0x0000
+    assert pkt_type == 0x01  # Connect
+    assert reserved == 0x00
+    assert hdr_chk_sum == 0x0000
+
+    # Verify version fields at offset 8, 10
+    assert struct.unpack("!H", req[8:10])[0] == 0x03FF   # Desired version
+    assert struct.unpack("!H", req[10:12])[0] == 0x0000  # Min version
+
+    # Verify fixed protocol fields
+    assert struct.unpack("!H", req[12:14])[0] == 0x0000  # Service Options
+    assert struct.unpack("!H", req[14:16])[0] == 0x0800  # SDU
+    assert struct.unpack("!H", req[16:18])[0] == 0xFFFF  # TDU
+    assert struct.unpack("!H", req[18:20])[0] == 0x7F08  # NT Protocol
+    assert struct.unpack("!H", req[20:22])[0] == 0x0000  # Line Turnaround
+    assert struct.unpack("!H", req[22:24])[0] == 0x0001  # Value of 1
+
+    # Verify connect data fields
+    cd_len = len(cd.encode("utf-8"))
+    assert struct.unpack("!H", req[24:26])[0] == cd_len
+    assert struct.unpack("!H", req[26:28])[0] == 58  # Offset to connect data
+    assert struct.unpack("!I", req[28:32])[0] == 0x00000000  # Max receivable
+    assert req[32] == 0x00  # Connect Flags 0
+    assert req[33] == 0x00  # Connect Flags 1
+    assert struct.unpack("!I", req[34:38])[0] == 0x00000000  # Trace Cross 1
+    assert struct.unpack("!I", req[38:42])[0] == 0x00000000  # Trace Cross 2
+    assert req[42:50] == b"\x00" * 8  # Unique Connection ID
+    assert req[50:58] == b"\x00" * 8  # Reserved
+
+    # Verify connect data at offset 58
+    assert req[58:] == cd.encode("utf-8")
+
+
+def test_build_connect_request_default_version():
+    """Default version parameters produce expected wire format."""
+    req = _build_connect_request()
+    assert struct.unpack("!H", req[8:10])[0] == 0x03FF
+    assert struct.unpack("!H", req[10:12])[0] == 0x0000
+
+
+def test_build_connect_request_custom_versions():
+    """Custom desired/min versions are encoded correctly."""
+    req = _build_connect_request(desired_version=0x0200, min_version=0x0100)
+    assert struct.unpack("!H", req[8:10])[0] == 0x0200
+    assert struct.unpack("!H", req[10:12])[0] == 0x0100
+
+
+def test_normalize_target_oracle_schemes():
+    """oracle:// and tns:// schemes are parsed correctly."""
+    assert _normalize_target("oracle://localhost") == ("localhost", DEFAULT_PORT)
+    assert _normalize_target("oracle://localhost:1522") == ("localhost", 1522)
+    assert _normalize_target("tns://localhost") == ("localhost", DEFAULT_PORT)
+    assert _normalize_target("tns://localhost:1522") == ("localhost", 1522)
+    assert _normalize_target("oracle://[::1]:1522") == ("::1", 1522)
+    assert _normalize_target("tns://[::1]:1522") == ("::1", 1522)
+
+
+def test_normalize_target_bare_host_port():
+    """Bare host:port is parsed correctly (exactly one colon)."""
+    assert _normalize_target("example.com:1522") == ("example.com", 1522)
+    assert _normalize_target("192.168.1.1:1522") == ("192.168.1.1", 1522)
+
+
+def test_normalize_target_ipv6_bracketed():
+    """Bracketed IPv6 with port is parsed correctly."""
+    assert _normalize_target("[::1]:1522") == ("::1", 1522)
+    assert _normalize_target("[2001:db8::1]:1522") == ("2001:db8::1", 1522)
+
+
+def test_normalize_target_ipv6_unbracketed_no_port():
+    """Unbracketed IPv6 without port is treated as host (no port split)."""
+    # Multiple colons -> no port split
+    assert _normalize_target("::1") == ("::1", DEFAULT_PORT)
+    assert _normalize_target("2001:db8::1") == ("2001:db8::1", DEFAULT_PORT)
+    assert _normalize_target("fe80::1%eth0") == ("fe80::1%eth0", DEFAULT_PORT)
+
+
+def test_normalize_target_whitespace():
+    """Leading/trailing whitespace is stripped."""
+    assert _normalize_target("  localhost:1522  ") == ("localhost", 1522)
+    assert _normalize_target("\toracle://example.com:1522\n") == ("example.com", 1522)
+
+
+def test_normalize_target_empty_raises_audit():
+    """Empty string raises TargetSpecError."""
+    import pytest
+    from ethscan.target import TargetSpecError
+    with pytest.raises(TargetSpecError):
+        _normalize_target("")
+    with pytest.raises(TargetSpecError):
+        _normalize_target("   ")
+
+
+def test_assess_version_tns_protocol_versions():
+    """_assess_version handles TNS protocol version integers (e.g., '1007')."""
+    # TNS protocol version 0x03EF = 1007 (decimal)
+    # The assessment treats the first dot-separated component as major
+    # For integer strings, the whole string is the "major" component
+    resp = {"version": "1007", "error": None}
+    findings = _assess_version(resp)
+    assert any("Oracle TNS server version: 1007" in f for f in findings)
+    # 1007 > 12, so not flagged as old
+    assert not any("Old Oracle" in f for f in findings)
+
+    # Version 0 is flagged as old (major 0 < 12)
+    resp = {"version": "0", "error": None}
+    findings = _assess_version(resp)
+    assert any("Old Oracle" in f for f in findings)
+
+
+def test_assess_version_dotted_database_versions():
+    """_assess_version handles dotted database versions (e.g., '12.2.0.1')."""
+    # Modern versions (major >= 12)
+    for version in ("12.2.0.1", "18.0.0.0", "19.0.0.0", "21.0.0.0", "23.0.0.0"):
+        resp = {"version": version, "error": None}
+        findings = _assess_version(resp)
+        assert any(f"Oracle TNS server version: {version}" in f for f in findings)
+        assert not any("Old Oracle" in f for f in findings), f"Failed for {version}"
+
+    # Old versions (major < 12)
+    for version in ("8.1.7", "9.2.0", "10.2.0", "11.2.0.4"):
+        resp = {"version": version, "error": None}
+        findings = _assess_version(resp)
+        assert any(f"Oracle TNS server version: {version}" in f for f in findings)
+        assert any("Old Oracle" in f for f in findings), f"Failed for {version}"
+
+
+def test_assess_version_non_numeric_major():
+    """Non-numeric major version component is handled gracefully."""
+    resp = {"version": "not.a.version", "error": None}
+    findings = _assess_version(resp)
+    assert any("Oracle TNS server version: not.a.version" in f for f in findings)
+    assert not any("Old Oracle" in f for f in findings)
+
+
+def test_assess_version_with_error():
+    """Error in response is included in findings alongside version."""
+    resp = {"version": "12.2.0.1", "error": "TNS listener refused"}
+    findings = _assess_version(resp)
+    assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
+    assert any("Error: TNS listener refused" in f for f in findings)
