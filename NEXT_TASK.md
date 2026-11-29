@@ -5,7 +5,7 @@ None blocking. Repository is fully green with no demonstrated gap.
 ## This session (Sun Nov 29 2026 — None blocking)
 
 No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per the reliability rules I did NOT repeat a verification-only session as progress and did NOT make a control-marker commit. I re-verified the baseline first-hand and found no genuine gap to fix:
-- `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (HEAD, working tree clean; matches prior handoff; not stale).
+- `python -m pytest -q` -> 50179 passed, 147 skipped, 0 failed (HEAD, working tree clean; matches prior handoff; verified first-hand, not stale).
 - `python -m mypy ethscan/ tests/` -> Success: no issues in 306 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
