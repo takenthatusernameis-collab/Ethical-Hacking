@@ -19,14 +19,16 @@ Read-only hunt comparing pure helpers against stdlib-only oracles / hand-compute
 - `trace._fmt_rtt`/`_extract_hop_ips`; `fuzz._is_finding_status`/`_join_url`; `brute._default_port`
 - `subdomains._extract_subdomains`; `target.normalize_host`
 - No `NotImplementedError`/TODO/FIXME in `ethscan/` (only legitimate protocol "placeholder" comments in mongodb/mssql/ntp/osdetect/jwt).
+- NEW this session — byte-exact stdlib-oracle hunt of the wire-format/protocol message builders that lack an `oracle_verify_*.py`: `mongodb.py` (OP_QUERY + `buildInfo` BSON doc), `ldap.py` (BER `BindRequest` v2/v3 + `RootDSE` `SearchRequest`), `smb.py` (SMB1 `SMB_COM_NEGOTIATE`, SMB2 `SMB2_NEGOTIATE` + preauth-integrity context), `netbios.py` (NBNS query + RFC 1001 first-level name encoding). Each builder's output was compared byte-for-byte against an independently-constructed `struct`-based spec oracle with a concrete reproducer. **No confirmed defect — all builders match spec.** Assessed and excluded (no hand-rolled binary builder): `mysql.py` (server-sent handshake; parser only), `ftp.py` (`ftplib`), `smtp.py` (text CRLF commands).
 
 ## What changed
-- Only `HANDOFF_NEXT.md` and `NEXT_TASK.md` (this session's durable findings). No source or test changes; no genuine gap demonstrated.
+- Only `HANDOFF_NEXT.md` and `NEXT_TASK.md` (this session's durable findings). No source or test changes; no genuine gap demonstrated. The semantic builder hunt reproduced cleanly (all builders match spec) so nothing was fixed and no regression test was added (per the "fix + test only on a real defect" rule; existing structural tests already cover these builders).
 
 ## What was actually verified (evidence, this session, first-hand)
-- Full pytest gate: 50179 passed, 147 skipped, 0 failed.
-- mypy clean (306 files); ruff clean; check_readme 54 commands / 0 drift.
-- Semantic bug hunt across 13 modules/functions: no confirmed defect (reproducers run).
+- Full pytest gate at HEAD `25b1924` (source unchanged since `d3ff553`; intervening commits add only `oracle_verify_*.py` files): **50180 passed, 147 skipped, 0 failed** (~3m17s).
+- mypy clean (306 files); ruff clean; check_readme 54 commands / 0 drift (unchanged source, carried from `d3ff553`).
+- Semantic bug hunt across 13 modules/functions (prior session): no confirmed defect.
+- NEW this session — byte-exact stdlib-oracle builder hunt: `mongodb`, `ldap`, `smb`, `netbios` builders all match protocol spec; `mysql`/`ftp`/`smtp` assessed (no hand-rolled binary builder). Reproducers run in `/home/runner/work/_temp/kilo-tmp/kilo/oracle_repro.py` (outside the repo; not committed).
 
 ## Blockers
 - None.
@@ -36,13 +38,11 @@ Read-only hunt comparing pure helpers against stdlib-only oracles / hand-compute
 - `web._assess_web_server_version` refactor: REJECTED (TASK.md "clean; do not repeat"; naive table lookup adds an unreachable branch that breaks the 100% branch-coverage gate).
 - CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor hostile contracts, CLI target/option hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service/redis/cert/osdetect/wifi probes, `cert._extract_subdomains`, `snmp` varbinds: clean in prior sessions; not repeated.
 - NEW this session: semantic-correctness hunt on vuln/tls/ssl/resolve/nmap/osdetect/trace/fuzz/brute/subdomains/target (see list above) — clean; do not repeat on those functions.
+- NEW this session: byte-exact stdlib-oracle hunt of wire-format builders lacking `oracle_verify_*.py` — `mongodb`, `ldap`, `smb`, `netbios` all match spec; `mysql`/`ftp`/`smtp` assessed (no hand-rolled binary builder). Do not repeat on these functions.
 - The skipped flaky UDP assertion (`test_scanner.py:437`) is environment-dependent (ICMP Port Unreachable); forcing it green would weaken the assertion — do not.
 
 ## Next task
-- None blocking. Repository is fully green with 100% coverage and no demonstrated gap (50179 passed, 147 skipped, 0 failed; mypy/ruff/check_readme clean). Do NOT add redundant tests, refactor explicitly-"do-not-repeat" helpers, or make empty/control-marker commits.
-- Do NOT re-probe `config.py`, `completion.py`, `stale.py`, `subtake.py` (read in full in a prior session; no defect) or the 13 functions listed above (semantic hunt clean this session).
-- Precise bounded next task (genuinely new angle, highest remaining bug risk): a SEMANTIC-correctness hunt of the hand-rolled wire-format / protocol message builders that have NOT had a semantic hunt and lack an `oracle_verify_*.py`: `mongodb.py`, `mssql.py`, `mysql.py`, `postgresql.py`, `redis.py`, `memcached.py`, `ssh.py`, `ftp.py`, `smtp.py`, `ntp.py`, `snmp.py`, `ldap.py`, `smb.py`, `netbios.py`. Verify each builder's byte layout against the protocol spec with a stdlib oracle (e.g. `struct`) and a concrete reproducer; fix + add a regression test ONLY if a real defect is reproduced. If none, record the negative finding here and hand off — do not fabricate.
-- Constraints: `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually; the workflow controller stages and commits.
+- None blocking. Repository is fully green (50180 passed, 147 skipped, 0 failed at HEAD `25b1924`; mypy/ruff/check_readme clean) and the assigned bounded task — semantic-correctness hunt of the wire-format builders lacking `oracle_verify_*.py` — is complete with a **negative finding**: all hand-rolled builders (`mongodb`, `ldap`, `smb`, `netbios`) match spec byte-for-byte; `mssql`/`postgresql`/`redis`/`memcached`/`ssh`/`ntp`/`snmp` have `oracle_verify_*.py` (excluded by rule); `mysql`/`ftp`/`smtp` assessed (no hand-rolled binary builder). Do NOT add redundant tests, refactor explicitly-"do-not-repeat" helpers, or make empty/control-marker commits.
 
 ## Environment / critical notes
 - Test deps installed (`pytest`, `mypy`, `ruff`, `coverage`, `dnspython`); `click` 8.1.8; `pyyaml` 6.0.3; `dnspython` 2.9.2; `setuptools` 78.1.1; `hashlib.md4` NOT available here; `build` module installed (1.6.1); network available (PyPI reachable).
