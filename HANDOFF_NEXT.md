@@ -1,5 +1,65 @@
 # Handoff
 
+## This session (Mon Nov 30 2026, SMB response-parser property test, from HEAD `5cf2e51`)
+
+### What changed
+- Added `tests/test_smb_response_property.py` (new file, +69 tests). No `ethscan/` source changes.
+- Motivation: `ethscan/smb.py` `_parse_smb_response` (SMB1 `SMB_COM_NEGOTIATE`) and
+  `_parse_smb2_response` (SMB2 `SMB2_NEGOTIATE`) plus the negotiate-context sub-parsers
+  (`_parse_smb2_negotiate_contexts` / `_parse_preauth_integrity_context` /
+  `_parse_encryption_capabilities`) decode untrusted server responses, but had only fixed-example
+  tests (`test_smb*`) and NO independent-oracle property test. This is the "NEW property file for a
+  genuinely uncovered helper" durable-progress path sanctioned in NEXT_TASK.md (candidate list named
+  the `smb` message parsers explicitly).
+- The new tests use independent from-scratch SMB1/SMB2 encoders (no `ethscan` helper called) and
+  assert: full-dict round-trip equality against an independent oracle for SMB1 (dialect index
+  incl. 0xFFFF / out-of-range, all 16 security-mode bit combos, challenge present/absent/short)
+  and SMB2 (all known + unknown dialect revisions, security-mode bits, all capability-flag combos,
+  server GUID / max sizes, command+status, preauth+encryption+unknown negotiate contexts); direct
+  context sub-parser round-trips; known vectors; a 4k-case hostile-bytes fuzz per parser; and an
+  exhaustive truncation sweep (every prefix of a valid message) proving the parsers only ever return
+  a dict/list with the full documented key set and never raise.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_smb_response_property.py -q` -> 69 passed.
+- Existing SMB tests still pass: `pytest tests/test_smb.py tests/test_smb_branch_gaps.py
+  tests/test_smb_hostile_sweep.py -q` -> 159 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` ->
+  50384 passed, 147 skipped, 0 failed (was 50315; +69 new). `coverage report` -> TOTAL 100%
+  (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 322 source files (was 321; +1 new file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_smb_response_property.py` untracked; no source modified. Not
+  committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug (parsers are correct). Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py`
+  unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on
+  Python 3.14 — needs DER parsing (cryptography not a dep).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access
+  limit). Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, and now `smb` message parsers are all
+  property-tested — do not duplicate. Remaining candidate genuinely-uncovered pure helper:
+  `mongodb._parse_buildinfo_response` (verify it lacks a property test before adding; `test_mongodb*`
+  are fixed-example + hostile-sweep only).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (50384 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+  file for a genuinely uncovered pure helper remains the accepted durable-progress path (candidate:
+  `mongodb._parse_buildinfo_response` — confirm no existing property test first).
+
 ## This session (Mon Nov 30 2026, LDAP response-parser property test + `_parse_ldap_message` entries fix, from HEAD `7a36b13`)
 
 ### What changed
