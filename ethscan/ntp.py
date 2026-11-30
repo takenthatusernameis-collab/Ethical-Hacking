@@ -167,7 +167,7 @@ def _parse_time_response(data: bytes) -> dict[str, Any]:
     li_vn_mode = data[0]
     stratum = data[1]
     poll = data[2]
-    precision = struct.unpack("!B", data[3:4])[0]
+    precision = struct.unpack("!b", data[3:4])[0]
     root_delay = struct.unpack("!I", data[4:8])[0]
     root_dispersion = struct.unpack("!I", data[8:12])[0]
     ref_id = struct.unpack("!I", data[12:16])[0]
