@@ -395,6 +395,30 @@ def test_check_ssl_configuration_not_before_in_future_is_invalid(
     assert result["valid"] is False
 
 
+@patch("ethscan.web.socket.create_connection")
+@patch("ethscan.web.ssl.create_default_context")
+def test_check_ssl_configuration_not_before_unparseable_is_invalid(
+    mock_ssl_context, mock_socket
+) -> None:
+    mock_sock = MagicMock()
+    mock_socket.return_value.__enter__.return_value = mock_sock
+    mock_ctx = MagicMock()
+    mock_ssl_context.return_value = mock_ctx
+    mock_ssock = MagicMock()
+    mock_ctx.wrap_socket.return_value.__enter__.return_value = mock_ssock
+    mock_ssock.get_verified_chain.return_value = []
+    not_after = (datetime.now(timezone.utc) + timedelta(days=3)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
+    mock_ssock.getpeercert.return_value = {
+        "notBefore": "not-a-date",
+        "notAfter": not_after,
+    }
+
+    result = check_ssl_configuration("example.com", timeout=5.0)
+    assert result["valid"] is False
+
+
 # ---------------------------------------------------------------------------
 # fetch_headers
 # ---------------------------------------------------------------------------
