@@ -18,6 +18,7 @@ from ethscan.nmap import (
     format_nmap_report_csv,
     format_nmap_report_json,
     format_nmap_report_markdown,
+    NmapResult,
     parse_nmap_xml,
     run_nmap,
 )
@@ -559,7 +560,7 @@ def test_escape_newlines():
 
 def test_format_nmap_report_markdown_newlines_in_fields():
     """Test Markdown output remains valid when fields contain newlines."""
-    data = {
+    data: NmapResult = {
         "input_file": "test.xml",
         "hosts_scanned": 1,
         "total_ports_scanned": 1,
