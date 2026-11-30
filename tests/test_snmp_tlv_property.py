@@ -20,6 +20,7 @@ messages locks the higher-level decoder against the same encoder.
 from __future__ import annotations
 
 import random
+from typing import cast
 
 import pytest
 
@@ -169,7 +170,7 @@ def _encode_varbind(oid: str, value_tag: int, value: object) -> bytes:
     elif value_tag == _TAG_OCTET_STRING:
         value_tlv = _ber_tlv(_TAG_OCTET_STRING, str(value).encode("utf-8"))
     else:
-        value_tlv = _ber_tlv(_TAG_INTEGER, bytes([int(value)]))
+        value_tlv = _ber_tlv(_TAG_INTEGER, bytes([int(cast(int, value))]))
     body = _ber_tlv(_TAG_OID, _enc_oid(oid)) + value_tlv
     return _ber_tlv(_TAG_SEQUENCE, body)
 
@@ -180,7 +181,7 @@ def _encode_snmp_message(
     request_id: int,
     error_status: int,
     error_index: int,
-    varbinds: list[tuple[str, int, object]],
+    varbinds: list[tuple[str, int, object, str]],
 ) -> bytes:
     pdu_body = (
         _ber_tlv(_TAG_INTEGER, bytes([request_id & 0xFF]))
