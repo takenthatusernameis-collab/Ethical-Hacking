@@ -2246,3 +2246,28 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - None pending. Repo fully green with 100% coverage (50267 passed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 - Pre-existing (not caused by this session): `tests/test_snmp_tlv_property.py` carries 3 mypy errors and 2 ruff errors; left unfixed per the bounded-task/no-speculative-fix rule. Documented in HANDOFF_NEXT.md so they are not mistaken for a regression.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Mon Nov 30 2026, ssh parser property hardening)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green" at HEAD `02cd550`). Per the task rules I did NOT repeat a verification-only session; I independently re-verified the true baseline first-hand, ran fresh-angle differential fuzzes (reproduced NO defect), and added durable test hardening for the last non-redundant security-relevant gap (checksum/netbios/nmap/passwords/scanner/redis/cert/whois/mac/validate/trace/dns precedent).
+- Independently re-verified baseline: `pytest -q` -> 50267 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (316 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; `coverage run --branch --source=ethscan` TOTAL 100% (16313 stmts, 6184 branches, 0 missing); `git status` clean. Handoff accurate, not stale.
+- Selected a fresh angle NOT in any prior ruled-out list: the three pure SSH parsing helpers `ssh._parse_ssh_banner` (RFC 4253 banner decomposition), `ssh._parse_kexinit` (SSH_MSG_KEXINIT name-list offset walk), and `ssh._analyze_algorithms` (weak/strong partition). They feed the JSON/Markdown/CSV SSH reports and the weak-algorithm findings but had only fixed example tests in `tests/test_ssh.py` — a regression in dash-splitting, the offset walk, truncation handling, or the partition would pass the examples.
+- Evidence-first differential fuzz (independent LOCAL oracles; 0 mismatches): `_parse_ssh_banner` vs a hand-derived RFC 4253 parser over 50,000 random banners; `_parse_kexinit` round-trip vs an independent encoder over 20,000 cases + every strict-prefix truncation (0 crashes); `_analyze_algorithms` partition invariants over 20,000 cases. Implementation CORRECT — not a defect; do not change it.
+## What changed (test-only, fully reversible; no production code)
+- `tests/test_ssh_parser_property.py` (new, 8 tests, seed 20261130): independent-oracle property tests (hand-derived banner parser; independent KEXINIT encoder + truncation sweep; hand-derived per-category weak/strong sample sets) plus deterministic edge cases and an empty-input case. Follows the `*_property.py` precedent (fixed seed, local oracle, imports only the functions under test).
+## What was actually verified (evidence)
+- Differential fuzz before tests: 0 mismatches / 140k cases (correct, not a defect).
+- Mutation checks (each caught; source restored, `git diff ethscan/ssh.py` empty): (1) `banner.split("-", 2)` -> `split("-", 1)` -> 2 tests FAIL; (2) `offset = 17` -> `offset = 16` -> 1 test FAIL; (3) kex weak list `WEAK_KEX_ALGORITHMS` -> `STRONG_KEX_ALGORITHMS` -> 1 test FAIL.
+- `python -m pytest tests/test_ssh_parser_property.py -q` -> 8 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 50275 passed, 147 skipped, 0 failed (baseline 50267; +8); TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success (317 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `git status` -> only new `tests/test_ssh_parser_property.py` (untracked) + handoff docs. No production code changed. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- `ssh._parse_ssh_banner`/`_parse_kexinit`/`_analyze_algorithms` differential fuzz: correct, not a defect; now property-tested — do not re-probe unchanged.
+- `brute.py` / `cve.py` (`_lookup_cve_id`, `_extract_cve_summary`) / `service._parse_banner_*` source review: clean/heuristic, no crisp oracle; do not re-probe unchanged.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py` for an already-covered helper: track exhausted (21 `*_property.py` + 19 `oracle_verify_*.py`); would be redundant. Do not.
+- All prior fresh-angle sweeps (see HANDOFF_NEXT.md) clean; not repeated.
+## Next task
+- None blocking. Repo fully green, 100% coverage (50275 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
