@@ -1,32 +1,35 @@
 # Handoff
 
-## This session (Mon Nov 30 2026, working from HEAD `d5e9be4`)
+## This session (Mon Nov 30 2026, working from HEAD `dbe6751`)
 
 ### What changed
-- Closed the last 4 uncovered statements to reach 100% statement coverage (`fail_under = 100` gate in pyproject.toml).
-- Added `tests/test_ssl.py::test_inspect_certificate_not_before_unparseable_is_invalid` covering `ethscan/ssl.py:268-269` (the `except (ValueError, TypeError)` branch of `notBefore` parsing in `inspect_certificate`).
-- Added `tests/test_web.py::test_check_ssl_configuration_not_before_unparseable_is_invalid` covering `ethscan/web.py:350-351` (same `notBefore` except-branch in `check_ssl_configuration`).
-- Each test feeds a valid future `notAfter` (sets `valid=True`) plus a malformed `notBefore` (`"not-a-date"`) so `strptime` raises and `valid` becomes `False`. No source changes; purely test additions, fully reversible.
+- Added `tests/test_trace_extract_hop_ips_property.py` (new, 6 tests, seed 20261130): durable property tests for `ethscan.trace._extract_hop_ips`, the pure helper that feeds the recursive-traceroute sections of the JSON/Markdown/CSV reports. Its docstring pins three invariants that the existing example tests in `tests/test_trace.py` only spot-check: first-seen insertion-order de-dup (reproducibility across `PYTHONHASHSEED`), destination-hop exclusion, and ignoring non-string/empty `ip`. Tests use an independent LOCAL oracle (no ethscan helper) over 5000 seeded random hop lists plus deterministic edge cases.
+- No production code changed. Test-only, fully reversible.
 
 ### What was verified first-hand
-- `python3 -m pytest tests/test_ssl.py tests/test_web.py -q` -> 174 passed (was 172; +2 new tests).
-- `python3 -m pytest --cov=ethscan --cov-report=term-missing -q` -> TOTAL 16313, 0 missing, 100.00% (was 99.98%, 4 missing: ssl.py:268-269, web.py:350-351). `fail_under = 100` gate reached.
-- Full suite `python3 -m pytest -q` -> 50246 passed, 147 skipped, 0 failed (was 50244; +2 new tests).
-- `python3 -m mypy ethscan/ssl.py ethscan/web.py tests/test_ssl.py tests/test_web.py` -> Success: no issues in 4 source files.
-- `python3 -m ruff check ethscan/ssl.py ethscan/web.py tests/test_ssl.py tests/test_web.py` -> All checks passed.
-- `__pycache__` cleared after mutation check.
+- Differential fuzz BEFORE writing tests: `_extract_hop_ips` vs an independent oracle over 50,000 random hop lists -> 0 mismatches (implementation correct, not a defect).
+- Mutation checks (each caught; source restored, `git diff ethscan/trace.py` empty after):
+  1. removing the `if ip not in seen` de-dup guard -> 3 tests FAIL.
+  2. dropping the `not hop.get("reached_destination")` filter -> 2 tests FAIL.
+- `python3 -m pytest tests/test_trace_extract_hop_ips_property.py -q` -> 6 passed.
+- `python3 -m mypy ethscan/ tests/` -> Success: no issues in 314 source files.
+- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
+- `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 50252 passed, 147 skipped, 0 failed (was 50246; +6); TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `git status` -> only new `tests/test_trace_extract_hop_ips_property.py` (untracked). Not committed (controller commits).
 
 ### Unresolved / evidence for the next task
-- None. Repository is fully green: pytest 100%, mypy clean, ruff clean, coverage 100%, check_readme.py 54/54 (README untouched).
+- None. Repository fully green: pytest 100%, mypy clean, ruff clean, coverage 100%, check_readme 54/54.
 
 ### Approaches already tried / ruled out
-- None failed. This was a straightforward coverage-gap closure; no speculation needed.
+- `_extract_hop_ips` differential fuzz (50k cases): correct, not a defect; now property-tested — do not re-probe unchanged.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: the property-test track is exhausted (18+ files); would be redundant. Do not.
 
 ### Constraints
 - Do not modify `.github/workflows/**`.
 - Do not commit manually; the workflow controller stages and commits.
 - Do not alter the intentional in-band empty-target behavior of `oracle`/`postgresql`.
-- `oracle` and `postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error).
-- After a mutation check, clear `__pycache__` before rerunning tests.
+- `ethscan/cli.py` unreachable defensive guard remains intentionally out of scope.
+- After a mutation check, clear `__pycache__` / restore source before rerunning tests.
 
 (End of file)

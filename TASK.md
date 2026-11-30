@@ -2190,3 +2190,28 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 
 ## Next task
 - None blocking. Repository is fully green with no demonstrated gap (50171 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Mon Nov 30 2026, trace._extract_hop_ips property hardening)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green" at HEAD `dbe6751`). Per the task rules I did NOT repeat a verification-only session; I independently re-verified the true baseline first-hand, ran a fresh-angle differential fuzz (reproduced NO defect), and added durable test hardening (checksum/netbios/nmap/passwords/scanner/redis/cert/whois/mac/validate precedent).
+- Independently re-verified baseline: `pytest -q` -> 50246 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (313 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; `coverage run --branch --source=ethscan` TOTAL 100%; `git status` clean. Handoff accurate, not stale.
+- Selected a fresh angle NOT in any prior ruled-out list: the pure helper `ethscan.trace._extract_hop_ips` (feeds the recursive-traceroute sections of the JSON/Markdown/CSV reports). Its docstring pins first-seen insertion-order de-dup (reproducibility across PYTHONHASHSEED), destination-hop exclusion, and non-string/empty-ip filtering, but `tests/test_trace.py` only spot-checked these with 3 fixed examples — a regression in ordering/dedup/destination-filter would pass the examples.
+- Evidence-first differential fuzz (independent local oracle, 50,000 random hop lists incl. non-string/empty ip and truthy/falsy reached_destination): 0 mismatches. Implementation CORRECT — not a defect; do not change it.
+## What changed (test-only, fully reversible; no production code)
+- `tests/test_trace_extract_hop_ips_property.py` (new, 6 tests, seed 20261130): independent-oracle property test over 5000 seeded random hop lists + deterministic edge tests (first-seen order preservation, destination exclusion, non-string/empty ignored, empty input, determinism across 100 repeats). Follows the `*_property.py` precedent (fixed seed, local oracle, imports only the function under test).
+## What was actually verified (evidence)
+- Differential fuzz before tests: 0 mismatches / 50,000 (correct, not a defect).
+- Mutation checks (each caught; source restored, `git diff ethscan/trace.py` empty): (1) removing the `if ip not in seen` de-dup guard -> 3 tests FAIL; (2) dropping the `not hop.get("reached_destination")` filter -> 2 tests FAIL.
+- `python -m pytest tests/test_trace_extract_hop_ips_property.py -q` -> 6 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 50252 passed, 147 skipped, 0 failed (baseline 50246; +6); TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success (314 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `git status` -> only new `tests/test_trace_extract_hop_ips_property.py` (untracked) + handoff docs. No production code changed. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- `trace._extract_hop_ips` differential fuzz: correct, not a defect; now property-tested — do not re-probe unchanged.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted (18+ files); would be redundant. Do not.
+- All prior fresh-angle sweeps (see HANDOFF_NEXT.md) clean; not repeated.
+## Next task
+- None pending. Repo fully green with 100% coverage (50252 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
