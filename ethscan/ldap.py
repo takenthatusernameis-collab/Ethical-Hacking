@@ -389,7 +389,7 @@ def _parse_ldap_message(content: bytes, result: dict[str, Any]) -> None:
                   LDAP_TAG_NOTICE_OF_DISCONNECTION):
         _parse_result_content(op_content, result)
     elif op_tag == LDAP_TAG_SEARCH_RESULT_ENTRY:
-        result["entries"].append(_parse_search_entry(op_content))
+        result.setdefault("entries", []).append(_parse_search_entry(op_content))
 
 
 def _parse_ldap_response(data: bytes | None) -> dict[str, Any]:

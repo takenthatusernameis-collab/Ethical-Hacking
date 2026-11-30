@@ -1,5 +1,64 @@
 # Handoff
 
+## This session (Mon Nov 30 2026, LDAP response-parser property test + `_parse_ldap_message` entries fix, from HEAD `7a36b13`)
+
+### What changed
+- Added `tests/test_ldap_response_property.py` (new file, +10 tests). One `ethscan/` source change.
+- Motivation: `ethscan/ldap.py` `_parse_search_entry` / `_parse_ldap_message` decode untrusted LDAP
+  search responses and dispatch on the protocol op; they had fixed-example tests but no independent
+  oracle property test. This is the "NEW property file for a genuinely uncovered helper" form of
+  durable progress sanctioned in NEXT_TASK.md.
+- The new tests use an independent from-scratch BER encoder/decoder (no `ethscan` helper called) and
+  assert: `_parse_search_entry` round-trips a structured (dn, attributes) entry against the oracle;
+  duplicate attribute types accumulate; non-SEQUENCE / wrongly-typed attribute TLVs are skipped;
+  known vectors; hostile bytes only ever return or raise `ValueError`. Same for `_parse_ldap_message`
+  dispatch (search-entry entries, result-body version/resultCode/matchedDN/diagnostic/referral,
+  unknown op tag -> "unknown (0xXX)", missing INTEGER messageID -> ValueError, hostile bytes).
+
+### Source fix (real defect)
+- `ethscan/ldap.py:392` — `_parse_ldap_message` did `result["entries"].append(...)` without ensuring
+  `result["entries"]` exists, so a direct call with a fresh `{}` and a `searchResultEntry` op raised
+  `KeyError`. Changed to `result.setdefault("entries", []).append(...)`. `_parse_ldap_response`
+  pre-seeds `entries: []`, so behavior is unchanged via that caller; the fix makes direct calls robust.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_ldap_response_property.py -q` -> 10 passed.
+- Existing LDAP tests still pass: `pytest tests/test_ldap.py tests/test_ldap_ber_property.py ...` -> 168 passed.
+- Full suite under coverage: `coverage run --branch --source=ethscan -m pytest -q` -> 50315 passed,
+  147 skipped, 0 failed (was 50305; +10 new). `coverage report` -> TOTAL 100% (16313 stmts, 6184
+  branches, 0 missing).
+- `mypy ethscan/ tests/` -> Success: no issues in 321 source files.
+- `ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `ethscan/ldap.py` modified (1 line) + `tests/test_ldap_response_property.py` new.
+  Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect remaining. Unchanged documented limitations: `oracle`/`postgresql` empty-target
+  handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope;
+  `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing
+  (cryptography not a dep).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED (gateway 600s timeout / model-access limit). Audit directly.
+- `ldap._parse_search_entry`/`_parse_ldap_message` now property-tested — this gap is closed; do not
+  duplicate. NetBIOS and SNMP TLV already covered. Remaining candidates: `mongodb._parse_buildinfo_response`,
+  `smb` message parsers.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (50315 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented
+  contract), apply the smallest safe fix, rerun focused then the full gate. A NEW property file for a
+  genuinely uncovered pure helper remains the accepted durable-progress path (candidates: `mongodb.
+  _parse_buildinfo_response`, `smb` message parsers — verify they lack a property test before adding).
+
 ## This session (Mon Nov 30 2026, LDAP BER reader property-test coverage, from HEAD `a884b77`)
 
 ### What changed
