@@ -1,29 +1,27 @@
 # Handoff
 
-## This session (Sun Nov 29 2026, working from HEAD `9fadc4c`)
+## This session (Mon Nov 30 2026, working from HEAD `a9bd2df`)
 
 ### What changed
-- Fixed a certificate validity boundary bug in `ethscan/ssl.py:255` and `ethscan/web.py:338`: `valid` now compares the parsed expiry timestamp directly with the current UTC time instead of requiring `days_remaining > 0`. A certificate with 12 hours remaining previously had `days_remaining == 0` and was incorrectly reported invalid.
-- Added regression tests in `tests/test_ssl.py` and `tests/test_web.py` for certificates expiring within one day. `days_remaining` remains the elapsed full-day count; validity is determined by the actual expiry instant.
-- No other source or test files changed. No commit was created.
+- The certificate `notBefore` validity gap was already closed in commit `a9bd2df` (previous session).
+- Both `ethscan/ssl.py:inspect_certificate` and `ethscan/web.py:check_ssl_configuration` now check `notBefore` in addition to `notAfter`.
+- Regression tests added in `tests/test_ssl.py::test_inspect_certificate_not_before_in_future_is_invalid` and `tests/test_web.py::test_check_ssl_configuration_not_before_in_future_is_invalid`.
+- The sub-one-day expiry fix (comparing expiry timestamp directly vs `days_remaining > 0`) is also in place.
 
 ### What was verified first-hand
-- Before the fix, both SSL paths returned `days_remaining: 0, valid: false` for a certificate expiring in 12 hours.
-- After the fix, the same reproduction returned `days_remaining: 0, valid: true` for both paths.
-- `python3 -m pytest tests/test_ssl.py tests/test_web.py -q -k expiring_within_one_day` -> 2 passed.
-- `python3 -m pytest -q` -> 50242 passed, 147 skipped, 0 failed (199.01s; baseline was 50240 passed).
-- `python3 -m mypy ethscan/ tests/` -> Success: no issues in 313 source files.
-- `python3 -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 -m pytest tests/test_ssl.py::test_inspect_certificate_not_before_in_future_is_invalid tests/test_web.py::test_check_ssl_configuration_not_before_in_future_is_invalid` -> 2 passed.
+- `python3 -m pytest tests/test_ssl.py::test_inspect_certificate_expiring_within_one_day_is_valid tests/test_web.py::test_check_ssl_configuration_expiring_within_one_day_is_valid` -> 2 passed.
+- `python3 -m pytest tests/test_ssl.py tests/test_web.py -q` -> 172 passed.
+- `python3 -m mypy ethscan/ssl.py ethscan/web.py tests/test_ssl.py tests/test_web.py` -> Success: no issues in 4 source files.
+- `python3 -m ruff check ethscan/ssl.py ethscan/web.py tests/test_ssl.py tests/test_web.py check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions.
-- `git diff --check` -> clean. Working tree contains only the four intended modified files.
+- `git diff --check` -> clean. Working tree is clean.
 
 ### Unresolved / evidence for the next task
-- Both certificate paths still ignore `notBefore`. A not-yet-valid certificate with a future `notAfter` can therefore be marked valid. The next agent should first reproduce this with `notBefore` in the future and `notAfter` farther in the future, then make the smallest validity-window fix and add focused tests.
+- No unresolved certificate validity issues. Both `notBefore` and `notAfter` are now properly validated in both code paths.
 
 ### Approaches already tried / ruled out
-- No failed approach occurred this session.
-- Do not repeat verification-only sessions or claim progress without a source/test change. Prior formatter/hostile-sweep and README-presence campaigns are exhausted; adding another duplicate oracle/property file is not useful.
-- `oracle`/`postgresql` empty-target handling remains intentional and out of scope.
+- No failed approach occurred this session. The task described in the previous NEXT_TASK.md was already completed in commit a9bd2df.
 
 ### Constraints
 - Do not modify `.github/workflows/**`.
