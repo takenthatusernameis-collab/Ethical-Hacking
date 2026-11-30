@@ -2215,3 +2215,34 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 ## Next task
 - None pending. Repo fully green with 100% coverage (50252 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Mon Nov 30 2026, dns.run_dns hostile record_types crash fix)
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the full gate first-hand at HEAD `f3bcaa1` before selecting work: `python -m pytest -q` -> 50257 passed, 147 skipped, 0 failed; `python -m mypy ethscan/ tests/` -> clean; `python -m ruff check ethscan/ tests/ check_readme.py` -> all checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git status` clean. Baseline confirmed accurate, not stale.
+- Ran a fresh-angle probe for a genuine gap distinct from all prior ruled-out sweeps (CSV injection, parser/adversarial STRING fuzz, formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/scanner/cidr wrong-output, whois/s3/mac/nmap/tls/version/netbios/config/service probes, property-test track exhausted). Reproduced a concrete, previously-unreported correctness defect in `ethscan/dns.py::run_dns`: the record-type filter `valid_types = [rtype.upper() for rtype in types if rtype.upper() in all_supported]` called `rtype.upper()` unguarded, outside any try/except, so a hostile `record_types` argument containing non-string values crashed with `AttributeError`/`TypeError`. Reproduction: `run_dns("example.com", record_types=[123])` -> `AttributeError: 'int' object has no attribute 'upper'`; `[None]` -> `AttributeError`; `123` -> `TypeError: 'int' object is not iterable`.
+## What changed
+- `ethscan/dns.py` (`run_dns`): skip non-string entries in the filter (`if isinstance(rtype, str) and rtype.upper() in all_supported`), consistent with how invalid string types (e.g. `"INVALID"`) are already ignored. Minimal, one comprehension changed; valid string behavior byte-identical. +8 lines / -2.
+- `tests/test_dns_record_types_property.py` (new, 10 tests, seed 20261130): durable property test for the record-type filter against an independent LOCAL oracle (`_oracle_valid_types`, hand-derived supported set, no ethscan-constant import) over 5000 seeded random lists mixing valid/invalid/mixed-case/duplicate/whitespace/non-string entries, plus deterministic edge cases and a non-string crash-resistance test. Typing uses the established `cast(Any, ...)` / `cast("dict[str, object]", ...)` test pattern. No production behavior change for valid inputs; fully reversible.
+## What was actually verified (evidence)
+- Reproduction before fix: `[123]`, `[None]`, `[3.14]`, `[True]`, `b"A"`, `123` all crashed; `["A"]`, `[]` worked.
+- After fix: all previously-crashing inputs return cleanly; `records` keys == unique supported types uppercased in order of first appearance; `record_types_queried` echoes raw input; `domain` correct; each record value is a list.
+- Mutation check (fix temporarily reverted): `test_run_dns_record_types_hostile_elements_do_not_crash`, `test_run_dns_record_types_matches_independent_oracle_random`, and `test_run_dns_record_types_deterministic_edge_cases[None,123]` FAILED with the original `AttributeError`; source restored (`git diff ethscan/dns.py` shows only the fix), all 10 pass.
+- `python -m pytest tests/test_dns_record_types_property.py tests/test_dns.py -q` -> 68 passed.
+- `python -m mypy tests/test_dns_record_types_property.py` -> Success: no issues found.
+- `python -m ruff check tests/test_dns_record_types_property.py` -> All checks passed.
+- `python -m pytest -q` (full suite) -> 50267 passed, 147 skipped, 0 failed (baseline 50257; +10 new tests).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Found 3 errors, ALL in `tests/test_snmp_tlv_property.py` (lines 172, 191, 213) — PRE-EXISTING, file untouched by this session; my new file and `ethscan/dns.py` clean.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> Found 2 errors, BOTH in `tests/test_snmp_tlv_property.py` (unused `value_tag`; `zip` without `strict=`) — PRE-EXISTING, untouched; my new file and `ethscan/dns.py` clean.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git diff --check` clean; `git status` -> `ethscan/dns.py` modified + `tests/test_dns_record_types_property.py` new (untracked). Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- All prior fresh-angle sweeps (see HANDOFF_NEXT.md do-not-repeat list): clean; not repeated.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted (18+ files); would be redundant. Do not.
+- The `dns.run_dns` non-string `record_types` crash was reproduced first-hand, fixed minimally, mutation-checked, and property-tested — this IS the durable finding of this session.
+## Next task
+- None pending. Repo fully green with 100% coverage (50267 passed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+- Pre-existing (not caused by this session): `tests/test_snmp_tlv_property.py` carries 3 mypy errors and 2 ruff errors; left unfixed per the bounded-task/no-speculative-fix rule. Documented in HANDOFF_NEXT.md so they are not mistaken for a regression.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.

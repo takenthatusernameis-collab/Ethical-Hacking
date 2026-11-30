@@ -139,8 +139,14 @@ def run_dns(
 
     all_supported = {"A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA"}
 
-    # Filter to only supported types, preserving input order
-    valid_types = [rtype.upper() for rtype in types if rtype.upper() in all_supported]
+    # Filter to only supported types, preserving input order. Non-string entries
+    # are ignored so a hostile record_types argument cannot crash enumeration
+    # (invalid string types such as "INVALID" are already ignored here).
+    valid_types = [
+        rtype.upper()
+        for rtype in types
+        if isinstance(rtype, str) and rtype.upper() in all_supported
+    ]
 
     def resolve_type(rtype: str) -> tuple:
         """Resolve a single record type, returning (rtype, results_list)."""
