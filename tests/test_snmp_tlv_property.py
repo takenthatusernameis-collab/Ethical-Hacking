@@ -221,7 +221,7 @@ def test_parse_snmp_message_roundtrips_through_encoder() -> None:
         assert parsed["error_status"] == error_status
         assert parsed["error_index"] == error_index
         assert len(parsed["varbinds"]) == len(varbinds)
-        for got, (oid, value_tag, value, type_name) in zip(parsed["varbinds"], varbinds):
+        for got, (oid, _value_tag, value, type_name) in zip(parsed["varbinds"], varbinds, strict=False):
             assert got["oid"] == oid
             assert got["value"] == value
             assert got["value_type"] == type_name
