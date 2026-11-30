@@ -1,5 +1,64 @@
 # Handoff
 
+## This session (Mon Nov 30 2026, LDAP BER reader property-test coverage, from HEAD `a884b77`)
+
+### What changed
+- Added `tests/test_ldap_ber_property.py` (new file, +10 tests). No `ethscan/` source changes.
+- Motivation: `ethscan/ldap.py` `_read_length`/`_read_tlv` decode untrusted BER length/value from a
+  (possibly hostile) LDAP service, and `_ber_length`/`_ber_tlv`/`_int_bytes` encode the request side.
+  These had 100% line/branch coverage and fixed-example tests, but — unlike the analogous SNMP
+  `_parse_tlv` (locked by `tests/test_snmp_tlv_property.py`) — had NO independent-oracle property test.
+  This is the "NEW property file for a genuinely uncovered helper" form of durable progress explicitly
+  sanctioned in NEXT_TASK.md.
+- The new tests use an independent from-scratch BER encoder (does not call any `ethscan` helper) and assert:
+  `_ber_length` matches the oracle and `_read_length` round-trips; exact-prefix consumption; every strict
+  prefix of a long-form length / single TLV raises `ValueError`; `_ber_tlv`+`_read_tlv` round-trip and
+  exact-prefix consumption; `_int_bytes` matches a minimal two's-complement oracle (sign-bit clear,
+  leading 0x00 only when the next byte's high bit is set); known vectors; and a 20k-case hostile-bytes
+  fuzz proving the readers only ever return or raise `ValueError` (never IndexError/etc.).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_ldap_ber_property.py -q` -> 10 passed.
+- Full suite under coverage: `coverage run --branch --source=ethscan -m pytest -q` -> 50292 passed,
+  147 skipped, 0 failed (was 50282; +10 new). `coverage report` -> TOTAL 100% (16313 stmts, 6184
+  branches, 0 missing).
+- `mypy ethscan/ tests/` -> Success: no issues in 319 source files (was 318; +1 new test file).
+- `ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_ldap_ber_property.py` untracked; no source modified. Not committed
+  (controller commits).
+- Independent oracles re-run this session and all passed: oracle_verify_{cidr,hash,jwt,mac,passwords}.py.
+
+### Unresolved / evidence for the next task
+- No known defect. The new test only adds regression protection; it found no bug (readers are correct).
+- Unchanged documented limitations: `oracle`/`postgresql` empty-target handling intentionally in-band
+  (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls`
+  key_size/signature_algorithm always None on Python 3.14 (stdlib `_test_decode_cert` no longer returns
+  those fields) — needs DER parsing (cryptography not a dep).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt (3 general agents over parser/pure-logic/formatter clusters) FAILED:
+  gateway 600s timeout / model-access limit. Do not rely on subagents here; audit directly.
+- NetBIOS first-level encode/decode already oracle-tested inside `tests/test_netbios.py`
+  (`test_encode_name_chars_matches_rfc1001_oracle`, round-trip) — not a gap; do not duplicate.
+- Confirmed no `TODO/FIXME/XXX/HACK` markers in `ethscan/`; hash `_infer_algorithm`, version, jwt, mac,
+  cidr, netbios, ldap BER all correct on inspection.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (50292 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented
+  contract), apply the smallest safe fix, rerun focused then the full gate. A NEW property file for a
+  genuinely uncovered pure helper remains the accepted durable-progress path (candidates not yet
+  property-tested: `ldap._parse_*` response parsers, `mysql._parse_handshake`, `mongodb._parse_buildinfo`,
+  `smb` message parsers — verify they lack a property test before adding).
+
 ## This session (Mon Nov 30 2026, NTP precision parsing fix, from HEAD `02cd550`)
 
 ### What changed
