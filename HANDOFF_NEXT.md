@@ -1,6 +1,50 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, DNSSEC response-parser property test, from HEAD `3fec491`)
+## This session (Tue Dec 01 2026, Oracle response-parser property test, from HEAD `3fec491`)
+
+### What changed
+- Added `tests/test_oracle_response_property.py` (new file, 22 test functions / 35 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/oracle.py` `_parse_accept_response` (Accept) and `_parse_refuse_response` (Refuse) decode untrusted Oracle TNS responses from a possibly hostile listener, but had only fixed-example tests (`test_oracle*`) and NO independent-oracle property test. This is the "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in NEXT_TASK.md (candidate named `oracle._parse_accept_response`/`_parse_refuse_response`).
+- The new tests use an independent from-scratch TNS wire encoder (no `ethscan` helper called) and an oracle that computes the expected result from the high-level packet spec (never re-parses the bytes): full-dict round-trip equality for 2000 random Accept + 2000 random Refuse specs (version 0..0xFFFF, error data incl. printable ASCII / `(ERR=N)` patterns / invalid UTF-8 / empty, trailing bytes ignored), known vectors (version 0x03EF -> "1007", version 0 / 0xFFFF, refuse "(DESCRIPTION=(ERR=12514)) -> error_code 12514, "Some error message" -> None, zero-length error -> "", binary data -> decode-with-replace, multiple (ERR=...) -> first code only), wrong-packet-type (0x01/0x03/0x04/0x05/0x10/0xFF) for both parsers, too-short / header-only / empty handling, refuse data-length-mismatch, a 4k-case hostile-bytes fuzz per parser, and an exhaustive truncation sweep (every prefix) proving the parsers only ever return a dict with the full documented key set and never raise.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_oracle_response_property.py tests/test_oracle.py -q` -> 178 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 50510 passed, 151 skipped, 0 failed (was 50475; +35 collected). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 326 source files (was 325; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_oracle_response_property.py` untracked; no source modified. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug (parsers correct). Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py`
+  unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on
+  Python 3.14 — needs DER parsing (cryptography not a dep). `dnspython` is not installed here, so
+  `DNS_AVAILABLE` is False and `key_tag` is always None (the dnspython self-check in the dnssec test
+  is skipped).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access
+  limit). Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, and now `oracle` accept/refuse response
+  parsers are all property-tested — do not duplicate. Remaining candidate genuinely-uncovered pure
+  helper: `mssql._parse_prelogin_response` (verify no existing property test first — `test_mssql*`
+  are fixed-example + hostile-sweep only; `oracle_verify_mssql.py` is an independent oracle but no
+  `*_property.py` exists).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (50510 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+  file for a genuinely uncovered pure helper remains the accepted durable-progress path (candidate:
+  `mssql._parse_prelogin_response` — confirm no existing property test first).
 
 ### What changed
 - Added `tests/test_dnssec_response_property.py` (new file, +49 test functions / 91 collected cases).
