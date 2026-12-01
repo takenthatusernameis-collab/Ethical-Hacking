@@ -1,14 +1,14 @@
 # Next task
 
 ## Precise next task
-None blocking. Repository fully green (independently re-verified this session; working tree clean except the new untracked test below):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed
-  (prior 60672; +760 from the new SMTP response/version property cases).
+None blocking. Repository fully green (independently re-verified this session; working tree clean, up to date with origin/main):
+- `python -m pytest -q` -> 61432 passed, 151 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed.
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 333 source files (was 332; +1 new test file).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 333 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_smtp_response_property.py` untracked. Not committed (controller commits).
+- `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
 
 ## Session (Tue Dec 01 2026, SMTP response/version property test)
 - No prior agent assignment existed; the prior handoff's task (ping ICMP/ICMPv6 wire property test) was already committed at HEAD `b29ace5` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart.
@@ -141,4 +141,4 @@ None blocking. Repository fully green (independently re-verified this session; w
 - `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
 
 ## Next task
-None pending. Repository is fully green with no demonstrated gap (60556 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+None pending. Repository is fully green with no demonstrated gap (61432 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
