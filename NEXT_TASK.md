@@ -1,14 +1,13 @@
 # Next task
 
 ## Precise next task
-None pending. Repository fully green (independently re-verified this session; working tree clean apart from the test fix below, up to date with origin/main at HEAD `b4cd21f`):
-- `python -m pytest -q` -> 61840 passed, 151 skipped, 0 failed.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61840 passed, 151 skipped, 0 failed.
-- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+None pending. Repository fully green (independently re-verified first-hand this session; working tree clean, up to date with origin/main at HEAD `4809895`):
+- `python -m pytest -q` -> 61840 passed, 151 skipped, 0 failed (baseline confirmed green, not stale).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 336 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> `tests/test_ftp_target_version_property.py` modified. Not committed (controller commits).
+- `git status` -> clean working tree. Not committed (controller commits).
+- Coverage previously reported TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
 
 ## Session (Tue Dec 01 2026, fix broken ftp target round-trip property test)
 - No prior agent assignment existed; the prior handoff claimed "None pending; repo fully green (61806 passed)" but that claim was STALE. Independently re-running the full suite first-hand surfaced a DETERMINISTIC FAILURE: `tests/test_ftp_target_version_property.py::test_normalize_target_round_trip_generated` -> `AssertionError: ::1:15046` (`('::1:15046', 21) != ('::1', 15046)`). 1 failed, 61839 passed. This is the concrete gap the reliability rules require (a focused failing check), so it was fixed rather than fabricating a new property file.

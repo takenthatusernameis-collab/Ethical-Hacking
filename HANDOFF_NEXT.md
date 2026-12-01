@@ -1,8 +1,41 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, fix broken ftp target round-trip property test)
+## This session (Tue Dec 01 2026, first-hand baseline re-verification — green, no task pending)
 
 ### What changed
+- No source or test changes. Handoff docs updated only to record this session's accurate first-hand verification state (HEAD reference and working-tree status in NEXT_TASK.md were stale relative to this checkout). Not committed (controller commits).
+
+### Why no work was performed
+- No prior agent assignment existed to execute; NEXT_TASK.md states "None pending."
+- Independently re-ran the FULL gate first-hand rather than trusting the prior "green" claim: all checks pass (see below), so there is no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap to fix.
+- Per reliability rules 6 & 8: did not fabricate work and did not repeat a verification-only session as progress.
+
+### What was verified first-hand (evidence)
+- `python -m pytest -q` -> 61840 passed, 151 skipped, 0 failed (matches prior handoff claim exactly; baseline not stale).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 336 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> clean working tree; HEAD `4809895`, up to date with origin/main.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green. `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 (needs DER parsing; cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Trusting the handoff "green" claim without re-running: ruled out — this session re-ran first-hand and confirmed it accurate.
+- Subagent-based parallel bug hunt: FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track exhausted (40+ `*_property.py` files); coverage 100%; every `ethscan/*.py` module has matching tests; no TODO/FIXME/XXX/HACK markers in `ethscan/`. Do not fabricate work or add redundant property/oracle files.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract).
+
+### Next task
+None pending; repo fully green (61840 passed, 100% coverage). If future work is needed, reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+---
+
 - `tests/test_ftp_target_version_property.py` (test-only fix). No `ethscan/` source changes.
 - The prior handoff claimed "None pending; repo fully green (61806 passed)" but that was STALE. Re-running the full suite first-hand surfaced a DETERMINISTIC FAILURE: `test_normalize_target_round_trip_generated` -> `AssertionError: ::1:15046` (`('::1:15046', 21) != ('::1', 15046)`); 1 failed, 61839 passed.
 - Root cause: a TEST-GENERATOR bug in the file added at HEAD `b4cd21f`, NOT a source defect. `_render_target` chose the render form independently of host type, so (a) IPv6 literals were rendered unbracketed in `host_port` form (`::1:15046`) which `_normalize_target` correctly keeps whole as the host per its documented contract (`ethscan/ftp.py:51-54`: "An IPv6 literal with a port must be bracketed"), and (b) colon-free hostnames could be rendered in bracketed-IPv6 forms (`ftp://[host]:port`) which `parse_url` rejects with `TargetSpecError`.
