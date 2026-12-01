@@ -393,7 +393,7 @@ def _parse_prelogin_response(data: bytes) -> dict[str, Any]:
         "error": None,
     }
     if not data or len(data) < 9:
-        result["error"] = f"Response too short: {len(data)} bytes"
+        result["error"] = f"Response too short: {len(data) if data else 0} bytes"
         return result
 
     # Parse TDS header

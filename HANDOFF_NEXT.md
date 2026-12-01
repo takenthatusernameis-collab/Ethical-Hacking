@@ -1,5 +1,53 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, MSSQL PRELOGIN response-parser property test + None-safety fix, from HEAD `fe71122`)
+
+### What changed
+- Added `tests/test_mssql_prelogin_property.py` (new file, 41 collected cases). One `ethscan/` source change (one line).
+- Motivation: `ethscan/mssql.py` `_parse_prelogin_response` decodes an untrusted TDS PRELOGIN response from a possibly hostile MSSQL listener, but had only fixed-example tests (`test_mssql*`) plus `oracle_verify_mssql.py`, whose oracle re-implements the SAME byte-parsing loop (not an independent round-trip oracle) and only feeds a fixed case matrix. This is the "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in NEXT_TASK.md (candidate named `mssql._parse_prelogin_response`).
+- The new tests use an independent from-scratch TDS wire encoder (no `ethscan` helper called) and a **spec-based** oracle that computes the expected dict directly from the high-level option list (never re-parses the encoded bytes): 2000 random full-dict round-trips (version/encryption/instance/thread_id; known + unknown option types; arbitrary byte values incl. NUL / invalid UTF-8), 500 trailing-bytes-ignored round-trips, encryption-byte mapping (0x00..0x03 + unknown), version rendering (4-byte major.minor.build + non-4-byte decode), thread-id round-trip, duplicate-option last-wins, unknown-option ignore, header-length boundary handling (msg_len 0 and shorter-than-payload), short/empty/None input + wrong-TDS-type error reporting, a 4k-case hostile-byte fuzz, a 4k-case hostile-structured fuzz, and an exhaustive truncation sweep (every prefix) proving the parser only ever returns a dict with the full documented key set and never raises.
+
+### Source fix (real defect, reproduced)
+- `ethscan/mssql.py:396` — `_parse_prelogin_response(None)` raised `TypeError: object of type 'NoneType' has no len()`. The `if not data or len(data) < 9:` guard caught `None` via `not data`, but the error message then formatted `len(data)` = `len(None)`. Changed to `f"Response too short: {len(data) if data else 0} bytes"`. Behavior-preserving for all `bytes` inputs (empty bytes -> "0 bytes", short bytes -> actual length, both unchanged); makes the exported parser return the documented error dict for `None` instead of crashing, matching the sibling `mongodb._parse_buildinfo_response` never-raise contract. All in-tree callers already guard `None` (`elif resp:`), so runtime behavior via `run_mssql` is unchanged.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_mssql_prelogin_property.py tests/test_mssql.py tests/test_oracle_verify_mssql.py -q` -> 133 passed (reproduced the `None` TypeError first, then confirmed the fix).
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 50551 passed, 151 skipped, 0 failed (was 50510; +41 collected). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 327 source files (was 326; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `ethscan/mssql.py` modified (1 line) + `tests/test_mssql_prelogin_property.py` new. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect remaining; the new test found and fixed the `None` crash. Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable
+  defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs
+  DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and
+  `key_tag` is always None (the dnspython self-check in the dnssec test is skipped).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers, and
+  now `mssql` PRELOGIN response parser are all property-tested — do not duplicate. `mysql._parse_handshake`
+  is already covered (`tests/test_mysql_handshake_property.py`). Remaining candidate genuinely-uncovered
+  pure helper: `mssql._build_prelogin_request` (only oracle-verified, no `*_property.py`) — confirm no
+  existing property test first.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (50551 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+  file for a genuinely uncovered pure helper remains the accepted durable-progress path (candidate:
+  `mssql._build_prelogin_request` — confirm no existing property test first).
+
 ## This session (Tue Dec 01 2026, Oracle response-parser property test, from HEAD `3fec491`)
 
 ### What changed
