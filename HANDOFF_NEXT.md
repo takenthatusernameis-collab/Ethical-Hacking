@@ -1,6 +1,65 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, independent baseline re-verification — no gap)
+## This session (Tue Dec 01 2026, report audit-sort property test)
+
+### What changed
+- Added `tests/test_report_sort_property.py` (new file, 15 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/report.py` `_sort_audit_results` (+ `VALID_SORT_KEYS`) is a pure list-ordering
+  helper with a documented contract (invalid/`None` key -> copy in original order; `score`/`length`
+  numeric; `verdict` case-insensitive; stable; input not mutated) that had NO dedicated test naming it
+  (only indirect coverage via `run_report`), NO `*_property.py`, and NO `oracle_verify_*`. This is the
+  "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in NEXT_TASK.md.
+  (Rejected `fuzz._join_url`/`_is_finding_status` — already directly unit-tested in `test_fuzz.py`;
+  `config`/`completion`/`version`/`headers`/`recon`/`stale`/`subtake`/`ftp`/`brute`/`resolve` helpers are
+  formatters, thin `_normalize_*` wrappers, or already covered.)
+- The tests use an independent from-scratch oracle (a hand-written stable insertion sort, deliberately
+  NOT Python's `sorted`) that never calls `_sort_audit_results`. Coverage: a 3000-case seeded fuzz vs the
+  oracle, copy/non-mutation over all valid keys x both directions, invalid/`None` key order preservation
+  (parametrized), stability on equal keys, case-insensitive verdict stability, descending numeric order,
+  empty/single element, and a 2000-case never-raise well-typed fuzz.
+
+### Source fix
+- None (no defect found; an exploratory probe found the helper correct per the documented contract).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_report_sort_property.py -q` -> 15 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61447 passed, 151 skipped, 0 failed (was 61432; +15). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 334 source files (was 333; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_report_sort_property.py` untracked. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug. Unchanged documented limitations: `oracle`/`postgresql`
+  empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of
+  scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing
+  (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is
+  always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- All `ethscan/*.py` modules now have property tests, oracle verifiers, hostile sweeps, or direct unit
+  tests for their pure helpers. Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track
+  exhausted; would be redundant. Do not. Candidates are now very scarce — confirm a helper has NO
+  `*_property.py`, NO `oracle_verify_*`, AND no dedicated `test_*` reference before adding a new file.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None blocking; repo fully green (61447 passed, 100% coverage). If future work is needed, reproduce a
+concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*` AND no dedicated
+`test_*` reference) remains the accepted durable-progress path — candidates are now very scarce.
+
+---
+
+## Prior session (Tue Dec 01 2026, independent baseline re-verification — no gap)
 
 ### What changed
 - No source or test changes. Independently re-verified the FULL gate first-hand rather than trusting the handoff claim, to confirm it is accurate, not stale. Inspected for a genuine bounded, high-value gap: every `ethscan/*.py` module has a matching `tests/test_*.py`; coverage 100%; the property-test track exhausted (34 `*_property.py` files); no TODO/FIXME/XXX/HACK markers in `ethscan/`; no reproducible defect found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.

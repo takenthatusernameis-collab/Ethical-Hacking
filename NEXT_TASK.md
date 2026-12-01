@@ -1,16 +1,31 @@
 # Next task
 
 ## Precise next task
-None blocking. Repository fully green (independently re-verified this session; working tree clean, up to date with origin/main):
-- `python -m pytest -q` -> 61432 passed, 151 skipped, 0 failed.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed.
+None blocking. Repository fully green (independently re-verified this session; working tree clean apart from the new test file, up to date with origin/main):
+- `python -m pytest -q` -> 61447 passed, 151 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61447 passed, 151 skipped, 0 failed.
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 333 source files.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 334 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
+- `git status` -> `tests/test_report_sort_property.py` new. Not committed (controller commits).
 
-## Session (Tue Dec 01 2026, SMTP response/version property test)
+## Session (Tue Dec 01 2026, report audit-sort property test)
+- No prior agent assignment existed; the prior handoff's task ("None pending; repo fully green") was already committed at HEAD `4aece7f` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart AND any dedicated `test_*` reference.
+- Found a genuine gap: `ethscan/report.py` `_sort_audit_results` (+ `VALID_SORT_KEYS`) is a pure list-ordering helper with a documented contract (invalid/`None` key -> copy in original order; `score`/`length` numeric; `verdict` case-insensitive; stable; input not mutated) that had NO dedicated test naming it (only indirect coverage via `run_report`), NO `*_property.py`, and NO `oracle_verify_*`. (Rejected `fuzz._join_url`/`_is_finding_status` as already directly unit-tested in `test_fuzz.py`; `config`/`completion`/`version`/`headers`/`recon`/`stale`/`subtake`/`ftp`/`brute`/`resolve` helpers are formatters, thin `_normalize_*` wrappers, or already covered.)
+- Added `tests/test_report_sort_property.py` (15 collected cases): an independent from-scratch oracle (a hand-written stable insertion sort, deliberately NOT Python's `sorted`, never calling `_sort_audit_results`) covering a 3000-case seeded fuzz vs the oracle, copy/non-mutation over all valid keys x both directions, invalid/`None` key order preservation (parametrized), stability on equal keys, case-insensitive verdict stability, descending numeric order, empty/single element, and a 2000-case never-raise well-typed fuzz.
+- No `ethscan/` source change: an exploratory probe found NO defect; the helper is correct per the documented contract.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_report_sort_property.py -q` -> 15 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61447 passed, 151 skipped, 0 failed (was 61432; +15).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 334 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> `tests/test_report_sort_property.py` new. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, SMTP response/version property test)
 - No prior agent assignment existed; the prior handoff's task (ping ICMP/ICMPv6 wire property test) was already committed at HEAD `b29ace5` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart.
 - Found a genuine gap: `ethscan/smtp.py` `_reply_code` / `_parse_smtp_response` / `_classify_vrfy` / `_assess_smtp_version` are pure response/version helpers with only fixed examples (`test_smtp.py`) and branch-gap cases (`test_smtp_branch_gaps.py`); the `*_hostile_sweep` modules only exercise the report *formatters*. `smtp` has NO `oracle_verify_smtp.py` and NO `*_property.py`. (Rejected `version`/`headers`/`recon`/`stale`/`subtake`/`ftp` — formatters or thin `_normalize_*` wrappers.)
 - Added `tests/test_smtp_response_property.py` (760 collected cases): an independent from-scratch oracle (never calls any `ethscan` helper) covering curated spec vectors (Unicode superscript/Arabic/full-width digits, short lines, multi-line separator, empty), a 4000-case reply-code fuzz, a 4000-case parse fuzz, a full `-5..700` VRFY sweep + 3000-case VRFY fuzz, 3000 generated banners vs a manual oracle, a 4000-case version fuzz vs the regex oracle, and a 4000-case never-raise hostile fuzz.
@@ -108,7 +123,8 @@ None blocking. Repository fully green (independently re-verified this session; w
   ping ICMP/ICMPv6 wire helpers (`ping._checksum` / `_build_icmp_echo_request` /
   `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply`), and now the
   SMTP response/version helpers (`smtp._reply_code` / `_parse_smtp_response` /
-  `_classify_vrfy` / `_assess_smtp_version`).
+  `_classify_vrfy` / `_assess_smtp_version`), and now the report audit-sort helper
+  (`report._sort_audit_results` / `VALID_SORT_KEYS`).
   A NEW property file for a genuinely uncovered helper is the accepted way to add durable progress.
   Note: `memcached` is already covered by `oracle_verify_memcached.py` (not a candidate).
 - `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm are out
@@ -141,4 +157,4 @@ None blocking. Repository fully green (independently re-verified this session; w
 - `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
 
 ## Next task
-None pending. Repository is fully green with no demonstrated gap (61432 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+None pending. Repository is fully green with no demonstrated gap (61447 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. A NEW property file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*` AND no dedicated `test_*` reference) remains the accepted durable-progress path; candidates are now very scarce (most modules have hostile sweeps, oracle verifiers, or property tests). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
