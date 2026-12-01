@@ -1,13 +1,29 @@
 # Next task
 
 ## Precise next task
-None pending. Repository fully green (independently re-verified first-hand this session; working tree clean, up to date with origin/main at HEAD `4809895`):
-- `python -m pytest -q` -> 61840 passed, 151 skipped, 0 failed (baseline confirmed green, not stale).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 336 source files.
+None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `7569c05`):
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61902 passed, 151 skipped, 0 failed (baseline 61840 confirmed green first-hand, NOT stale, before this session's +62).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 337 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> clean working tree. Not committed (controller commits).
-- Coverage previously reported TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `git status` -> only `tests/test_fuzz_finding_status_property.py` untracked. Not committed (controller commits).
+- Coverage TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+
+## Session (Tue Dec 01 2026, fuzz `_is_finding_status` property test)
+- No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61840 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `7569c05` (latest commit touched only handoff docs; last code change `4809895`). Confirmed 61840 passed / 100% coverage / mypy / ruff / check_readme all green — the green claim was accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` AND any dedicated `test_*` reference (AST scan of every `def`, cross-checked against all `tests/*.py` + `oracle_verify_*.py`).
+- Found a genuine gap: `ethscan/fuzz.py` `_is_finding_status` (fuzz.py:111-128) is a pure status-code classifier with a documented contract (non-int -> not a finding; 404/429/5xx -> not a finding; every other int -> finding). The prior handoff claimed it was "already directly unit-tested in test_fuzz.py" — that claim is FALSE: `grep -rn "_is_finding_status(" tests/` returns nothing; it is only exercised indirectly via `run_fuzz`/formatters. `fuzz` has NO `*_property.py` and NO `oracle_verify_*`.
+- Added `tests/test_fuzz_finding_status_property.py` (62 collected cases): an independent from-scratch oracle (never calls `_is_finding_status`) covering curated spec vectors, an exhaustive `-100..1200` int sweep, a 4000-case int fuzz (incl. huge/negative magnitudes), a non-int parametrized guard (str/float/list/dict/bytes/complex/nan/inf/...), the `bool`-is-`int` quirk (`True`/`False` are both findings), `IntEnum`/int-subclass handling, actual-`bool`-type, a 3000-case never-raise hostile fuzz, and a findings-count cross-check.
+- No `ethscan/` source change: an exploratory probe of 30+ edge cases (bools, floats, IntEnum, int subclass, negatives, 0, 10**9, non-int) found NO defect; the helper is correct per the documented contract.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_fuzz_finding_status_property.py -q` -> 62 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61902 passed, 151 skipped, 0 failed (was 61840; +62).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 337 source files (was 336; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> only `tests/test_fuzz_finding_status_property.py` untracked. Not committed (controller commits).
 
 ## Session (Tue Dec 01 2026, fix broken ftp target round-trip property test)
 - No prior agent assignment existed; the prior handoff claimed "None pending; repo fully green (61806 passed)" but that claim was STALE. Independently re-running the full suite first-hand surfaced a DETERMINISTIC FAILURE: `tests/test_ftp_target_version_property.py::test_normalize_target_round_trip_generated` -> `AssertionError: ::1:15046` (`('::1:15046', 21) != ('::1', 15046)`). 1 failed, 61839 passed. This is the concrete gap the reliability rules require (a focused failing check), so it was fixed rather than fabricating a new property file.
@@ -137,8 +153,9 @@ None pending. Repository fully green (independently re-verified first-hand this 
   ping ICMP/ICMPv6 wire helpers (`ping._checksum` / `_build_icmp_echo_request` /
   `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply`), and now the
   SMTP response/version helpers (`smtp._reply_code` / `_parse_smtp_response` /
-  `_classify_vrfy` / `_assess_smtp_version`), and now the report audit-sort helper
-  (`report._sort_audit_results` / `VALID_SORT_KEYS`).
+  `_classify_vrfy` / `_assess_smtp_version`), the report audit-sort helper
+  (`report._sort_audit_results` / `VALID_SORT_KEYS`), and now the fuzz status
+  classifier (`fuzz._is_finding_status`).
   A NEW property file for a genuinely uncovered helper is the accepted way to add durable progress.
   Note: `memcached` is already covered by `oracle_verify_memcached.py` (not a candidate).
 - `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm are out

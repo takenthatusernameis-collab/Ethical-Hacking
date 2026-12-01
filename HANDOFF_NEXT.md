@@ -1,6 +1,46 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, first-hand baseline re-verification — green, no task pending)
+## This session (Tue Dec 01 2026, fuzz `_is_finding_status` property test — green, +62)
+
+### What changed
+- Added `tests/test_fuzz_finding_status_property.py` (new file, 62 collected cases). No `ethscan/` source changes. Handoff docs updated only. Not committed (controller commits).
+
+### Why this task (no prior assignment; "None pending" handoff)
+- No prior agent assignment existed; NEXT_TASK.md said "None pending; repo fully green (61840)". Per reliability rules I did NOT trust that claim — re-ran the FULL gate first-hand at HEAD `7569c05` (latest commit touched only handoff docs; last code change `4809895`). Confirmed 61840 passed / 100% coverage / mypy / ruff / check_readme all green: the claim was accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited every `ethscan/*.py` `def` (AST) against all `tests/*.py` + `oracle_verify_*.py` for a pure helper with NO `*_property.py`, NO `oracle_verify_*`, AND no dedicated `test_*` reference.
+- Found a genuine gap: `ethscan/fuzz.py` `_is_finding_status` (fuzz.py:111-128). The prior handoff claimed it was "already directly unit-tested in test_fuzz.py" — FALSE: `grep -rn "_is_finding_status(" tests/` returns nothing; only indirect coverage via `run_fuzz`/formatters. `fuzz` has no `*_property.py` and no `oracle_verify_*`.
+
+### Source fix
+- None. An exploratory probe of 30+ edge cases (bools, floats, IntEnum, int subclass, negatives, 0, 10**9, non-int) found NO defect; the helper matches its documented contract, including the `bool`-is-`int` quirk (`True`/`False` are both findings).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_fuzz_finding_status_property.py -q` -> 62 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61902 passed, 151 skipped, 0 failed (was 61840; +62). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 337 source files (was 336; +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_fuzz_finding_status_property.py` untracked (handoff docs modified). Not committed.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green (61902 passed, 100% coverage). `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 (needs DER parsing; cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Trusting the handoff "green" claim without re-running: ruled out — re-ran first-hand; this time it was accurate (contrast with the earlier stale claim that hid the ftp failure).
+- Subagent-based parallel bug hunt: FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track is effectively exhausted; candidates are very scarce. Remaining no-property/no-oracle modules (`brute`/`completion`/`config`/`fuzz`/`headers`/`recon`/`resolve`/`ssl`/`stale`/`subdomains`/`subtake`/`tls`/`version`) are formatters, thin `normalize_host`/`_normalize_*` wrappers, or already directly unit-tested (e.g. `stale._normalize_records`, `resolve._is_ip_address`, `fuzz._join_url`). `fuzz._is_finding_status` was the last genuine gap found. Do not fabricate work or add redundant files.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None pending; repo fully green (61902 passed, 100% coverage). If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report`/mypy/ruff/check_readme) and do not trust the prior "green" claim. Reproduce a concrete gap, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+---
+
+## Prior session (Tue Dec 01 2026, first-hand baseline re-verification — green, no task pending)
 
 ### What changed
 - No source or test changes. Handoff docs updated only to record this session's accurate first-hand verification state (HEAD reference and working-tree status in NEXT_TASK.md were stale relative to this checkout). Not committed (controller commits).
