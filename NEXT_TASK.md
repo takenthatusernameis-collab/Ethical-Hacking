@@ -1,13 +1,29 @@
 # Next task
 
 ## Precise next task
-None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `7569c05`):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61902 passed, 151 skipped, 0 failed (baseline 61840 confirmed green first-hand, NOT stale, before this session's +62).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 337 source files.
+None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `60360b3`):
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61925 passed, 151 skipped, 0 failed (baseline 61902 confirmed green first-hand, NOT stale, before this session's +23).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 338 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_fuzz_finding_status_property.py` untracked. Not committed (controller commits).
+- `git status` -> only `tests/test_config_normalize_format_key_property.py` untracked. Not committed (controller commits).
 - Coverage TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+
+## Session (Tue Dec 01 2026, config `_normalize_format_key` property test)
+- No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61902 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `60360b3` (latest commit added `test_fuzz_finding_status_property.py`; tree clean). Confirmed 61902 passed / 100% coverage / mypy / ruff / check_readme all green — the green claim was accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` AND any dedicated `test_*` reference (AST scan of every `def`, cross-checked against all `tests/*.py` + `oracle_verify_*.py`).
+- Found a genuine gap: `ethscan/config.py` `_normalize_format_key` (config.py:209-228) is a pure dict remap with a documented contract (non-dict -> identity passthrough; no `"format"` key -> identity passthrough of the same object; `"format"` present -> new dict with `"format"` removed and `"fmt"` set unless already present; input never mutated). `grep -rn "_normalize_format_key" tests/ oracle_verify_*.py` returns nothing; only indirect coverage via `build_default_map`. `config` has NO `*_property.py` and NO `oracle_verify_*`.
+- Added `tests/test_config_normalize_format_key_property.py` (23 collected cases): an independent from-scratch oracle (never calls `_normalize_format_key`) covering non-dict identity passthrough (parametrized over None/bool/int/float/nan/inf/str/bytes/tuple/list/set/frozenset/object/complex), no-`format` identity passthrough, `format`->`fmt` remap, no-clobber of an existing `fmt`, other-keys preservation, input non-mutation, verbatim copy of 12 value types, new-dict-only-when-present identity semantics, idempotence after the first remap, a 4000-case seeded dict fuzz vs the oracle, an exhaustive subset x value-matrix sweep, and a 3000-case never-raise hostile fuzz.
+- No `ethscan/` source change: the helper matches its documented contract; the new test found no defect.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_config_normalize_format_key_property.py -q` -> 23 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61925 passed, 151 skipped, 0 failed (was 61902; +23).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 338 source files (was 337; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> only `tests/test_config_normalize_format_key_property.py` untracked. Not committed (controller commits).
 
 ## Session (Tue Dec 01 2026, fuzz `_is_finding_status` property test)
 - No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61840 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `7569c05` (latest commit touched only handoff docs; last code change `4809895`). Confirmed 61840 passed / 100% coverage / mypy / ruff / check_readme all green — the green claim was accurate, not stale.

@@ -1,5 +1,43 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, config `_normalize_format_key` property test — green, +23)
+
+### What changed
+- Added `tests/test_config_normalize_format_key_property.py` (new file, 23 collected cases). No `ethscan/` source changes. Handoff docs updated only. Not committed (controller commits).
+
+### Why this task (no prior assignment; "None pending" handoff)
+- No prior agent assignment existed; NEXT_TASK.md said "None pending; repo fully green (61902)". Per reliability rules I did NOT trust that claim — re-ran the FULL gate first-hand at HEAD `60360b3` (latest commit `60360b3` added `test_fuzz_finding_status_property.py`; tree clean). Confirmed 61902 passed / 100% coverage / mypy / ruff / check_readme all green: the claim was accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited every `ethscan/*.py` `def` (AST) against all `tests/*.py` + `oracle_verify_*.py` for a pure helper with NO `*_property.py`, NO `oracle_verify_*`, AND no dedicated `test_*` reference.
+- Found a genuine gap: `ethscan/config.py` `_normalize_format_key` (config.py:209-228). `grep -rn "_normalize_format_key" tests/ oracle_verify_*.py` returns nothing; only indirect coverage via `build_default_map`. `config` has NO `*_property.py` and NO `oracle_verify_*`.
+
+### Source fix
+- None. The helper matches its documented contract (non-dict passthrough; no-`format` identity passthrough; `format`->`fmt` remap into a new dict; no-clobber of an existing `fmt`; input never mutated). The new test found no defect.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_config_normalize_format_key_property.py -q` -> 23 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61925 passed, 151 skipped, 0 failed (was 61902; +23). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 338 source files (was 337; +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_config_normalize_format_key_property.py` untracked (handoff docs modified). Not committed.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green (61925 passed, 100% coverage). `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 (needs DER parsing; cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Trusting the handoff "green" claim without re-running: ruled out — re-ran first-hand; accurate this time.
+- Subagent-based parallel bug hunt: FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track is effectively exhausted; candidates are very scarce. Remaining no-property/no-oracle modules (`brute`/`completion`/`fileio`/`headers`/`recon`/`resolve`/`ssl`/`stale`/`subdomains`/`subtake`/`tls`/`version`) are formatters, thin `normalize_host`/`_normalize_*`/`resolve_port_list` wrappers, or already directly unit-tested (e.g. `fileio.sanitize_csv_cell`, `stale._normalize_records`, `resolve._is_ip_address`, `fuzz._join_url`, `fuzz._is_finding_status`). `config._normalize_format_key` was the last genuine gap found. Do not fabricate work or add redundant files.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None pending; repo fully green (61925 passed, 100% coverage). If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report`/mypy/ruff/check_readme) and do not trust the prior "green" claim. Reproduce a concrete gap, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
 ## This session (Tue Dec 01 2026, fuzz `_is_finding_status` property test — green, +62)
 
 ### What changed
