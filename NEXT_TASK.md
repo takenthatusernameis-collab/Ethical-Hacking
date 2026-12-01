@@ -1,7 +1,31 @@
 # Next task
 
 ## Precise next task
-None blocking. Repository fully green (independently re-verified this session at HEAD `bdeb34b`; working tree clean, up to date with origin/main):
+None blocking. Repository fully green (independently re-verified this session; working tree clean except the new untracked test below, up to date with origin/main):
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60614 passed, 151 skipped, 0 failed
+  (prior 60556; +58 from the new S3 bucket-name property cases).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 330 source files (was 328; +1 new test file, plus the prior session's +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_s3_bucket_name_property.py` untracked. Not committed (controller commits).
+
+## Session (Tue Dec 01 2026, S3 bucket-name validator property test)
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking a `*_property.py` AND an `oracle_verify_*` counterpart.
+- Found a genuine gap: `ethscan/s3.py` `_bucket_name_problem` is a pure spec validator (AWS S3 bucket-naming rules) with only fixed examples in `test_s3.py`; `s3` has NO `oracle_verify_s3.py` and NO `*_property.py`. (Memcached was rejected as a candidate: it already has `oracle_verify_memcached.py`.)
+- Added `tests/test_s3_bucket_name_property.py` (42 collected cases): an independent from-scratch spec oracle (never calls any `ethscan` helper) that re-derives the first-violated-rule message directly from the documented rules. Covers every rule + priority ordering (short > long > uppercase > charset > edges > adjacent-dots > IPv4), length boundaries (0/1/2/3/4/62/63/64/65), the trailing-newline `$` regex quirk, a deterministic exhaustive sweep over an adversarial 7-char alphabet up to length 4, a 5000-case seeded unicode fuzz, a 2000-case valid-name generator, and a 3000-case never-raise fuzz.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_s3_bucket_name_property.py -q` -> 42 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60614 passed, 151 skipped, 0 failed (was 60556; +58).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 330 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> `tests/test_s3_bucket_name_property.py` new. Not committed (controller commits).
+- No `ethscan/` source change: the validator is correct per spec; the new test found no defect.
+
+## Prior session (Tue Dec 01 2026, MSSQL PRELOGIN request-builder property test; baseline 60556 at HEAD `bdeb34b`):
 - `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60556 passed, 151 skipped, 0 failed
   (prior 50551; +10005 from the new parametrized property cases).
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
@@ -33,9 +57,10 @@ None blocking. Repository fully green (independently re-verified this session at
 - Do not add duplicate property/oracle files for already-covered helpers. Already property-tested:
   NetBIOS name encode/decode, SNMP TLV, LDAP BER, LDAP response parsers, SMB response parsers,
   mongodb buildinfo, postgresql response parsers, DNSSEC response parsers, Oracle accept/refuse
-  response parsers, MSSQL PRELOGIN response parser, and now MSSQL PRELOGIN request builder
-  (`_build_prelogin_request`). A NEW property file for a genuinely uncovered helper is the accepted
-  way to add durable progress.
+  response parsers, MSSQL PRELOGIN response parser, MSSQL PRELOGIN request builder
+  (`_build_prelogin_request`), and now S3 bucket-name validator (`s3._bucket_name_problem`).
+  A NEW property file for a genuinely uncovered helper is the accepted way to add durable progress.
+  Note: `memcached` is already covered by `oracle_verify_memcached.py` (not a candidate).
 - `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm are out
   of scope.
 - Subagent-based bug hunts fail in this environment (gateway 600s timeout / model-access limit); audit

@@ -1,5 +1,62 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, S3 bucket-name validator property test)
+
+### What changed
+- Added `tests/test_s3_bucket_name_property.py` (new file, 42 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/s3.py` `_bucket_name_problem` is a pure spec validator (AWS S3 bucket-naming
+  rules) that had only fixed examples in `test_s3.py`; `s3` has NO `oracle_verify_s3.py` and NO
+  `*_property.py`. This is the "NEW property file for a genuinely uncovered helper" durable-progress
+  path sanctioned in NEXT_TASK.md. (Memcached was rejected as a candidate — it already has
+  `oracle_verify_memcached.py`.)
+- The tests use an independent from-scratch spec oracle (never calls any `ethscan` helper) that
+  re-derives the first-violated-rule message directly from the documented rules. Coverage: every rule
+  + priority ordering (short > long > uppercase > charset > edges > adjacent-dots > IPv4), length
+  boundaries (0/1/2/3/4/62/63/64/65), the trailing-newline `$` regex quirk, a deterministic exhaustive
+  sweep over an adversarial 7-char alphabet up to length 4, a 5000-case seeded unicode fuzz, a
+  2000-case valid-name generator, and a 3000-case never-raise fuzz.
+
+### Source fix
+- None (no defect found; `_bucket_name_problem` is correct per spec).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_s3_bucket_name_property.py -q` -> 42 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60614 passed, 151 skipped, 0 failed (was 60556; +58). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 330 source files (was 328; +1 new test file plus prior session's +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `tests/test_s3_bucket_name_property.py` new. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug. Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable
+  defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs
+  DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and
+  `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers,
+  `mssql` PRELOGIN response parser + request builder, and now `s3._bucket_name_problem` are all
+  property-tested — do not duplicate. `memcached` is oracle-covered (`oracle_verify_memcached.py`).
+  Remaining candidates: any other exported pure parser/builder lacking BOTH a `*_property.py` and an
+  `oracle_verify_*` (confirm none exists first).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None blocking; repo fully green (60614 passed, 100% coverage). If future work is needed, reproduce a
+concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*`) remains the
+accepted durable-progress path.
+
 ## This session (Tue Dec 01 2026, independent baseline re-verification — no gap)
 
 ### What changed
