@@ -283,7 +283,7 @@ def verify_parse_banner_service() -> list[tuple[str, str, str]]:
 
             try:
                 our_result = _parse_banner_service(banner, service_name)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 mismatches.append((input_desc, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
                 continue
 
@@ -312,7 +312,7 @@ def verify_parse_banner_version() -> list[tuple[str, str, str]]:
 
             try:
                 our_result = _parse_banner_version(banner, service_name)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 mismatches.append((input_desc, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
                 continue
 

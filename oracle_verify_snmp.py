@@ -27,7 +27,6 @@ exits with non-zero code if any oracle mismatch is found.
 from __future__ import annotations
 
 import random
-import struct
 import sys
 from typing import Any, NamedTuple
 

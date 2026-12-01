@@ -325,7 +325,7 @@ def verify_parse_whois() -> list[tuple]:
     for raw in raw_inputs:
         try:
             our_result = parse_whois(raw)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((raw, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -389,7 +389,7 @@ def verify_extract_referral_server() -> list[tuple]:
     for raw in raw_inputs:
         try:
             our_result = extract_referral_server(raw)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((raw, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 

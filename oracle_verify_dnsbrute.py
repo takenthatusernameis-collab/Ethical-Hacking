@@ -23,9 +23,6 @@ import sys
 from typing import TypedDict
 
 from ethscan.dnsbrute import (
-    _AxfrResult,
-    _DnsAnswer,
-    _DnsResponse,
     _extract_ns_records,
     _is_subdomain_of,
     _parse_dns_name,
@@ -571,7 +568,7 @@ def generate_hostile_axfr_records() -> list[list[object]]:
                 records.append(f"{name} {ttl} IN A {ip}")
             elif rectype == "MX":
                 pref = rng.randint(1, 100)
-                target = f"mail.example.com."
+                target = "mail.example.com."
                 records.append(f"{name} {ttl} IN MX {pref} {target}")
             else:
                 records.append(f"{name} {ttl} IN {rectype} somedata")
@@ -691,7 +688,7 @@ def verify_build_axfr_query() -> list[tuple[str, str, str]]:
     for zone in zones:
         try:
             our_result = build_axfr_query(zone)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((zone, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -717,13 +714,13 @@ def verify_parse_dns_name() -> list[tuple[str, str, str]]:
         try:
             our_name, our_offset = _parse_dns_name(data, offset)
             our_result = f"{our_name}|{our_offset}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
             oracle_name, oracle_offset = oracle_parse_dns_name(data, offset)
             oracle_result = f"{oracle_name}|{oracle_offset}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result != oracle_result:
@@ -755,9 +752,9 @@ def verify_parse_dns_response() -> list[tuple[str, str, str]]:
                 our_parsed.get("authority_count"),
                 our_parsed.get("additional_count"),
                 tuple((a.get("name"), a.get("type")) for a in our_parsed.get("answers", [])),
-            )
+)
             our_result_str = str(our_result)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
@@ -772,9 +769,9 @@ def verify_parse_dns_response() -> list[tuple[str, str, str]]:
                 oracle_parsed.get("authority_count"),
                 oracle_parsed.get("additional_count"),
                 tuple((a.get("name"), a.get("type")) for a in oracle_parsed.get("answers", [])),
-            )
+)
             oracle_result_str = str(oracle_result)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result_str != oracle_result_str:
@@ -796,13 +793,13 @@ def verify_extract_ns_records() -> list[tuple[str, str, str]]:
         try:
             our_result = _extract_ns_records(records)
             our_result_str = str(sorted(our_result))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
             oracle_result = oracle_extract_ns_records(records)
             oracle_result_str = str(sorted(oracle_result))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result_str != oracle_result_str:
@@ -824,13 +821,13 @@ def verify_is_subdomain_of() -> list[tuple[str, str, str]]:
         try:
             our_result = _is_subdomain_of(hostname, domain)
             our_result_str = str(our_result)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
             oracle_result = oracle_is_subdomain_of(hostname, domain)
             oracle_result_str = str(oracle_result)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result_str != oracle_result_str:

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import random
 import sys
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from ethscan.memcached import (
     _build_memcached_request,

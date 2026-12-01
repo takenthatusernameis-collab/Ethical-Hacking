@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import random
 import sys
-from typing import Any
 
 from ethscan.scanner import (
     PortSpecError,
@@ -25,8 +24,6 @@ from ethscan.scanner import (
     COMMON_PORTS,
     FAST_PORTS,
     FULL_PORTS,
-    get_profile_ports,
-    get_all_ports,
 )
 
 MAX_PORT = 65535
@@ -255,7 +252,7 @@ def verify_parse_port_range() -> list[tuple[str, str, str]]:
             our_result_str = str(our_result)
         except PortSpecError as e:
             our_result_str = f"PortSpecError: {e}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
@@ -263,7 +260,7 @@ def verify_parse_port_range() -> list[tuple[str, str, str]]:
             oracle_result_str = str(oracle_result)
         except PortSpecError as e:
             oracle_result_str = f"PortSpecError: {e}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result_str != oracle_result_str:
@@ -289,7 +286,7 @@ def verify_resolve_port_list() -> list[tuple[str, str, str]]:
             our_result_str = f"PortSpecError: {e}"
         except ValueError as e:
             our_result_str = f"ValueError: {e}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             our_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         try:
@@ -299,7 +296,7 @@ def verify_resolve_port_list() -> list[tuple[str, str, str]]:
             oracle_result_str = f"PortSpecError: {e}"
         except ValueError as e:
             oracle_result_str = f"ValueError: {e}"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             oracle_result_str = f"EXCEPTION: {type(e).__name__}: {e}"
 
         if our_result_str != oracle_result_str:

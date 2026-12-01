@@ -351,7 +351,7 @@ def verify_is_mac_address() -> list[tuple[str, str, str]]:
     for inp in inputs:
         try:
             our_result = _is_mac_address(inp)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((repr(inp), f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -371,7 +371,7 @@ def verify_strip_mac_port() -> list[tuple[str, str, str]]:
     for inp in inputs:
         try:
             our_result = _strip_mac_port(inp)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((repr(inp), f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -391,7 +391,7 @@ def verify_is_ip_address() -> list[tuple[str, str, str]]:
     for inp in inputs:
         try:
             our_result = _is_ip_address(inp)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((repr(inp), f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -418,7 +418,7 @@ def verify_extract_oui() -> list[tuple[str, str, str]]:
 
         try:
             our_result = _extract_oui(inp)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((repr(inp), f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -445,7 +445,7 @@ def verify_normalize_mac_for_api() -> list[tuple[str, str, str]]:
 
         try:
             our_result = _normalize_mac_for_api(inp)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((repr(inp), f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 

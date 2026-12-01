@@ -672,7 +672,7 @@ def verify_normalize_host() -> list[tuple[str, str, str]]:
             our_result = normalize_host(target)
         except TargetSpecError:
             our_result = None
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((target, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -726,7 +726,7 @@ def verify_parse_url() -> list[tuple[str, str, str]]:
                          our_parsed.query, our_parsed.fragment, our_parsed.hostname)
         except TargetSpecError:
             our_result = None
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((url, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -758,7 +758,7 @@ def verify_check_port() -> list[tuple[str, str, str]]:
             our_result = check_port(port)
         except TargetSpecError:
             our_result = None
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((port_str, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -816,7 +816,7 @@ def verify_url_port() -> list[tuple[str, str, str]]:
         except TargetSpecError:
             # parse_url failed, so url_port wouldn't be called
             our_result = "PARSE_FAILED"
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((url, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -847,7 +847,7 @@ def verify_check_target_host() -> list[tuple[str, str, str]]:
             our_result = True
         except TargetSpecError:
             our_result = False
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((target, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -874,7 +874,7 @@ def verify_check_target_path() -> list[tuple[str, str, str]]:
             our_result = True
         except TargetSpecError:
             our_result = False
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((target, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -897,7 +897,7 @@ def verify_strip_userinfo() -> list[tuple[str, str, str]]:
     for url in urls:
         try:
             our_result = strip_userinfo(url)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((url, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -920,7 +920,7 @@ def verify_format_host_header() -> list[tuple[str, str, str]]:
     for host in hosts:
         try:
             our_result = format_host_header(host)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((host, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 

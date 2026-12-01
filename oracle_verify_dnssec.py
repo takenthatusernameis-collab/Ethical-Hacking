@@ -457,7 +457,7 @@ def verify_get_parent_zone() -> list[tuple]:
     for domain in domains:
         try:
             our_result = _get_parent_zone(domain)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((domain, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -477,7 +477,7 @@ def verify_parse_dns_name() -> list[tuple]:
     for data, offset in test_cases:
         try:
             our_result = _parse_dns_name(data, offset)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((f"data={data!r}, offset={offset}", f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -497,7 +497,7 @@ def verify_parse_dnskey_response() -> list[tuple]:
     for data, domain in test_cases:
         try:
             our_result = _parse_dnskey_response(data, domain)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((f"data={data!r}, domain={domain!r}", f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
@@ -533,7 +533,7 @@ def verify_parse_ds_response() -> list[tuple]:
     for data, domain in test_cases:
         try:
             our_result = _parse_ds_response(data, domain)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((f"data={data!r}, domain={domain!r}", f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
