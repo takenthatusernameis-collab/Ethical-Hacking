@@ -1,14 +1,14 @@
 # Next task
 
 ## Precise next task
-None blocking. Repository fully green (independently re-verified this session; working tree clean apart from the new test file, up to date with origin/main):
-- `python -m pytest -q` -> 61447 passed, 151 skipped, 0 failed.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61447 passed, 151 skipped, 0 failed.
+None pending. Repository fully green (independently re-verified this session; working tree clean, up to date with origin/main at HEAD `2ec8584`):
+- `python -m pytest -q` -> 61806 passed, 151 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61806 passed, 151 skipped, 0 failed.
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 334 source files.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 335 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> `tests/test_report_sort_property.py` new. Not committed (controller commits).
+- `git status` -> clean working tree; nothing untracked. Not committed (controller commits).
 
 ## Session (Tue Dec 01 2026, report audit-sort property test)
 - No prior agent assignment existed; the prior handoff's task ("None pending; repo fully green") was already committed at HEAD `4aece7f` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart AND any dedicated `test_*` reference.

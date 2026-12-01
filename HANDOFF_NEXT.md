@@ -1,5 +1,37 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, independent baseline re-verification — no gap, no work)
+
+### What changed
+- Nothing. No source or test changes. Verification-only session; no concrete gap found, so no work was fabricated (per reliability rules 6/8).
+- Note: the tree has advanced past the prior handoff's described state — HEAD is now `2ec8584` (which added `tests/test_netbios_encoding_property.py`), `tests/test_report_sort_property.py` is tracked/committed, and the working tree is clean.
+
+### What was verified first-hand (evidence)
+- `python -m pytest -q` -> 61806 passed, 151 skipped, 0 failed (baseline was 61447 at the older handoff state; now 61806 after the committed netbios encoding property test).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61806 passed, 151 skipped, 0 failed; `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 335 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> clean working tree; up to date with origin/main. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green. `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track exhausted (34+ `*_property.py` files); every `ethscan/*.py` module has matching tests; coverage 100%; no reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found. Do not repeat verification-only sessions as progress.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None pending; repo fully green (61806 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+---
+
 ## This session (Tue Dec 01 2026, report audit-sort property test)
 
 ### What changed
