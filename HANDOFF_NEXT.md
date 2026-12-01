@@ -485,3 +485,33 @@ None blocking; repo fully green (60556 passed, 100% coverage). If future work is
 
 ### Next task
 - None pending; repo fully green (60556 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+---
+
+## This session (Tue Dec 01 2026, independent baseline re-verification at HEAD `23a3842` — no gap)
+
+### What changed
+- No source or test changes. Independently re-verified the FULL gate first-hand at HEAD `23a3842` (working tree clean, up to date with origin/main) to confirm the prior handoff's green claim was accurate, not stale. Inspected for a genuine bounded, high-value gap: every `ethscan/*.py` module has a matching `tests/test_*.py`; coverage 100%; the property-test track exhausted (34 `*_property.py` files); no TODO/FIXME/XXX/HACK markers in `ethscan/`; no reproducible defect found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
+
+### What was actually verified (evidence)
+- `python -m pytest -q` -> 60556 passed, 151 skipped, 0 failed (matches prior handoff claim exactly; baseline not stale).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 328 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green. `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- All `ethscan/*.py` modules property-tested (34 `*_property.py` files). Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None pending; repo fully green (60556 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
