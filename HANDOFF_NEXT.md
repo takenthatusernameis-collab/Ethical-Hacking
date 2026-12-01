@@ -1,5 +1,67 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, Nmap XML-parser property test)
+
+### What changed
+- Added `tests/test_nmap_parse_property.py` (new file, 39 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/nmap.py` `parse_nmap_xml` (+ `_parse_port`/`_parse_host`) is a pure XML parser
+  that had only fixed examples (`test_nmap.py`) and 3 branch-gap cases (`test_nmap_branch_gaps.py`); the
+  `*_hostile_sweep` modules only exercise the report *formatters*. `nmap` has NO `oracle_verify_nmap.py`
+  and NO `*_property.py`. This is the "NEW property file for a genuinely uncovered helper" durable-progress
+  path sanctioned in NEXT_TASK.md. (Rejected `cidr`/`passwords`/`hash`/`geo`/`target`/etc. — each already
+  has an `oracle_verify_*`.)
+- The tests use an independent from-scratch model + XML generator + spec oracle (never calls any `ethscan`
+  parse helper) that builds random Nmap documents and re-derives the expected `list[NmapHost]` directly from
+  the model. Coverage: exact round-trip over 3000 generated docs, host count/order preservation, the
+  `1..65535` port-id filter over an adversarial matrix (unicode digits/underscores/whitespace/signs/hex/float),
+  absent-portid dropping, service-field defaults, banner assembly (product/version/extrainfo/ostype), empty
+  hostname skipping, address/status defaults, direct-children-only host matching, empty-document handling, a
+  2500-case never-raise fuzz (only `NmapParseError`), and documented `NmapParseError` cases.
+
+### Source fix
+- None (no defect found; an exploratory 20k-case never-raise fuzz + 5k-case port-filter check found the
+  parser correct per spec).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_nmap_parse_property.py -q` -> 39 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60653 passed, 151 skipped, 0 failed (was 60614; +39). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 331 source files (was 330; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `tests/test_nmap_parse_property.py` new. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug. Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable
+  defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs
+  DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and
+  `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers,
+  `mssql` PRELOGIN response parser + request builder, `s3._bucket_name_problem`, and now
+  `nmap.parse_nmap_xml` are all property-tested — do not duplicate. `memcached` is oracle-covered
+  (`oracle_verify_memcached.py`). Remaining candidates: any other exported pure parser/builder lacking BOTH
+  a `*_property.py` and an `oracle_verify_*` (confirm none exists first). Note: most modules already have
+  `*_hostile_sweep.py` files, so "genuinely uncovered" is now narrow.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None blocking; repo fully green (60653 passed, 100% coverage). If future work is needed, reproduce a
+concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*`) remains the
+accepted durable-progress path — audit `ethscan/*.py` for exported pure parsers/builders lacking a
+matching `tests/test_*_property.py` (candidates are now scarce; most modules have hostile sweeps).
+
 ## This session (Tue Dec 01 2026, S3 bucket-name validator property test)
 
 ### What changed
