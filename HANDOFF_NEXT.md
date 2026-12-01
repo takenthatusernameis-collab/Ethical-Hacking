@@ -1,5 +1,52 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, MSSQL PRELOGIN request-builder property test, from HEAD `faa9ccc`)
+
+### What changed
+- Added `tests/test_mssql_prelogin_request_property.py` (new file, ~10005 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/mssql.py` `_build_prelogin_request` builds an outbound TDS PRELOGIN message but had no independent-oracle property test (only fixed-example `test_mssql*` plus `oracle_verify_mssql.py`). This is the "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in NEXT_TASK.md.
+- The new tests use an independent from-scratch wire encoder and spec-based oracle (never calling any `ethscan` helper) and assert: output is input-independent (the builder hardcodes all option values and ignores its `version`/`encryption`/`instinst`/`threadid` params), matches the documented 22-byte TDS header + VERSION/ENCRYPTION/INSTINST/THREADID option layout, never raises for any input, and round-trips through `_parse_prelogin_response` -> {"version": "0.0.0", "encryption": "OFF", "instance_name": "", "thread_id": None, "error": None}. Includes a 2000-case seeded input fuzz.
+
+### Source fix
+- None (no defect found; `_build_prelogin_request` is correct per spec).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_mssql_prelogin_request_property.py tests/test_mssql_prelogin_property.py tests/test_mssql.py -q` -> 10136 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60556 passed, 151 skipped, 0 failed (was 50551; +10005 new cases). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 328 source files (was 327; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `tests/test_mssql_prelogin_request_property.py` new. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect remaining; the new test found no bug (builder is correct). Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable
+  defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs
+  DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and
+  `key_tag` is always None (the dnspython self-check in the dnssec test is skipped).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers,
+  `mssql` PRELOGIN response parser, and now `mssql` PRELOGIN request builder (`_build_prelogin_request`)
+  are all property-tested — do not duplicate. Remaining candidates: any other exported pure parser/builder
+  lacking a `*_property.py` (confirm none exists first).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+- None blocking; repo fully green (60556 passed, 100% coverage). If future work is needed, reproduce a
+  concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+  file for a genuinely uncovered pure helper remains the accepted durable-progress path — audit
+  `ethscan/*.py` for exported pure parsers/builders lacking a matching `tests/test_*_property.py`.
+
 ## This session (Tue Dec 01 2026, MSSQL PRELOGIN response-parser property test + None-safety fix, from HEAD `fe71122`)
 
 ### What changed
