@@ -1,8 +1,7 @@
 # Next task
 
 ## Precise next task
-None blocking. Repository fully green (verified this session at HEAD `faa9ccc` + new test file
-`tests/test_mssql_prelogin_request_property.py`; no `ethscan/` source changes):
+None blocking. Repository fully green (independently re-verified this session at HEAD `bdeb34b`; working tree clean, up to date with origin/main):
 - `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60556 passed, 151 skipped, 0 failed
   (prior 50551; +10005 from the new parametrized property cases).
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
@@ -42,13 +41,13 @@ None blocking. Repository fully green (verified this session at HEAD `faa9ccc` +
 - Subagent-based bug hunts fail in this environment (gateway 600s timeout / model-access limit); audit
   directly instead.
 
-## Session (Tue Dec 01 2026, independent baseline re-verification — no gap)
-- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Independently re-verified the FULL gate first-hand at HEAD `3e809d8` (working tree clean, up to date with origin/main) rather than trusting the handoff claim. Confirmed the handoff's green claim was accurate, not stale.
+## Session (Tue Dec 01 2026, independent baseline re-verification at HEAD `bdeb34b`)
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Independently re-verified the FULL gate first-hand at HEAD `bdeb34b` (working tree clean, up to date with origin/main) rather than trusting the handoff claim. Confirmed the handoff's green claim was accurate, not stale.
 - Inspected the repository for a genuine bounded, high-value gap: every `ethscan/*.py` module has a matching `tests/test_*.py`; coverage is 100%; the property-test track is exhausted (34 `*_property.py` files); all prior leads are implemented. No reproducible defect, no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap was found.
 - Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress) and the explicit do-not-touch constraints, no source or test changes were made.
 
 ### What was actually verified (evidence)
-- `python -m pytest -q` -> 60556 passed, 151 skipped, 0 failed (matches handoff claim exactly; baseline not stale).
+- `python -m pytest -q` -> 60556 passed, 151 skipped, 0 failed (matches handoff claim exactly; baseline not stale at HEAD `bdeb34b`).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 328 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
