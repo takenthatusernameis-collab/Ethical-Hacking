@@ -2,15 +2,30 @@
 
 ## Precise next task
 None blocking. Repository fully green (independently re-verified this session; working tree clean except the new untracked test below):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60653 passed, 151 skipped, 0 failed
-  (prior 60614; +39 from the new Nmap XML-parser property cases).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60672 passed, 151 skipped, 0 failed
+  (prior 60653; +19 from the new ping ICMP/ICMPv6 wire property cases).
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 331 source files (was 330; +1 new test file).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 332 source files (was 331; +1 new test file).
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_nmap_parse_property.py` untracked. Not committed (controller commits).
+- `git status` -> only `tests/test_ping_icmp_property.py` untracked. Not committed (controller commits).
 
-## Session (Tue Dec 01 2026, Nmap XML-parser property test)
+## Session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
+- No prior agent assignment existed; the prior handoff's task (Nmap XML-parser property test) was already committed at HEAD `1a5eb65` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart.
+- Found a genuine gap: `ethscan/ping.py` `_checksum` / `_build_icmp_echo_request` / `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply` are pure binary wire helpers with only fixed examples (`test_ping.py`) and branch-gap cases; the `*_hostile_sweep` modules only exercise the report *formatters*. `ping` has NO `oracle_verify_ping.py` and NO `*_property.py`. (Rejected `fileio.sanitize_csv_cell` — already property-tested inside `test_fileio.py`; `resolve`/`stale`/`brute` `_normalize_*` are thin `normalize_host` wrappers.)
+- Added `tests/test_ping_icmp_property.py` (19 collected cases): an independent from-scratch oracle (RFC 1071 / RFC 2460 / RFC 4443) that never calls any `ethscan` helper. Covers checksum vs reference over 4000 random byte strings + known vectors + the embedded-checksum-zero invariant, ICMPv4/ICMPv6 request builders matching the reference over 3000 random cases each (structure + zero-sum checksum verification), ICMPv4/ICMPv6 reply parser round-trips over 3000 cases each, identifier-mismatch and all error branches (short/not-IPv4/truncated/wrong-type/wrong-code) vs the oracle, a 4000-case never-raise hostile fuzz, and a cross-check that a built request parses as `not echo reply`.
+- No `ethscan/` source change: an exploratory fuzz found NO defect; the helpers are correct per the wire spec.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_ping_icmp_property.py -q` -> 19 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60672 passed, 151 skipped, 0 failed (was 60653; +19).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 332 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> `tests/test_ping_icmp_property.py` new. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, Nmap XML-parser property test)
 - No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None blocking; repo fully green". Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking a `*_property.py` AND an `oracle_verify_*` counterpart.
 - Found a genuine gap: `ethscan/nmap.py` `parse_nmap_xml` (+ `_parse_port`/`_parse_host`) is a pure XML parser with only fixed examples (`test_nmap.py`) and 3 branch-gap cases (`test_nmap_branch_gaps.py`); the `*_hostile_sweep` modules only exercise the report *formatters*. `nmap` has NO `oracle_verify_nmap.py` and NO `*_property.py`. (Rejected `cidr`/`passwords`/`hash`/`geo`/etc. — each already has an `oracle_verify_*`.)
 - Added `tests/test_nmap_parse_property.py` (39 collected cases): an independent from-scratch model + XML generator + spec oracle (never calls any `ethscan` parse helper) that builds random Nmap documents and re-derives the expected `list[NmapHost]` directly from the model. Covers exact round-trip over 3000 generated docs, host count/order preservation, the `1..65535` port-id filter over an adversarial matrix (incl. unicode digits/underscores/whitespace/signs/hex/float), absent-portid dropping, service-field defaults, banner assembly (product/version/extrainfo/ostype), hostname skipping of empty names, address/status defaults, direct-children-only host matching, empty-document handling, a 2500-case never-raise fuzz (only `NmapParseError`), and documented `NmapParseError` cases.
@@ -73,8 +88,10 @@ None blocking. Repository fully green (independently re-verified this session; w
   NetBIOS name encode/decode, SNMP TLV, LDAP BER, LDAP response parsers, SMB response parsers,
   mongodb buildinfo, postgresql response parsers, DNSSEC response parsers, Oracle accept/refuse
   response parsers, MSSQL PRELOGIN response parser, MSSQL PRELOGIN request builder
-  (`_build_prelogin_request`), S3 bucket-name validator (`s3._bucket_name_problem`), and now the
-  Nmap XML parser (`nmap.parse_nmap_xml` / `_parse_port` / `_parse_host`).
+  (`_build_prelogin_request`), S3 bucket-name validator (`s3._bucket_name_problem`), the
+  Nmap XML parser (`nmap.parse_nmap_xml` / `_parse_port` / `_parse_host`), and now the
+  ping ICMP/ICMPv6 wire helpers (`ping._checksum` / `_build_icmp_echo_request` /
+  `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply`).
   A NEW property file for a genuinely uncovered helper is the accepted way to add durable progress.
   Note: `memcached` is already covered by `oracle_verify_memcached.py` (not a candidate).
 - `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm are out

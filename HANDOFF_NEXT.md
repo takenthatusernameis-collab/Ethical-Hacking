@@ -1,5 +1,68 @@
 # Handoff
 
+## This session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
+
+### What changed
+- Added `tests/test_ping_icmp_property.py` (new file, 19 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/ping.py` `_checksum` / `_build_icmp_echo_request` / `_parse_icmp_reply` /
+  `_build_icmpv6_echo_request` / `_parse_icmpv6_reply` are pure binary wire helpers that had only
+  fixed examples (`test_ping.py`) and branch-gap cases; the `*_hostile_sweep` modules only exercise
+  the report *formatters*. `ping` has NO `oracle_verify_ping.py` and NO `*_property.py`. This is the
+  "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in
+  NEXT_TASK.md. (Rejected `fileio.sanitize_csv_cell` — already property-tested inside `test_fileio.py`;
+  `resolve`/`stale`/`brute` `_normalize_*` are thin `normalize_host` wrappers.)
+- The tests use an independent from-scratch oracle (RFC 1071 checksum, RFC 2460/4443 ICMPv6
+  pseudo-header) that never calls any `ethscan` helper. Coverage: checksum vs reference over 4000
+  random byte strings + known vectors + embedded-checksum-zero invariant; ICMPv4/ICMPv6 request
+  builders matching the reference over 3000 random cases each (structure + zero-sum checksum);
+  ICMPv4/ICMPv6 reply parser round-trips over 3000 cases each; identifier-mismatch and all error
+  branches (short/not-IPv4/truncated/wrong-type/wrong-code) vs the oracle; a 4000-case never-raise
+  hostile fuzz; and a cross-check that a built request parses as `not echo reply`.
+
+### Source fix
+- None (no defect found; the helpers are correct per the wire spec).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_ping_icmp_property.py -q` -> 19 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60672 passed, 151 skipped, 0 failed (was 60653; +19). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 332 source files (was 331; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `tests/test_ping_icmp_property.py` new. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- No known defect; the new test found no bug. Unchanged documented limitations:
+  `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable
+  defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs
+  DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and
+  `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit).
+  Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo,
+  `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers,
+  `mssql` PRELOGIN response parser + request builder, `s3._bucket_name_problem`,
+  `nmap.parse_nmap_xml`, and now `ping` ICMP/ICMPv6 wire helpers are all property-tested — do not
+  duplicate. `memcached` is oracle-covered (`oracle_verify_memcached.py`); `fileio.sanitize_csv_cell`
+  is property-tested inside `test_fileio.py`. Remaining candidates: any other exported pure
+  parser/builder lacking BOTH a `*_property.py` and an `oracle_verify_*` (confirm none exists first).
+  Note: most modules already have `*_hostile_sweep.py` files, so "genuinely uncovered" is now narrow.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain
+  intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None blocking; repo fully green (60672 passed, 100% coverage). If future work is needed, reproduce a
+concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property
+file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*`) remains the
+accepted durable-progress path — audit `ethscan/*.py` for exported pure parsers/builders lacking a
+matching `tests/test_*_property.py` (candidates are now scarce; most modules have hostile sweeps).
+
 ## This session (Tue Dec 01 2026, Nmap XML-parser property test)
 
 ### What changed
