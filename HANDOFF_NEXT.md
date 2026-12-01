@@ -1,6 +1,34 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, MSSQL PRELOGIN request-builder property test, from HEAD `faa9ccc`)
+## This session (Tue Dec 01 2026, independent baseline re-verification — no gap)
+
+### What changed
+- No source or test changes. Independently re-verified the FULL gate at HEAD `3e809d8` (working tree clean, up to date with origin/main) to confirm the handoff's green claim was accurate, not stale. Inspected for a genuine bounded gap: property-test track exhausted (34 `*_property.py` files), coverage 100%, every `ethscan/*.py` module has matching tests, no reproducible defect found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
+
+### What was verified first-hand (evidence)
+- `python -m pytest -q` -> 60556 passed, 151 skipped, 0 failed (matches prior handoff claim exactly; baseline not stale).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 328 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green. `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- `ldap` BER + response parsers, NetBIOS, SNMP TLV, `smb` message parsers, `mongodb` buildinfo, `postgresql` response parsers, `dnssec` response parsers, `oracle` accept/refuse response parsers, `mssql` PRELOGIN response parser, and `mssql` PRELOGIN request builder (`_build_prelogin_request`) are all property-tested — do not duplicate. No remaining genuinely-uncovered pure helper identified.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None blocking; repo fully green (60556 passed, 100% coverage). If future work is needed, reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. A NEW property file for a genuinely uncovered pure helper remains the accepted durable-progress path — audit `ethscan/*.py` for exported pure parsers/builders lacking a matching `tests/test_*_property.py` (none currently identified).
+
+---
+
 
 ### What changed
 - Added `tests/test_mssql_prelogin_request_property.py` (new file, ~10005 collected cases). No `ethscan/` source changes.
