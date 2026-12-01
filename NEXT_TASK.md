@@ -2,15 +2,30 @@
 
 ## Precise next task
 None blocking. Repository fully green (independently re-verified this session; working tree clean except the new untracked test below):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 60672 passed, 151 skipped, 0 failed
-  (prior 60653; +19 from the new ping ICMP/ICMPv6 wire property cases).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed
+  (prior 60672; +760 from the new SMTP response/version property cases).
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 332 source files (was 331; +1 new test file).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 333 source files (was 332; +1 new test file).
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_ping_icmp_property.py` untracked. Not committed (controller commits).
+- `git status` -> only `tests/test_smtp_response_property.py` untracked. Not committed (controller commits).
 
-## Session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
+## Session (Tue Dec 01 2026, SMTP response/version property test)
+- No prior agent assignment existed; the prior handoff's task (ping ICMP/ICMPv6 wire property test) was already committed at HEAD `b29ace5` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart.
+- Found a genuine gap: `ethscan/smtp.py` `_reply_code` / `_parse_smtp_response` / `_classify_vrfy` / `_assess_smtp_version` are pure response/version helpers with only fixed examples (`test_smtp.py`) and branch-gap cases (`test_smtp_branch_gaps.py`); the `*_hostile_sweep` modules only exercise the report *formatters*. `smtp` has NO `oracle_verify_smtp.py` and NO `*_property.py`. (Rejected `version`/`headers`/`recon`/`stale`/`subtake`/`ftp` — formatters or thin `_normalize_*` wrappers.)
+- Added `tests/test_smtp_response_property.py` (760 collected cases): an independent from-scratch oracle (never calls any `ethscan` helper) covering curated spec vectors (Unicode superscript/Arabic/full-width digits, short lines, multi-line separator, empty), a 4000-case reply-code fuzz, a 4000-case parse fuzz, a full `-5..700` VRFY sweep + 3000-case VRFY fuzz, 3000 generated banners vs a manual oracle, a 4000-case version fuzz vs the regex oracle, and a 4000-case never-raise hostile fuzz.
+- No `ethscan/` source change: an exploratory fuzz found NO defect; the helpers are correct per the documented contract.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_smtp_response_property.py -q` -> 760 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed (was 60672; +760).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 333 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> `tests/test_smtp_response_property.py` new. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
 - No prior agent assignment existed; the prior handoff's task (Nmap XML-parser property test) was already committed at HEAD `1a5eb65` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart.
 - Found a genuine gap: `ethscan/ping.py` `_checksum` / `_build_icmp_echo_request` / `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply` are pure binary wire helpers with only fixed examples (`test_ping.py`) and branch-gap cases; the `*_hostile_sweep` modules only exercise the report *formatters*. `ping` has NO `oracle_verify_ping.py` and NO `*_property.py`. (Rejected `fileio.sanitize_csv_cell` — already property-tested inside `test_fileio.py`; `resolve`/`stale`/`brute` `_normalize_*` are thin `normalize_host` wrappers.)
 - Added `tests/test_ping_icmp_property.py` (19 collected cases): an independent from-scratch oracle (RFC 1071 / RFC 2460 / RFC 4443) that never calls any `ethscan` helper. Covers checksum vs reference over 4000 random byte strings + known vectors + the embedded-checksum-zero invariant, ICMPv4/ICMPv6 request builders matching the reference over 3000 random cases each (structure + zero-sum checksum verification), ICMPv4/ICMPv6 reply parser round-trips over 3000 cases each, identifier-mismatch and all error branches (short/not-IPv4/truncated/wrong-type/wrong-code) vs the oracle, a 4000-case never-raise hostile fuzz, and a cross-check that a built request parses as `not echo reply`.
@@ -91,7 +106,9 @@ None blocking. Repository fully green (independently re-verified this session; w
   (`_build_prelogin_request`), S3 bucket-name validator (`s3._bucket_name_problem`), the
   Nmap XML parser (`nmap.parse_nmap_xml` / `_parse_port` / `_parse_host`), and now the
   ping ICMP/ICMPv6 wire helpers (`ping._checksum` / `_build_icmp_echo_request` /
-  `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply`).
+  `_parse_icmp_reply` / `_build_icmpv6_echo_request` / `_parse_icmpv6_reply`), and now the
+  SMTP response/version helpers (`smtp._reply_code` / `_parse_smtp_response` /
+  `_classify_vrfy` / `_assess_smtp_version`).
   A NEW property file for a genuinely uncovered helper is the accepted way to add durable progress.
   Note: `memcached` is already covered by `oracle_verify_memcached.py` (not a candidate).
 - `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm are out

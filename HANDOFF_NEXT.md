@@ -1,6 +1,37 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
+## This session (Tue Dec 01 2026, SMTP response/version property test)
+
+### What changed
+- Added `tests/test_smtp_response_property.py` (new file, 760 collected cases). No `ethscan/` source changes.
+- Motivation: `ethscan/smtp.py` `_reply_code` / `_parse_smtp_response` / `_classify_vrfy` /
+  `_assess_smtp_version` are pure response/version helpers that had only fixed examples
+  (`test_smtp.py`) + branch-gap cases (`test_smtp_branch_gaps.py`); the `*_hostile_sweep` modules only
+  exercise the report *formatters*. `smtp` has NO `oracle_verify_smtp.py` and NO `*_property.py`. This
+  is the "NEW property file for a genuinely uncovered helper" durable-progress path sanctioned in
+  NEXT_TASK.md. (Rejected `version`/`headers`/`recon`/`stale`/`subtake`/`ftp` — formatters or thin
+  `_normalize_*` wrappers; `cidr`/`dns`/`ftp` etc. already covered or out of scope.)
+- The tests use an independent from-scratch oracle (no ethscan logic) that re-derives the reply code
+  (leading run of up to three ASCII digits), the first-line `(code, message, complete)` parse, the
+  `_VRFY_LABELS` mapping + 2xx/5xx ranges, and the `_SMTP_SERVER_VERSIONS` table. Coverage: curated
+  spec vectors (incl. Unicode superscript/Arabic/full-width digits, short lines, multi-line, IP-not-
+  flagged, unknown-server, case-insensitive, no-dot version) + a 4000-case reply-code fuzz + a
+  4000-case parse fuzz + a full `-5..700` VRFY sweep + a 3000-case VRFY fuzz + 3000 generated banners
+  checked against a manual oracle + a 4000-case version fuzz vs the regex oracle + a 4000-case
+  never-raise hostile fuzz.
+
+### Source fix
+- None (no defect found; the helpers are correct per the documented contract).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_smtp_response_property.py -q` -> 760 passed.
+- Full suite under coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61432 passed, 151 skipped, 0 failed (was 60672; +760). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 333 source files (was 332; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_smtp_response_property.py` untracked. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, ping ICMP/ICMPv6 wire property test)
 
 ### What changed
 - Added `tests/test_ping_icmp_property.py` (new file, 19 collected cases). No `ethscan/` source changes.
