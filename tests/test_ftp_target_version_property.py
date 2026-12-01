@@ -87,27 +87,37 @@ def _render_target(rng: random.Random, host: str, port: int) -> tuple[str, str, 
     are always bracketed in the rendered form and the bare host is the literal
     itself (no brackets).
     """
-    form = rng.choice(
-        [
-            "bare",
-            "bare_ws",
-            "host_port",
-            "url_port",
-            "url_default",
-            "ipv6_port",
-            "ipv6_default",
-            "url_ipv6_port",
-            "url_ipv6_default",
-        ]
-    )
+    is_ipv6 = ":" in host
+    # The render form is chosen from the set that is valid for the host type:
+    # bracketed-IPv6 forms are only used with an IPv6 literal, and the plain
+    # host forms are only used with a colon-free hostname.
+    if is_ipv6:
+        form = rng.choice(
+            [
+                "bare",
+                "bare_ws",
+                "host_port",
+                "url_port",
+                "ipv6_port",
+                "ipv6_default",
+                "url_ipv6_port",
+                "url_ipv6_default",
+            ]
+        )
+    else:
+        form = rng.choice(["bare", "bare_ws", "host_port", "url_port", "url_default"])
     if form == "bare":
         return host, host, DEFAULT_PORT
     if form == "bare_ws":
         return f"  \t{host}  ", host, DEFAULT_PORT
     if form == "host_port":
-        return f"{host}:{port}", host, port
+        # An IPv6 literal with a port must be bracketed; an unbracketed
+        # ``::1:port`` is ambiguous and is (correctly) kept whole as the host.
+        rendered = f"[{host}]:{port}" if is_ipv6 else f"{host}:{port}"
+        return rendered, host, port
     if form == "url_port":
-        return f"ftp://{host}:{port}", host, port
+        rendered = f"ftp://[{host}]:{port}" if is_ipv6 else f"ftp://{host}:{port}"
+        return rendered, host, port
     if form == "url_default":
         return f"ftp://{host}", host, DEFAULT_PORT
     # IPv6 forms: the caller passes the literal as ``host``.

@@ -1,16 +1,31 @@
 # Next task
 
 ## Precise next task
-None pending. Repository fully green (independently re-verified this session; working tree clean, up to date with origin/main at HEAD `2ec8584`):
-- `python -m pytest -q` -> 61806 passed, 151 skipped, 0 failed.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61806 passed, 151 skipped, 0 failed.
+None pending. Repository fully green (independently re-verified this session; working tree clean apart from the test fix below, up to date with origin/main at HEAD `b4cd21f`):
+- `python -m pytest -q` -> 61840 passed, 151 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61840 passed, 151 skipped, 0 failed.
 - `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 335 source files.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 336 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> clean working tree; nothing untracked. Not committed (controller commits).
+- `git status` -> `tests/test_ftp_target_version_property.py` modified. Not committed (controller commits).
 
-## Session (Tue Dec 01 2026, report audit-sort property test)
+## Session (Tue Dec 01 2026, fix broken ftp target round-trip property test)
+- No prior agent assignment existed; the prior handoff claimed "None pending; repo fully green (61806 passed)" but that claim was STALE. Independently re-running the full suite first-hand surfaced a DETERMINISTIC FAILURE: `tests/test_ftp_target_version_property.py::test_normalize_target_round_trip_generated` -> `AssertionError: ::1:15046` (`('::1:15046', 21) != ('::1', 15046)`). 1 failed, 61839 passed. This is the concrete gap the reliability rules require (a focused failing check), so it was fixed rather than fabricating a new property file.
+- Root cause: a TEST-GENERATOR bug in the file added at HEAD `b4cd21f`, NOT a source defect. `_render_target` chose the render form independently of the host type, so (a) IPv6 literals were rendered in the unbracketed `host_port` form (`::1:15046`), which `_normalize_target` correctly keeps whole as the host per its documented contract ("An IPv6 literal with a port must be bracketed", `ethscan/ftp.py:51-54`), and (b) colon-free hostnames could be rendered in the bracketed-IPv6 forms (`ftp://[host]:port`), which `parse_url` rejects with `TargetSpecError`. Verified `ethscan/ftp.py` `_normalize_target` is correct: a direct probe of all 9 forms x all 6 IPv6 literals showed only the unbracketed `host_port` form mis-parses (as documented); `url_port`/`ipv6_*`/`url_ipv6_*` all round-trip.
+- Fix (smallest reversible change, test-only): in `_render_target`, select the form from a set valid for the host type — IPv6 literals use bare/bare_ws/host_port/url_port/ipv6_port/ipv6_default/url_ipv6_port/url_ipv6_default (with host_port/url_port bracketing the literal), and colon-free hostnames use bare/bare_ws/host_port/url_port/url_default. No `ethscan/` source change.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_ftp_target_version_property.py -q` -> 34 passed (was 1 failed, 33 passed).
+- `python -m pytest tests/ -q -k ftp` -> 820 passed, 1 skipped.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61840 passed, 151 skipped, 0 failed (was 61839 passed + 1 failed).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 336 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> `tests/test_ftp_target_version_property.py` modified. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, report audit-sort property test)
 - No prior agent assignment existed; the prior handoff's task ("None pending; repo fully green") was already committed at HEAD `4aece7f` and the tree was clean. Per reliability rules 6/8, did NOT repeat a verification-only session as progress. Audited `ethscan/*.py` for an exported pure helper lacking BOTH a `*_property.py` AND an `oracle_verify_*` counterpart AND any dedicated `test_*` reference.
 - Found a genuine gap: `ethscan/report.py` `_sort_audit_results` (+ `VALID_SORT_KEYS`) is a pure list-ordering helper with a documented contract (invalid/`None` key -> copy in original order; `score`/`length` numeric; `verdict` case-insensitive; stable; input not mutated) that had NO dedicated test naming it (only indirect coverage via `run_report`), NO `*_property.py`, and NO `oracle_verify_*`. (Rejected `fuzz._join_url`/`_is_finding_status` as already directly unit-tested in `test_fuzz.py`; `config`/`completion`/`version`/`headers`/`recon`/`stale`/`subtake`/`ftp`/`brute`/`resolve` helpers are formatters, thin `_normalize_*` wrappers, or already covered.)
 - Added `tests/test_report_sort_property.py` (15 collected cases): an independent from-scratch oracle (a hand-written stable insertion sort, deliberately NOT Python's `sorted`, never calling `_sort_audit_results`) covering a 3000-case seeded fuzz vs the oracle, copy/non-mutation over all valid keys x both directions, invalid/`None` key order preservation (parametrized), stability on equal keys, case-insensitive verdict stability, descending numeric order, empty/single element, and a 2000-case never-raise well-typed fuzz.

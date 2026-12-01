@@ -1,6 +1,45 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, independent baseline re-verification — no gap, no work)
+## This session (Tue Dec 01 2026, fix broken ftp target round-trip property test)
+
+### What changed
+- `tests/test_ftp_target_version_property.py` (test-only fix). No `ethscan/` source changes.
+- The prior handoff claimed "None pending; repo fully green (61806 passed)" but that was STALE. Re-running the full suite first-hand surfaced a DETERMINISTIC FAILURE: `test_normalize_target_round_trip_generated` -> `AssertionError: ::1:15046` (`('::1:15046', 21) != ('::1', 15046)`); 1 failed, 61839 passed.
+- Root cause: a TEST-GENERATOR bug in the file added at HEAD `b4cd21f`, NOT a source defect. `_render_target` chose the render form independently of host type, so (a) IPv6 literals were rendered unbracketed in `host_port` form (`::1:15046`) which `_normalize_target` correctly keeps whole as the host per its documented contract (`ethscan/ftp.py:51-54`: "An IPv6 literal with a port must be bracketed"), and (b) colon-free hostnames could be rendered in bracketed-IPv6 forms (`ftp://[host]:port`) which `parse_url` rejects with `TargetSpecError`.
+- Fix: select the render form from a set valid for the host type — IPv6 literals use bare/bare_ws/host_port/url_port/ipv6_port/ipv6_default/url_ipv6_port/url_ipv6_default (host_port/url_port bracket the literal); colon-free hostnames use bare/bare_ws/host_port/url_port/url_default.
+
+### Source fix
+- None. A direct probe of all 9 render forms x all 6 IPv6 literals confirmed `ethscan/ftp.py` `_normalize_target` is correct; only the test generator was wrong.
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_ftp_target_version_property.py -q` -> 34 passed (was 1 failed, 33 passed).
+- `pytest tests/ -q -k ftp` -> 820 passed, 1 skipped.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61840 passed, 151 skipped, 0 failed (was 61839 + 1 failed). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 336 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> `tests/test_ftp_target_version_property.py` modified (handoff docs also modified). Not committed (controller commits).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green (61840 passed, 100% coverage). `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 — needs DER parsing (cryptography not a dep). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips).
+
+### Approaches already tried / ruled out
+- Trusting the handoff's "green" claim without re-running: FAILED — the claim was stale and a deterministic test failure was present. Always re-run the full gate first-hand.
+- Subagent-based parallel bug hunt FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track is effectively exhausted (40+ `*_property.py` files); every `ethscan/*.py` module has matching tests; coverage 100%. Do not fabricate work or repeat verification-only sessions as progress.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first (a focused failing check is the strongest signal — re-run the full suite, do not trust the prior "green" claim).
+
+### Next task
+None pending; repo fully green (61840 passed, 100% coverage). If future work is needed, FIRST re-run the full gate (`python -m pytest -q`, then coverage/mypy/ruff/check_readme) and do not trust the prior "green" claim — this session proved it can be stale. Reproduce a concrete gap, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+---
+
+## Prior session (Tue Dec 01 2026, independent baseline re-verification — no gap, no work)
 
 ### What changed
 - Nothing. No source or test changes. Verification-only session; no concrete gap found, so no work was fabricated (per reliability rules 6/8).
