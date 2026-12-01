@@ -1,15 +1,30 @@
 # Next task
 
 ## Precise next task
-None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `77ee60c`):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61940 passed, 151 skipped, 0 failed (baseline 61925 confirmed green first-hand, NOT stale, before this session's +15).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 339 source files.
+None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `b9441d3`):
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61964 passed, 151 skipped, 0 failed (baseline 61940 confirmed green first-hand, NOT stale, before this session's +24).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 340 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_subtake_takeover_signature_property.py` untracked. Not committed (controller commits).
+- `git status` -> only `tests/test_brute_default_port_property.py` untracked. Not committed (controller commits).
 - Coverage TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
 
-## Session (Tue Dec 01 2026, subtake `check_takeover_signature` property test)
+## Session (Tue Dec 01 2026, brute `_default_port` property test)
+- No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61940 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `b9441d3` (tree clean). Confirmed 61940 passed / 100% coverage / mypy / ruff / check_readme all green — accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited every `ethscan/*.py` `def` (AST) for a pure helper lacking a `*_property.py` AND an `oracle_verify_*`, then cross-checked test references. The only remaining genuinely-uncovered pure helpers are `brute._default_port`, `completion._expand_path` (a thin `os.path.expanduser` wrapper) and `fileio.csv_writer` (a writer factory, not pure); `cli.*` helpers are out of scope. Picked `brute._default_port` (brute.py:73-77) — a pure protocol->port classifier (exact `"ssh"` -> `DEFAULT_SSH_PORT` 22, everything else -> `DEFAULT_FTP_PORT` 21) with NO `*_property.py`, NO `oracle_verify_*`, and no `test_*` naming it (only indirect via `run_brute`/`test_run_brute_ssh_default_port`).
+- Added `tests/test_brute_default_port_property.py` (24 collected cases): an independent from-scratch oracle (never calls `_default_port`, re-derives 22/21 from the documented defaults) covering curated spec vectors, agreement with the published `DEFAULT_SSH_PORT`/`DEFAULT_FTP_PORT` constants, the `SUPPORTED_PROTOCOLS` mapping, the plain-`int` return type, case-sensitivity/whitespace/unicode-lookalike edges (`"SSH"`/`"ssh "`/Cyrillic/fullwidth all -> 21), a broad non-`"ssh"` fall-through corpus, a 4000-case seeded fuzz, a 4000-case `"ssh"`-mutation-biased fuzz, a 3000-case never-raise hostile non-string fuzz, and the `== "ssh"` duck-typing path.
+- No `ethscan/` source change: an exploratory probe found NO defect; the helper matches its documented contract (case-sensitive exact match, FTP fall-through for everything else).
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_brute_default_port_property.py -q` -> 24 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61964 passed, 151 skipped, 0 failed (was 61940; +24).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 340 source files (was 339; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> only `tests/test_brute_default_port_property.py` untracked. Not committed (controller commits).
+
+## Prior session (Tue Dec 01 2026, subtake `check_takeover_signature` property test)
 - No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61925 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `77ee60c` (tree clean). Confirmed 61925 passed / 100% coverage / mypy / ruff / check_readme all green — accurate, not stale.
 - Per rules 6/8, did NOT repeat a verification-only session as progress. Audited every `ethscan/*.py` `def` (AST) for a pure helper lacking a `*_property.py` AND an `oracle_verify_*`, then cross-checked test references. Found a genuine gap the prior "exhausted" audit missed: `ethscan/subtake.py` `check_takeover_signature` (subtake.py:...) is a pure first-match-wins, case-insensitive substring classifier over a 35-entry `TAKEOVER_SIGNATURES` table. `grep` shows only 7 fixed examples in `test_subtake.py` (one per a few services + one case check); `subtake` has NO `*_property.py` and NO `oracle_verify_*`. (The prior audit dismissed `subtake` as "`_escape`/`_normalize_*` wrappers" and overlooked this non-trivial classifier.)
 - Added `tests/test_subtake_takeover_signature_property.py` (15 collected cases): an independent from-scratch oracle (never calls `check_takeover_signature`, re-implements the documented lowercased-substring + table-order first-match algorithm) covering curated per-service spec vectors, the substring-not-suffix edge, the first-match-wins ordering (incl. a two-service name resolving to the earlier table entry regardless of concatenation order), the real overlap quirk that `desk.com` shadows both `zendesk.com` and `freshdesk.com`, verbatim-cname echo + exact result keys, a no-match parametrized guard, a 4000-case seeded fuzz vs the oracle, a per-signature case-folding fuzz, and a 3000-case never-raise hostile fuzz.

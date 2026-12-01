@@ -1,6 +1,43 @@
 # Handoff
 
-## This session (Tue Dec 01 2026, subtake `check_takeover_signature` property test — green, +15)
+## This session (Tue Dec 01 2026, brute `_default_port` property test — green, +24)
+
+### What changed
+- Added `tests/test_brute_default_port_property.py` (new file, 24 collected cases). No `ethscan/` source changes. Handoff docs updated only. Not committed (controller commits).
+
+### Why this task (no prior assignment; "None pending" handoff)
+- No prior agent assignment existed; NEXT_TASK.md said "None pending; repo fully green (61940)". Per reliability rules I did NOT trust that claim — re-ran the FULL gate first-hand at HEAD `b9441d3` (tree clean). Confirmed 61940 passed / 100% coverage / mypy / ruff / check_readme all green: accurate, not stale.
+- Per rules 6/8, did NOT repeat a verification-only session as progress. Audited every `ethscan/*.py` `def` (AST) against all `tests/*.py` + `oracle_verify_*.py` for a pure helper with NO `*_property.py` AND NO `oracle_verify_*`. Only `brute._default_port`, `completion._expand_path` (thin `expanduser` wrapper) and `fileio.csv_writer` (writer factory) remained; `cli.*` is out of scope. Picked `brute._default_port` (brute.py:73-77): a pure protocol->port classifier, no `*_property.py`, no `oracle_verify_*`, no `test_*` naming it (only indirect via `run_brute`).
+
+### Source fix
+- None. An exploratory probe found NO defect; the helper matches its documented contract (exact case-sensitive `"ssh"` -> 22, everything else -> 21).
+
+### What was verified first-hand (evidence)
+- `pytest tests/test_brute_default_port_property.py -q` -> 24 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61964 passed, 151 skipped, 0 failed (was 61940; +24). `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 340 source files (was 339; +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_brute_default_port_property.py` untracked (handoff docs modified). Not committed.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green (61964 passed, 100% coverage). `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 (needs DER parsing). `dnspython` is not installed here, so `DNS_AVAILABLE` is False and `key_tag` is always None (1 of the 151 skips). Note: `cryptography` 46.0.5 IS installed in this environment (not a declared dep).
+
+### Approaches already tried / ruled out
+- Trusting the handoff "green"/"exhausted" claim without re-auditing: ruled out — re-ran the full gate and re-audited `def`s directly each session.
+- Subagent-based parallel bug hunt: FAILED in prior sessions (gateway 600s timeout / model-access limit). Audit directly.
+- Property-test track is nearly exhausted; remaining no-property/no-oracle modules (`brute`/`completion`/`fileio`/`headers`/`recon`/`resolve`/`ssl`/`stale`/`subdomains`/`tls`/`version`) are down to thin wrappers/factories (`completion._expand_path`, `fileio.csv_writer`) or already directly unit-tested. `brute._default_port` was the last genuinely-uncovered pure helper. Do not fabricate work or add redundant files.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+- `ethscan/cli.py` unreachable guard and `ssl`/`tls` Python-3.14 key_size/signature_algorithm remain intentionally out of scope.
+- Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
+
+### Next task
+None pending; repo fully green (61964 passed, 100% coverage). If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report`/mypy/ruff/check_readme) and do not trust the prior "green"/"exhausted" claim. Reproduce a concrete gap, apply the smallest safe fix, rerun focused then the full gate. A NEW property file for a genuinely uncovered pure helper remains the accepted path, but such helpers are now nearly gone — prefer fixing a reproduced defect if one appears. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+## Prior session (Tue Dec 01 2026, subtake `check_takeover_signature` property test — green, +15)
 
 ### What changed
 - Added `tests/test_subtake_takeover_signature_property.py` (new file, 15 collected cases). No `ethscan/` source changes. Handoff docs updated only. Not committed (controller commits).
