@@ -1,13 +1,28 @@
 # Next task
 
+## This session (Wed Dec 02 2026, install dev toolchain + verify gate + fix DNSSEC key_tag oracle)
+
+### What changed
+- Installed dev toolchain: pytest 9.2.0, mypy 2.4.1, ruff 0.17.6, coverage 7.18.0, dnspython (pip install).
+- Fixed a REAL defect in tests/test_dnssec_response_property.py: the independent oracle _oracle_key_id did not match dns.dnssec.key_id (the production standard used by ethscan/dnssec.py:377). It wrongly skipped RDATA byte index 2 (protocol) and returned 0 for algorithm 0, while dnspython folds big-endian 16-bit pairs over the whole RDATA plus an RSAMD5 special case. The known-vector value 41382 matched dnspython, confirming production was correct and the oracle was wrong. Rewrote _oracle_key_id to replicate dns.dnssec.key_id exactly (incl. RSAMD5). No ethscan/ source change.
+- No other source/test changes.
+
+### What was verified first-hand (evidence)
+- python -m pytest -q -> 61968 passed, 147 skipped, 0 failed (was 5 failures pre-fix, all in test_dnssec_response_property.py; 0 after fix).
+- python -m mypy ethscan/ tests/ -> Success: no issues in 340 source files.
+- python -m ruff check ethscan/ tests/ check_readme.py -> All checks passed.
+- python3 check_readme.py -> 54 commands, 0 drift both directions; exit 0.
+- python -m coverage run --branch --source=ethscan -m pytest -q -> 61968 passed, 147 skipped, 0 failed; coverage report -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- git status -> only tests/test_dnssec_response_property.py modified (uncommitted; controller commits).
+
 ## Precise next task
-None pending. Repository fully green (independently re-verified first-hand this session; working tree clean except the new untracked test below, HEAD `b9441d3`):
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61964 passed, 151 skipped, 0 failed (baseline 61940 confirmed green first-hand, NOT stale, before this session's +24).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 340 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
-- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status` -> only `tests/test_brute_default_port_property.py` untracked. Not committed (controller commits).
-- Coverage TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+None pending. Repository fully green with 100% coverage (independently re-verified first-hand this session; working tree has tests/test_dnssec_response_property.py modified only).
+- python -m coverage run --branch --source=ethscan -m pytest -q -> 61968 passed, 147 skipped, 0 failed; coverage report -> TOTAL 100%.
+- python -m mypy ethscan/ tests/ -> Success: no issues found.
+- python -m ruff check ethscan/ tests/ check_readme.py -> All checks passed.
+- python3 check_readme.py -> 54 commands, 0 drift; exit 0.
+
+## Session (Tue Dec 01 2026, brute `_default_port` property test — green, +24)
 
 ## Session (Tue Dec 01 2026, brute `_default_port` property test)
 - No prior agent assignment existed; the prior handoff said "None pending; repo fully green (61940 passed)". Per reliability rules I did NOT trust that claim: re-ran the FULL gate first-hand at HEAD `b9441d3` (tree clean). Confirmed 61940 passed / 100% coverage / mypy / ruff / check_readme all green — accurate, not stale.

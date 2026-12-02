@@ -127,16 +127,21 @@ def _build_ds_message(spec: dict[str, Any]) -> bytes:
 
 
 def _oracle_key_id(rdata: bytes) -> int:
-    """Independent RFC 4034 Appendix B key tag (also used to self-check)."""
-    if len(rdata) < 4 or rdata[3] == 0:
-        return 0
-    acc = 0
-    for i, octet in enumerate(rdata):
-        if i == 2:
-            continue
-        acc += octet << (0 if i & 1 else 8)
-    acc += (acc >> 16) & 0xFFFF
-    return acc & 0xFFFF
+    """Independent RFC 4034 Appendix B key tag (matches dns.dnssec.key_id)."""
+    # Replicate dns.dnssec.key_id exactly so the oracle stays consistent with
+    # the production key_tag computation (ethscan/dnssec.py uses dnspython):
+    # RSAMD5 (algorithm 1) uses the last two key octets; otherwise fold the
+    # big-endian 16-bit pairs of the whole RDATA (flags, protocol, algorithm,
+    # key) with a single end-around carry.
+    if rdata[3] == 1:  # RSAMD5: dnspython special case
+        return (rdata[-3] << 8) + rdata[-2]
+    total = 0
+    for i in range(len(rdata) // 2):
+        total += (rdata[2 * i] << 8) + rdata[2 * i + 1]
+    if len(rdata) % 2 != 0:
+        total += rdata[len(rdata) - 1] << 8
+    total += (total >> 16) & 0xFFFF
+    return total & 0xFFFF
 
 
 def _oracle_dnskey_result(spec: dict[str, Any]) -> dict[str, Any]:
