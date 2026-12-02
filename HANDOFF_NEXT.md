@@ -1,5 +1,40 @@
 # Handoff
 
+## This session (Wed Dec 02 2026, passwords report-coercer property test — green, +43, HEAD `30b925e`)
+
+### What changed
+- Added `tests/test_passwords_coercers_property.py` (43 collected cases). No `ethscan/` source change.
+- Genuine gap found by a fresh AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage matched by module PREFIX): `passwords._as_passwords_list` (passwords.py:37) and `passwords._as_audit_rows` (passwords.py:46) are pure hostile-input coercers backing all three audit formatters (`format_audit_report_json` passwords.py:359-360, `_markdown` :397-398, `_csv` :443-444) with ZERO direct test references. `passwords` has `test_passwords.py` + `test_passwords_hostile_sweep.py` but NO `*_property.py`; the hostile sweep only exercises the formatters, not these two coercers directly.
+
+### What the new test locks (independent from-scratch oracle, never calls the production helpers)
+- `_as_passwords_list`: list/tuple -> `[str(x) ...]`; str -> `[value]`; everything else -> `[]`. Spec vectors, `list[str]` type guarantee, list-subclass acceptance, idempotence, input non-mutation.
+- `_as_audit_rows`: non-list/tuple -> `[]`; each item must be a list/tuple of len 2 (else skipped); non-str password -> `str(...)`; non-dict eval_data -> `{}`; result is `list[tuple[str, dict]]`. Spec vectors, pair-shape/type guarantee, tuple-subclass acceptance, idempotence, input non-mutation.
+- A 4000-case seeded hostile-shape fuzz vs the oracle and a 3000-case never-raise sweep that also performs the exact formatter ops (`len`, `pwd.replace("|","\\|")`, `eval_data.get(...)` defaults, `json.dumps`).
+- No defect found: both match their documented "formatters never raise on hostile shapes" contract.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_passwords_coercers_property.py -q` -> 43 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62103 passed, 147 skipped, 0 failed (was 62060; +43).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 344 source files (was 343; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_passwords_coercers_property.py` untracked (controller commits; not committed manually).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+- Refined-audit evidence for the next agent: the remaining ZERO-direct-ref pure helpers (re-verify each with a direct `grep` before writing) include `hash._rol32`/`_md4_hmac`/`_hmac_hex`, `target._bracket_ipv6_netloc`/`_host_of`/`_path_of`, `whois._normalize_parsed`/`_normalize_str_list`, `mongodb._build_mongodb_message`, `ldap._is_ldaps_target`, `smtp._normalize_findings`/`_normalize_users`, `ftp._normalize_findings`, `vuln._finding`, `cidr._is_ipv4`, `radix._is_ipv4`, `dnsbrute._normalize_list`. Modules with NO property file at all: `fileio`/`headers`/`recon`/`resolve`/`ssl`/`stale`/`subdomains`/`tls`/`version` (thin wrappers or I/O) plus `passwords` (now covered for these two coercers).
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session at HEAD `30b925e`). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, and match property coverage by module PREFIX (`test_<mod>..._property.py`) — not by exact file stem. Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, vuln document-validator property test — green, +40, HEAD `89a5d42`)
 
 ### What changed
