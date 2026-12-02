@@ -1,5 +1,40 @@
 # Next task
 
+## This session (Wed Dec 02 2026, radix network-merge primitive property test — green, +28, base HEAD `d8e7d7c`)
+
+### What changed
+- Added `tests/test_radix_merge_property.py` (28 collected cases). No `ethscan/` source change.
+- Genuine gap found by a fresh AST audit: `radix._is_ipv4` (radix.py:35) and `radix._merge_once` (radix.py:199) are pure network-merge primitives backing `_merge_networks`/the radix-tree aggregation with ZERO direct test references. `radix` had `test_radix.py` + `test_radix_formatter_hostile_sweep.py` + `test_radix_hostile_sweep.py` but NO `*_property.py`.
+
+### What the new test locks (independent from-scratch oracle, never calls production helpers)
+- `_is_ipv4`: spec vectors (v4 True / v6 False), `bool` type guarantee, agreement with `network.version == 4`.
+- `_merge_once` (single left-to-right pass): spec vectors (empty, single, nested→supernet, adjacent→supernet, disjoint kept, duplicate collapsed, mixed v4/v6 kept separate, docstring 3-network example stays at 2 nets after ONE pass), `list`-of-networks guarantee, count-never-increases, output sorted by `(version, network_address)`, no duplicates, input non-mutation.
+- Fixpoint (repeated `_merge_once`) equals an independent stdlib `ipaddress.collapse_addresses` oracle per family (4000-case fuzz), is pairwise non-overlapping, idempotent; plus a 3000-case never-raise sweep and explicit nested/adjacent IPv6 + mixed-family non-cross-collapse vectors.
+- No defect found.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_radix_merge_property.py -q` -> 28 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62229 passed, 147 skipped, 0 failed (was 62201; +28).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 347 source files (was 346; +1).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_radix_merge_property.py` untracked. Base HEAD `d8e7d7c`.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+- Remaining ZERO-direct-ref pure helpers (re-verify each with a direct `grep` first): `dnsbrute._normalize_list` (no property file), `cidr._is_ipv4` (no property file, trivial), `whois._normalize_parsed`/`_normalize_str_list`, `mongodb._build_mongodb_message`, `ldap._is_ldaps_target`, `smtp._normalize_findings`/`_normalize_users`, `ftp._normalize_findings`, `vuln._finding`, `dnssec._dnssec_csv_header`/`_dnssec_row`/`_dnssec_status_row`, `netbios._escape_markdown`, `snmp._normalize_findings`/`_escape_markdown`, `ntp._normalize_findings`, `oracle._normalize_findings`, `report._parse_ports`/`_load_passwords`, `nmap._parse_host`. Modules still with NO property file (radix now covered): `cidr`/`cli`(out of scope)/`completion`/`dnsbrute`/`fileio`/`geo`/`headers`/`main`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `d8e7d7c`, +28). Do NOT fabricate work or repeat a verification-only session as progress. If future work is needed, FIRST re-run the full gate and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, and match property coverage by module PREFIX. Pick a pure helper with a real contract, only indirect coverage, and no property file for it (good next candidates: `dnsbrute._normalize_list`, `whois._normalize_parsed`/`_normalize_str_list`, `cidr._is_ipv4`); reproduce a concrete gap, apply the smallest safe fix (often a new property test), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, hash MD4/HMAC primitive property test — green, +41, base HEAD `7e30441`)
 
 ### What changed
