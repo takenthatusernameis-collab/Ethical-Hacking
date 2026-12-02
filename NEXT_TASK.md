@@ -1,5 +1,38 @@
 # Next task
 
+## This session (Wed Dec 02 2026, smb security-normalizer property test — green, +36, HEAD `356ca14`)
+
+### What changed
+- Added `tests/test_smb_security_normalizers_property.py` (36 collected cases). No `ethscan/` source change.
+- Genuine gap found by a corrected AST audit (the prior two sessions' "nothing pending" was accurate for *verification*, but a real coverage-by-contract gap remained): `smb._normalize_security_flags` (smb.py:384) and `smb._normalize_security_mode` (smb.py:397) are pure hostile-input coercers backing the markdown/CSV formatters (smb.py:883-986, `join(flags)` + `0x{mode:02x}`) with ZERO dedicated test references (only indirect). The existing `test_smb*` tests exercise only the wire parsers.
+
+### What the new test locks (independent from-scratch oracle, never calls the production helpers)
+- `_normalize_security_flags`: non-list/tuple -> `[]`; list/tuple -> `[str(x) ...]`; list-subclass accepted; idempotent; always `list[str]`.
+- `_normalize_security_mode`: bool -> `int(bool)`; int -> unchanged (incl. negative/huge); everything else -> `0`; always plain `int` (never bool); idempotent.
+- Spec vectors (both), type-guarantee checks, idempotence, a 4000-case seeded hostile-shape fuzz vs the oracle, and a 3000-case never-raise sweep that also performs the exact formatter ops (`"|".join`, `0x{:02x}`, `0x{:04x}`).
+- No defect found: both helpers match their documented "formatters never raise" contract.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_smb_security_normalizers_property.py -q` -> 36 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62004 passed, 147 skipped, 0 failed (was 61968; +36).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 341 source files (was 340; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_smb_security_normalizers_property.py` untracked (controller commits; not committed manually).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session at HEAD `356ca14`). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def` and count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py` (the prior "0 reference" lists in this file were produced by a buggy `\b`-before-`_` regex — `_`-prefixed names DO match `\b`; re-verify any candidate with a direct `grep`). Pick a pure helper with a real contract, only indirect coverage, and no `*_property.py`; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, independent re-verification — no gap, HEAD `0e3a17f`)
 
 ### What changed
