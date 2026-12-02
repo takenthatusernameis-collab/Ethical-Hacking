@@ -1,5 +1,41 @@
 # Handoff
 
+## This session (Wed Dec 02 2026, target raw-string parsing property test — green, +57, base HEAD `a08e9a6`)
+
+### What changed
+- Added `tests/test_target_parsing_property.py` (57 collected cases). No `ethscan/` source change.
+- Genuine gap found by a fresh AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage matched by module PREFIX `test_<mod>..._property.py`): `target._host_of` (target.py:219), `target._path_of` (target.py:276) and `target._bracket_ipv6_netloc` (target.py:63) are pure raw-target parsing helpers backing `check_target_host`/`check_target_path`/`parse_url` with ZERO direct test references (only indirect via those public wrappers). `target` had NO `*_property.py` at all.
+
+### What the new test locks (independent from-scratch oracle, never calls the production helpers)
+- `_host_of`: strip -> drop `scheme://` -> prefix up to the earliest of `/`, `?`, `#`; userinfo and port kept, case preserved.
+- `_path_of`: strip -> drop scheme -> from the first `/` (else the first `?`) up to the first `#` after it (fragment excluded); the `/`-before-`?` precedence is locked (`host?q=a/b` -> `/b`, `host#f/x` -> `/x`).
+- `_bracket_ipv6_netloc`: brackets an unbracketed IPv6 authority (with optional `:port`), leaves already-bracketed / IPv4 / userinfo / non-IP netlocs unchanged; idempotent.
+- Spec vectors (all three), `str`/`ParseResult` type guarantees, idempotence, input non-mutation, a 4000-case seeded hostile-shape fuzz vs the oracle (host/path) and a 4000-case netloc fuzz (bracket), plus two 3000-case never-raise sweeps.
+- No defect found: all three match their documented contracts.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_target_parsing_property.py -q` -> 57 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62160 passed, 147 skipped, 0 failed (was 62103; +57).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 345 source files (was 344; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_target_parsing_property.py` untracked (controller commits; not committed manually).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+- Remaining ZERO-direct-ref pure helpers (re-verify each with a direct `grep` first): `hash._rol32`/`_md4_hmac`/`_hmac_hex` (module has NO property file), `dnsbrute._normalize_list` (no property file), `radix._is_ipv4`/`_merge_once` (no property file), `cidr._is_ipv4` (no property file, trivial), `whois._normalize_parsed`/`_normalize_str_list`, `mongodb._build_mongodb_message`, `ldap._is_ldaps_target`, `smtp._normalize_findings`/`_normalize_users`, `ftp._normalize_findings`, `vuln._finding`, `dnssec._dnssec_csv_header`/`_dnssec_row`/`_dnssec_status_row`, `netbios._escape_markdown`, `snmp._normalize_findings`/`_escape_markdown`, `ntp._normalize_findings`, `oracle._normalize_findings`, `report._parse_ports`/`_load_passwords`, `nmap._parse_host`. Modules still with NO property file (target now covered): `cidr`/`cli`(out of scope)/`completion`/`dnsbrute`/`fileio`/`geo`/`hash`/`headers`/`main`/`memcached`/`radix`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `a08e9a6`, +57). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, and match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it (good next candidates: `hash._rol32`/`_md4_hmac`/`_hmac_hex`, `dnsbrute._normalize_list`, `radix._merge_once`, `whois._normalize_parsed`/`_normalize_str_list`); reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, independent re-verification — no gap, HEAD `250de66`)
 
 ### What changed
