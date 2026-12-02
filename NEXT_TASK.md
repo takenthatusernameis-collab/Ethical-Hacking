@@ -300,3 +300,36 @@ None pending. Repository fully green with 100% coverage (independently re-verifi
 2. Re-run the full gate first-hand: `python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report` (expect TOTAL 100%), `python -m mypy ethscan/ tests/`, `python -m ruff check ethscan/ tests/ check_readme.py`, `python3 check_readme.py` (expect 54 commands, 0 drift, exit 0).
 3. If the gate is green: NO work needed — the property-test track is exhausted, coverage is 100%, every `ethscan/*.py` module has matching tests, and there are no TODO/FIXME/XXX/HACK markers. Do not fabricate work or repeat verification-only sessions as progress.
 4. If a focused failing check appears: reproduce it, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+---
+
+## Session (Wed Dec 02 2026, independent re-verification — no gap, no work)
+
+### What changed
+- None. No source or test changes; working tree clean at HEAD `a02b3e4` (handoff-doc commit on 50ba6e2), up to date with origin/main. HANDOFF_NEXT.md top block updated to reference `a02b3e4`; this session block appended to NEXT_TASK.md.
+
+### Why no work was performed
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8, did NOT repeat a verification-only session as progress beyond the required first-hand re-verification of the gate.
+
+### What was verified first-hand (evidence)
+- Dev toolchain present: pytest 9.2.0, mypy 2.4.1, ruff 0.17.6, coverage 7.18.0 (dnspython also installed; DNS_AVAILABLE True here).
+- `python -m pytest -q` -> 61968 passed, 147 skipped, 0 failed
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 61968 passed, 147 skipped, 0 failed; `coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing)
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 340 source files
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0
+- The handoff's green claim (61968 passed / 100% coverage / mypy/ruff/check_readme clean) was CONFIRMED accurate at HEAD `a02b3e4`, not stale.
+
+### Unresolved / evidence for the next task
+- Nothing pending; repo fully green. `oracle`/`postgresql` empty-target handling intentionally in-band (exit 0); `ethscan/cli.py` unreachable defensive guard out of scope; `ssl`/`tls` key_size/signature_algorithm always None on Python 3.14 (needs DER parsing; cryptography IS installed here at 46.0.5 but is not a declared dep).
+
+### Approaches already tried / ruled out
+- Fabricating a new property/oracle file: ruled out — the property-test track is exhausted, coverage is 100%, every `ethscan/*.py` module has matching tests, no TODO/FIXME/XXX/HACK markers in `ethscan/`.
+- Repeating verification-only sessions as progress: avoided; this session only re-verified the gate once (required before declaring the state).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of `oracle`/`postgresql`.
+
+### Next task
+None pending. Repository fully green with 100% coverage (first-hand re-verified this session at HEAD `a02b3e4`). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report`/mypy/ruff/check_readme) and do not trust a stale "green" claim. Reproduce a concrete gap (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate.

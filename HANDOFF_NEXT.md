@@ -3,7 +3,7 @@
 ## This session (Wed Dec 02 2026, independent re-verification — no gap)
 
 ### What changed
-- None. No source or test changes; working tree clean at HEAD `50ba6e2`, up to date with origin/main.
+- None. No source or test changes; working tree clean at HEAD `a02b3e4` (a02b3e4 = handoff-doc commit on 50ba6e2), up to date with origin/main.
 
 ### Why no work was performed
 - No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the FULL gate first-hand rather than trusting the claim.
