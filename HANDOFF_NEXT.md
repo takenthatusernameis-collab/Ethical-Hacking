@@ -1,5 +1,41 @@
 # Handoff
 
+## This session (Wed Dec 02 2026, vuln document-validator property test — green, +40, HEAD `89a5d42`)
+
+### What changed
+- Added `tests/test_vuln_document_property.py` (40 collected cases). No `ethscan/` source change.
+- Genuine gap found by a corrected AST audit (the audit MUST match property files by module prefix `test_<mod>..._property.py`; a naive per-file module-name extraction wrongly reports `osdetect`/`vuln` as uncovered — `test_osdetect_match_property.py` and `test_vuln_document_property.py` exist): `vuln._service_document` (vuln.py:631), `vuln._tls_document` (vuln.py:660), `vuln._certificate_document` (vuln.py:694) are pure `(document, reason)` validators backing `run_vuln` (vuln.py:838/860/916-918) and the report formatters, with ZERO direct test references (only indirect via a few fixed `run_vuln` cases). `vuln` has `test_vuln_version_range_property.py` but no property test for these document validators.
+
+### What the new test locks (independent from-scratch oracle, never calls the production helpers)
+- `_service_document`: None->(None,None); non-dict->({"results":[]},"not a JSON object"); results not list->({"results":[]},"no 'results' list"); list->dict entries only, with "entries that are not objects" reason iff any dropped; else ({"results":entries},None).
+- `_tls_document`: None->(None,None); non-dict->(empty doc,"not a JSON object"); versions/ciphers coerced to [] with the versions-note taking PRIORITY over the ciphers-note.
+- `_certificate_document`: None->(None,None); non-dict->({"cert":{}},"not a JSON object"); cert not dict->({"cert":{}},"no 'cert' object"); else ({"cert":cert},None).
+- Spec vectors (all three), pair-shape guarantee, None-in/None-out, input non-mutation, document idempotence (re-feeding a returned doc yields the same doc), a 4000-case seeded hostile-shape fuzz vs the oracle, and a 3000-case never-raise sweep.
+- No defect found: all three match their documented "never raise, name the unusable file" contract.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_vuln_document_property.py -q` -> 40 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62044 passed, 147 skipped, 0 failed (was 62004; +40).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 342 source files (was 341; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_vuln_document_property.py` untracked (controller commits; not committed manually).
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+- Refined-audit evidence for the next agent: modules with NO property file AND NO oracle are `cli`(out of scope)/`completion`/`fileio`/`headers`/`recon`/`resolve`/`ssl`/`stale`/`subdomains`/`tls`/`version` — all thin wrappers or I/O. Genuine uncovered PURE helpers still live inside modules that DO have a property file, e.g. `config._option_is_known` (0 refs), `ldap._is_ldaps_target` (0 refs), `smtp._normalize_findings`/`_normalize_users` (0 refs), `ftp._normalize_findings` (0 refs), `mongodb._build_mongodb_message` (0 refs), `vuln._finding` (0 refs). Re-verify any candidate with a direct `grep` before writing.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session at HEAD `89a5d42`). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, and match property coverage by module PREFIX (`test_<mod>..._property.py`) — not by exact file stem. Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, independent re-verification — no gap, HEAD `0e3a17f`)
 
 ### What changed
