@@ -35,7 +35,11 @@
 - Do not fabricate work or repeat verification-only sessions as progress. Reproduce a concrete gap first.
 
 ### Next task
-None pending; repo fully green (61964 passed, 100% coverage). If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report`/mypy/ruff/check_readme) and do not trust the prior "green"/"exhausted" claim. Reproduce a concrete gap, apply the smallest safe fix, rerun focused then the full gate. A NEW property file for a genuinely uncovered pure helper remains the accepted path, but such helpers are now nearly gone — prefer fixing a reproduced defect if one appears. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+None pending; repo fully green (61964 passed, 100% coverage) per prior first-hand verification — NOT re-verified this session because the dev toolchain (`pytest`, `ruff`, `mypy`, `coverage`, `dnspython`) is NOT installed here (only `click` + `cryptography` are present). Working tree clean at HEAD `9ecc8bb`, up to date with origin/main.
+1. Install dev deps: `pip install -e .[dev] dnspython` (or `pip install pytest ruff mypy coverage dnspython`).
+2. Re-run the full gate first-hand: `python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report` (expect TOTAL 100%), `python -m mypy ethscan/ tests/`, `python -m ruff check ethscan/ tests/ check_readme.py`, `python3 check_readme.py` (expect 54 commands, 0 drift, exit 0).
+3. If the gate is green: NO work needed — the property-test track is exhausted, coverage is 100%, every `ethscan/*.py` module has matching tests, no TODO/FIXME/XXX/HACK markers. Do not fabricate work or repeat verification-only sessions as progress.
+4. If a focused failing check appears: reproduce it, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ## Prior session (Tue Dec 01 2026, subtake `check_takeover_signature` property test — green, +15)
 

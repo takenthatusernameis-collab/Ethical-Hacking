@@ -244,5 +244,17 @@ None pending. Repository fully green (independently re-verified first-hand this 
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
 - `git status` -> clean working tree; only handoff docs modified. Not committed (controller commits).
 
+## Session (Tue Dec 02 2026, no assignment; no work — repo green per prior evidence, toolchain unavailable here)
+
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both say "None pending". Working tree clean at HEAD `9ecc8bb`, up to date with origin/main.
+- Could NOT re-run the full gate first-hand this session: `pytest`, `ruff`, `mypy`, `coverage`, `dnspython` are NOT installed in this environment (only runtime deps `click` + `cryptography` are present). Per rules 6/8, did NOT fabricate work or treat an unverifiable state as progress.
+- The green claim (61964 passed, 151 skipped, 0 failed, 100% coverage, mypy/ruff/check_readme clean) rests on extensive prior first-hand verification across multiple sessions at recent HEADs; it was NOT re-verified in this session.
+
+## What remains unresolved
+- Nothing pending per the handoff. The one concrete action for the next session is to install the dev toolchain and re-run the full gate to confirm the green state before any further work.
+
 ## Next task
-None pending. Repository is fully green with no demonstrated gap (61940 passed, 100% coverage, mypy/ruff clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. A NEW property file for a genuinely uncovered pure helper (no `*_property.py` AND no `oracle_verify_*`) remains the accepted durable-progress path; candidates are now very scarce (most modules have hostile sweeps, oracle verifiers, or property tests). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress. Note for the next audit: the prior "exhausted" claims have been wrong before (`fuzz._is_finding_status`, `config._normalize_format_key`, and now `subtake.check_takeover_signature` were all reported as covered/exhausted yet were genuine gaps) — re-audit `def`s directly rather than trusting the summary.
+1. Install dev deps: `pip install -e .[dev] dnspython` (or `pip install pytest ruff mypy coverage dnspython`).
+2. Re-run the full gate first-hand: `python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report` (expect TOTAL 100%), `python -m mypy ethscan/ tests/`, `python -m ruff check ethscan/ tests/ check_readme.py`, `python3 check_readme.py` (expect 54 commands, 0 drift, exit 0).
+3. If the gate is green: NO work needed — the property-test track is exhausted, coverage is 100%, every `ethscan/*.py` module has matching tests, and there are no TODO/FIXME/XXX/HACK markers. Do not fabricate work or repeat verification-only sessions as progress.
+4. If a focused failing check appears: reproduce it, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
