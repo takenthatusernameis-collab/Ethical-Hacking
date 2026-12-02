@@ -1,5 +1,41 @@
 # Handoff
 
+## This session (Wed Dec 02 2026, hash MD4/HMAC primitive property test — green, +41, base HEAD `7e30441`)
+
+### What changed
+- Added `tests/test_hash_md4_property.py` (41 collected cases). No `ethscan/` source change.
+- Genuine gap found by a fresh AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage matched by module PREFIX `test_<mod>..._property.py`): `hash._rol32` (hash.py:52), `hash._md4_hmac` (hash.py:116) and `hash._hmac_hex` (hash.py:222) are pure MD4/HMAC primitives backing `_md4_digest`/`_compute_peppered_hash`/`_compute_password_hash` with ZERO direct test references (only indirect via the public `run_hash`/`run_check`/`_compute_*` entry points). `hash` had `test_hash.py` + `test_hash_hostile_sweep.py` but NO `*_property.py`.
+
+### What the new test locks (independent from-scratch oracle, never calls the production helpers)
+- `_rol32`: 32-bit left rotation (masked); spec vectors, 32-bit range guarantee, identity at shift 0 and 32, and a documented `ValueError` for shift > 32 (the right-shift count goes negative). Oracle re-derives the rotation via 32-bit binary-string rotation.
+- `_md4_hmac`: RFC 2104 HMAC-MD4; a from-scratch MD4 oracle validated against the published RFC 1320 vectors (empty/`a`/`abc`/`message digest`/alphabet/62-char/80-char), the key>64-byte hashing branch, 16-byte output, and equality with the oracle.
+- `_hmac_hex`: dispatch — hashlib-backed algorithms (md5/sha1/sha256/sha512) match stdlib `hmac.new(...).hexdigest()`, `md4` matches the from-scratch HMAC-MD4 oracle, and `ntlm`/unknown/`""`/`"MD4 "`/`"sha-1"` raise `ValueError`; lowercase hex of correct length.
+- Spec vectors, a 4000-case `_rol32` fuzz, a 4000-case `_md4_hmac` fuzz, a 2000-case `_hmac_hex` fuzz (all vs the independent oracle), plus two 3000-case never-raise sweeps.
+- No defect found: all three match their documented contracts (MD4 is NOT exposed by hashlib on this platform, so the pure-Python path is the one exercised).
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_hash_md4_property.py -q` -> 41 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62201 passed, 147 skipped, 0 failed (was 62160; +41).
+- `python -m coverage report` -> TOTAL 100% (16313 stmts, 6184 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 346 source files (was 345; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_hash_md4_property.py` untracked (controller commits; not committed manually). Base HEAD `7e30441`.
+
+### Unresolved / evidence for the next task
+- None pending; repo fully green with 100% coverage. oracle/postgresql empty-target handling and ethscan/cli.py unreachable guard remain intentionally out of scope.
+- Remaining ZERO-direct-ref pure helpers (re-verify each with a direct `grep` first): `dnsbrute._normalize_list` (no property file), `radix._is_ipv4`/`_merge_once` (no property file), `cidr._is_ipv4` (no property file, trivial), `whois._normalize_parsed`/`_normalize_str_list`, `mongodb._build_mongodb_message`, `ldap._is_ldaps_target`, `smtp._normalize_findings`/`_normalize_users`, `ftp._normalize_findings`, `vuln._finding`, `dnssec._dnssec_csv_header`/`_dnssec_row`/`_dnssec_status_row`, `netbios._escape_markdown`, `snmp._normalize_findings`/`_escape_markdown`, `ntp._normalize_findings`, `oracle._normalize_findings`, `report._parse_ports`/`_load_passwords`, `nmap._parse_host`. Modules still with NO property file (hash/target/passwords now covered): `cidr`/`cli`(out of scope)/`completion`/`dnsbrute`/`fileio`/`geo`/`headers`/`main`/`memcached`/`radix`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `7e30441`, +41). Do NOT fabricate work or repeat a verification-only session as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, and match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it (good next candidates: `dnsbrute._normalize_list`, `radix._merge_once`, `whois._normalize_parsed`/`_normalize_str_list`); reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate.
+
+---
+
 ## This session (Wed Dec 02 2026, target raw-string parsing property test — green, +57, base HEAD `a08e9a6`)
 
 ### What changed
