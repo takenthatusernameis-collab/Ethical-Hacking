@@ -1,5 +1,29 @@
 # Next task
 
+## This session (Thu Dec 03 2026, vuln._finding property test — green, +11, base HEAD `15d4c47`)
+
+### What changed
+- Fresh AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage by module PREFIX `test_<mod>..._property.py`) found a genuine gap: `vuln._finding` (vuln.py:618) is a pure finding-dict builder backing `run_vuln`/the report formatters with ZERO direct test references — only indirect via `run_vuln`. `vuln` had property files for the document validators but none for `_finding`.
+- Added `tests/test_vuln_finding_property.py` (11 collected cases). Independent from-scratch oracle (`{k: entry[k] for k in REQUIRED}` then `update(extra)`, never calls the production helper) re-derives the contract. Locks: five required keys copied verbatim (`KeyError` if any missing), `extra` merged on top (can override and add keys), `dict` type guarantee, returns a new dict (input not mutated), determinism; spec vectors including heterogeneous value types; 4000-case seeded fuzz vs oracle; 3000-case never-raise sweep over valid entries.
+- No `ethscan/` source change: an exploratory probe found NO defect; the builder matches its documented contract.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_vuln_finding_property.py -q` -> 11 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62517 passed, 147 skipped, 0 failed (baseline 62506; +11).
+- `python -m coverage report` -> TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 361 source files (was 360; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_vuln_finding_property.py` untracked. Base HEAD `15d4c47`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `15d4c47`, +11). Do NOT fabricate work or repeat a verification-only session as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate. Remaining zero-ref pure helpers (re-verify each with a direct `grep` first): `dnsbrute._format_records_table`, `nmap._parse_host`, `fileio.csv_writer` (trivial one-line factory — low value). Avoid `ssh._ssh_connect` (network/subprocess, impure). Modules with NO `*_property.py` (excluding out-of-scope cli/main): `completion`/`fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
 ## This session (Thu Dec 03 2026, dnsbrute CSV row-builder property test + ruff F401 unblock — green, +31, base HEAD `788ffd9`)
 
 ### What changed
