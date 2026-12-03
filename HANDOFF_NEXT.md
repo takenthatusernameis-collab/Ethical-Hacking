@@ -1,5 +1,30 @@
 # Handoff
 
+## This session (Thu Dec 03 2026, dnsbrute CSV row-builder property test + ruff F401 unblock — green, +31, base HEAD `788ffd9`)
+
+### What changed
+- AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage by module PREFIX) found a genuine gap: `dnsbrute._dnsbrute_csv_header` (dnsbrute.py:741), `dnsbrute._dnsbrute_subdomain_row` (dnsbrute.py:761) and `dnsbrute._dnsbrute_axfr_row` (dnsbrute.py:785) are pure CSV row builders backing `format_dnsbrute_report_csv` with ZERO direct test references. `dnsbrute` had `test_dnsbrute_normalize_list_property.py` but NO test for the CSV row builders (clean parallel to last session's dnssec work).
+- Added `tests/test_dnsbrute_csv_rows_property.py` (31 collected cases). Independent from-scratch oracles (never call production helpers) re-derive every column from the documented 14-column spec. Locks: header == documented order + fresh-list guarantee + width parity; `_dnsbrute_subdomain_row` spec vectors, `resolved` truthiness (`"true"`/`"false"`), space-joined A/AAAA + empty rendering, `list[str]`/width, input non-mutation, determinism; `_dnsbrute_axfr_row` spec vectors, success/error rendering (`or ""` collapse), `depth`/`zone` defaulting (missing->`1`/`domain`; present-but-falsy `depth=0`/`zone=None` win), `list[str]`/width, input non-mutation, determinism; 4000-case subdomain fuzz + 4000-case axfr fuzz vs oracles + 3000-case never-raise hostile sweep.
+- No `ethscan/` source change: an exploratory probe found NO defect; the builders match their documented contracts (5 blank columns between `record_type` and `nameserver` = subdomain/hostname/a/aaaa/resolved; my first oracle draft miscounted 4 and was corrected — production was right).
+- Unblocked the ruff gate: `tests/test_report_ports_passwords_property.py` had two unused imports (`tempfile`, `os`) that failed `ruff check` (F401) at base HEAD `788ffd9` (pre-existing, not introduced this session). Removed the unused import line — cheap deterministic blocker fix with direct precedent (prior session did the same for `test_cidr_is_ipv4_property.py`). No behavioral change.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_dnsbrute_csv_rows_property.py -q` -> 31 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62506 passed, 147 skipped, 0 failed (was 62415 at handoff base; +31 new + net from intervening HEAD commits).
+- `python -m coverage report` -> TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 360 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> M `tests/test_report_ports_passwords_property.py`, ?? `tests/test_dnsbrute_csv_rows_property.py`. Base HEAD `788ffd9`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `788ffd9`, +31). To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, possibly a source fix), rerun focused then the full gate. Remaining zero-ref pure helpers (from this session's audit): `dnsbrute._format_records_table`, `nmap._parse_host`, `ssh._ssh_connect`, `vuln._finding`, `fileio.csv_writer` (trivial one-line factory — the returned `SanitizingCSVWriter`/`sanitize_csv_cell` are already tested; low value). `cli.*` helpers are out of scope. Modules with NO `*_property.py` (excluding out-of-scope cli/main): `fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
 ## This session (Thu Dec 03 2026, dnssec CSV row-builder property test — green, +36, base HEAD `7f08481`)
 
 ### What changed

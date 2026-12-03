@@ -1,5 +1,30 @@
 # Next task
 
+## This session (Thu Dec 03 2026, dnsbrute CSV row-builder property test + ruff F401 unblock — green, +31, base HEAD `788ffd9`)
+
+### What changed
+- AST audit found a genuine gap: `dnsbrute._dnsbrute_csv_header` (dnsbrute.py:741), `_dnsbrute_subdomain_row` (dnsbrute.py:761), `_dnsbrute_axfr_row` (dnsbrute.py:785) are pure CSV row builders backing `format_dnsbrute_report_csv` with ZERO direct test references. `dnsbrute` had only `test_dnsbrute_normalize_list_property.py`.
+- Added `tests/test_dnsbrute_csv_rows_property.py` (31 cases). Independent from-scratch oracles re-derive every column from the documented 14-column spec. Locks header order + fresh-list + width parity; subdomain row spec vectors, `resolved` truthiness, space-joined A/AAAA + empty, `list[str]`/width, non-mutation, determinism; axfr row spec vectors, success/error `or ""` collapse, `depth`/`zone` defaulting (missing->`1`/`domain`; present falsy `depth=0`/`zone=None` win), `list[str]`/width, non-mutation, determinism; 4000+4000 fuzz vs oracles + 3000 never-raise hostile sweep.
+- No `ethscan/` source change (builders correct; first oracle draft miscounted blanks, fixed).
+- Unblocked ruff: removed two unused imports (`tempfile`, `os`) from `tests/test_report_ports_passwords_property.py` (pre-existing F401 at base HEAD, cheap deterministic fix, precedent set).
+
+### Verified first-hand (evidence)
+- `pytest tests/test_dnsbrute_csv_rows_property.py -q` -> 31 passed.
+- `coverage run --branch --source=ethscan -m pytest -q` -> 62506 passed, 147 skipped, 0 failed.
+- `coverage report` -> TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
+- `mypy ethscan/ tests/` -> Success: no issues in 360 source files.
+- `ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` -> M `tests/test_report_ports_passwords_property.py`, ?? `tests/test_dnsbrute_csv_rows_property.py`. Base HEAD `788ffd9`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo green, 100% coverage (base HEAD `788ffd9`, +31). To find a real gap, AST-audit every `ethscan/*.py` top-level `def`, count `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX. Pick a pure helper with a real contract, only indirect coverage, no property file; reproduce a concrete gap, apply smallest safe fix, rerun focused then full gate. Remaining zero-ref pure helpers: `dnsbrute._format_records_table`, `nmap._parse_host`, `ssh._ssh_connect`, `vuln._finding`, `fileio.csv_writer` (trivial factory, low value). `cli.*` out of scope. Modules with NO `*_property.py` (excl. cli/main): `fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
 ## This session (Thu Dec 03 2026, dnssec CSV row-builder property test — green, +36, base HEAD `7f08481`)
 
 ### What changed

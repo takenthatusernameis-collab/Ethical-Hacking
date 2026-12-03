@@ -8,9 +8,6 @@ documented contracts that are only exercised indirectly through ``run_report``.
 
 from __future__ import annotations
 
-import tempfile
-import os
-
 import pytest
 
 from ethscan.report import _parse_ports, _load_passwords
