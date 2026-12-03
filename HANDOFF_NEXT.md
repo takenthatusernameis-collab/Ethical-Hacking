@@ -1,5 +1,29 @@
 # Handoff
 
+## This session (Thu Dec 03 2026, dnssec CSV row-builder property test — green, +36, base HEAD `7f08481`)
+
+### What changed
+- AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage matched by module PREFIX) found a genuine gap: `dnssec._dnssec_csv_header` (dnssec.py:781), `dnssec._dnssec_row` (dnssec.py:801) and `dnssec._dnssec_status_row` (dnssec.py:836) are pure CSV row builders backing `format_dnssec_report_csv` with ZERO direct test references. `dnssec` had `test_dnssec_response_property.py` (covers the DNSKEY/DS response parsers) but NO test for the CSV row builders.
+- Added `tests/test_dnssec_csv_rows_property.py` (36 collected cases). Independent from-scratch oracles (never call the production helpers) re-derive every column from the documented spec. Locks: header == documented 14-column order + fresh-list guarantee + width parity with rows; `_dnssec_row` spec vectors, `validated`→`"true"`/`"false"` rendering, `list[str]`/width guarantee, input non-mutation, determinism; `_dnssec_status_row` count-derivation spec vectors, success/error rendering, `list`-only (not tuple) count rule, falsy-items `or []` short-circuit to `"0"`, oracle equality, input non-mutation; 4000-case row fuzz + 4000-case status fuzz vs oracles + 3000-case never-raise hostile sweep.
+- No `ethscan/` source change: an exploratory probe found NO defect; the builders match their documented contracts (the tuple-vs-list and falsy-`or []` behaviors are intentional hostile-shape handling, not bugs — locked explicitly by dedicated tests).
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_dnssec_csv_rows_property.py -q` -> 36 passed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 62415 passed, 147 skipped, 0 failed (was 62379; +36).
+- `python -m coverage report` -> TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 353 source files (was 352; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_dnssec_csv_rows_property.py` untracked. Base HEAD `7f08481`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `7f08481`, +36). To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, possibly a source fix), rerun focused then the full gate. Remaining zero-ref pure helpers include: `ftp._normalize_findings`, `smtp._normalize_findings`/`_normalize_users`, `ntp._normalize_findings`, `oracle._normalize_findings`, `report._parse_ports`/`_load_passwords`, `snmp._normalize_findings`/`_escape_markdown`, `vuln._finding`/`_scan_host`, `dnsbrute._format_records_table`/`_dnsbrute_csv_header`/`_dnsbrute_subdomain_row`/`_dnsbrute_axfr_row`/`_run_axfr_for_zone`, `netbios._escape_markdown`/`_name_fields`, `nmap._parse_host`, `ssh._ssh_connect`, `subtake._resolve_and_check`, `trace._recursive_trace`/`_write_hops`, `completion._expand_path`. Modules with NO `*_property.py` (excluding out-of-scope cli/main): `completion`/`fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
 ## This session (Thu Dec 03 2026, ldap._is_ldaps_target property test + source fix — green, +6, base HEAD `6ec53e7`)
 
 ### What changed
