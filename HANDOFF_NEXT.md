@@ -1,5 +1,28 @@
 # Handoff
 
+## This session (Thu Dec 03 2026, dnsbrute._format_records_table property test — green, +31, base HEAD `15d4c47`)
+
+### What changed
+- AST audit (top-level `def` per `ethscan/*.py`, `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, property coverage by module PREFIX `test_<mod>..._property.py`) confirmed a genuine gap: `dnsbrute._format_records_table` (dnsbrute.py:634) is a pure markdown table builder backing `format_dnsbrute_report_markdown` (lines 733, 736) with ZERO direct test references — only indirect via the formatter. `dnsbrute` had property files for `_normalize_list` and CSV row builders (`test_dnsbrute_normalize_list_property.py`, `test_dnsbrute_csv_rows_property.py`) but NO test for the markdown table builder.
+- Added `tests/test_dnsbrute_format_records_table_property.py` (31 collected cases). Independent from-scratch oracle (never calls `_format_records_table`, `_markdown_escape`, or `_normalize_list`) re-derives every appended line from the documented spec. Locks: header/separator/footer structure, exact column order (`Subdomain | Hostname | A | AAAA`), non-Mapping skip behaviour, empty mapping produces row with `"None"` for missing subdomain/hostname, `N/A` fallback for empty A/AAAA, comma-joined A/AAAA rendering, `_markdown_escape` for pipe/newline in all columns, `list[str]` type guarantee for appended lines, input non-mutation, determinism; 13 spec vectors covering hostile shapes; 4000-case seeded fuzz vs oracle; 3000-case never-raise hostile sweep.
+- No `ethscan/` source change: an exploratory probe found NO defect; the builder matches its documented contract.
+
+### What was verified first-hand (evidence)
+- `python -m pytest tests/test_dnsbrute_format_records_table_property.py -q` -> 31 passed.
+- `python -m pytest tests/test_dnsbrute*.py tests/test_vuln*.py tests/test_nmap*.py -q` -> 1245 passed, 0 failed.
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 363 source files (was 362; +1 new test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git status` -> only `tests/test_dnsbrute_format_records_table_property.py` untracked. Base HEAD `15d4c47`.
+
+### Constraints
+- Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
+- Do not alter intentional in-band empty-target behavior of oracle/postgresql.
+- Do not add duplicate property/oracle files for already-covered helpers.
+
+### Precise next task
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `15d4c47`, +31). Do NOT fabricate work or repeat a verification-only session as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate. Remaining zero-ref pure helpers (re-verify each with a direct `grep` first): `nmap._parse_host`, `fileio.csv_writer` (trivial one-line factory — low value). Avoid `ssh._ssh_connect` (network/subprocess, impure). Modules with NO `*_property.py` (excluding out-of-scope cli/main): `completion`/`fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+
 ## This session (Thu Dec 03 2026, vuln._finding property test — green, +11, base HEAD `15d4c47`)
 
 ### What changed
@@ -47,7 +70,7 @@ None pending. Repo fully green with 100% coverage (first-hand re-verified this s
 - Do not add duplicate property/oracle files for already-covered helpers.
 
 ### Precise next task
-None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `788ffd9`, +31). To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, possibly a source fix), rerun focused then the full gate. Remaining zero-ref pure helpers (from this session's audit): `dnsbrute._format_records_table`, `nmap._parse_host`, `ssh._ssh_connect`, `vuln._finding`, `fileio.csv_writer` (trivial one-line factory — the returned `SanitizingCSVWriter`/`sanitize_csv_cell` are already tested; low value). `cli.*` helpers are out of scope. Modules with NO `*_property.py` (excluding out-of-scope cli/main): `fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
+None pending. Repo fully green with 100% coverage (first-hand re-verified this session; base HEAD `788ffd9`, +31). To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` refs across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, no property file; reproduce a concrete gap, apply smallest safe fix, rerun focused then full gate. Remaining zero-ref pure helpers: `dnsbrute._format_records_table`, `nmap._parse_host`, `ssh._ssh_connect`, `vuln._finding`, `fileio.csv_writer` (trivial factory, low value). `cli.*` out of scope. Modules with NO `*_property.py` (excl. cli/main): `fileio`/`geo`/`headers`/`memcached`/`recon`/`resolve`/`service`/`ssl`/`stale`/`subdomains`/`tls`/`version`.
 
 ## This session (Thu Dec 03 2026, dnssec CSV row-builder property test — green, +36, base HEAD `7f08481`)
 
