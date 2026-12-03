@@ -167,9 +167,11 @@ def _normalize_target(target: str) -> tuple[str, int]:
     return host, int(port) if port else default_port
 
 
-def _is_ldaps_target(target: str) -> bool:
+def _is_ldaps_target(target: object) -> bool:
     """Return True when the target explicitly requests LDAPS."""
-    return "://" in (target or "") and target.split("://", 1)[0].strip().lower() == "ldaps"
+    if not isinstance(target, str):
+        return False
+    return "://" in target and target.split("://", 1)[0].strip().lower() == "ldaps"
 
 
 # ---------------------------------------------------------------------------
