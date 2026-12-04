@@ -53,7 +53,7 @@ def test_format_version_report_json() -> None:
     data = _collect_version_data()
     output = format_version_report_json(data)
     assert output.startswith("{")
-    assert output.endswith("\n")
+    assert not output.endswith("\n")
     assert '"version":' in output
     assert '"python":' in output
 
@@ -274,6 +274,20 @@ def test_format_version_report_csv_has_no_trailing_newline() -> None:
     assert not output.endswith("\r")
     # The stripped output is exactly the raw CSV minus its final terminator.
     assert output == output.rstrip("\r\n")
+
+
+def test_format_version_report_json_has_no_trailing_newline() -> None:
+    """JSON formatter returns bare ``json.dumps`` like every other JSON helper.
+
+    All sibling ``format_*_report_json`` helpers return ``json.dumps(...)``
+    with no trailing newline; ``version`` was the lone outlier (it appended
+    ``+ "\\n"``). Pin the shared contract to prevent a regression.
+    """
+    data = _collect_version_data()
+    output = format_version_report_json(data)
+    assert not output.endswith("\n")
+    assert not output.endswith("\r")
+    assert output == output.rstrip("\n")
 
 
 def test_format_version_report_markdown_handles_empty_git() -> None:
