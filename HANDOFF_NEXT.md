@@ -1,18 +1,17 @@
 # Handoff
 
-## This session (Fri Dec 04 2026 — baseline re-verification; no gap found)
+## This session (Fri Dec 04 2026 — baseline re-verification; stale next task already complete)
 
 ### What changed
 - No source or test changes. Verification-only session.
-- Corrected the stale handoff claim that `tests/test_ping.py` is blocked by a Python 3.14 `socket.timeout` read-only descriptor (reported "6 runtime failures, 2 typing errors"): that claim does **not** reproduce in this environment — `tests/test_ping.py` → **86 passed**; `python -m mypy tests/test_ping.py` → **Success: no issues found**.
+- Confirmed the stale NEXT_TASK.md item ("continue the `-> None` typing-hygiene pass on tests/test_redis.py, then test_mysql.py/test_dnssec.py/test_mssql.py") is ALREADY DONE: an AST audit of every `tests/test_*.py` file found **0 untyped `test_*` functions** (124 in test_redis.py alone are all typed; 0 total across ~305 test files). The prior session's claim of 121/92/92/90 untyped funcs was stale.
 
 ### What was verified first-hand (evidence)
-- `python -m pytest -q` → **62559 passed, 147 skipped, 0 failed** (matches HANDOFF_NEXT.md baseline; all skips are intentional defensive skips of bad inputs).
+- `python -m pytest -q` → **62559 passed, 147 skipped, 0 failed** (matches HANDOFF_NEXT.md baseline exactly).
 - `python -m mypy ethscan/ tests/` → **Success: no issues in 364 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 CLI commands, 0 drift both directions, exit 0**.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16315 stmts, 6186 branches, 0 missing)**.
-- Working tree clean (`git status --short` empty); no commits made (controller stages/commits).
+- Working tree clean (`git status --short` empty); HEAD `eb5ab3c` up to date with origin/main. No commits made (controller stages/commits).
 
 ### Constraints
 - Do not modify .github/workflows/*. Do not commit manually.

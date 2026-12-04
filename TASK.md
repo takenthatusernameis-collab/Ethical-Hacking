@@ -2315,3 +2315,22 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Adding a brand-new property/oracle test or new source guard: track exhausted; no demonstrated gap. Do not.
 ## Next task
 - Continue the same mechanical `-> None` pass on the next-largest file: `tests/test_redis.py` (121 untyped `test_*` funcs). Then `test_mysql.py` (92), `test_dnssec.py` (92), `test_mssql.py` (90). Method proven this session: AST script inserting ` -> None` for untyped `test_*` defs, then mypy/ruff/pytest on the file, then the full gate. If mypy surfaces real errors, fix minimally (latent bugs — high value); if 0, keep and move on. Re-audit counts with the AST script before trusting the numbers above (~865 untyped remain across 34 files). `oracle`/`postgresql` empty-target handling remains intentionally out of scope.
+
+# Session (Fri Dec 04 2026, baseline re-verification; stale next task already complete)
+## This session
+- No new written assignment; HANDOFF_NEXT.md/NEXT_TASK.md still carried a stale "next task" (continue the `-> None` typing-hygiene pass on tests/test_redis.py etc.). Per the task rules I did NOT repeat a verification-only session as progress; I independently re-verified the true baseline first-hand and audited the claimed remaining work.
+- Re-verified baseline at HEAD `eb5ab3c`: `python -m pytest -q` → 62559 passed, 147 skipped, 0 failed; `python -m mypy ethscan/ tests/` → Success: no issues in 364 source files; `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0; `git status` clean.
+- AST audit of all `tests/test_*.py` files: **0 untyped `test_*` functions** remain (e.g. tests/test_redis.py: 124/124 typed). The claimed backlog of 121/92/92/90 untyped funcs was stale — the mechanical `-> None` pass is complete across the suite.
+- No source or test changes made; no reproducible gap found. Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), this was a verification/stale-handoff-correction session only. Updated HANDOFF_NEXT.md and NEXT_TASK.md to record the accurate "None pending" state.
+
+## What was actually verified (evidence)
+- All four gates above green first-hand; pytest count 62559/147/0 matches HANDOFF_NEXT.md exactly. `git diff --stat` shows only HANDOFF_NEXT.md/NEXT_TASK.md modified (handoff docs). Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- The stale next task (`-> None` pass on test_redis.py/test_mysql.py/test_dnssec.py/test_mssql.py): reproduced via AST audit and found already complete — no fix needed. No speculative refactor warranted. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). Do not modify `.github/workflows/**`.
+
+## Next task
+- None pending. Repository is fully green with no demonstrated gap (62559 passed, 100% coverage per prior coverage gate). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
