@@ -746,7 +746,7 @@ def _make_raising_resolver(exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_subdomain returns (subdomain, None) instead of raising unlisted exceptions (line 106)."""
 
     import ethscan.subdomains as sub

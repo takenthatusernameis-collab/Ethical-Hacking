@@ -21,20 +21,20 @@ from ethscan.mongodb import (
 
 
 # Copy key existing tests
-def test_normalize_target_basic():
+def test_normalize_target_basic() -> None:
     assert _normalize_target("mongodb://localhost:27017") == ("localhost", 27017)
     assert _normalize_target("localhost:27017") == ("localhost", 27017)
     assert _normalize_target("127.0.0.1") == ("127.0.0.1", DEFAULT_PORT)
     assert _normalize_target("example.com") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_ipv6():
+def test_normalize_target_ipv6() -> None:
     assert _normalize_target("[::1]:27017") == ("::1", 27017)
     assert _normalize_target("[::1]") == ("::1", DEFAULT_PORT)
     assert _normalize_target("mongodb://[::1]:27017") == ("::1", 27017)
 
 
-def test_normalize_target_invalid():
+def test_normalize_target_invalid() -> None:
     with pytest.raises(TargetSpecError, match="Could not parse host from target"):
         _normalize_target("")
     with pytest.raises(TargetSpecError, match="Could not parse host from target"):
@@ -45,13 +45,13 @@ def test_normalize_target_invalid():
         _normalize_target("mongodb://")
 
 
-def test_normalize_target_rejects_empty_target():
+def test_normalize_target_rejects_empty_target() -> None:
     for target in ("", "   ", "https://"):
         with pytest.raises(TargetSpecError, match="Could not parse host from target"):
             _normalize_target(target)
 
 
-def test_normalize_target_url_schemes():
+def test_normalize_target_url_schemes() -> None:
     assert _normalize_target("mongodb://localhost") == ("localhost", DEFAULT_PORT)
     assert _normalize_target("mongodb://localhost:1234") == ("localhost", 1234)
     assert _normalize_target("mongo://localhost") == ("localhost", DEFAULT_PORT)
@@ -60,7 +60,7 @@ def test_normalize_target_url_schemes():
     assert _normalize_target("mongodb://localhost:27017?ssl=true") == ("localhost", 27017)
 
 
-def test_normalize_target_edge_cases():
+def test_normalize_target_edge_cases() -> None:
     assert _normalize_target("  localhost:27017  ") == ("localhost", 27017)
     assert _normalize_target("localhost:0") == ("localhost", DEFAULT_PORT)
     assert _normalize_target("[::1]:0") == ("::1", DEFAULT_PORT)
@@ -68,7 +68,7 @@ def test_normalize_target_edge_cases():
     assert result == ("2001:db8::1", DEFAULT_PORT)
 
 
-def test_build_buildinfo_request():
+def test_build_buildinfo_request() -> None:
     request = _build_buildinfo_request()
     assert isinstance(request, bytes)
     assert len(request) > 20
@@ -82,7 +82,7 @@ def test_build_buildinfo_request():
     assert opcode == 2004
 
 
-def test_build_buildinfo_request_document_decodes_buildinfo_one():
+def test_build_buildinfo_request_document_decodes_buildinfo_one() -> None:
     """The OP_QUERY body embeds a BSON document { buildInfo: 1 } that a real
     MongoDB server must be able to parse: the declared document size must match
     its actual length, and the buildInfo string value must be "1" (not "")."""
@@ -103,7 +103,7 @@ def test_build_buildinfo_request_document_decodes_buildinfo_one():
     assert doc[-1] == 0x00  # document terminator
 
 
-def test_parse_buildinfo_response_empty():
+def test_parse_buildinfo_response_empty() -> None:
     assert _parse_buildinfo_response(cast(Any, None)) == {}
     assert _parse_buildinfo_response(b"") == {}
     assert _parse_buildinfo_response(b"abc") == {}
@@ -130,12 +130,12 @@ def _buildinfo_payload(**fields: str) -> bytes:
     return header + doc
 
 
-def test_parse_buildinfo_response_version_string():
+def test_parse_buildinfo_response_version_string() -> None:
     result = _parse_buildinfo_response(_buildinfo_payload(version="5.0.0"))
     assert result["version"] == "5.0.0"
 
 
-def test_parse_buildinfo_response_sysinfo_and_modules():
+def test_parse_buildinfo_response_sysinfo_and_modules() -> None:
     result = _parse_buildinfo_response(
         _buildinfo_payload(version="4.4.1", sysInfo="Linux x86_64", modules="ssl")
     )
@@ -144,7 +144,7 @@ def test_parse_buildinfo_response_sysinfo_and_modules():
     assert result["modules"] == "ssl"
 
 
-def test_parse_buildinfo_response_truncated_length():
+def test_parse_buildinfo_response_truncated_length() -> None:
     # Document declares a string length that runs past the end of the payload:
     # the version must be skipped, not crash.
     doc = b"\x02version\x00" + (100).to_bytes(4, byteorder="little") + b"short\x00"
@@ -152,7 +152,7 @@ def test_parse_buildinfo_response_truncated_length():
     assert result == {}
 
 
-def test_parse_buildinfo_response_version_zero_length():
+def test_parse_buildinfo_response_version_zero_length() -> None:
     # The dedicated version block reads the length at version_pos + 8 (one byte
     # into the field's null terminator). A zero length there passes the size
     # check and stores an empty version string.
@@ -162,7 +162,7 @@ def test_parse_buildinfo_response_version_zero_length():
     assert result["version"] == ""
 
 
-def test_parse_buildinfo_response_real_op_reply_layout():
+def test_parse_buildinfo_response_real_op_reply_layout() -> None:
     # Regression: a real OP_REPLY (16-byte message header + responseFlags(4) +
     # cursorID(8) + startingFrom(4) + numberReturned(4)) must yield the
     # buildInfo version. numberReturned sits at offset 32 and the document at
@@ -184,7 +184,7 @@ def test_parse_buildinfo_response_real_op_reply_layout():
     assert result["version"] == "5.0.0"
 
 
-def test_send_recv_socket_timeout():
+def test_send_recv_socket_timeout() -> None:
     with patch("ethscan.mongodb.socket.create_connection") as mock_create:
         mock_create.side_effect = socket.timeout()
         data, err = _send_recv("localhost", 27017, b"\x00", 1.0)
@@ -192,7 +192,7 @@ def test_send_recv_socket_timeout():
     assert err == "Timeout"
 
 
-def test_send_recv_connection_refused():
+def test_send_recv_connection_refused() -> None:
     with patch("ethscan.mongodb.socket.create_connection") as mock_create:
         mock_create.side_effect = ConnectionRefusedError()
         data, err = _send_recv("localhost", 27017, b"\x00", 1.0)
@@ -200,7 +200,7 @@ def test_send_recv_connection_refused():
     assert err == "Connection refused"
 
 
-def test_send_recv_oserror():
+def test_send_recv_oserror() -> None:
     with patch("ethscan.mongodb.socket.create_connection") as mock_create:
         mock_create.side_effect = OSError("network unreachable")
         data, err = _send_recv("localhost", 27017, b"\x00", 1.0)
@@ -208,7 +208,7 @@ def test_send_recv_oserror():
     assert err == "network unreachable"
 
 
-def test_send_recv_real_socket_path():
+def test_send_recv_real_socket_path() -> None:
     """The non-connector path: create_connection, sendall, recv."""
 
     class FakeConn:
@@ -231,7 +231,7 @@ def test_send_recv_real_socket_path():
     assert err is None
 
 
-def test_send_recv_connector_error():
+def test_send_recv_connector_error() -> None:
     def failing_connector(host, port, request, timeout):
         raise ValueError("connector boom")
 
@@ -244,12 +244,12 @@ def test_send_recv_connector_error():
     assert "connector boom" in err
 
 
-def test_assess_buildinfo_version():
+def test_assess_buildinfo_version() -> None:
     findings = _assess_buildinfo({"version": "5.0.0"})
     assert any("MongoDB server version: 5.0.0" in f for f in findings)
 
 
-def test_assess_buildinfo_old_version():
+def test_assess_buildinfo_old_version() -> None:
     findings = _assess_buildinfo({"version": "2.4.1"})
     assert any("Old MongoDB version detected" in f for f in findings)
 
@@ -269,36 +269,36 @@ def test_assess_buildinfo_hostile_version_never_raises(hostile: object) -> None:
     assert any("MongoDB server version" in f for f in findings)
 
 
-def test_assess_buildinfo_sysinfo_and_modules():
+def test_assess_buildinfo_sysinfo_and_modules() -> None:
     findings = _assess_buildinfo({"sysInfo": "Linux x86_64", "modules": "ssl"})
     assert any("Build environment: Linux x86_64" in f for f in findings)
     assert any("Modules: ssl" in f for f in findings)
 
 
-def test_assess_buildinfo_empty():
+def test_assess_buildinfo_empty() -> None:
     assert _assess_buildinfo({}) == []
 
 
-def test_run_mongodb_invalid_target():
+def test_run_mongodb_invalid_target() -> None:
     for target in ("", "   ", "https://"):
         with pytest.raises(TargetSpecError, match="Could not parse host from target"):
             run_mongodb(target)
 
 
-def test_run_mongodb_empty_probes():
+def test_run_mongodb_empty_probes() -> None:
     result = run_mongodb("localhost", probes=[], connector=lambda *a: (b"x", None))
     assert result["accessible"] is False
     assert result["error"] is None
 
 
-def test_run_mongodb_connector_error():
+def test_run_mongodb_connector_error() -> None:
     result = run_mongodb(
         "localhost", connector=lambda h, p, r, t: (None, "Connection refused")
     )
     assert result["accessible"] is False
     assert result["error"] == "Connection refused"
 
-def test_run_mongodb_transport_failure_is_reported(monkeypatch):
+def test_run_mongodb_transport_failure_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -311,7 +311,7 @@ def test_run_mongodb_transport_failure_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_mongodb_transport_failure_of_unnamed_type_is_reported(monkeypatch):
+def test_run_mongodb_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -324,13 +324,13 @@ def test_run_mongodb_transport_failure_of_unnamed_type_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_mongodb_no_response():
+def test_run_mongodb_no_response() -> None:
     result = run_mongodb("localhost", connector=lambda *a: (b"", None))
     assert result["accessible"] is False
     assert "No response from server" in result["error"]
 
 
-def test_run_mongodb_success():
+def test_run_mongodb_success() -> None:
     result = run_mongodb(
         "localhost",
         connector=lambda h, p, r, t: (_buildinfo_payload(version="5.0.0"), None),
@@ -341,7 +341,7 @@ def test_run_mongodb_success():
     assert any("MongoDB server version" in f for f in result["findings"])
 
 
-def test_run_mongodb_old_version_finding():
+def test_run_mongodb_old_version_finding() -> None:
     result = run_mongodb(
         "mongodb://localhost:27017",
         connector=lambda h, p, r, t: (_buildinfo_payload(version="2.6.9"), None),
@@ -350,7 +350,7 @@ def test_run_mongodb_old_version_finding():
     assert any("Old MongoDB version detected" in f for f in result["findings"])
 
 
-def test_run_mongodb_port_override():
+def test_run_mongodb_port_override() -> None:
     captured = {}
 
     def connector(host, port, request, timeout):
@@ -362,7 +362,7 @@ def test_run_mongodb_port_override():
     assert result["port"] == 27018
 
 
-def test_format_mongodb_report_markdown_no_findings():
+def test_format_mongodb_report_markdown_no_findings() -> None:
     data = {
         "target": "localhost:27017",
         "host": "localhost",
@@ -377,7 +377,7 @@ def test_format_mongodb_report_markdown_no_findings():
     assert "No notable findings" in output
 
 
-def test_format_mongodb_report_markdown_with_error():
+def test_format_mongodb_report_markdown_with_error() -> None:
     data = {
         "target": "localhost:27017",
         "host": "localhost",
@@ -393,7 +393,7 @@ def test_format_mongodb_report_markdown_with_error():
     assert "**Error:** Connection refused" in output
 
 
-def test_format_mongodb_report_markdown_full():
+def test_format_mongodb_report_markdown_full() -> None:
     data = {
         "target": "mongodb://localhost:27017",
         "host": "localhost",
@@ -411,7 +411,7 @@ def test_format_mongodb_report_markdown_full():
     assert "- MongoDB server version: 5.0.0" in output
 
 
-def test_format_mongodb_report_json_basic():
+def test_format_mongodb_report_json_basic() -> None:
     data = {
         "target": "localhost:27017",
         "host": "localhost",
@@ -427,7 +427,7 @@ def test_format_mongodb_report_json_basic():
     assert '"accessible": true' in output
 
 
-def test_format_mongodb_report_csv_basic():
+def test_format_mongodb_report_csv_basic() -> None:
     data = {
         "target": "localhost:27017",
         "host": "localhost",
@@ -444,7 +444,7 @@ def test_format_mongodb_report_csv_basic():
     assert "a; b" in output
 
 
-def test_format_mongodb_report_csv_empty():
+def test_format_mongodb_report_csv_empty() -> None:
     data: dict[str, Any] = {
         "target": "localhost:27017",
         "host": None,
@@ -458,21 +458,21 @@ def test_format_mongodb_report_csv_empty():
     output = format_mongodb_report_csv(data)
     assert "Connection refused" in output
 
-def test_parse_buildinfo_handles_decode_edge_case():
+def test_parse_buildinfo_handles_decode_edge_case() -> None:
     from ethscan.mongodb import _parse_buildinfo_response
     # Try to construct data that might exercise edge cases
     _parse_buildinfo_response(b'')
     _parse_buildinfo_response(b'\x00\x00\x00\x00' * 5)
 
 
-def test_run_mongodb_parse_failure_reported(monkeypatch):
+def test_run_mongodb_parse_failure_reported(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.mongodb._parse_buildinfo_response", lambda r: (_ for _ in ()).throw(ValueError("parse boom")))
     result = run_mongodb("localhost", connector=lambda *a: (b"\x00", None))
     assert result["accessible"] is False
     assert "parse boom" in result["error"]
 
 
-def test_run_mongodb_plain_valueerror_reported_in_band(monkeypatch):
+def test_run_mongodb_plain_valueerror_reported_in_band(monkeypatch) -> None:
     """A plain ValueError (not TargetSpecError) from _normalize_target is
     reported in-band, not raised (ethscan/mongodb.py:260)."""
 
@@ -488,14 +488,14 @@ def test_run_mongodb_plain_valueerror_reported_in_band(monkeypatch):
     assert result["buildInfo"] == {}
 
 
-def test_format_mongodb_report_markdown_non_dict():
+def test_format_mongodb_report_markdown_non_dict() -> None:
     """A non-dict input to the markdown formatter is normalized to {} (ethscan/mongodb.py:333)."""
     output = format_mongodb_report_markdown(cast(Any, "not a dict"))
     assert "# MongoDB Reconnaissance Report" in output
     assert "N/A" in output
 
 
-def test_format_mongodb_report_csv_non_dict():
+def test_format_mongodb_report_csv_non_dict() -> None:
     """A non-dict input to the CSV formatter is normalized to {} (ethscan/mongodb.py:382)."""
     output = format_mongodb_report_csv(cast(Any, ["not", "a", "dict"]))
     assert "target,host,port,accessible,version,sysInfo,modules,findings,error" in output

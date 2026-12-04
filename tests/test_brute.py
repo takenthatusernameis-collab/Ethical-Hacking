@@ -532,7 +532,7 @@ def test_paramiko_import_error(monkeypatch) -> None:
         import ethscan.brute  # noqa: F401 - restore module cache
 
 
-def test_paramiko_import_success(monkeypatch):
+def test_paramiko_import_success(monkeypatch) -> None:
     """Test that PARAMIKO_AVAILABLE is True when paramiko is importable."""
     import sys
     from importlib import reload

@@ -89,7 +89,7 @@ def _gen_raw(rng):
     return "\n".join(lines)
 
 
-def test_parse_whois_matches_oracle_random():
+def test_parse_whois_matches_oracle_random() -> None:
     rng = random.Random(_SEED)
     for _ in range(20000):
         raw = _gen_raw(rng)
@@ -100,7 +100,7 @@ def test_parse_whois_matches_oracle_random():
             assert impl[field] == oracle[field], (raw, field, impl[field], oracle[field])
 
 
-def test_parse_whois_registrar_priority_and_lookbehind():
+def test_parse_whois_registrar_priority_and_lookbehind() -> None:
     # Documented priority: Registrar > Registrar Name > Sponsoring Registrar.
     assert parse_whois("Sponsoring Registrar: Sponsor Inc\n")["registrar"] == "Sponsor Inc"
     assert parse_whois("Registrar Name: Name Inc\nRegistrar: Plain Inc\n")["registrar"] == "Plain Inc"
@@ -110,7 +110,7 @@ def test_parse_whois_registrar_priority_and_lookbehind():
     assert parse_whois("Registrar: Plain\nSponsoring Registrar: Sponsor\n")["registrar"] == "Plain"
 
 
-def test_parse_whois_date_priority():
+def test_parse_whois_date_priority() -> None:
     # Pattern priority is absolute: pattern 1 wins if it matches anywhere in
     # the text, even when a lower-priority pattern appears earlier in the text.
     assert parse_whois("Creation Date: 2020-05-05\nCreated: 2020-01-01\n")["creation_date"] == "2020-05-05"
@@ -122,23 +122,23 @@ def test_parse_whois_date_priority():
     assert parse_whois("Expiry Date: 2021-02-02\n")["expiration_date"] == "2021-02-02"
 
 
-def test_parse_whois_registrant_org():
+def test_parse_whois_registrant_org() -> None:
     assert parse_whois("Registrant Organization: Example Org\n")["registrant_org"] == "Example Org"
     assert parse_whois("Organization: Short Org\n")["registrant_org"] == "Short Org"
     assert parse_whois("No org here\n")["registrant_org"] is None
 
 
-def test_parse_whois_nameservers_dedup_sorted_strip_dot():
+def test_parse_whois_nameservers_dedup_sorted_strip_dot() -> None:
     raw = "Name Server: ns2.example.com.\nName Server: ns1.example.com\nName Server: ns1.example.com\n"
     assert parse_whois(raw)["nameservers"] == ["ns1.example.com", "ns2.example.com"]
 
 
-def test_parse_whois_status_codes_dedup_sorted():
+def test_parse_whois_status_codes_dedup_sorted() -> None:
     raw = "Status: clientDeleteProhibited\nStatus: clientUpdateProhibited\nStatus: clientDeleteProhibited\n"
     assert parse_whois(raw)["status_codes"] == ["clientDeleteProhibited", "clientUpdateProhibited"]
 
 
-def test_parse_whois_empty_same_line_value_does_not_cross_lines():
+def test_parse_whois_empty_same_line_value_does_not_cross_lines() -> None:
     # ``(.+)`` needs at least one character: a whitespace-only same-line value
     # still matches (one space) and strips to "", so it does NOT fall back to
     # the next pattern; a truly empty value (label at end of line) does.
@@ -148,7 +148,7 @@ def test_parse_whois_empty_same_line_value_does_not_cross_lines():
     assert parse_whois("Registrar:\n")["registrar"] is None
 
 
-def test_parse_whois_case_insensitive():
+def test_parse_whois_case_insensitive() -> None:
     # Labels match case-insensitively, but captured values keep their case
     # (only stripped); nameservers/status are not lowercased.
     raw = "registrar: lower.inc\nCREATION DATE: 1999-01-01\nnAmE sErVeR: NS.EXAMPLE.COM\nstatus: LOCKED\n"
@@ -158,7 +158,7 @@ def test_parse_whois_case_insensitive():
     assert parse_whois(raw)["status_codes"] == ["LOCKED"]
 
 
-def test_parse_whois_no_match():
+def test_parse_whois_no_match() -> None:
     assert parse_whois("") == {
         "registrar": None, "creation_date": None, "expiration_date": None,
         "registrant_org": None, "nameservers": [], "status_codes": [],

@@ -63,7 +63,7 @@ def _pg_greeting(server_version="16.2", auth_code=0, pid=12345) -> bytes:
 # --- target normalization -------------------------------------------------
 
 
-def test_normalize_target_basic():
+def test_normalize_target_basic() -> None:
     assert _normalize_target("postgresql://localhost:5432") == ("localhost", 5432)
     assert _normalize_target("postgres://localhost:5432") == ("localhost", 5432)
     assert _normalize_target("localhost:5432") == ("localhost", 5432)
@@ -71,14 +71,14 @@ def test_normalize_target_basic():
     assert _normalize_target("example.com") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_ipv6():
+def test_normalize_target_ipv6() -> None:
     assert _normalize_target("[::1]:5432") == ("::1", 5432)
     assert _normalize_target("[::1]") == ("::1", DEFAULT_PORT)
     # URL form with IPv6
     assert _normalize_target("postgresql://[::1]:5432") == ("::1", 5432)
 
 
-def test_normalize_target_invalid():
+def test_normalize_target_invalid() -> None:
     import pytest
 
     with pytest.raises(ValueError):
@@ -87,11 +87,11 @@ def test_normalize_target_invalid():
         _normalize_target("://no-host")
 
 
-def test_normalize_target_port_override_in_url():
+def test_normalize_target_port_override_in_url() -> None:
     assert _normalize_target("postgresql://db.example.com:5433") == ("db.example.com", 5433)
 
 
-def test_normalize_target_non_digit_port_suffix():
+def test_normalize_target_non_digit_port_suffix() -> None:
     """A non-digit port suffix keeps the host:port form intact for bare hosts; URLs raise."""
     assert _normalize_target("example.com:abc") == ("example.com:abc", DEFAULT_PORT)
     import pytest
@@ -102,7 +102,7 @@ def test_normalize_target_non_digit_port_suffix():
 # --- request building -----------------------------------------------------
 
 
-def test_build_startup_request():
+def test_build_startup_request() -> None:
     request = _build_startup_request()
     assert isinstance(request, bytes)
     assert len(request) > 8
@@ -116,7 +116,7 @@ def test_build_startup_request():
     assert b"user\x00ethscan\x00\x00" in request
 
 
-def test_build_startup_request_custom_user():
+def test_build_startup_request_custom_user() -> None:
     request = _build_startup_request(user="postgres")
     assert b"user\x00postgres\x00\x00" in request
 
@@ -124,7 +124,7 @@ def test_build_startup_request_custom_user():
 # --- response parsing -----------------------------------------------------
 
 
-def test_parse_startup_response_empty():
+def test_parse_startup_response_empty() -> None:
     empty: dict[str, Any] = {
         "server_version": None,
         "auth_type_code": None,
@@ -138,11 +138,11 @@ def test_parse_startup_response_empty():
     assert _parse_startup_response(b"") == empty
 
 
-def test_parse_error_fields_empty():
+def test_parse_error_fields_empty() -> None:
     assert _parse_error_fields(b"") == {}
 
 
-def test_parse_startup_response_valid():
+def test_parse_startup_response_valid() -> None:
     resp = _parse_startup_response(_pg_greeting("7.4.5", auth_code=0, pid=5555))
     assert resp["server_version"] == "7.4.5"
     assert resp["auth_type_code"] == 0
@@ -154,7 +154,7 @@ def test_parse_startup_response_valid():
     assert resp["notices"] == []
 
 
-def test_parse_startup_response_md5_auth():
+def test_parse_startup_response_md5_auth() -> None:
     resp = _parse_startup_response(_pg_greeting("15.3", auth_code=3, pid=4242))
     assert resp["server_version"] == "15.3"
     assert resp["auth_type_code"] == 3
@@ -162,7 +162,7 @@ def test_parse_startup_response_md5_auth():
     assert resp["process_id"] == 4242
 
 
-def test_parse_startup_response_error():
+def test_parse_startup_response_error() -> None:
     greeting = _pg_parameter_status("server_version", "16.2") + _pg_error_message(
         "FATAL", "28P01", "password authentication failed for user \"ethscan\""
     )
@@ -173,14 +173,14 @@ def test_parse_startup_response_error():
     assert resp["errors"][0]["fields"]["C"] == "28P01"
 
 
-def test_parse_startup_response_truncated():
+def test_parse_startup_response_truncated() -> None:
     # Only a type byte with no length -> parser stops gracefully.
     assert _parse_startup_response(b"S")["parameters"] == {}
     # A length field pointing past the buffer is tolerated.
     assert _parse_startup_response(b"S" + (100).to_bytes(4, "big") + b"partial")["parameters"] == {}
 
 
-def test_auth_type_names_coverage():
+def test_auth_type_names_coverage() -> None:
     # Sanity-check the well-known codes map to stable names.
     assert _AUTH_TYPE_NAMES[0] == "Ok"
     assert _AUTH_TYPE_NAMES[3] == "MD5Password"
@@ -190,27 +190,27 @@ def test_auth_type_names_coverage():
 # --- assessment -----------------------------------------------------------
 
 
-def test_assess_startup_with_version():
+def test_assess_startup_with_version() -> None:
     findings = _assess_startup({"server_version": "16.2", "auth_type_name": "SASL", "auth_type_code": 10, "process_id": 1234})
     assert any("PostgreSQL server version: 16.2" in f for f in findings)
     assert any("Authentication method: SASL" in f for f in findings)
     assert any("Backend process id: 1234" in f for f in findings)
 
 
-def test_assess_startup_old_version():
+def test_assess_startup_old_version() -> None:
     findings = _assess_startup({"server_version": "8.4.1", "auth_type_name": "MD5Password", "auth_type_code": 3, "process_id": None})
     assert any("Old PostgreSQL version detected" in f for f in findings)
     assert any("Authentication method: MD5Password" in f for f in findings)
 
 
-def test_assess_startup_empty():
+def test_assess_startup_empty() -> None:
     assert _assess_startup({}) == []
 
 
 # --- run_postgresql -------------------------------------------------------
 
 
-def test_run_postgresql_startup():
+def test_run_postgresql_startup() -> None:
     results = run_postgresql("localhost", connector=lambda *a: (_pg_greeting("7.4.5", 0, 5555), None))
     assert results["accessible"] is True
     assert results["host"] == "localhost"
@@ -221,33 +221,33 @@ def test_run_postgresql_startup():
     assert results["startup"]["process_id"] == 5555
 
 
-def test_run_postgresql_no_response():
+def test_run_postgresql_no_response() -> None:
     results = run_postgresql("localhost", connector=lambda *a: (b"", None))
     assert results["accessible"] is False
     assert results["error"] == "No response from server"
     assert results["version"] is None
 
 
-def test_run_postgresql_timeout():
+def test_run_postgresql_timeout() -> None:
     results = run_postgresql("localhost", connector=lambda *a: (None, "Timeout"))
     assert results["accessible"] is False
     assert results["error"] == "Timeout"
 
 
-def test_run_postgresql_connection_refused():
+def test_run_postgresql_connection_refused() -> None:
     results = run_postgresql("localhost", connector=lambda *a: (None, "Connection refused"))
     assert results["accessible"] is False
     assert results["error"] == "Connection refused"
 
 
-def test_run_postgresql_empty_probes():
+def test_run_postgresql_empty_probes() -> None:
     results = run_postgresql("localhost", probes=[], connector=lambda *a: (_pg_greeting(), None))
     assert results["accessible"] is False
     assert results["error"] is None
     assert results["version"] is None
 
 
-def test_run_postgresql_url_format():
+def test_run_postgresql_url_format() -> None:
     captured = {}
 
     def conn(host, port, request, timeout):
@@ -263,7 +263,7 @@ def test_run_postgresql_url_format():
     assert results["startup"]["auth_type_name"] == "MD5Password"
 
 
-def test_run_postgresql_port_override():
+def test_run_postgresql_port_override() -> None:
     captured = {}
 
     def conn(host, port, request, timeout):
@@ -275,14 +275,14 @@ def test_run_postgresql_port_override():
     assert results["port"] == 5433
 
 
-def test_run_postgresql_invalid_target():
+def test_run_postgresql_invalid_target() -> None:
     results = run_postgresql("", connector=lambda *a: (b"", None))
     assert results["accessible"] is False
     assert results["host"] is None
     assert "Could not parse host" in (results["error"] or "")
 
 
-def test_run_postgresql_case_insensitive_probes():
+def test_run_postgresql_case_insensitive_probes() -> None:
     called = {"n": 0}
 
     def conn(host, port, request, timeout):
@@ -297,7 +297,7 @@ def test_run_postgresql_case_insensitive_probes():
 # --- formatters -----------------------------------------------------------
 
 
-def test_format_postgresql_report_json():
+def test_format_postgresql_report_json() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -312,7 +312,7 @@ def test_format_postgresql_report_json():
     assert json.loads(s) == data
 
 
-def test_format_postgresql_report_markdown_accessible():
+def test_format_postgresql_report_markdown_accessible() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -330,7 +330,7 @@ def test_format_postgresql_report_markdown_accessible():
     assert "client_encoding" in out
 
 
-def test_format_postgresql_report_markdown_inaccessible():
+def test_format_postgresql_report_markdown_inaccessible() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -346,7 +346,7 @@ def test_format_postgresql_report_markdown_inaccessible():
     assert "**Error:** Connection refused" in out
 
 
-def test_format_postgresql_report_csv():
+def test_format_postgresql_report_csv() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -366,7 +366,7 @@ def test_format_postgresql_report_csv():
     assert "4242" in lines[1]
 
 
-def test_format_postgresql_report_csv_inaccessible():
+def test_format_postgresql_report_csv_inaccessible() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -383,7 +383,7 @@ def test_format_postgresql_report_csv_inaccessible():
     assert "Connection refused" in lines[1]
 
 
-def test_format_postgresql_report_csv_escapes_findings():
+def test_format_postgresql_report_csv_escapes_findings() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -403,13 +403,13 @@ def test_format_postgresql_report_csv_escapes_findings():
 
 
 
-def test_parse_error_fields_with_truncated():
+def test_parse_error_fields_with_truncated() -> None:
     body = b"M" + b"message without nul"
     fields = _parse_error_fields(body)
     assert fields["M"] == "message without nul"
 
 
-def test_parse_error_fields_multiple_fields():
+def test_parse_error_fields_multiple_fields() -> None:
     body = b"SERROR\x00" + b"C28000\x00" + b"Minvalid\x00" + b"\x00"
     fields = _parse_error_fields(body)
     assert fields["S"] == "ERROR"
@@ -417,25 +417,25 @@ def test_parse_error_fields_multiple_fields():
     assert fields["M"] == "invalid"
 
 
-def test_parse_startup_response_sasl_auth():
+def test_parse_startup_response_sasl_auth() -> None:
     resp = _parse_startup_response(_pg_greeting("16.2", auth_code=10, pid=4242))
     assert resp["auth_type_code"] == 10
     assert resp["auth_type_name"] == "SASL"
 
 
-def test_parse_startup_response_cleartext_auth():
+def test_parse_startup_response_cleartext_auth() -> None:
     resp = _parse_startup_response(_pg_greeting("16.2", auth_code=2, pid=100))
     assert resp["auth_type_code"] == 2
     assert resp["auth_type_name"] == "CleartextPassword"
 
 
-def test_parse_startup_response_unknown_auth():
+def test_parse_startup_response_unknown_auth() -> None:
     resp = _parse_startup_response(_pg_greeting("16.2", auth_code=99, pid=100))
     assert resp["auth_type_code"] == 99
     assert resp["auth_type_name"] == "Unknown(99)"
 
 
-def test_parse_startup_response_notice():
+def test_parse_startup_response_notice() -> None:
     greeting = _pg_parameter_status("server_version", "16.2") + _pg_authentication(0) + _pg_msg(
         b"N", b"Mnotice message\x00\x00"
     )
@@ -444,28 +444,28 @@ def test_parse_startup_response_notice():
     assert "notice message" in resp["notices"][0]["message"]
 
 
-def test_assess_startup_trust_ok():
+def test_assess_startup_trust_ok() -> None:
     findings = _assess_startup({"auth_type_name": "Ok", "auth_type_code": 0})
     assert any("authentication method 'Ok' / trust" in f for f in findings)
 
 
-def test_assess_startup_error_message():
+def test_assess_startup_error_message() -> None:
     startup = {"errors": [{"message": "Connection refused"}]}
     findings = _assess_startup(startup)
     assert any("Server error: Connection refused" in f for f in findings)
 
 
-def test_assess_startup_version_weird():
+def test_assess_startup_version_weird() -> None:
     findings = _assess_startup({"server_version": "beta-1.0"})
     assert any("PostgreSQL server version: beta-1.0" in f for f in findings)
 
 
-def test_run_postgresql_with_probes_none_explicit():
+def test_run_postgresql_with_probes_none_explicit() -> None:
     results = run_postgresql("localhost", probes=None, connector=lambda *a: (_pg_greeting(), None))
     assert results["version"] is not None
 
 
-def test_run_postgresql_exception_handling():
+def test_run_postgresql_exception_handling() -> None:
     def bad_conn(*a):
         raise RuntimeError("boom")
     results = run_postgresql("localhost", connector=bad_conn)
@@ -473,13 +473,13 @@ def test_run_postgresql_exception_handling():
     assert "boom" in (results["error"] or "")
 
 
-def test_run_postgresql_invalid_target_url_no_host():
+def test_run_postgresql_invalid_target_url_no_host() -> None:
     results = run_postgresql("://no-host", connector=lambda *a: (b"", None))
     assert results["accessible"] is False
     assert results["host"] is None
 
 
-def test_format_postgresql_report_markdown_no_parameters():
+def test_format_postgresql_report_markdown_no_parameters() -> None:
     data = {
         "target": "localhost:5432",
         "host": "localhost",
@@ -495,7 +495,7 @@ def test_format_postgresql_report_markdown_no_parameters():
     assert "No notable findings" in out
 
 
-def test_run_postgresql_auth_required():
+def test_run_postgresql_auth_required() -> None:
     """Test run_postgresql when authentication is required (e.g., MD5 password)."""
     # Simulate server responding with MD5 password authentication request
     def connector(host, port, request, timeout):
@@ -521,7 +521,7 @@ def test_run_postgresql_auth_required():
     assert any("Authentication method: MD5Password (code 3)" in f for f in findings)
 
 
-def test_run_postgresql_unknown_probe():
+def test_run_postgresql_unknown_probe() -> None:
     """Test run_postgresql with an unknown probe (should not perform startup probe)."""
     called = {"n": 0}
 
@@ -539,7 +539,7 @@ def test_run_postgresql_unknown_probe():
     assert called["n"] == 0  # Connector should not have been called
 
 
-def test_format_postgresql_report_with_none_host():
+def test_format_postgresql_report_with_none_host() -> None:
     """Test formatters handle None host (from invalid target)."""
     data: dict[str, Any] = {
         "target": "invalid://",
@@ -573,13 +573,13 @@ def test_format_postgresql_report_with_none_host():
     assert "Could not parse host" in lines[1]  # error in last field
 
 
-def test_format_postgresql_report_markdown_non_dict_input():
+def test_format_postgresql_report_markdown_non_dict_input() -> None:
     rendered = format_postgresql_report_markdown(cast(Any, None))
     assert "# PostgreSQL Reconnaissance Report" in rendered
     assert "**Host:** N/A" in rendered
 
 
-def test_format_postgresql_report_csv_non_dict_input():
+def test_format_postgresql_report_csv_non_dict_input() -> None:
     rendered = format_postgresql_report_csv(cast(Any, None))
     lines = rendered.strip().splitlines()
     assert len(lines) == 2
@@ -680,21 +680,21 @@ def test_send_recv_success_real_socket() -> None:
     assert data is not None
 
 
-def test_send_recv_connection_refused():
+def test_send_recv_connection_refused() -> None:
     port = _free_port()  # nothing listening
     data, err = _send_recv("127.0.0.1", port, _build_startup_request(), 2.0)
     assert data is None
     assert err == "Connection refused"
 
 
-def test_send_recv_no_data():
+def test_send_recv_no_data() -> None:
     port = _start_tcp_server_no_response()  # accepts, sends nothing, clean EOF
     data, err = _send_recv("127.0.0.1", port, _build_startup_request(), 2.0)
     assert data is None
     assert err is None
 
 
-def test_send_recv_recv_timeout():
+def test_send_recv_recv_timeout() -> None:
     # Server accepts and holds the connection open; client recv times out.
     port, held = _start_tcp_server_never_sends()
     data, err = _send_recv("127.0.0.1", port, _build_startup_request(), 0.1)
@@ -705,13 +705,13 @@ def test_send_recv_recv_timeout():
             held["conn"].close()
 
 
-def test_send_recv_connect_timeout():
+def test_send_recv_connect_timeout() -> None:
     data, err = _send_recv("10.255.255.1", 5432, _build_startup_request(), 0.5)
     assert data is None
     assert err is not None
 
 
-def test_send_recv_oserror_unresolvable_host():
+def test_send_recv_oserror_unresolvable_host() -> None:
     data, err = _send_recv("invalid.host.ethscan.invalid", 5432, _build_startup_request(), 2.0)
     assert data is None
     assert err is not None
@@ -720,7 +720,7 @@ def test_send_recv_oserror_unresolvable_host():
 # --- _parse_startup_response edge cases --------------------------------------
 
 
-def test_parse_startup_response_short_length_break():
+def test_parse_startup_response_short_length_break() -> None:
     # 5 bytes: type byte + length=3 (< 4) -> break at the length check.
     resp = b"\x00" + (3).to_bytes(4, "big")
     result = _parse_startup_response(resp)
@@ -728,7 +728,7 @@ def test_parse_startup_response_short_length_break():
     assert result["server_version"] is None
 
 
-def test_parse_startup_response_empty_msg_type_break():
+def test_parse_startup_response_empty_msg_type_break() -> None:
     # A single zero byte is a truthy msg_type; a zero-length msg_type can only
     # arise from a truncated slice at a position inside the buffer. Passing a
     # one-byte buffer with type byte triggers the short-length break instead.
@@ -747,7 +747,7 @@ def test_parse_startup_response_msg_type_empty_slice() -> None:
     result = _parse_startup_response(bytes(data))
     assert isinstance(result, dict)
 
-def test_run_postgresql_transport_failure_is_reported(monkeypatch):
+def test_run_postgresql_transport_failure_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -760,7 +760,7 @@ def test_run_postgresql_transport_failure_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_postgresql_transport_failure_of_unnamed_type_is_reported(monkeypatch):
+def test_run_postgresql_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
     def boom(*args, **kwargs):

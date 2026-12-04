@@ -23,61 +23,61 @@ from ethscan.stale import (
 
 
 class TestNormalizeDomain:
-    def test_bare_domain(self):
+    def test_bare_domain(self) -> None:
         assert _normalize_domain("example.com") == "example.com"
 
-    def test_url_with_scheme(self):
+    def test_url_with_scheme(self) -> None:
         assert _normalize_domain("https://example.com/path") == "example.com"
 
-    def test_url_without_scheme(self):
+    def test_url_without_scheme(self) -> None:
         assert _normalize_domain("example.com/path") == "example.com"
 
-    def test_case_insensitive(self):
+    def test_case_insensitive(self) -> None:
         assert _normalize_domain("EXAMPLE.COM") == "example.com"
 
-    def test_whitespace(self):
+    def test_whitespace(self) -> None:
         assert _normalize_domain("  example.com  ") == "example.com"
 
-    def test_url_with_port_strips_port(self):
+    def test_url_with_port_strips_port(self) -> None:
         assert _normalize_domain("http://example.com:8080") == "example.com"
 
-    def test_ipv6_url_strips_brackets_and_port(self):
+    def test_ipv6_url_strips_brackets_and_port(self) -> None:
         assert _normalize_domain("https://[2001:db8::1]:8080/path") == "2001:db8::1"
 
 
 class TestLoadDomainsFromFile:
-    def test_basic(self, tmp_path):
+    def test_basic(self, tmp_path) -> None:
         f = tmp_path / "domains.txt"
         f.write_text("example.com\ngoogle.com\n")
         result = load_domains_from_file(str(f))
         assert result == ["example.com", "google.com"]
 
-    def test_strips_whitespace(self, tmp_path):
+    def test_strips_whitespace(self, tmp_path) -> None:
         f = tmp_path / "domains.txt"
         f.write_text("  example.com  \n  google.com  \n")
         result = load_domains_from_file(str(f))
         assert result == ["example.com", "google.com"]
 
-    def test_skips_empty_lines(self, tmp_path):
+    def test_skips_empty_lines(self, tmp_path) -> None:
         f = tmp_path / "domains.txt"
         f.write_text("example.com\n\n\ngoogle.com\n")
         result = load_domains_from_file(str(f))
         assert result == ["example.com", "google.com"]
 
-    def test_skips_comments(self, tmp_path):
+    def test_skips_comments(self, tmp_path) -> None:
         f = tmp_path / "domains.txt"
         f.write_text("example.com\n# comment\ngoogle.com\n")
         result = load_domains_from_file(str(f))
         assert result == ["example.com", "google.com"]
 
-    def test_missing_file_raises(self):
+    def test_missing_file_raises(self) -> None:
         with pytest.raises(FileNotFoundError):
             load_domains_from_file("/nonexistent/file.txt")
 
 
 class TestResolveARecords:
     @patch("socket.getaddrinfo")
-    def test_success(self, mock_getaddrinfo):
+    def test_success(self, mock_getaddrinfo) -> None:
         mock_getaddrinfo.return_value = [
             (socket.AF_INET, 0, 0, "", ("192.168.1.1", 0)),
             (socket.AF_INET, 0, 0, "", ("192.168.1.2", 0)),
@@ -86,7 +86,7 @@ class TestResolveARecords:
         assert result == ["192.168.1.1", "192.168.1.2"]
 
     @patch("socket.getaddrinfo")
-    def test_deduplicates(self, mock_getaddrinfo):
+    def test_deduplicates(self, mock_getaddrinfo) -> None:
         mock_getaddrinfo.return_value = [
             (socket.AF_INET, 0, 0, "", ("192.168.1.1", 0)),
             (socket.AF_INET, 0, 0, "", ("192.168.1.1", 0)),
@@ -95,14 +95,14 @@ class TestResolveARecords:
         assert result == ["192.168.1.1"]
 
     @patch("socket.getaddrinfo", side_effect=socket.gaierror("fail"))
-    def test_failure(self, mock_getaddrinfo):
+    def test_failure(self, mock_getaddrinfo) -> None:
         result = resolve_a_records("example.com", timeout=1.0)
         assert result == []
 
 
 class TestResolveAAAARecords:
     @patch("socket.getaddrinfo")
-    def test_success(self, mock_getaddrinfo):
+    def test_success(self, mock_getaddrinfo) -> None:
         mock_getaddrinfo.return_value = [
             (socket.AF_INET6, 0, 0, "", ("2001:db8::1", 0, 0, 0)),
         ]
@@ -110,14 +110,14 @@ class TestResolveAAAARecords:
         assert result == ["2001:db8::1"]
 
     @patch("socket.getaddrinfo", side_effect=socket.gaierror("fail"))
-    def test_failure(self, mock_getaddrinfo):
+    def test_failure(self, mock_getaddrinfo) -> None:
         result = resolve_aaaa_records("example.com", timeout=1.0)
         assert result == []
 
 
 class TestResolveCNAME:
     @patch("socket.getaddrinfo")
-    def test_cname_found(self, mock_getaddrinfo):
+    def test_cname_found(self, mock_getaddrinfo) -> None:
         mock_getaddrinfo.return_value = [
             (socket.AF_INET, 0, 0, "real.example.com", ("192.168.1.1", 0)),
         ]
@@ -125,7 +125,7 @@ class TestResolveCNAME:
         assert result == "real.example.com"
 
     @patch("socket.getaddrinfo")
-    def test_no_cname(self, mock_getaddrinfo):
+    def test_no_cname(self, mock_getaddrinfo) -> None:
         mock_getaddrinfo.return_value = [
             (socket.AF_INET, 0, 0, "", ("192.168.1.1", 0)),
         ]
@@ -133,14 +133,14 @@ class TestResolveCNAME:
         assert result is None
 
     @patch("socket.getaddrinfo")
-    def test_empty_results(self, mock_getaddrinfo):
+    def test_empty_results(self, mock_getaddrinfo) -> None:
         """getaddrinfo returns an empty list (no CNAME, no records)."""
         mock_getaddrinfo.return_value = []
         result = resolve_cname("example.com", timeout=1.0)
         assert result is None
 
     @patch("socket.getaddrinfo", side_effect=socket.gaierror("fail"))
-    def test_failure(self, mock_getaddrinfo):
+    def test_failure(self, mock_getaddrinfo) -> None:
         result = resolve_cname("example.com", timeout=1.0)
         assert result is None
 
@@ -168,7 +168,7 @@ def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
 
 class TestCheckTCPConnect:
     @patch("socket.socket")
-    def test_success(self, mock_socket):
+    def test_success(self, mock_socket) -> None:
         mock_sock = MagicMock()
         mock_socket.return_value = mock_sock
         result = check_tcp_connect("192.168.1.1", 80, 1.0)
@@ -177,7 +177,7 @@ class TestCheckTCPConnect:
         mock_sock.close.assert_called_once()
 
     @patch("socket.socket")
-    def test_success_ipv6(self, mock_socket):
+    def test_success_ipv6(self, mock_socket) -> None:
         """An IPv6 target opens an AF_INET6 socket and connects with a 4-tuple.
 
         The connect branch for IPv6 addresses was added to ``check_tcp_connect``
@@ -193,32 +193,32 @@ class TestCheckTCPConnect:
         mock_sock.close.assert_called_once()
 
     @patch("socket.socket", side_effect=ConnectionRefusedError)
-    def test_refused(self, mock_socket):
+    def test_refused(self, mock_socket) -> None:
         result = check_tcp_connect("192.168.1.1", 80, 1.0)
         assert result is False
 
     @patch("socket.socket", side_effect=socket.timeout)
-    def test_timeout(self, mock_socket):
+    def test_timeout(self, mock_socket) -> None:
         result = check_tcp_connect("192.168.1.1", 80, 1.0)
         assert result is False
 
 
 class TestCheckIPReachable:
     @patch("ethscan.stale.check_tcp_connect")
-    def test_reachable_on_port_80(self, mock_check):
+    def test_reachable_on_port_80(self, mock_check) -> None:
         mock_check.return_value = True
         result = check_ip_reachable("192.168.1.1", 1.0)
         assert result is True
         mock_check.assert_called_with("192.168.1.1", 80, 1.0)
 
     @patch("ethscan.stale.check_tcp_connect")
-    def test_reachable_on_port_443(self, mock_check):
+    def test_reachable_on_port_443(self, mock_check) -> None:
         mock_check.side_effect = [False, True, False]
         result = check_ip_reachable("192.168.1.1", 1.0)
         assert result is True
 
     @patch("ethscan.stale.check_tcp_connect")
-    def test_unreachable(self, mock_check):
+    def test_unreachable(self, mock_check) -> None:
         mock_check.return_value = False
         result = check_ip_reachable("192.168.1.1", 1.0)
         assert result is False
@@ -229,7 +229,7 @@ class TestResolveDomainAll:
     @patch("ethscan.stale.resolve_aaaa_records")
     @patch("ethscan.stale.resolve_cname")
     @patch("ethscan.stale.check_ip_reachable")
-    def test_all_records_present(self, mock_check_ip, mock_cname, mock_aaaa, mock_a):
+    def test_all_records_present(self, mock_check_ip, mock_cname, mock_aaaa, mock_a) -> None:
         mock_a.return_value = ["192.168.1.1"]
         mock_aaaa.return_value = ["2001:db8::1"]
         mock_cname.return_value = "real.example.com"
@@ -248,7 +248,7 @@ class TestResolveDomainAll:
     @patch("ethscan.stale.resolve_aaaa_records", return_value=[])
     @patch("ethscan.stale.resolve_cname", return_value=None)
     @patch("ethscan.stale.check_ip_reachable", return_value=False)
-    def test_ip_unreachable_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a):
+    def test_ip_unreachable_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a) -> None:
         result = resolve_domain_all("example.com", 1.0)
         assert result["stale"] is True
         assert "IP 192.168.1.1 unreachable" in result["stale_reasons"][0]
@@ -258,7 +258,7 @@ class TestResolveDomainAll:
     @patch("ethscan.stale.resolve_cname", return_value="cname.example.com")
     @patch("ethscan.stale.resolve_a_records", return_value=[])
     @patch("ethscan.stale.resolve_aaaa_records", return_value=[])
-    def test_cname_target_unresolvable(self, mock_aaaa2, mock_a2, mock_cname, mock_aaaa1, mock_a1):
+    def test_cname_target_unresolvable(self, mock_aaaa2, mock_a2, mock_cname, mock_aaaa1, mock_a1) -> None:
         result = resolve_domain_all("example.com", 1.0)
         assert result["stale"] is True
         assert "CNAME target cname.example.com does not resolve" in result["stale_reasons"][0]
@@ -267,7 +267,7 @@ class TestResolveDomainAll:
     @patch("ethscan.stale.resolve_aaaa_records", return_value=[])
     @patch("ethscan.stale.resolve_cname", return_value=None)
     @patch("ethscan.stale.check_ip_reachable", return_value=True)
-    def test_no_records_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a):
+    def test_no_records_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a) -> None:
         result = resolve_domain_all("example.com", 1.0)
         assert result["stale"] is True
         assert "No DNS records resolved" in result["stale_reasons"][0]
@@ -276,7 +276,7 @@ class TestResolveDomainAll:
     @patch("ethscan.stale.resolve_aaaa_records", return_value=["2001:db8::1"])
     @patch("ethscan.stale.resolve_cname", return_value=None)
     @patch("ethscan.stale.check_ip_reachable", return_value=True)
-    def test_all_records_reachable_not_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a):
+    def test_all_records_reachable_not_stale(self, mock_check_ip, mock_cname, mock_aaaa, mock_a) -> None:
         result = resolve_domain_all("example.com", 1.0)
         assert result["stale"] is False
         assert result["stale_reasons"] == []
@@ -284,7 +284,7 @@ class TestResolveDomainAll:
 
 class TestRunStale:
     @patch("ethscan.stale.resolve_domain_all")
-    def test_multiple_domains(self, mock_resolve):
+    def test_multiple_domains(self, mock_resolve) -> None:
         mock_resolve.side_effect = [
             {"domain": "a.com", "A": ["1.1.1.1"], "AAAA": [], "CNAME": None, "stale": False, "stale_reasons": []},
             {"domain": "b.com", "A": [], "AAAA": [], "CNAME": None, "stale": True, "stale_reasons": ["No DNS records resolved"]},
@@ -299,7 +299,7 @@ class TestRunStale:
         assert len(results["stale_results"]) == 1
 
     @patch("ethscan.stale.resolve_domain_all")
-    def test_deduplicates_targets(self, mock_resolve):
+    def test_deduplicates_targets(self, mock_resolve) -> None:
         mock_resolve.return_value = {"domain": "a.com", "A": ["1.1.1.1"], "AAAA": [], "CNAME": None, "stale": False, "stale_reasons": []}
 
         results = run_stale(["a.com", "a.com", "A.COM"], timeout=1.0, max_workers=2)
@@ -308,7 +308,7 @@ class TestRunStale:
         assert mock_resolve.call_count == 1
 
     @patch("ethscan.stale.resolve_domain_all")
-    def test_future_exception_in_thread_pool(self, mock_resolve):
+    def test_future_exception_in_thread_pool(self, mock_resolve) -> None:
         def raise_exc(domain, timeout):
             raise RuntimeError("thread boom")
 
@@ -321,13 +321,13 @@ class TestRunStale:
 
 
 class TestFormatters:
-    def test_json_format(self):
+    def test_json_format(self) -> None:
         data = {"total_checked": 1, "stale_count": 0, "fresh_count": 1, "results": []}
         output = format_stale_report_json(data)
         assert "total_checked" in output
         assert "1" in output
 
-    def test_markdown_format(self):
+    def test_markdown_format(self) -> None:
         data = {
             "total_checked": 1,
             "stale_count": 1,
@@ -344,7 +344,7 @@ class TestFormatters:
         assert "example.com" in output
         assert "IP unreachable" in output
 
-    def test_markdown_no_stale(self):
+    def test_markdown_no_stale(self) -> None:
         data = {
             "total_checked": 1,
             "stale_count": 0,
@@ -358,7 +358,7 @@ class TestFormatters:
         assert "**Stale Records:** 0" in output
         assert "**Fresh Records:** 1" in output
 
-    def test_markdown_with_stale_and_all_empty_nonlist(self):
+    def test_markdown_with_stale_and_all_empty_nonlist(self) -> None:
         data = {
             "total_checked": 0,
             "stale_count": 0,
@@ -369,7 +369,7 @@ class TestFormatters:
         output = format_stale_report_markdown(data)
         assert "Stale DNS Record Detection Report" in output
 
-    def test_markdown_with_non_dict_entries(self):
+    def test_markdown_with_non_dict_entries(self) -> None:
         data = {
             "total_checked": 1,
             "stale_count": 1,
@@ -384,7 +384,7 @@ class TestFormatters:
 
 
 class TestCSVFormatter:
-    def test_csv_format_basic(self):
+    def test_csv_format_basic(self) -> None:
         data = {
             "results": [
                 {
@@ -407,12 +407,12 @@ class TestCSVFormatter:
         assert "true" in lines[1]
         assert "IP 192.168.1.1 unreachable on common ports" in lines[1]
 
-    def test_csv_format_empty(self):
+    def test_csv_format_empty(self) -> None:
         data: dict[str, Any] = {"results": []}
         output = format_stale_report_csv(data)
         assert output == "domain,A_records,AAAA_records,CNAME,stale,stale_reasons"
 
-    def test_csv_format_missing_fields(self):
+    def test_csv_format_missing_fields(self) -> None:
         data = {
             "results": [
                 {
@@ -430,7 +430,7 @@ class TestCSVFormatter:
         assert lines[0] == "domain,A_records,AAAA_records,CNAME,stale,stale_reasons"
         assert lines[1] == "example.com,,,,false,"
 
-    def test_csv_format_pipe_escaping(self):
+    def test_csv_format_pipe_escaping(self) -> None:
         data = {
             "results": [
                 {
@@ -450,12 +450,12 @@ class TestCSVFormatter:
         assert "cname|example.com" in lines[1]
         assert "reason|1; reason|2" in lines[1]
 
-    def test_csv_format_non_list_results(self):
+    def test_csv_format_non_list_results(self) -> None:
         data = {"results": None}
         output = format_stale_report_csv(data)
         assert output == "domain,A_records,AAAA_records,CNAME,stale,stale_reasons"
 
-    def test_csv_format_with_non_dict_entries(self):
+    def test_csv_format_with_non_dict_entries(self) -> None:
         data = {"results": ["not-a-dict"]}
         output = format_stale_report_csv(data)
         assert output == "domain,A_records,AAAA_records,CNAME,stale,stale_reasons"
@@ -488,7 +488,7 @@ from ethscan.cli import cli
 
 
 class TestStaleCliFileErrors:
-    def test_stale_file_unreadable_runtime_reports_bad_parameter(self):
+    def test_stale_file_unreadable_runtime_reports_bad_parameter(self) -> None:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write("example.com\n")
             name = f.name

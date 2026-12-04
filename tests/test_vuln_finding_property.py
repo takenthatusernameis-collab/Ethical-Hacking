@@ -90,11 +90,11 @@ def _valid_entry(**overrides: object) -> dict[str, object]:
         ),
     ],
 )
-def test_finding_spec_vectors(entry, extra, expected):
+def test_finding_spec_vectors(entry, extra, expected) -> None:
     assert _finding(entry, **extra) == expected
 
 
-def test_finding_missing_required_key_raises():
+def test_finding_missing_required_key_raises() -> None:
     for key in _REQUIRED:
         entry = _valid_entry()
         del entry[key]
@@ -102,19 +102,19 @@ def test_finding_missing_required_key_raises():
             _finding(entry)
 
 
-def test_finding_returns_dict():
+def test_finding_returns_dict() -> None:
     result = _finding(_valid_entry())
     assert isinstance(result, dict)
 
 
-def test_finding_does_not_mutate_entry():
+def test_finding_does_not_mutate_entry() -> None:
     entry = _valid_entry(extra_kept="nope")
     before = copy.deepcopy(entry)
     _finding(entry, port=443)
     assert entry == before
 
 
-def test_finding_result_is_new_dict():
+def test_finding_result_is_new_dict() -> None:
     entry = _valid_entry()
     result = _finding(entry)
     assert result is not entry
@@ -122,7 +122,7 @@ def test_finding_result_is_new_dict():
     assert entry["id"] == "CVE-2026-0001"
 
 
-def test_finding_deterministic():
+def test_finding_deterministic() -> None:
     entry = _valid_entry()
     extra = {"port": 443, "banner": "x"}
     assert _finding(entry, **extra) == _finding(entry, **extra)
@@ -143,7 +143,7 @@ def _random_value(rng: random.Random) -> object:
     return rng.choice(_VALUE_POOL)
 
 
-def test_finding_fuzz_vs_oracle():
+def test_finding_fuzz_vs_oracle() -> None:
     rng = random.Random(_PROPERTY_SEED)
     for _ in range(4000):
         entry: dict[str, object] = {key: _random_value(rng) for key in _REQUIRED}
@@ -159,7 +159,7 @@ def test_finding_fuzz_vs_oracle():
 # ---------------------------------------------------------------------------
 
 
-def test_finding_never_raises_on_valid_entries():
+def test_finding_never_raises_on_valid_entries() -> None:
     rng = random.Random(_PROPERTY_SEED + 1)
     for _ in range(3000):
         entry = {key: _random_value(rng) for key in _REQUIRED}

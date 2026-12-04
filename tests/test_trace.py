@@ -12,14 +12,14 @@ from ethscan import trace
 from ethscan.target import TargetSpecError
 
 
-def test_normalize_host():
+def test_normalize_host() -> None:
     assert trace._normalize_host("example.com") == "example.com"
     assert trace._normalize_host("https://example.com") == "example.com"
     assert trace._normalize_host("http://example.com/") == "example.com"
     assert trace._normalize_host("example.com:80") == "example.com"
 
 
-def test_formatters():
+def test_formatters() -> None:
     result = {
         "target": "example.com",
         "dst_ip": "93.184.215.14",
@@ -40,13 +40,13 @@ def test_formatters():
     assert "Hop" in md
 
 
-def test_run_trace_localhost():
+def test_run_trace_localhost() -> None:
     res = trace.run_trace("127.0.0.1", port=80, max_hops=3, timeout=1.0, probes_per_hop=1)
     assert res["target"] == "127.0.0.1"
     assert isinstance(res["hops"], list)
 
 
-def test_extract_hop_ips():
+def test_extract_hop_ips() -> None:
     hops = [
         {"hop": 1, "ip": "1.1.1.1", "reached_destination": False},
         {"hop": 2, "ip": "2.2.2.2", "reached_destination": False},
@@ -56,12 +56,12 @@ def test_extract_hop_ips():
     assert set(ips) == {"1.1.1.1", "2.2.2.2"}
 
 
-def test_extract_hop_ips_empty():
+def test_extract_hop_ips_empty() -> None:
     assert trace._extract_hop_ips([]) == []
     assert trace._extract_hop_ips([{"hop": 1, "ip": "1.1.1.1", "reached_destination": True}]) == []
 
 
-def test_extract_hop_ips_deduplicates_repeated_ips():
+def test_extract_hop_ips_deduplicates_repeated_ips() -> None:
     hops = [
         {"hop": 1, "ip": "1.1.1.1", "reached_destination": False},
         {"hop": 2, "ip": "1.1.1.1", "reached_destination": False},
@@ -71,7 +71,7 @@ def test_extract_hop_ips_deduplicates_repeated_ips():
     assert ips == ["1.1.1.1", "2.2.2.2"]
 
 
-def test_run_trace_recursive_disabled_by_default():
+def test_run_trace_recursive_disabled_by_default() -> None:
     """Test that recursive is disabled by default."""
     with patch.object(trace, "_trace_single") as mock_trace:
         mock_trace.return_value = {
@@ -84,7 +84,7 @@ def test_run_trace_recursive_disabled_by_default():
         assert res.get("recursive") is not True
 
 
-def test_run_trace_recursive_enabled():
+def test_run_trace_recursive_enabled() -> None:
     """Test recursive tracing with successful main trace and one hop."""
     with patch.object(trace, "_trace_single") as mock_trace:
         # Main trace result
@@ -142,7 +142,7 @@ def test_run_trace_recursive_enabled():
         assert res["recursive_traces"][1]["target"] == "10.0.0.1"
 
 
-def test_run_trace_recursive_respects_max_depth():
+def test_run_trace_recursive_respects_max_depth() -> None:
     """Test that recursive tracing stops at max_depth."""
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
@@ -174,7 +174,7 @@ def test_run_trace_recursive_respects_max_depth():
         assert len(res["recursive_traces"]) == 1
 
 
-def test_run_trace_recursive_stops_when_no_intermediate_hops():
+def test_run_trace_recursive_stops_when_no_intermediate_hops() -> None:
     """Test recursive tracing stops when no intermediate hops found."""
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
@@ -195,7 +195,7 @@ def test_run_trace_recursive_stops_when_no_intermediate_hops():
         assert len(res.get("recursive_traces", [])) == 0
 
 
-def test_format_trace_report_markdown_recursive():
+def test_format_trace_report_markdown_recursive() -> None:
     """Test markdown formatter includes recursive traces section."""
     result = {
         "target": "example.com",
@@ -234,7 +234,7 @@ def test_format_trace_report_markdown_recursive():
     assert "10.0.0.1" in md
 
 
-def test_format_trace_report_csv():
+def test_format_trace_report_csv() -> None:
     result = {
         "target": "example.com",
         "hops": [
@@ -249,7 +249,7 @@ def test_format_trace_report_csv():
     assert reader[2] == ["example.com", "2", "93.184.215.14", "93.184.215.14", "REACHED", "10.0", "true"]
 
 
-def test_format_trace_report_csv_empty():
+def test_format_trace_report_csv_empty() -> None:
     result = {"target": "example.com", "hops": []}
     output = trace.format_trace_report_csv(result)
     reader = list(csv.reader(io.StringIO(output)))
@@ -257,7 +257,7 @@ def test_format_trace_report_csv_empty():
     assert reader[0][0] == "target"
 
 
-def test_normalize_host_edge_cases():
+def test_normalize_host_edge_cases() -> None:
     assert trace._normalize_host("http://example.com/path?query=1") == "example.com"
     assert trace._normalize_host("https://example.com:8080/path") == "example.com"
     assert trace._normalize_host("example.com:8080") == "example.com"
@@ -266,7 +266,7 @@ def test_normalize_host_edge_cases():
             trace._normalize_host(bad)
 
 
-def test_probe_once_timeout():
+def test_probe_once_timeout() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -279,7 +279,7 @@ def test_probe_once_timeout():
         assert "rtt_ms" in res or res.get("rtt_ms") is not None or res.get("error") is not None
 
 
-def test_probe_once_close_raises():
+def test_probe_once_close_raises() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -293,7 +293,7 @@ def test_probe_once_close_raises():
         assert isinstance(res, dict)
 
 
-def test_probe_once_connect_fail():
+def test_probe_once_connect_fail() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -306,7 +306,7 @@ def test_probe_once_connect_fail():
         assert res.get("reached") is False
 
 
-def test_probe_once_socket_error():
+def test_probe_once_socket_error() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock_class.side_effect = OSError("socket error")
         res = trace._probe_once("1.1.1.1", 80, 1, 0.1)
@@ -314,7 +314,7 @@ def test_probe_once_socket_error():
         assert res.get("reached") is False
 
 
-def test_probe_once_recv_socket_error():
+def test_probe_once_recv_socket_error() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -328,12 +328,12 @@ def test_probe_once_recv_socket_error():
         assert res.get("reached") is False
 
 
-def test_trace_single_invalid_target():
+def test_trace_single_invalid_target() -> None:
     with contextlib.suppress(ValueError):
         trace._trace_single("", 80, 3, 1.0, 1)
 
 
-def test_trace_single_dns_failure():
+def test_trace_single_dns_failure() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.side_effect = Exception("DNS fail")
         res = trace._trace_single("bad.example", 80, 3, 1.0, 1)
@@ -342,7 +342,7 @@ def test_trace_single_dns_failure():
         assert isinstance(res.get("hops"), list)
 
 
-def test_trace_single_with_reach():
+def test_trace_single_with_reach() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr, \
          patch.object(trace, "_probe_once") as mock_probe:
         mock_getaddr.return_value = [
@@ -360,7 +360,7 @@ def test_trace_single_with_reach():
         assert res.get("reached") is True
 
 
-def test_trace_single_with_errors():
+def test_trace_single_with_errors() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr, \
          patch.object(trace, "_probe_once") as mock_probe:
         mock_getaddr.return_value = [
@@ -372,7 +372,7 @@ def test_trace_single_with_errors():
         assert isinstance(res.get("hops"), list)
 
 
-def test_trace_single_multiple_probes():
+def test_trace_single_multiple_probes() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr, \
          patch.object(trace, "_probe_once") as mock_probe:
         mock_getaddr.return_value = [
@@ -388,7 +388,7 @@ def test_trace_single_multiple_probes():
         assert isinstance(res.get("hops"), list)
 
 
-def test_trace_single_ipv6_uses_af_inet6():
+def test_trace_single_ipv6_uses_af_inet6() -> None:
     """An IPv6 literal resolves to AF_INET6 and the IPv6 sockaddr is probed."""
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr, \
          patch.object(trace, "_probe_once") as mock_probe:
@@ -406,7 +406,7 @@ def test_trace_single_ipv6_uses_af_inet6():
                                            socket.AF_INET6)
 
 
-def test_trace_single_ipv4_uses_af_inet():
+def test_trace_single_ipv4_uses_af_inet() -> None:
     """An IPv4 literal resolves to AF_INET and the IPv4 sockaddr is probed."""
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr, \
          patch.object(trace, "_probe_once") as mock_probe:
@@ -424,7 +424,7 @@ def test_trace_single_ipv4_uses_af_inet():
                                            socket.AF_INET)
 
 
-def test_trace_single_getaddrinfo_failure_is_reported():
+def test_trace_single_getaddrinfo_failure_is_reported() -> None:
     """A getaddrinfo failure is reported as an in-band error result."""
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.side_effect = OSError("no address found for host:port")
@@ -435,7 +435,7 @@ def test_trace_single_getaddrinfo_failure_is_reported():
         assert isinstance(res.get("hops"), list)
 
 
-def test_trace_single_empty_getaddrinfo_is_reported():
+def test_trace_single_empty_getaddrinfo_is_reported() -> None:
     """An empty getaddrinfo result is reported as an in-band error result."""
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.return_value = []
@@ -446,7 +446,7 @@ def test_trace_single_empty_getaddrinfo_is_reported():
         assert isinstance(res.get("hops"), list)
 
 
-def test_run_trace_dns_error():
+def test_run_trace_dns_error() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.side_effect = Exception("DNS")
         res = trace.run_trace("bad", port=80, max_hops=1, timeout=1.0, probes_per_hop=1)
@@ -454,7 +454,7 @@ def test_run_trace_dns_error():
         assert isinstance(res.get("hops"), list)
 
 
-def test_run_trace_recursive_destination_not_reached():
+def test_run_trace_recursive_destination_not_reached() -> None:
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
             "target": "example.com",
@@ -467,7 +467,7 @@ def test_run_trace_recursive_destination_not_reached():
         assert res.get("notes") is not None
 
 
-def test_run_trace_recursive_no_hop_ips():
+def test_run_trace_recursive_no_hop_ips() -> None:
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
             "target": "example.com",
@@ -480,7 +480,7 @@ def test_run_trace_recursive_no_hop_ips():
         assert res.get("recursive_traces") == []
 
 
-def test_run_trace_recursive_prevents_cycles():
+def test_run_trace_recursive_prevents_cycles() -> None:
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
             "target": "example.com",
@@ -511,7 +511,7 @@ def test_run_trace_recursive_prevents_cycles():
         assert len(res["recursive_traces"]) == 1
 
 
-def test_run_trace_recursive_no_next_targets():
+def test_run_trace_recursive_no_next_targets() -> None:
     with patch.object(trace, "_trace_single") as mock_trace:
         main_result = {
             "target": "example.com",
@@ -534,13 +534,13 @@ def test_run_trace_recursive_no_next_targets():
         assert len(res["recursive_traces"]) == 1
 
 
-def test_fmt_rtt_edge_cases():
+def test_fmt_rtt_edge_cases() -> None:
     assert trace._fmt_rtt(None) == "N/A"
     assert trace._fmt_rtt(0.0) == "0.00ms"
     assert trace._fmt_rtt(1.234) is not None
 
 
-def test_format_markdown_edge_cases():
+def test_format_markdown_edge_cases() -> None:
     result = {
         "target": "t",
         "hops": [{"ip": None, "host": None, "hop": 1}],
@@ -552,13 +552,13 @@ def test_format_markdown_edge_cases():
     assert "note1" in md
 
 
-def test_format_markdown_no_ip():
+def test_format_markdown_no_ip() -> None:
     result = {"target": "t", "hops": []}
     md = trace.format_trace_report_markdown(result)
     assert "t" in md
 
 
-def test_format_markdown_recursive_no_hops():
+def test_format_markdown_recursive_no_hops() -> None:
     result = {
         "target": "t",
         "dst_ip": "1.1.1.1",
@@ -571,7 +571,7 @@ def test_format_markdown_recursive_no_hops():
     assert "Recursive Traces" in md
 
 
-def test_format_markdown_recursive_with_error_and_notes():
+def test_format_markdown_recursive_with_error_and_notes() -> None:
     result = {
         "target": "t",
         "recursive": True,
@@ -589,7 +589,7 @@ def test_format_markdown_recursive_with_error_and_notes():
     assert "n1" in md
 
 
-def test_format_csv_recursive():
+def test_format_csv_recursive() -> None:
     result = {
         "target": "example.com",
         "hops": [{"hop": 1, "ip": "1.1.1.1", "rtt_avg_ms": 1.0}],
@@ -605,7 +605,7 @@ def test_format_csv_recursive():
     assert len(lines) >= 2  # header + at least one data row
 
 
-def test_probe_once_close_exception():
+def test_probe_once_close_exception() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -618,7 +618,7 @@ def test_probe_once_close_exception():
         assert "rtt_ms" in res or res.get("error") is not None
 
 
-def test_trace_single_raw_socket_unavailable_note():
+def test_trace_single_raw_socket_unavailable_note() -> None:
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.return_value = [
             (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "",
@@ -641,7 +641,7 @@ UNUSABLE_TRACE_TARGETS = (
 )
 
 
-def test_run_trace_rejects_a_target_without_a_host():
+def test_run_trace_rejects_a_target_without_a_host() -> None:
     """An unusable target is reported as an unusable target."""
     for target in UNUSABLE_TRACE_TARGETS:
         with pytest.raises(TargetSpecError) as excinfo:
@@ -649,7 +649,7 @@ def test_run_trace_rejects_a_target_without_a_host():
         assert "Could not parse host from target" in str(excinfo.value)
 
 
-def test_run_trace_error_is_still_a_value_error():
+def test_run_trace_error_is_still_a_value_error() -> None:
     """Existing ``except ValueError`` handlers keep working."""
     with pytest.raises(ValueError):
         trace.run_trace("")
@@ -657,7 +657,7 @@ def test_run_trace_error_is_still_a_value_error():
 
 @patch("ethscan.trace._probe_once")
 @patch("ethscan.trace.socket.getaddrinfo")
-def test_run_trace_does_not_resolve_an_unusable_target(mock_getaddr, mock_probe):
+def test_run_trace_does_not_resolve_an_unusable_target(mock_getaddr, mock_probe) -> None:
     """No name lookup and no probe happen for an unusable target."""
     with pytest.raises(ValueError):
         trace.run_trace("")
@@ -665,7 +665,7 @@ def test_run_trace_does_not_resolve_an_unusable_target(mock_getaddr, mock_probe)
     mock_probe.assert_not_called()
 
 
-def test_run_trace_accepts_the_working_target_forms():
+def test_run_trace_accepts_the_working_target_forms() -> None:
     """The valid target forms keep behaving exactly as before."""
     with patch("ethscan.trace.socket.getaddrinfo") as mock_getaddr:
         mock_getaddr.return_value = [
@@ -684,7 +684,7 @@ def test_run_trace_accepts_the_working_target_forms():
                 assert res["target"] == "example.com"
 
 
-def test_format_trace_report_markdown_recursive_non_dict_guards():
+def test_format_trace_report_markdown_recursive_non_dict_guards() -> None:
     """Cover defensive guards for malformed recursive trace entries."""
     result = {
         "target": "example.com",
@@ -704,7 +704,7 @@ def test_format_trace_report_markdown_recursive_non_dict_guards():
     assert "1.1.1.1" in md
 
 
-def test_format_trace_report_csv_recursive_non_dict_guards():
+def test_format_trace_report_csv_recursive_non_dict_guards() -> None:
     """Cover defensive guards for malformed recursive trace entries in CSV."""
     result = {
         "target": "example.com",
@@ -727,7 +727,7 @@ def test_format_trace_report_csv_recursive_non_dict_guards():
     assert rows[0]["hop"] == "1"
 
 
-def test_format_trace_report_markdown_non_dict_and_malformed_structures():
+def test_format_trace_report_markdown_non_dict_and_malformed_structures() -> None:
     """Cover defensive guards in markdown formatter for malformed inputs."""
     assert trace.format_trace_report_markdown(cast(Any, "not-a-dict")).startswith("# TCP Traceroute Report")
 
@@ -754,7 +754,7 @@ def test_format_trace_report_markdown_non_dict_and_malformed_structures():
     assert md2.count("No hops recorded.") >= 1
 
 
-def test_format_trace_report_csv_non_dict_and_malformed_structures():
+def test_format_trace_report_csv_non_dict_and_malformed_structures() -> None:
     """Cover defensive guards in CSV formatter for malformed inputs."""
     csv_text = trace.format_trace_report_csv(cast(Any, "not-a-dict"))
     reader = csv.DictReader(io.StringIO(csv_text))
@@ -783,7 +783,7 @@ def test_format_trace_report_csv_non_dict_and_malformed_structures():
     assert rows3[0]["ip"] == "1.1.1.1"
 
 
-def test_probe_once_ipv6_family_hops_setsockopt():
+def test_probe_once_ipv6_family_hops_setsockopt() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock
@@ -796,7 +796,7 @@ def test_probe_once_ipv6_family_hops_setsockopt():
         assert isinstance(res, dict)
 
 
-def test_probe_once_tuple_dst_sets_hop_ip():
+def test_probe_once_tuple_dst_sets_hop_ip() -> None:
     with patch("ethscan.trace.socket.socket") as mock_sock_class:
         mock_sock = MagicMock()
         mock_sock_class.return_value = mock_sock

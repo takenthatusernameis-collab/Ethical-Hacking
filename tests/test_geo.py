@@ -958,7 +958,7 @@ def test_format_geo_report_csv_no_hops_is_single_row() -> None:
     assert lines[0] == ",".join(_GEO_CSV_HEADER)
 
 
-def test_run_geo_offline_fallback_note():
+def test_run_geo_offline_fallback_note() -> None:
     with patch("ethscan.geo._resolve_host", return_value="8.8.8.8"), patch(
         "ethscan.geo._get_cached_or_fetch",
         return_value={
@@ -976,7 +976,7 @@ def test_run_geo_offline_fallback_note():
     assert any("offline fallback" in note.lower() for note in notes)
 
 
-def test_run_geo_recursive_success():
+def test_run_geo_recursive_success() -> None:
     with patch("ethscan.geo._resolve_host", return_value="8.8.8.8"), patch(
         "ethscan.geo._get_cached_or_fetch",
         return_value={
@@ -1019,7 +1019,7 @@ def test_run_geo_recursive_success():
     assert any("traceroute" in note for note in notes)
 
 
-def test_run_geo_recursive_exception():
+def test_run_geo_recursive_exception() -> None:
     with patch("ethscan.geo._resolve_host", return_value="8.8.8.8"), patch(
         "ethscan.geo._get_cached_or_fetch",
         return_value={
@@ -1035,7 +1035,7 @@ def test_run_geo_recursive_exception():
     assert any("recursive hop geolocation failed" in note for note in notes)
 
 
-def test_run_geo_recursive_no_trace_notes():
+def test_run_geo_recursive_no_trace_notes() -> None:
     """Cover the branch where trace_result has no notes (254->260)."""
     with patch("ethscan.geo._resolve_host", return_value="8.8.8.8"), patch(
         "ethscan.geo._get_cached_or_fetch",

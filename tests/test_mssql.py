@@ -64,7 +64,7 @@ def _add_option(opt_type: int, value: bytes) -> bytes:
     return struct.pack("!BB", opt_type, len(value)) + value
 
 
-def test_normalize_target():
+def test_normalize_target() -> None:
     """Test target normalization."""
     # Bare host
     assert _normalize_target("localhost") == ("localhost", DEFAULT_PORT)
@@ -88,13 +88,13 @@ def test_normalize_target():
         _normalize_target("")
 
 
-def test_normalize_target_rejects_empty_target():
+def test_normalize_target_rejects_empty_target() -> None:
     for target in ("", "   ", "https://"):
         with pytest.raises(TargetSpecError, match="Could not parse host from target"):
             _normalize_target(target)
 
 
-def test_build_prelogin_request():
+def test_build_prelogin_request() -> None:
     """Test building a PRELOGIN request."""
     req = _build_prelogin_request()
     # Check that we get bytes
@@ -105,7 +105,7 @@ def test_build_prelogin_request():
     assert len(req) > 9  # header + at least some options
 
 
-def test_parse_prelogin_response():
+def test_parse_prelogin_response() -> None:
     """Test parsing a PRELOGIN response."""
     # Build a response with version, encryption, instance name, thread ID
     version_val = struct.pack("!I", 0x0A000000)  # major=10, minor=0, build=0? Actually 0x0A000000 -> major=10, minor=0, build=0?
@@ -148,7 +148,7 @@ def test_parse_prelogin_response():
     assert "Expected PRELOGIN response" in parsed3["error"]
 
 
-def test_assess_prelogin():
+def test_assess_prelogin() -> None:
     """Test assessment function."""
     data = {
         "version": "16.0.0",
@@ -178,7 +178,7 @@ def test_assess_prelogin():
     assert any("Error: Connection failed" in f for f in findings2)
 
 
-def test_assess_prelogin_old_version():
+def test_assess_prelogin_old_version() -> None:
     """Old MSSQL major versions are flagged as out of support."""
     data = {
         "version": "10.0.0",
@@ -192,7 +192,7 @@ def test_assess_prelogin_old_version():
     assert any("Old MSSQL server version detected" in f for f in findings)
 
 
-def test_assess_prelogin_modern_version():
+def test_assess_prelogin_modern_version() -> None:
     """Modern MSSQL major versions are not flagged as old."""
     data = {
         "version": "16.0.0",
@@ -206,7 +206,7 @@ def test_assess_prelogin_modern_version():
     assert not any("Old MSSQL server version detected" in f for f in findings)
 
 
-def test_assess_prelogin_version_none():
+def test_assess_prelogin_version_none() -> None:
     """A missing version produces no version finding."""
     data = {
         "version": None,
@@ -220,7 +220,7 @@ def test_assess_prelogin_version_none():
     assert not any("Old MSSQL" in f for f in findings)
 
 
-def test_run_mssql():
+def test_run_mssql() -> None:
     """Test the run_mssql function with a mock connector."""
     # Mock connector that returns a predefined response
     def mock_connector(host, port, request, timeout):
@@ -280,7 +280,7 @@ def test_run_mssql():
     assert result3["error"] == "Timeout"
 
 
-def test_formatters():
+def test_formatters() -> None:
     """Test the formatter functions."""
     data = {
         "target": "testhost:1433",
@@ -350,7 +350,7 @@ def test_formatters():
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_with_connector():
+def test_send_recv_with_connector() -> None:
     def fake(host, port, req, timeout):
         return b"response", None
 
@@ -359,7 +359,7 @@ def test_send_recv_with_connector():
     assert err is None
 
 
-def test_send_recv_connector_error():
+def test_send_recv_connector_error() -> None:
     def fake(host, port, req, timeout):
         raise ValueError("connector broken")
 
@@ -370,7 +370,7 @@ def test_send_recv_connector_error():
     assert "connector broken" in err
 
 
-def test_send_recv_connector_passes_all_args():
+def test_send_recv_connector_passes_all_args() -> None:
     received = {}
 
     def fake(host, port, req, timeout):
@@ -387,7 +387,7 @@ def test_send_recv_connector_passes_all_args():
     assert received["timeout"] == 2.5
 
 
-def test_send_recv_socket_timeout_recv():
+def test_send_recv_socket_timeout_recv() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -398,7 +398,7 @@ def test_send_recv_socket_timeout_recv():
         assert err is None
 
 
-def test_send_recv_socket_timeout_connect():
+def test_send_recv_socket_timeout_connect() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = socket.timeout("Connection timed out")
         data, err = _send_recv("127.0.0.1", 1433, b"req", 1.0)
@@ -406,7 +406,7 @@ def test_send_recv_socket_timeout_connect():
         assert err == "Timeout"
 
 
-def test_send_recv_socket_connection_refused():
+def test_send_recv_socket_connection_refused() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = ConnectionRefusedError()
         data, err = _send_recv("127.0.0.1", 1433, b"req", 1.0)
@@ -414,7 +414,7 @@ def test_send_recv_socket_connection_refused():
         assert err == "Connection refused"
 
 
-def test_send_recv_socket_oserror():
+def test_send_recv_socket_oserror() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = OSError("Network unreachable")
         data, err = _send_recv("127.0.0.1", 1433, b"req", 1.0)
@@ -423,7 +423,7 @@ def test_send_recv_socket_oserror():
         assert "Network unreachable" in err
 
 
-def test_send_recv_socket_success():
+def test_send_recv_socket_success() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -435,7 +435,7 @@ def test_send_recv_socket_success():
         mock_sock.sendall.assert_called_once_with(b"req")
 
 
-def test_send_recv_socket_empty_request():
+def test_send_recv_socket_empty_request() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -447,7 +447,7 @@ def test_send_recv_socket_empty_request():
         mock_sock.sendall.assert_not_called()
 
 
-def test_send_recv_socket_multi_chunk():
+def test_send_recv_socket_multi_chunk() -> None:
     with patch("ethscan.mssql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -463,7 +463,7 @@ def test_send_recv_socket_multi_chunk():
 # ---------------------------------------------------------------------------
 
 
-def test_build_prelogin_request_header_fields():
+def test_build_prelogin_request_header_fields() -> None:
     req = _build_prelogin_request()
     tds_type, flags, msg_len, channel_id, packet_num, window = struct.unpack(
         "!BBHHBH", req[:9]
@@ -476,7 +476,7 @@ def test_build_prelogin_request_header_fields():
     assert window == 0x0000
 
 
-def test_build_prelogin_request_options():
+def test_build_prelogin_request_options() -> None:
     req = _build_prelogin_request()
     payload = req[9:]
     pos = 0
@@ -505,13 +505,13 @@ def test_build_prelogin_request_options():
     assert pos == len(payload)
 
 
-def test_build_prelogin_request_total_length():
+def test_build_prelogin_request_total_length() -> None:
     req = _build_prelogin_request()
     msg_len = struct.unpack("!H", req[2:4])[0]
     assert msg_len == len(req)
 
 
-def test_build_prelogin_request_ignores_params():
+def test_build_prelogin_request_ignores_params() -> None:
     req1 = _build_prelogin_request()
     req2 = _build_prelogin_request(
         version="16.0.0", encryption="REQUIRED", instinst="FOO", threadid=cast(Any, 42)
@@ -524,73 +524,73 @@ def test_build_prelogin_request_ignores_params():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_prelogin_response_encryption_off():
+def test_parse_prelogin_response_encryption_off() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x00"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "OFF"
 
 
-def test_parse_prelogin_response_encryption_on():
+def test_parse_prelogin_response_encryption_on() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x01"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "ON"
 
 
-def test_parse_prelogin_response_encryption_required():
+def test_parse_prelogin_response_encryption_required() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x02"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "REQUIRED"
 
 
-def test_parse_prelogin_response_encryption_not_supported():
+def test_parse_prelogin_response_encryption_not_supported() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x03"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "NOT SUPPORTED"
 
 
-def test_parse_prelogin_response_encryption_unknown():
+def test_parse_prelogin_response_encryption_unknown() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x05"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "UNKNOWN(5)"
 
 
-def test_parse_prelogin_response_encryption_empty_value():
+def test_parse_prelogin_response_encryption_empty_value() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b""))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "UNKNOWN"
 
 
-def test_parse_prelogin_response_version_2_bytes():
+def test_parse_prelogin_response_version_2_bytes() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_VERSION, b"ab"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["version"] == "ab"
 
 
-def test_parse_prelogin_response_version_6_bytes():
+def test_parse_prelogin_response_version_6_bytes() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_VERSION, b"abcdef"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["version"] == "abcdef"
 
 
-def test_parse_prelogin_response_thread_id_short():
+def test_parse_prelogin_response_thread_id_short() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_THREADID, struct.pack("!H", 42)))
     parsed = _parse_prelogin_response(resp)
     assert parsed["thread_id"] is None
 
 
-def test_parse_prelogin_response_thread_id_3_bytes():
+def test_parse_prelogin_response_thread_id_3_bytes() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_THREADID, b"\x00\x00\x2A"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["thread_id"] is None
 
 
-def test_parse_prelogin_response_empty_instance_name():
+def test_parse_prelogin_response_empty_instance_name() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_INSTINST, b""))
     parsed = _parse_prelogin_response(resp)
     assert parsed["instance_name"] == ""
 
 
-def test_parse_prelogin_response_unknown_option_type():
+def test_parse_prelogin_response_unknown_option_type() -> None:
     resp = _tds_prelogin_resp(_add_option(0x04, b"\x01"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["error"] is None
@@ -600,7 +600,7 @@ def test_parse_prelogin_response_unknown_option_type():
     assert parsed["thread_id"] is None
 
 
-def test_parse_prelogin_response_multiple_unknown_options():
+def test_parse_prelogin_response_multiple_unknown_options() -> None:
     payload = (
         _add_option(0x04, b"\x01")
         + _add_option(0x05, b"\x00")
@@ -613,7 +613,7 @@ def test_parse_prelogin_response_multiple_unknown_options():
     assert parsed["encryption"] is None
 
 
-def test_parse_prelogin_response_msg_len_truncation():
+def test_parse_prelogin_response_msg_len_truncation() -> None:
     payload = _add_option(_OPTION_ENCRYPTION, b"\x02")
     resp = _tds_prelogin_resp(payload)
     truncated = resp[: len(resp) - 1]
@@ -622,7 +622,7 @@ def test_parse_prelogin_response_msg_len_truncation():
     assert parsed["encryption"] is None
 
 
-def test_parse_prelogin_response_msg_len_larger_than_data():
+def test_parse_prelogin_response_msg_len_larger_than_data() -> None:
     payload = _add_option(_OPTION_ENCRYPTION, b"\x02")
     header = struct.pack(
         "!BBHHBH", _TDS_PRELOGIN, 0x01, 9 + len(payload) + 50, 0x0000, 0x01, 0x0000
@@ -633,7 +633,7 @@ def test_parse_prelogin_response_msg_len_larger_than_data():
     assert parsed["error"] is None
 
 
-def test_parse_prelogin_response_truncated_option():
+def test_parse_prelogin_response_truncated_option() -> None:
     payload = b"\x01\x05\x02"
     resp = _tds_prelogin_resp(payload)
     parsed = _parse_prelogin_response(resp)
@@ -641,7 +641,7 @@ def test_parse_prelogin_response_truncated_option():
     assert parsed["encryption"] is None
 
 
-def test_parse_prelogin_response_trailing_byte_breaks_loop():
+def test_parse_prelogin_response_trailing_byte_breaks_loop() -> None:
     # A full option followed by exactly one trailing byte makes the loop
     # re-enter with pos + 2 > len(payload) and hit the `break` (line 404).
     payload = b"\x00\x01\x02\x03"  # version opt (type=0, len=1, val=0x02) + 1 byte
@@ -656,13 +656,13 @@ def test_parse_prelogin_response_trailing_byte_breaks_loop():
     assert parsed["version"] == "\x02"
 
 
-def test_parse_prelogin_response_short_data():
+def test_parse_prelogin_response_short_data() -> None:
     parsed = _parse_prelogin_response(b"\x12\x01\x00\x05")
     assert parsed["error"] is not None
     assert "too short" in parsed["error"]
 
 
-def test_parse_prelogin_response_exactly_header():
+def test_parse_prelogin_response_exactly_header() -> None:
     header = struct.pack(
         "!BBHHBH", _TDS_PRELOGIN, 0x01, 9, 0x0000, 0x01, 0x0000
     )
@@ -674,7 +674,7 @@ def test_parse_prelogin_response_exactly_header():
     assert parsed["error"] is None
 
 
-def test_parse_prelogin_response_msg_len_smaller_than_data():
+def test_parse_prelogin_response_msg_len_smaller_than_data() -> None:
     payload = _add_option(_OPTION_ENCRYPTION, b"\x02")
     header = struct.pack(
         "!BBHHBH", _TDS_PRELOGIN, 0x01, 9 + len(payload), 0x0000, 0x01, 0x0000
@@ -685,13 +685,13 @@ def test_parse_prelogin_response_msg_len_smaller_than_data():
     assert parsed["error"] is None
 
 
-def test_parse_prelogin_response_unknown_encryption_value():
+def test_parse_prelogin_response_unknown_encryption_value() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_ENCRYPTION, b"\x07"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["encryption"] == "UNKNOWN(7)"
 
 
-def test_parse_prelogin_response_empty_instance_decoded():
+def test_parse_prelogin_response_empty_instance_decoded() -> None:
     resp = _tds_prelogin_resp(_add_option(_OPTION_INSTINST, b"\x00"))
     parsed = _parse_prelogin_response(resp)
     assert parsed["instance_name"] is not None
@@ -702,7 +702,7 @@ def test_parse_prelogin_response_empty_instance_decoded():
 # ---------------------------------------------------------------------------
 
 
-def test_assess_prelogin_encryption_off():
+def test_assess_prelogin_encryption_off() -> None:
     data = {
         "version": "10.0.0",
         "encryption": "OFF",
@@ -715,7 +715,7 @@ def test_assess_prelogin_encryption_off():
     assert any("plaintext" in f for f in findings)
 
 
-def test_assess_prelogin_encryption_not_supported():
+def test_assess_prelogin_encryption_not_supported() -> None:
     data = {
         "version": None,
         "encryption": "NOT SUPPORTED",
@@ -728,7 +728,7 @@ def test_assess_prelogin_encryption_not_supported():
     assert any("plaintext" in f for f in findings)
 
 
-def test_assess_prelogin_encryption_unknown():
+def test_assess_prelogin_encryption_unknown() -> None:
     data = {
         "version": None,
         "encryption": "UNKNOWN(5)",
@@ -742,7 +742,7 @@ def test_assess_prelogin_encryption_unknown():
     assert not any("Encryption is required" in f for f in findings)
 
 
-def test_assess_prelogin_encryption_on():
+def test_assess_prelogin_encryption_on() -> None:
     data = {
         "version": "15.0.0",
         "encryption": "ON",
@@ -755,7 +755,7 @@ def test_assess_prelogin_encryption_on():
     assert not any("plaintext" in f for f in findings)
 
 
-def test_assess_prelogin_encryption_required():
+def test_assess_prelogin_encryption_required() -> None:
     data = {
         "version": None,
         "encryption": "REQUIRED",
@@ -768,7 +768,7 @@ def test_assess_prelogin_encryption_required():
     assert any("Encryption is required." in f for f in findings)
 
 
-def test_assess_prelogin_none_version():
+def test_assess_prelogin_none_version() -> None:
     data = {
         "version": None,
         "encryption": "ON",
@@ -781,12 +781,12 @@ def test_assess_prelogin_none_version():
     assert any("Encryption: ON" in f for f in findings)
 
 
-def test_assess_prelogin_missing_fields():
+def test_assess_prelogin_missing_fields() -> None:
     findings = _assess_prelogin({})
     assert findings == []
 
 
-def test_assess_prelogin_error_only():
+def test_assess_prelogin_error_only() -> None:
     data = {
         "version": None,
         "encryption": None,
@@ -799,7 +799,7 @@ def test_assess_prelogin_error_only():
     assert len(findings) == 1
 
 
-def test_assess_prelogin_thread_id_zero():
+def test_assess_prelogin_thread_id_zero() -> None:
     data = {
         "version": None,
         "encryption": None,
@@ -829,7 +829,7 @@ def _make_connector(version_val=0x0A000000, enc_val=b"\x02", instance=b"INSTANCE
     return connector
 
 
-def test_run_mssql_empty_probes():
+def test_run_mssql_empty_probes() -> None:
     result = run_mssql(
         target="example.com:1433",
         probes=[],
@@ -842,13 +842,13 @@ def test_run_mssql_empty_probes():
     assert result["findings"] == []
 
 
-def test_run_mssql_invalid_target():
+def test_run_mssql_invalid_target() -> None:
     for target in ("", "   ", "https://"):
         with pytest.raises(TargetSpecError, match="Could not parse host from target"):
             run_mssql(target=target, connector=_make_connector())
 
 
-def test_run_mssql_no_response():
+def test_run_mssql_no_response() -> None:
     def connector(host, port, request, timeout):
         return None, None
 
@@ -857,7 +857,7 @@ def test_run_mssql_no_response():
     assert result["error"] == "No response from server"
 
 
-def test_run_mssql_response_too_short():
+def test_run_mssql_response_too_short() -> None:
     def connector(host, port, request, timeout):
         return b"\x12", None
 
@@ -867,7 +867,7 @@ def test_run_mssql_response_too_short():
     assert "too short" in result["prelogin"]["error"]
 
 
-def test_run_mssql_non_prelogin_response():
+def test_run_mssql_non_prelogin_response() -> None:
     def connector(host, port, request, timeout):
         header = struct.pack(
             "!BBHHBH", 0x10, 0x01, 9, 0x0000, 0x01, 0x0000
@@ -879,7 +879,7 @@ def test_run_mssql_non_prelogin_response():
     assert "Expected PRELOGIN" in result["prelogin"]["error"]
 
 
-def test_run_mssql_case_insensitive_probes():
+def test_run_mssql_case_insensitive_probes() -> None:
     result = run_mssql(
         target="example.com:1433",
         probes=["PRELOGIN"],
@@ -889,7 +889,7 @@ def test_run_mssql_case_insensitive_probes():
     assert result["version"] == "10.0.0"
 
 
-def test_run_mssql_case_mixed_probes():
+def test_run_mssql_case_mixed_probes() -> None:
     result = run_mssql(
         target="example.com:1433",
         probes=["  PreLogin  "],
@@ -899,7 +899,7 @@ def test_run_mssql_case_mixed_probes():
     assert result["version"] == "10.0.0"
 
 
-def test_run_mssql_unknown_probes():
+def test_run_mssql_unknown_probes() -> None:
     result = run_mssql(
         target="example.com:1433",
         probes=["unknown_probe"],
@@ -911,7 +911,7 @@ def test_run_mssql_unknown_probes():
     assert result["version"] is None
 
 
-def test_run_mssql_connector_error():
+def test_run_mssql_connector_error() -> None:
     def connector(host, port, request, timeout):
         raise ValueError("Connector broken")
 
@@ -921,7 +921,7 @@ def test_run_mssql_connector_error():
     assert "Connector broken" in result["error"]
 
 
-def test_run_mssql_strips_whitespace_probes():
+def test_run_mssql_strips_whitespace_probes() -> None:
     result = run_mssql(
         target="example.com:1433",
         probes=["  prelogin  "],
@@ -930,7 +930,7 @@ def test_run_mssql_strips_whitespace_probes():
     assert result["accessible"] is True
 
 
-def test_run_mssql_error_response():
+def test_run_mssql_error_response() -> None:
     def connector(host, port, request, timeout):
         return None, "Connection refused"
 
@@ -939,12 +939,12 @@ def test_run_mssql_error_response():
     assert result["error"] == "Connection refused"
 
 
-def test_run_mssql_default_port():
+def test_run_mssql_default_port() -> None:
     result = run_mssql(target="example.com", connector=lambda *a: (b"", None))
     assert result["port"] == DEFAULT_PORT
 
 
-def test_run_mssql_uses_parsed_port():
+def test_run_mssql_uses_parsed_port() -> None:
     result = run_mssql(
         target="example.com:1434",
         connector=lambda h, p, r, t: (b"", None),
@@ -952,7 +952,7 @@ def test_run_mssql_uses_parsed_port():
     assert result["port"] == 1434
 
 
-def test_run_mssql_explicit_port_overrides():
+def test_run_mssql_explicit_port_overrides() -> None:
     result = run_mssql(
         target="example.com:1434",
         port=1435,
@@ -961,7 +961,7 @@ def test_run_mssql_explicit_port_overrides():
     assert result["port"] == 1435
 
 
-def test_run_mssql_empty_probe_list_strips():
+def test_run_mssql_empty_probe_list_strips() -> None:
     result = run_mssql(
         target="example.com",
         probes=["  "],
@@ -976,7 +976,7 @@ def test_run_mssql_empty_probe_list_strips():
 # ---------------------------------------------------------------------------
 
 
-def test_format_mssql_report_markdown_error_section():
+def test_format_mssql_report_markdown_error_section() -> None:
     data = {
         "target": "testhost:1433",
         "host": "testhost",
@@ -992,7 +992,7 @@ def test_format_mssql_report_markdown_error_section():
     assert "**Error:** Connection refused" in md
 
 
-def test_format_mssql_report_markdown_no_findings():
+def test_format_mssql_report_markdown_no_findings() -> None:
     data = {
         "target": "testhost:1433",
         "host": "testhost",
@@ -1007,7 +1007,7 @@ def test_format_mssql_report_markdown_no_findings():
     assert "No notable findings" in md
 
 
-def test_format_mssql_report_markdown_empty_prelogin():
+def test_format_mssql_report_markdown_empty_prelogin() -> None:
     data = {
         "target": "testhost:1433",
         "host": "testhost",
@@ -1022,7 +1022,7 @@ def test_format_mssql_report_markdown_empty_prelogin():
     assert "## PRELOGIN Response" not in md
 
 
-def test_format_mssql_report_markdown_none_host():
+def test_format_mssql_report_markdown_none_host() -> None:
     data: dict[str, Any] = {
         "target": "testhost:1433",
         "host": None,
@@ -1037,7 +1037,7 @@ def test_format_mssql_report_markdown_none_host():
     assert "**Host:** N/A" in md
 
 
-def test_format_mssql_report_markdown_with_version():
+def test_format_mssql_report_markdown_with_version() -> None:
     data = {
         "target": "testhost:1433",
         "host": "testhost",
@@ -1052,7 +1052,7 @@ def test_format_mssql_report_markdown_with_version():
     assert "**Server Version:** 15.0.0" in md
 
 
-def test_format_mssql_report_markdown_pipe_escaping():
+def test_format_mssql_report_markdown_pipe_escaping() -> None:
     data = {
         "target": "testhost:1433",
         "host": "testhost",
@@ -1069,7 +1069,7 @@ def test_format_mssql_report_markdown_pipe_escaping():
     assert "- **thread_id:** 42" in md
 
 
-def test_format_mssql_report_csv_empty_findings():
+def test_format_mssql_report_csv_empty_findings() -> None:
     data = {
         "target": "h:1433",
         "host": "h",
@@ -1090,7 +1090,7 @@ def test_format_mssql_report_csv_empty_findings():
     assert rows[1][8] == ""
 
 
-def test_format_mssql_report_csv_error():
+def test_format_mssql_report_csv_error() -> None:
     data = {
         "target": "h:1433",
         "host": "h",
@@ -1108,7 +1108,7 @@ def test_format_mssql_report_csv_error():
     assert rows[1][3] == "false"
 
 
-def test_format_mssql_report_csv_escaping():
+def test_format_mssql_report_csv_escaping() -> None:
     data = {
         "target": "h:1433",
         "host": "host,with,commas",
@@ -1127,7 +1127,7 @@ def test_format_mssql_report_csv_escaping():
     assert rows[1][9] == "Error, with comma"
 
 
-def test_format_mssql_report_csv_no_prelogin():
+def test_format_mssql_report_csv_no_prelogin() -> None:
     data = {
         "target": "h:1433",
         "host": "h",
@@ -1147,7 +1147,7 @@ def test_format_mssql_report_csv_no_prelogin():
     assert rows[1][7] == ""  # thread_id empty
 
 
-def test_format_mssql_report_json_empty():
+def test_format_mssql_report_json_empty() -> None:
     data = {
         "target": "h:1433",
         "host": "h",
@@ -1164,7 +1164,7 @@ def test_format_mssql_report_json_empty():
     assert parsed["error"] == "timeout"
 
 
-def test_format_mssql_report_json_accessible():
+def test_format_mssql_report_json_accessible() -> None:
     data = {
         "target": "h:1433",
         "host": "h",
@@ -1182,7 +1182,7 @@ def test_format_mssql_report_json_accessible():
     assert parsed["prelogin"]["encryption"] == "REQUIRED"
     assert parsed["prelogin"]["thread_id"] == 42
 
-def test_run_mssql_transport_failure_is_reported(monkeypatch):
+def test_run_mssql_transport_failure_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -1195,7 +1195,7 @@ def test_run_mssql_transport_failure_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_assess_prelogin_version_value_error_branch():
+def test_assess_prelogin_version_value_error_branch() -> None:
     """A version that cannot be coerced to an int major is silently skipped."""
     data = {
         "version": "not-a-version",
@@ -1209,7 +1209,7 @@ def test_assess_prelogin_version_value_error_branch():
     assert not any("Old MSSQL" in f for f in findings)
 
 
-def test_assess_prelogin_version_attribute_error_branch():
+def test_assess_prelogin_version_attribute_error_branch() -> None:
     """A non-string version that lacks .split() is silently skipped."""
     data = {
         "version": 12345,
@@ -1223,7 +1223,7 @@ def test_assess_prelogin_version_attribute_error_branch():
     assert not any("Old MSSQL" in f for f in findings)
 
 
-def test_run_mssql_connector_raises_unhandled_exception():
+def test_run_mssql_connector_raises_unhandled_exception() -> None:
     """An unexpected exception from the probe path is captured as error."""
 
     def connector(host, port, request, timeout):
@@ -1234,7 +1234,7 @@ def test_run_mssql_connector_raises_unhandled_exception():
     assert "unexpected probe failure" in result["error"]
 
 
-def test_run_mssql_invalid_target_re_raises_target_spec_error():
+def test_run_mssql_invalid_target_re_raises_target_spec_error() -> None:
     """TargetSpecError from _normalize_target is re-raised (covers line 530)."""
 
     def connector(*args, **kwargs):
@@ -1248,14 +1248,14 @@ def test_run_mssql_invalid_target_re_raises_target_spec_error():
         raise AssertionError("Expected TargetSpecError")
 
 
-def test_format_mssql_report_markdown_non_dict_input():
+def test_format_mssql_report_markdown_non_dict_input() -> None:
     """format_mssql_report_markdown handles non-dict input (covers line 606)."""
     md = format_mssql_report_markdown(cast(Any, "not a dict"))
     assert "# MSSQL Reconnaissance Report" in md
     assert "**Host:** N/A" in md
 
 
-def test_format_mssql_report_csv_non_dict_input():
+def test_format_mssql_report_csv_non_dict_input() -> None:
     """format_mssql_report_csv handles non-dict input (covers line 656)."""
     csv_out = format_mssql_report_csv(cast(Any, "not a dict"))
     reader = csv.reader(io.StringIO(csv_out))
@@ -1267,7 +1267,7 @@ def test_format_mssql_report_csv_non_dict_input():
     assert rows[1][3] == "false"
 
 
-def test_run_mssql_normalize_target_value_error_branch(monkeypatch):
+def test_run_mssql_normalize_target_value_error_branch(monkeypatch) -> None:
     """A plain ValueError from _normalize_target returns error dict (covers line 530 False branch)."""
     import ethscan.mssql as mssql_module
 

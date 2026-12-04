@@ -980,7 +980,7 @@ def test_format_ssh_report_markdown_no_findings() -> None:
     data = _ssh_result(banner="SSH-2.0-test", findings=[])
     output = format_ssh_report_markdown(data)
     assert "No weak algorithms detected" in output
-def test_paramiko_import_success(monkeypatch):
+def test_paramiko_import_success(monkeypatch) -> None:
     """Test paramiko import when available."""
     import sys
     from importlib import reload

@@ -18,7 +18,7 @@ from ethscan.version import (
 )
 
 
-def test_collect_version_data_structure():
+def test_collect_version_data_structure() -> None:
     """Test that version data has the expected structure."""
     data = _collect_version_data()
     assert isinstance(data, dict)
@@ -35,7 +35,7 @@ def test_collect_version_data_structure():
     assert "dnspython" in data["dependencies"]
 
 
-def test_collect_version_data_git_info():
+def test_collect_version_data_git_info() -> None:
     """Test that git info is included when available."""
     data = _collect_version_data()
     # Git info may or may not be available depending on environment
@@ -48,7 +48,7 @@ def test_collect_version_data_git_info():
         assert git_info["commit_date"]
 
 
-def test_format_version_report_json():
+def test_format_version_report_json() -> None:
     """Test JSON formatter."""
     data = _collect_version_data()
     output = format_version_report_json(data)
@@ -58,7 +58,7 @@ def test_format_version_report_json():
     assert '"python":' in output
 
 
-def test_format_version_report_markdown():
+def test_format_version_report_markdown() -> None:
     """Test Markdown formatter."""
     data = _collect_version_data()
     output = format_version_report_markdown(data)
@@ -73,7 +73,7 @@ def test_format_version_report_markdown():
         assert "**Commit Date:**" in output
 
 
-def test_format_version_report_csv():
+def test_format_version_report_csv() -> None:
     """Test CSV formatter."""
     data = _collect_version_data()
     output = format_version_report_csv(data)
@@ -93,7 +93,7 @@ def test_format_version_report_csv():
         assert "git.commit_date" in keys
 
 
-def test_formatters_handle_hostile_input():
+def test_formatters_handle_hostile_input() -> None:
     """Test that formatters handle hostile input gracefully."""
     # All formatters should handle non-dict input
     for formatter in [format_version_report_json, format_version_report_markdown, format_version_report_csv]:
@@ -110,7 +110,7 @@ def test_formatters_handle_hostile_input():
     assert result != ""
 
 
-def test_formatters_handle_hostile_nested_fields():
+def test_formatters_handle_hostile_nested_fields() -> None:
     """A hostile ``dependencies``/``git`` value must not crash the formatters.
 
     The version formatters read ``dependencies`` and ``git`` as nested dicts.
@@ -119,7 +119,7 @@ def test_formatters_handle_hostile_nested_fields():
     formatter hostile contract enforced by
     ``tests/test_all_formatters_hostile_contract.py``.
     """
-    hostile_values = [None, 1, "x", [], b"bytes", float("nan")]
+    hostile_values: list[object] = [None, 1, "x", [], b"bytes", float("nan")]
     formatters = [
         format_version_report_json,
         format_version_report_markdown,
@@ -137,14 +137,14 @@ def test_formatters_handle_hostile_nested_fields():
                 assert result != ""
 
 
-def test_get_version_data_returns_collect_result():
+def test_get_version_data_returns_collect_result() -> None:
     """Test that get_version_data delegates to _collect_version_data."""
     data = get_version_data()
     assert isinstance(data, dict)
     assert "version" in data
 
 
-def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch):
+def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch) -> None:
     """Nonzero git return code omits the commit key."""
     mock_result = MagicMock()
     mock_result.returncode = 1
@@ -154,7 +154,7 @@ def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch):
     assert "commit" not in info
 
 
-def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch):
+def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch) -> None:
     """Nonzero git return code omits the commit_date key."""
     mock_result = MagicMock()
     mock_result.returncode = 2
@@ -164,7 +164,7 @@ def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch):
     assert "commit_date" not in info
 
 
-def test_get_git_info_subprocess_error_omits_commit(monkeypatch):
+def test_get_git_info_subprocess_error_omits_commit(monkeypatch) -> None:
     """subprocess.SubprocessError is swallowed and commit is omitted."""
     def _raise(*a, **k):
         raise subprocess.SubprocessError("boom")
@@ -174,7 +174,7 @@ def test_get_git_info_subprocess_error_omits_commit(monkeypatch):
     assert "commit_date" not in info
 
 
-def test_get_git_info_oserror_omits_commit(monkeypatch):
+def test_get_git_info_oserror_omits_commit(monkeypatch) -> None:
     """OSError is swallowed and commit is omitted."""
     def _raise(*a, **k):
         raise OSError("no git")
@@ -184,14 +184,14 @@ def test_get_git_info_oserror_omits_commit(monkeypatch):
     assert "commit_date" not in info
 
 
-def test_collect_version_data_omits_git_key_when_empty(monkeypatch):
+def test_collect_version_data_omits_git_key_when_empty(monkeypatch) -> None:
     """Empty git info omits the git key from version data."""
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
     data = _collect_version_data()
     assert "git" not in data
 
 
-def test_collect_version_data_includes_git_when_present(monkeypatch):
+def test_collect_version_data_includes_git_when_present(monkeypatch) -> None:
     """Non-empty git info includes the git key."""
     monkeypatch.setattr(
         "ethscan.version._get_git_info",
@@ -201,7 +201,7 @@ def test_collect_version_data_includes_git_when_present(monkeypatch):
     assert data["git"] == {"commit": "abc", "commit_date": "2024"}
 
 
-def test_collect_version_data_click_package_not_found(monkeypatch):
+def test_collect_version_data_click_package_not_found(monkeypatch) -> None:
     """click package metadata missing falls back to 'unknown'."""
     def _raise(*a, **k):
         raise metadata.PackageNotFoundError("click")
@@ -211,14 +211,14 @@ def test_collect_version_data_click_package_not_found(monkeypatch):
     assert data["dependencies"]["click"] == "unknown"
 
 
-def test_collect_version_data_click_version_matches_metadata(monkeypatch):
+def test_collect_version_data_click_version_matches_metadata(monkeypatch) -> None:
     """click version is read from package metadata, not the deprecated __version__."""
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
     data = _collect_version_data()
     assert data["dependencies"]["click"] == metadata.version("click")
 
 
-def test_collect_version_data_yaml_import_error(monkeypatch):
+def test_collect_version_data_yaml_import_error(monkeypatch) -> None:
     """yaml ImportError falls back to 'unknown'."""
     monkeypatch.setitem(sys.modules, "yaml", None)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
@@ -226,7 +226,7 @@ def test_collect_version_data_yaml_import_error(monkeypatch):
     assert data["dependencies"]["pyyaml"] == "unknown"
 
 
-def test_collect_version_data_dns_not_installed(monkeypatch):
+def test_collect_version_data_dns_not_installed(monkeypatch) -> None:
     """dns ImportError falls back to 'not installed'."""
     monkeypatch.setitem(sys.modules, "dns", None)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
@@ -234,7 +234,7 @@ def test_collect_version_data_dns_not_installed(monkeypatch):
     assert data["dependencies"]["dnspython"] == "not installed"
 
 
-def test_collect_version_data_dns_attribute_error(monkeypatch):
+def test_collect_version_data_dns_attribute_error(monkeypatch) -> None:
     """dns without __version__ falls back to 'not installed'."""
     module = MagicMock(spec=[])  # no __version__ attribute
     monkeypatch.setitem(sys.modules, "dns", module)
@@ -243,7 +243,7 @@ def test_collect_version_data_dns_attribute_error(monkeypatch):
     assert data["dependencies"]["dnspython"] == "not installed"
 
 
-def test_format_version_report_json_handles_empty_git():
+def test_format_version_report_json_handles_empty_git() -> None:
     """JSON formatter omits git when absent."""
     data = _collect_version_data()
     data.pop("git", None)
@@ -251,7 +251,7 @@ def test_format_version_report_json_handles_empty_git():
     assert '"git"' not in output
 
 
-def test_format_version_report_csv_handles_empty_git():
+def test_format_version_report_csv_handles_empty_git() -> None:
     """CSV formatter omits git rows when absent."""
     data = _collect_version_data()
     data.pop("git", None)
@@ -260,7 +260,7 @@ def test_format_version_report_csv_handles_empty_git():
     assert "git.commit_date" not in output
 
 
-def test_format_version_report_markdown_handles_empty_git():
+def test_format_version_report_markdown_handles_empty_git() -> None:
     """Markdown formatter omits Git section when absent."""
     data = _collect_version_data()
     data.pop("git", None)

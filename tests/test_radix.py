@@ -1102,7 +1102,7 @@ def test_run_radix_accepts_a_diff_from_the_other_address_family() -> None:
     assert result["diff"]["difference"] == ["192.168.1.0/24"]
 
 
-def test_render_node_md_non_list_networks_and_children():
+def test_render_node_md_non_list_networks_and_children() -> None:
     from ethscan.radix import _render_node_md
     node = {"prefix": "p", "start_address": "s", "end_address": "e",
             "total_addresses": 1, "networks": "nope", "children": "nope"}
@@ -1111,7 +1111,7 @@ def test_render_node_md_non_list_networks_and_children():
     assert any("p" in l for l in lines)
 
 
-def test_format_markdown_defensive_branches():
+def test_format_markdown_defensive_branches() -> None:
     data = {
         "network_count": 1,
         "merged_network_count": 1,
@@ -1128,7 +1128,7 @@ def test_format_markdown_defensive_branches():
     assert "ethscan Radix Tree Report" in out
 
 
-def test_format_markdown_diff_non_list_difference():
+def test_format_markdown_diff_non_list_difference() -> None:
     data = {
         "network_count": 1,
         "merged_network_count": 1,
@@ -1151,7 +1151,7 @@ def test_format_markdown_diff_non_list_difference():
     assert "Set Difference" in out
 
 
-def test_format_csv_defensive_branches():
+def test_format_csv_defensive_branches() -> None:
     data = {
         "cidrs": "nope",
         "merged": "nope",
@@ -1162,7 +1162,7 @@ def test_format_csv_defensive_branches():
     assert "original_cidr" in out
 
 
-def test_format_radix_report_csv_invalid_cidr_skipped():
+def test_format_radix_report_csv_invalid_cidr_skipped() -> None:
     """Invalid CIDR strings in cidrs list are skipped (lines 687-688)."""
     data = run_radix(["192.168.1.0/24", "10.0.0.0/8"])
     # Inject an invalid CIDR that ip_network will reject even with strict=False
@@ -1176,7 +1176,7 @@ def test_format_radix_report_csv_invalid_cidr_skipped():
     assert "not-a-cidr" not in output
 
 
-def test_format_csv_diff_cidrs_empty():
+def test_format_csv_diff_cidrs_empty() -> None:
     data = {
         "cidrs": ["10.0.0.0/8"],
         "merged": ["10.0.0.0/8"],
@@ -1187,7 +1187,7 @@ def test_format_csv_diff_cidrs_empty():
     assert "10.0.0.0/8" in out
 
 
-def test_render_node_md_non_dict_child():
+def test_render_node_md_non_dict_child() -> None:
     """Non-dict child in children list is skipped (line 538)."""
     from ethscan.radix import _render_node_md
 
@@ -1204,7 +1204,7 @@ def test_render_node_md_non_dict_child():
     assert any("p" in l for l in lines)
 
 
-def test_render_node_md_non_dict_child_node():
+def test_render_node_md_non_dict_child_node() -> None:
     """Child with non-dict node is skipped (line 542)."""
     from ethscan.radix import _render_node_md
 
@@ -1225,7 +1225,7 @@ def test_render_node_md_non_dict_child_node():
     assert any("child" in l for l in lines)
 
 
-def test_format_markdown_merged_non_string_elements():
+def test_format_markdown_merged_non_string_elements() -> None:
     """Non-string elements in merged list are skipped (line 568)."""
     data = run_radix(["192.168.1.0/24", "10.0.0.0/8"])
     data["merged"] = cast(Any, ["192.168.1.0/24", 123, None, "10.0.0.0/8"])
@@ -1234,7 +1234,7 @@ def test_format_markdown_merged_non_string_elements():
     assert "10.0.0.0/8" in output
 
 
-def test_format_markdown_diff_non_string_elements():
+def test_format_markdown_diff_non_string_elements() -> None:
     """Non-string elements in diff difference list are skipped (line 618)."""
     data = run_radix(["192.168.1.0/24"], diff=["192.168.1.128/25"])
     data["diff"]["difference"] = cast(Any, ["192.168.1.0/25", 123, None])
@@ -1242,7 +1242,7 @@ def test_format_markdown_diff_non_string_elements():
     assert "192.168.1.0/25" in output
 
 
-def test_format_csv_merged_non_string_elements():
+def test_format_csv_merged_non_string_elements() -> None:
     """Non-string elements in merged list are skipped (line 669)."""
     data = run_radix(["192.168.1.0/24", "10.0.0.0/8"])
     data["merged"] = cast(Any, ["192.168.1.0/24", 123, None, "10.0.0.0/8"])
@@ -1251,7 +1251,7 @@ def test_format_csv_merged_non_string_elements():
     assert "10.0.0.0/8" in output
 
 
-def test_format_csv_merged_invalid_network():
+def test_format_csv_merged_invalid_network() -> None:
     """Invalid network strings in merged list are skipped (lines 672-673)."""
     data = run_radix(["192.168.1.0/24", "10.0.0.0/8"])
     data["merged"] = ["192.168.1.0/24", "not-a-network", "10.0.0.0/8"]
@@ -1260,7 +1260,7 @@ def test_format_csv_merged_invalid_network():
     assert "10.0.0.0/8" in output
 
 
-def test_format_csv_diff_cidrs_non_list():
+def test_format_csv_diff_cidrs_non_list() -> None:
     """Non-list diff_cidrs is normalized to empty list (line 683)."""
     data = {
         "cidrs": ["10.0.0.0/8"],
@@ -1272,7 +1272,7 @@ def test_format_csv_diff_cidrs_non_list():
     assert "10.0.0.0/8" in out
 
 
-def test_format_csv_cidrs_non_string_elements():
+def test_format_csv_cidrs_non_string_elements() -> None:
     """Non-string elements in cidrs list are skipped (line 689)."""
     data = run_radix(["192.168.1.0/24", "10.0.0.0/8"])
     data["cidrs"] = cast(Any, ["192.168.1.0/24", 123, None, "10.0.0.0/8"])
@@ -1284,7 +1284,7 @@ def test_format_csv_cidrs_non_string_elements():
     assert "10.0.0.0/8" in output
 
 
-def test_format_csv_subnet_of_branch():
+def test_format_csv_subnet_of_branch() -> None:
     """Exercise the subnet_of matching branch in CSV formatter (lines 695-708)."""
     # When an original CIDR is a subnet of a merged network, it should match the merged network
     data = run_radix(["192.168.1.0/25", "192.168.1.128/25"])
@@ -1297,7 +1297,7 @@ def test_format_csv_subnet_of_branch():
     assert "192.168.1.0/24" in lines[2]
 
 
-def test_format_csv_empty_merged_networks():
+def test_format_csv_empty_merged_networks() -> None:
     """Exercise the for-loop branch when merged_networks is empty (line 695->708)."""
     data = {
         "cidrs": ["10.0.0.0/8"],
@@ -1312,25 +1312,25 @@ def test_format_csv_empty_merged_networks():
     assert "10.0.0.0/8" in output
 
 
-def test_format_markdown_non_dict_data():
+def test_format_markdown_non_dict_data() -> None:
     """Non-dict data passed to markdown formatter is normalized (line 550)."""
     output = format_radix_report_markdown(cast(Any, "not-a-dict"))
     assert "ethscan Radix Tree Report" in output
 
 
-def test_format_csv_non_dict_data():
+def test_format_csv_non_dict_data() -> None:
     """Non-dict data passed to CSV formatter is normalized (line 635)."""
     output = format_radix_report_csv(cast(Any, "not-a-dict"))
     assert "original_cidr" in output
 
 
-def test_merge_overlapping_larger_second():
+def test_merge_overlapping_larger_second() -> None:
     nets = [ipaddress.ip_network("10.0.0.0/24"), ipaddress.ip_network("10.0.0.0/16")]
     out = _merge_networks(nets)
     assert out
 
 
-def test_collapse_value_error_branch(monkeypatch):
+def test_collapse_value_error_branch(monkeypatch) -> None:
     import ethscan.radix as r
     monkeypatch.setattr(r, "_collapse_v4_networks", lambda a, b: (_ for _ in ()).throw(ValueError()))
     nets = [ipaddress.ip_network("192.168.0.0/24"), ipaddress.ip_network("192.168.1.0/24")]
@@ -1356,7 +1356,7 @@ def test_merge_networks_overlap_collapse_failure_take_net(monkeypatch: pytest.Mo
     assert str(merged[0]) == "10.0.0.0/25"
 
 
-def test_merge_networks_overlap_smaller_successor():
+def test_merge_networks_overlap_smaller_successor() -> None:
     import ipaddress
     # first is larger/same? first is /24 (larger), second /25 inside - covered by test_merge_networks_overlapping
     # try the other way where after sort first is smaller and overlaps second?
@@ -1369,7 +1369,7 @@ def test_merge_networks_overlap_smaller_successor():
     assert str(merged[0]) == "192.168.1.0/24"
 
 
-def test_merge_networks_overlap_non_collapseable_choose_larger():
+def test_merge_networks_overlap_non_collapseable_choose_larger() -> None:
     import ipaddress
     # Two overlapping networks that can't be collapsed into single supernet by our collapse functions
     # e.g. different non-contiguous in a way collapse doesn't handle? Or just overlapping different sizes
@@ -1382,7 +1382,7 @@ def test_merge_networks_overlap_non_collapseable_choose_larger():
     assert len(merged) >= 1
 
 
-def test_merge_networks_overlap_choose_smaller_when_last_larger():
+def test_merge_networks_overlap_choose_smaller_when_last_larger() -> None:
     import ipaddress
     # Force case where last.num_addresses >= net.num_addresses is false -> take net (smaller? no wait - look at code)
     # if last.overlaps(net): if last.num_addresses >= net.num_addresses: merged[-1]=last else merged[-1]=net
@@ -1395,7 +1395,7 @@ def test_merge_networks_overlap_choose_smaller_when_last_larger():
     assert str(merged[0]) == "10.0.0.0/24"
 
 
-def test_merge_networks_overlap_choose_larger_last():
+def test_merge_networks_overlap_choose_larger_last() -> None:
     import ipaddress
     # if last is larger, keep last
     nets = [
@@ -1406,7 +1406,7 @@ def test_merge_networks_overlap_choose_larger_last():
     assert str(merged[0]) == "10.0.0.0/24"
 
 
-def test_merge_networks_v6():
+def test_merge_networks_v6() -> None:
     import ipaddress
     nets = [
         ipaddress.ip_network("2001:db8::/32"),
@@ -1416,7 +1416,7 @@ def test_merge_networks_v6():
     assert len(merged) >= 1
 
 
-def test_merge_networks_v6_disjoint():
+def test_merge_networks_v6_disjoint() -> None:
     import ipaddress
     nets = [
         ipaddress.ip_network("2001:db8::/32"),
@@ -1426,7 +1426,7 @@ def test_merge_networks_v6_disjoint():
     assert len(merged) >= 1
 
 
-def test_merge_networks_mixed_families_kept_separate():
+def test_merge_networks_mixed_families_kept_separate() -> None:
     """Different IP versions are not compared or collapsed (lines 193-195)."""
     import ipaddress
 
@@ -1490,7 +1490,7 @@ from ethscan.cli import cli
 
 
 class TestRadixCliFileErrors:
-    def test_radix_cidr_file_unreadable_runtime_reports_bad_parameter(self):
+    def test_radix_cidr_file_unreadable_runtime_reports_bad_parameter(self) -> None:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             f.write("10.0.0.0/8\n")
             name = f.name

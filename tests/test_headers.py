@@ -11,7 +11,7 @@ from ethscan.headers import (
 from ethscan.web import SECURITY_HEADERS
 
 
-def test_run_headers_offline_target(monkeypatch):
+def test_run_headers_offline_target(monkeypatch) -> None:
     """Test run_headers with an offline target (no network)."""
     def mock_fetch_headers(url, timeout=5.0):
         return {}
@@ -29,7 +29,7 @@ def test_run_headers_offline_target(monkeypatch):
     assert results["security_headers"]["missing_count"] == len(SECURITY_HEADERS)
 
 
-def test_run_headers_propagates_fetch_error(monkeypatch):
+def test_run_headers_propagates_fetch_error(monkeypatch) -> None:
     """When fetch_headers returns an object carrying an .error, it is propagated."""
     class FakeFetch(dict):
         error = "connection refused"
@@ -43,7 +43,7 @@ def test_run_headers_propagates_fetch_error(monkeypatch):
     assert results["error"] == "connection refused"
 
 
-def test_run_headers_with_headers(monkeypatch):
+def test_run_headers_with_headers(monkeypatch) -> None:
     """Test run_headers when some security headers are present."""
     mock_headers = {
         "content-security-policy": "default-src 'self'",
@@ -66,7 +66,7 @@ def test_run_headers_with_headers(monkeypatch):
     assert "Strict-Transport-Security" in results["security_headers"]["present"]
 
 
-def test_run_headers_http_target(monkeypatch):
+def test_run_headers_http_target(monkeypatch) -> None:
     """Test run_headers with HTTP target (not HTTPS)."""
     def mock_fetch_headers(url, timeout=5.0):
         return {"x-frame-options": "SAMEORIGIN"}
@@ -81,7 +81,7 @@ def test_run_headers_http_target(monkeypatch):
     assert results["security_headers"]["present_count"] == 1
 
 
-def test_run_headers_bare_domain(monkeypatch):
+def test_run_headers_bare_domain(monkeypatch) -> None:
     """Test run_headers with bare domain (no scheme)."""
     def mock_fetch_headers(url, timeout=5.0):
         return {}
@@ -95,7 +95,7 @@ def test_run_headers_bare_domain(monkeypatch):
     assert results["secure"] is True
 
 
-def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch):
+def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch) -> None:
     """A whitespace-wrapped schemed target reaches fetch_headers stripped.
 
     _parse_url strips internally, but the URL handed to the transport must not
@@ -119,7 +119,7 @@ def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch):
     assert results["secure"] is True
 
 
-def test_run_headers_reports_a_transport_failure(monkeypatch):
+def test_run_headers_reports_a_transport_failure(monkeypatch) -> None:
     """A transport failure of a type the guard does not name is reported."""
     def boom(*args, **kwargs):
         raise RuntimeError("hostile transport")
@@ -133,7 +133,7 @@ def test_run_headers_reports_a_transport_failure(monkeypatch):
     assert results["security_headers"]["missing_count"] == len(SECURITY_HEADERS)
 
 
-def test_format_headers_report_json():
+def test_format_headers_report_json() -> None:
     """Test JSON formatter for headers report."""
     data = {
         "target": "https://example.com",
@@ -158,7 +158,7 @@ def test_format_headers_report_json():
     assert "Content-Security-Policy" in parsed["security_headers"]["present"]
 
 
-def test_format_headers_report_markdown():
+def test_format_headers_report_markdown() -> None:
     """Test Markdown formatter for headers report."""
     data = {
         "target": "https://example.com",
@@ -184,7 +184,7 @@ def test_format_headers_report_markdown():
     assert "X-Frame-Options" in output
 
 
-def test_format_headers_report_markdown_no_present():
+def test_format_headers_report_markdown_no_present() -> None:
     """Test Markdown formatter when no headers are present."""
     data = {
         "target": "https://example.com",
@@ -207,7 +207,7 @@ def test_format_headers_report_markdown_no_present():
     assert "Missing headers:" in output
 
 
-def test_format_headers_report_json_empty():
+def test_format_headers_report_json_empty() -> None:
     """Test JSON formatter with empty data."""
     data = {
         "target": "https://example.com",
@@ -231,7 +231,7 @@ def test_format_headers_report_json_empty():
     assert parsed["security_headers"]["missing_count"] == len(SECURITY_HEADERS)
 
 
-def test_format_headers_report_markdown_http():
+def test_format_headers_report_markdown_http() -> None:
     """Test Markdown formatter for HTTP target."""
     data = {
         "target": "http://example.com",
@@ -380,7 +380,7 @@ def test_format_headers_report_csv_no_findings() -> None:
     output = format_headers_report_csv(data)
     assert "finding" not in output
 
-def test_run_headers_web_server_findings(monkeypatch):
+def test_run_headers_web_server_findings(monkeypatch) -> None:
     """Line 51: run_headers sets findings when server version assessed."""
     def mock_fetch_headers(url, timeout=5.0):
         return {"server": "Apache/1.3.3"}
@@ -392,7 +392,7 @@ def test_run_headers_web_server_findings(monkeypatch):
     assert any("Web server version" in f for f in results["findings"])
 
 
-def test_format_headers_report_markdown_with_findings():
+def test_format_headers_report_markdown_with_findings() -> None:
     """Lines 90-93: markdown renders findings section."""
     data = {
         "target": "https://example.com",
@@ -419,7 +419,7 @@ def test_format_headers_report_markdown_with_findings():
 # ---------------------------------------------------------------------------
 
 
-def test_run_headers_records_status_on_success(monkeypatch):
+def test_run_headers_records_status_on_success(monkeypatch) -> None:
     """A reachable target reports the HTTP status code."""
     class FakeFetch(dict):
         error = None
@@ -436,7 +436,7 @@ def test_run_headers_records_status_on_success(monkeypatch):
     assert results["headers"] == {"server": "nginx"}
 
 
-def test_run_headers_records_status_on_http_error(monkeypatch):
+def test_run_headers_records_status_on_http_error(monkeypatch) -> None:
     """A 4xx/5xx response carries a status and headers, no transport error."""
     class FakeFetch(dict):
         error = None
@@ -453,7 +453,7 @@ def test_run_headers_records_status_on_http_error(monkeypatch):
     assert results["headers"] == {"server": "Apache/2.4.1"}
 
 
-def test_run_headers_status_absent_on_transport_failure(monkeypatch):
+def test_run_headers_status_absent_on_transport_failure(monkeypatch) -> None:
     """A transport failure has no status and an error is reported."""
     class FakeFetch(dict):
         error = "hostile transport"
@@ -470,7 +470,7 @@ def test_run_headers_status_absent_on_transport_failure(monkeypatch):
     assert "status" not in results
 
 
-def test_run_headers_status_absent_from_plain_dict(monkeypatch):
+def test_run_headers_status_absent_from_plain_dict(monkeypatch) -> None:
     """A plain dict (no .status) never invents a status."""
     def mock_fetch_headers(url, timeout=5.0):
         return {"server": "nginx"}
@@ -481,7 +481,7 @@ def test_run_headers_status_absent_from_plain_dict(monkeypatch):
     assert "status" not in results
 
 
-def test_format_headers_report_json_includes_status():
+def test_format_headers_report_json_includes_status() -> None:
     data = {
         "target": "https://example.com",
         "status": 500,
@@ -491,7 +491,7 @@ def test_format_headers_report_json_includes_status():
     assert parsed["status"] == 500
 
 
-def test_format_headers_report_markdown_includes_status():
+def test_format_headers_report_markdown_includes_status() -> None:
     data = {
         "target": "https://example.com",
         "host": "example.com",
@@ -504,7 +504,7 @@ def test_format_headers_report_markdown_includes_status():
     assert "- **Status:** 403" in output
 
 
-def test_format_headers_report_markdown_omits_status_when_none():
+def test_format_headers_report_markdown_omits_status_when_none() -> None:
     data = {
         "target": "https://example.com",
         "host": "example.com",
@@ -516,7 +516,7 @@ def test_format_headers_report_markdown_omits_status_when_none():
     assert "Status" not in output
 
 
-def test_format_headers_report_csv_includes_status():
+def test_format_headers_report_csv_includes_status() -> None:
     data = {
         "target": "https://example.com",
         "status": 403,
@@ -526,7 +526,7 @@ def test_format_headers_report_csv_includes_status():
     assert "status,403" in lines
 
 
-def test_format_headers_report_csv_omits_status_when_none():
+def test_format_headers_report_csv_omits_status_when_none() -> None:
     data = {
         "target": "https://example.com",
         "security_headers": {"present": [], "missing": [], "total": 0},

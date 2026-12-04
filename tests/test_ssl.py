@@ -405,7 +405,7 @@ def test_parse_cert_duplicates() -> None:
     parsed = _parse_cert(cert)
     assert parsed["sans"] == ["example.com"]
 
-def test_parse_cert_partial_empty_fields():
+def test_parse_cert_partial_empty_fields() -> None:
     cert = {
         "subject": (((),),),  # malformed
         "issuer": (),
@@ -414,7 +414,7 @@ def test_parse_cert_partial_empty_fields():
     assert isinstance(parsed, dict)
 
 
-def test_parse_cert_signature_algo_not_tuple():
+def test_parse_cert_signature_algo_not_tuple() -> None:
     cert = {
         "subject": ((("commonName", "x.com"),),),
         "signatureAlgorithm": "sha256WithRSA",
@@ -423,7 +423,7 @@ def test_parse_cert_signature_algo_not_tuple():
     assert parsed["signature_algorithm"] == "sha256WithRSA"
 
 
-def test_parse_cert_publickeyinfo_strange():
+def test_parse_cert_publickeyinfo_strange() -> None:
     cert = {
         "subject": ((("commonName", "x.com"),),),
         "publicKeyInfo": "not-dict",
@@ -432,7 +432,7 @@ def test_parse_cert_publickeyinfo_strange():
     assert parsed["key_size"] is None
 
 
-def test_parse_cert_publickeyinfo_size():
+def test_parse_cert_publickeyinfo_size() -> None:
     cert = {
         "subject": ((("commonName", "x.com"),),),
         "publicKeyInfo": {"size": 256},
@@ -441,7 +441,7 @@ def test_parse_cert_publickeyinfo_size():
     assert parsed["key_size"] == 2048
 
 
-def test_parse_cert_publickeyinfo_bad_values():
+def test_parse_cert_publickeyinfo_bad_values() -> None:
     cert = {
         "subject": ((("commonName", "x.com"),),),
         "publicKeyInfo": {"bits": "bad", "size": "bad"},
@@ -450,13 +450,13 @@ def test_parse_cert_publickeyinfo_bad_values():
     assert parsed["key_size"] is None
 
 
-def test_build_context_verify_true():
+def test_build_context_verify_true() -> None:
 
     from ethscan import ssl as _sslmod
     _sslmod._build_context(verify=True)
 
 
-def test_build_context_verify_false():
+def test_build_context_verify_false() -> None:
     import ssl as _ssl
 
     from ethscan import ssl as _sslmod
@@ -464,7 +464,7 @@ def test_build_context_verify_false():
     assert ctx.check_hostname is False
     assert ctx.verify_mode == _ssl.CERT_NONE
 
-def test_inspect_certificate_verification_failure_with_retry(monkeypatch):
+def test_inspect_certificate_verification_failure_with_retry(monkeypatch) -> None:
     import ssl
 
     from ethscan import ssl as _sslmod
@@ -486,7 +486,7 @@ def test_inspect_certificate_verification_failure_with_retry(monkeypatch):
     assert res['chain_length'] == 0
 
 
-def test_inspect_certificate_success_no_retry(monkeypatch):
+def test_inspect_certificate_success_no_retry(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'Jan  1 00:00:00 2099 GMT'}, 1))
     res = _sslmod.inspect_certificate('x.com')
@@ -494,7 +494,7 @@ def test_inspect_certificate_success_no_retry(monkeypatch):
     assert res['cert'] is not None
 
 
-def test_inspect_certificate_expired_cert(monkeypatch):
+def test_inspect_certificate_expired_cert(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'Jan  1 00:00:00 2000 GMT'}, 1))
     res = _sslmod.inspect_certificate('x.com')
@@ -502,7 +502,7 @@ def test_inspect_certificate_expired_cert(monkeypatch):
     assert res['days_remaining'] is not None and res['days_remaining'] <= 0
 
 
-def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch):
+def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
 
     not_after = (datetime.now(timezone.utc) + timedelta(hours=12)).strftime(
@@ -518,7 +518,7 @@ def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch):
     assert res["valid"] is True
 
 
-def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch):
+def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
 
     not_before = (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
@@ -541,7 +541,7 @@ def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch):
     assert res["valid"] is False
 
 
-def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch):
+def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
 
     not_before = "not-a-date"
@@ -561,21 +561,21 @@ def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch):
     assert res["valid"] is False
 
 
-def test_inspect_certificate_bad_date(monkeypatch):
+def test_inspect_certificate_bad_date(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'invalid date'}, 1))
     res = _sslmod.inspect_certificate('x.com')
     assert res['valid'] is False
 
 
-def test_inspect_certificate_no_cert(monkeypatch):
+def test_inspect_certificate_no_cert(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, None, 0))
     res = _sslmod.inspect_certificate('x.com')
     assert res['cert'] is None
 
 
-def test_inspect_certificate_missing_not_after(monkeypatch):
+def test_inspect_certificate_missing_not_after(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     # cert is present but carries no notAfter: skips the expiry block
     # (arc 247->263), leaving days_remaining None and valid False.
@@ -591,7 +591,7 @@ def test_inspect_certificate_missing_not_after(monkeypatch):
     assert res['valid'] is False
 
 
-def test_inspect_certificate_generic_error(monkeypatch):
+def test_inspect_certificate_generic_error(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     def boom(*a, **k):
         raise ValueError('bad')
@@ -599,7 +599,7 @@ def test_inspect_certificate_generic_error(monkeypatch):
     res = _sslmod.inspect_certificate('x.com')
     assert res['error'] == 'bad'
 
-def test_get_chain_prefers_verified(monkeypatch):
+def test_get_chain_prefers_verified(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
         def get_verified_chain(self):
@@ -610,7 +610,7 @@ def test_get_chain_prefers_verified(monkeypatch):
     assert res == ['chain']
 
 
-def test_get_chain_fallback_unverified(monkeypatch):
+def test_get_chain_fallback_unverified(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
         def get_verified_chain(self):
@@ -620,14 +620,14 @@ def test_get_chain_fallback_unverified(monkeypatch):
     assert _sslmod._get_chain(Dummy()) == ['c2']
 
 
-def test_get_chain_empty():
+def test_get_chain_empty() -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
         pass
     assert _sslmod._get_chain(Dummy()) == []
 
 
-def test_get_chain_methods_return_empty(monkeypatch):
+def test_get_chain_methods_return_empty(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
         def get_verified_chain(self):
@@ -636,7 +636,7 @@ def test_get_chain_methods_return_empty(monkeypatch):
             return []
     assert _sslmod._get_chain(Dummy()) == []
 
-def test_decode_cert_binary_fallback(monkeypatch):
+def test_decode_cert_binary_fallback(monkeypatch) -> None:
     import ssl as _ssl
 
     from ethscan import ssl as _sslmod
@@ -654,7 +654,7 @@ def test_decode_cert_binary_fallback(monkeypatch):
     assert 'subject' in res or res == {}
 
 
-def test_decode_cert_binary_success(monkeypatch):
+def test_decode_cert_binary_success(monkeypatch) -> None:
     import ssl as _ssl
 
     from ethscan import ssl as _sslmod
@@ -671,7 +671,7 @@ def test_decode_cert_binary_success(monkeypatch):
     assert res.get('subject') is not None
 
 
-def test_decode_cert_no_binary(monkeypatch):
+def test_decode_cert_no_binary(monkeypatch) -> None:
     from ethscan import ssl as _sslmod
     class DummySock:
         def getpeercert(self, binary=False, *a, **k):
@@ -682,7 +682,7 @@ def test_decode_cert_no_binary(monkeypatch):
     assert res.get('subject') is not None
 
 
-def test_format_ssl_markdown_no_cert_no_error():
+def test_format_ssl_markdown_no_cert_no_error() -> None:
     from ethscan import ssl as _sslmod
     data = {'target': 'x.com', 'host': 'x.com', 'port': 443, 'error': None, 'cert': None}
     out = _sslmod.format_ssl_report_markdown(data)
@@ -690,7 +690,7 @@ def test_format_ssl_markdown_no_cert_no_error():
     assert '*No certificate retrieved.*' in out
 
 
-def test_format_ssl_markdown_with_cert_fields():
+def test_format_ssl_markdown_with_cert_fields() -> None:
     from ethscan import ssl as _sslmod
     data = {
         'target': 'x.com', 'host': 'x.com', 'port': 443,
@@ -717,7 +717,7 @@ def test_parse_cert_unhashable_keys_hit_except_branches() -> None:
     assert parsed["subject_dict"] == {}
     assert parsed["issuer_dict"] == {}
 
-def test_wrap_socket():
+def test_wrap_socket() -> None:
     import socket
 
     from ethscan import ssl as sslmod

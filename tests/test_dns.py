@@ -622,7 +622,7 @@ def _make_raise_resolve(exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_with_dnspython returns [] instead of raising IndexError/AttributeError/KeyError (line 107)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod
@@ -631,7 +631,7 @@ def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """run_dns dnspython path (no server) returns [] for MX on unlisted exceptions (line 156)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod
@@ -641,7 +641,7 @@ def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dns_custom_server_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_run_dns_custom_server_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """run_dns custom-server dnspython path returns [] for MX on unlisted exceptions (line 154)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod

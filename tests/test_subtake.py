@@ -1327,7 +1327,7 @@ def _socket_always_fails(monkeypatch, mod):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_cname returns None instead of raising unlisted exceptions (line 302)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1340,7 +1340,7 @@ def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_a_records returns [] instead of raising unlisted exceptions (line 329)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1354,7 +1354,7 @@ def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_aaaa_records_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_aaaa_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_aaaa_records returns [] instead of raising unlisted exceptions (line 353)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1379,7 +1379,7 @@ class Hostile(Exception):
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_cname_swallows_hostile_exception(monkeypatch, exc):
+def test_resolve_cname_swallows_hostile_exception(monkeypatch, exc) -> None:
     """resolve_cname returns None when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1392,7 +1392,7 @@ def test_resolve_cname_swallows_hostile_exception(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_a_records_swallows_hostile_exception(monkeypatch, exc):
+def test_resolve_a_records_swallows_hostile_exception(monkeypatch, exc) -> None:
     """resolve_a_records returns [] when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1406,7 +1406,7 @@ def test_resolve_a_records_swallows_hostile_exception(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_aaaa_records_swallows_hostile_exception(monkeypatch, exc):
+def test_resolve_aaaa_records_swallows_hostile_exception(monkeypatch, exc) -> None:
     """resolve_aaaa_records returns [] when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:

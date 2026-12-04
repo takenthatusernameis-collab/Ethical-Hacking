@@ -935,7 +935,7 @@ def test_run_resolve_a_exception_sets_empty(monkeypatch) -> None:
     result = resolve_mod.run_resolve("example.com", record_types=["A"])
     assert result["records"].get("A") == []
 
-def test_resolve_dnspython_available(monkeypatch):
+def test_resolve_dnspython_available(monkeypatch) -> None:
     import sys
 
     from ethscan import resolve
@@ -1003,7 +1003,7 @@ def _install_fake_dns(monkeypatch, resolver_resolve):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_cname_records_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_cname_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_cname_records returns [] instead of raising unlisted exceptions (line 94)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.resolve as resolve_mod
@@ -1012,7 +1012,7 @@ def test_resolve_cname_records_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_ptr_records_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_ptr_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_ptr_records returns [] instead of raising unlisted exceptions (line 118)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.resolve as resolve_mod
@@ -1021,7 +1021,7 @@ def test_resolve_ptr_records_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """resolve_with_dnspython returns [] instead of raising unlisted exceptions (line 138)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.resolve as resolve_mod

@@ -694,7 +694,7 @@ import os
 
 
 class TestNmapCliFileErrors:
-    def test_nmap_input_file_unreadable_runtime_reports_bad_parameter(self):
+    def test_nmap_input_file_unreadable_runtime_reports_bad_parameter(self) -> None:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
             f.write("<nmaprun></nmaprun>")
             name = f.name

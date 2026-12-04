@@ -1971,7 +1971,7 @@ def _make_raising_xfr(exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_label_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_resolve_label_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """_resolve_label returns empty a/aaaa instead of raising unlisted exceptions (lines 381, 390)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -1986,7 +1986,7 @@ def test_resolve_label_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """_axfr_dnspython returns a failure result instead of raising unlisted exceptions (line 312)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -2000,7 +2000,7 @@ def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_attempt_axfr_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_attempt_axfr_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """attempt_axfr returns a failure result instead of raising unlisted exceptions (line 312)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:

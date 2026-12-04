@@ -1615,14 +1615,14 @@ HOSTILE_SCALARS = [1, 0, None, True, 3.14]
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_markdown_hostile_capabilities(value):
+def test_format_smtp_report_markdown_hostile_capabilities(value) -> None:
     """A non-list ``capabilities`` field is treated as empty (line 432)."""
     output = format_smtp_report_markdown({"capabilities": value})
     assert "**Capabilities:**" not in output
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_csv_hostile_capabilities(value):
+def test_format_smtp_report_csv_hostile_capabilities(value) -> None:
     """A non-list ``capabilities`` field is treated as empty (line 432)."""
     output = format_smtp_report_csv({"capabilities": value})
     # No error branch: falls through to the no-users summary row.
@@ -1632,7 +1632,7 @@ def test_format_smtp_report_csv_hostile_capabilities(value):
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_csv_hostile_users(value):
+def test_format_smtp_report_csv_hostile_users(value) -> None:
     """A non-list ``users`` field is treated as empty (line 499)."""
     output = format_smtp_report_csv({"users": value})
     lines = output.splitlines()

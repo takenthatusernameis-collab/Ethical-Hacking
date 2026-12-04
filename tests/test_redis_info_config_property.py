@@ -31,7 +31,7 @@ def _encode_info_bulk(info: dict[str, str]) -> bytes:
     return b"$" + str(len(bcontent)).encode("ascii") + b"\r\n" + bcontent + b"\r\n"
 
 
-def test_parse_info_roundtrip_matches_oracle():
+def test_parse_info_roundtrip_matches_oracle() -> None:
     rng = random.Random(_SEED)
     for _ in range(3000):
         n = rng.randint(0, 8)
@@ -44,7 +44,7 @@ def test_parse_info_roundtrip_matches_oracle():
         assert _parse_info(data) == _info_oracle(text)
 
 
-def test_parse_info_section_headers_and_empty():
+def test_parse_info_section_headers_and_empty() -> None:
     raw = "# Server\r\nredis_version:7.0.0\r\nos:Linux\r\n\r\n# Clients\r\nconnected_clients:3\r\n"
     bcontent = raw.encode("utf-8")
     data = b"$" + str(len(bcontent)).encode("ascii") + b"\r\n" + bcontent + b"\r\n"
@@ -53,13 +53,13 @@ def test_parse_info_section_headers_and_empty():
     assert _parse_info(empty) == {}
 
 
-def test_parse_info_non_bulk_and_error():
+def test_parse_info_non_bulk_and_error() -> None:
     assert _parse_info(b"+OK\r\n") == {}
     assert _parse_info(b"-ERR no such key\r\n") == {}
     assert _parse_info(b"") == {}
 
 
-def test_parse_config_roundtrip_matches_oracle():
+def test_parse_config_roundtrip_matches_oracle() -> None:
     rng = random.Random(_SEED + 1)
     for _ in range(3000):
         n = rng.randint(0, 6)
@@ -85,17 +85,17 @@ def test_parse_config_roundtrip_matches_oracle():
         assert got == expected
 
 
-def test_parse_config_odd_length_ignored():
+def test_parse_config_odd_length_ignored() -> None:
     data = _build_resp_array("a", "b", "c")
     assert _parse_config(data) == {}
 
 
-def test_parse_config_none_value_becomes_empty():
+def test_parse_config_none_value_becomes_empty() -> None:
     data = b"*4\r\n$4\r\nbind\r\n$7\r\n0.0.0.0\r\n$11\r\nrequirepass\r\n$-1\r\n"
     cfg = _parse_config(data)
     assert cfg == {"bind": "0.0.0.0", "requirepass": ""}
 
 
-def test_parse_config_non_list():
+def test_parse_config_non_list() -> None:
     assert _parse_config(b"+OK\r\n") == {}
     assert _parse_config(b"") == {}

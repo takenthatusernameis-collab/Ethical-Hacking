@@ -19197,14 +19197,14 @@ def test_validate_output_format_default_is_json() -> None:
         json.loads(result.output)
     except json.JSONDecodeError as e:
         raise AssertionError("Default output should be valid JSON") from e
-def test_geo_help_shows_output_format():
+def test_geo_help_shows_output_format() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["geo", "--help"])
     assert result.exit_code == 0
     assert "--output-format" in result.output
 
 
-def test_geo_output_format_csv(monkeypatch):
+def test_geo_output_format_csv(monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -19228,7 +19228,7 @@ def test_geo_output_format_csv(monkeypatch):
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_csv_out(tmp_path, monkeypatch):
+def test_geo_output_format_csv_out(tmp_path, monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -19255,7 +19255,7 @@ def test_geo_output_format_csv_out(tmp_path, monkeypatch):
     assert "target,ip,country" in content
 
 
-def test_geo_format_csv_alias(monkeypatch):
+def test_geo_format_csv_alias(monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -19273,7 +19273,7 @@ def test_geo_format_csv_alias(monkeypatch):
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_default_is_json(monkeypatch):
+def test_geo_output_format_default_is_json(monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -19287,7 +19287,7 @@ def test_geo_output_format_default_is_json(monkeypatch):
     assert '"target": "8.8.8.8"' in result.output
 
 
-def test_geo_output_format_precedence_over_format(monkeypatch):
+def test_geo_output_format_precedence_over_format(monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -19301,7 +19301,7 @@ def test_geo_output_format_precedence_over_format(monkeypatch):
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_csv_field_escaping(monkeypatch):
+def test_geo_output_format_csv_field_escaping(monkeypatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",

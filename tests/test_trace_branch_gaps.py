@@ -7,7 +7,7 @@ import ethscan.trace as trace
 from ethscan.trace import format_trace_report_markdown, run_trace
 
 
-def test_fmt_rtt_branch_gaps():
+def test_fmt_rtt_branch_gaps() -> None:
     # bool is subclass of int; bool branch (line 42) must be taken before int/float
     assert trace._fmt_rtt(True) == "N/A"
     assert trace._fmt_rtt(False) == "N/A"
@@ -19,7 +19,7 @@ def test_fmt_rtt_branch_gaps():
     assert trace._fmt_rtt(cast(Any, object())) == "N/A"
 
 
-def test_trace_single_reached_with_none_rtt_covers_170_172():
+def test_trace_single_reached_with_none_rtt_covers_170_172() -> None:
     # Force a "reached" probe that carries no RTT so the 170->172 false branch is taken.
     def fake_probe_once(dst, port, ttl, timeout, family=socket.AF_INET):
         return {"hop_ip": "1.2.3.4", "rtt_ms": None, "reached": True, "error": None}
@@ -35,7 +35,7 @@ def test_trace_single_reached_with_none_rtt_covers_170_172():
     assert res["hops"][0]["rtt_ms"] is None
 
 
-def test_recursive_trace_destination_not_reached_covers_270_263():
+def test_recursive_trace_destination_not_reached_covers_270_263() -> None:
     # Main trace reaches destination with an intermediate hop so recursive tracing runs.
     # Recursive child trace does NOT reach destination -> 270 condition false, loop continues (270->263).
     def fake_trace_single(target, port, max_hops, timeout, probes_per_hop):
@@ -63,7 +63,7 @@ def test_recursive_trace_destination_not_reached_covers_270_263():
     assert res["recursive_traces"][0]["destination_reached"] is False
 
 
-def test_format_markdown_empty_or_noniterable_notes_covers_310_313_and_364_367():
+def test_format_markdown_empty_or_noniterable_notes_covers_310_313_and_364_367() -> None:
     # Empty lists: outer/inner loops over notes take 310->313 and 364->367 false paths.
     result = {
         "target": "t",
@@ -91,7 +91,7 @@ def test_format_markdown_empty_or_noniterable_notes_covers_310_313_and_364_367()
     assert "**Note:**" not in md2
 
 
-def test_probe_once_ipv6_without_unicast_hops_option_covers_69_73():
+def test_probe_once_ipv6_without_unicast_hops_option_covers_69_73() -> None:
     # 69->73: some platforms expose AF_INET6 without IPV6_UNICAST_HOPS; the
     # getattr guard must skip the IPv6 setsockopt and still configure timeout.
     with patch("ethscan.trace.socket.socket") as mock_sock_class, \

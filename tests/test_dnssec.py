@@ -564,7 +564,7 @@ def _skip_question(data: bytes, offset: int = 12) -> int:
     return offset + 1 + 4  # root label + qtype + qclass
 
 
-def test_build_dns_query():
+def test_build_dns_query() -> None:
     q = _build_dns_query("example.com", DNSKEY_QTYPE, True)
     assert struct.unpack(">H", q[2:4])[0] == 0x0100
     assert struct.unpack(">H", q[10:12])[0] == 1  # ARCOUNT
@@ -583,7 +583,7 @@ def test_build_dns_query():
     )
 
 
-def test_build_dns_query_sets_do_bit_not_qr():
+def test_build_dns_query_sets_do_bit_not_qr() -> None:
     q = _build_dns_query("example.com", DNSKEY_QTYPE, want_dnssec=True)
     _qid, flags, qd, an, ns, ar = struct.unpack(">HHHHHH", q[:12])
     # A query must never set QR (0x8000); the DO bit is carried by EDNS0.
@@ -600,7 +600,7 @@ def test_build_dns_query_sets_do_bit_not_qr():
     assert rdlen == 0
 
 
-def test_build_dns_query_without_dnssec_has_no_opt():
+def test_build_dns_query_without_dnssec_has_no_opt() -> None:
     q = _build_dns_query("example.com", DNSKEY_QTYPE, want_dnssec=False)
     _qid, flags, qd, an, ns, ar = struct.unpack(">HHHHHH", q[:12])
     assert flags == 0x0100
@@ -608,7 +608,7 @@ def test_build_dns_query_without_dnssec_has_no_opt():
     assert q[12:] == b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
 
 
-def test_parse_dns_name_basic():
+def test_parse_dns_name_basic() -> None:
     name, off = _parse_dns_name(b"\x07example\x03com\x00rest", 0)
     assert name == "example.com"
     assert off == 13
@@ -617,13 +617,13 @@ def test_parse_dns_name_basic():
     assert off == 13
 
 
-def test_parse_dns_name_single_label():
+def test_parse_dns_name_single_label() -> None:
     name, off = _parse_dns_name(b"\x03com\x00tail", 0)
     assert name == "com"
     assert off == 5
 
 
-def test_parse_dns_name_compression():
+def test_parse_dns_name_compression() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     header = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0)
     answer = b"\xc0\x0c" + struct.pack(">HHIH", DNSKEY_QTYPE, 1, 3600, 10) + b"\x00" * 10
@@ -632,14 +632,14 @@ def test_parse_dns_name_compression():
     assert name == "example.com"
 
 
-def test_parse_dns_name_truncated():
+def test_parse_dns_name_truncated() -> None:
     name, _ = _parse_dns_name(b"\x07exa", 0)
     assert name == ""
     name, _ = _parse_dns_name(b"", 0)
     assert name == ""
 
 
-def test_parse_dns_name_pointer_out_of_range():
+def test_parse_dns_name_pointer_out_of_range() -> None:
     data = b"\xc0\xff"
     name, _ = _parse_dns_name(data, 0)
     assert name == ""
@@ -677,14 +677,14 @@ def test_parse_dnskey_response_full() -> None:
     assert key["key_data"] == "deadbeef"
 
 
-def test_parse_dnskey_response_empty_key_data():
+def test_parse_dnskey_response_empty_key_data() -> None:
     data = _dnskey_response_with_key(b"")
     res: dict[str, Any] = _parse_dnskey_response(data, "example.com")
     assert res["success"] is True
     assert res["keys"][0]["key_data"] == ""
 
 
-def test_parse_dnskey_response_response_code_error():
+def test_parse_dnskey_response_response_code_error() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     data = struct.pack(">HHHHHH", 0x1234, 0x8101, 1, 0, 0, 0) + question
     res = _parse_dnskey_response(data, "example.com")
@@ -692,13 +692,13 @@ def test_parse_dnskey_response_response_code_error():
     assert res["error"] == "response code 1"
 
 
-def test_parse_dnskey_response_too_short():
+def test_parse_dnskey_response_too_short() -> None:
     res = _parse_dnskey_response(b"\x00\x00", "example.com")
     assert res["success"] is False
     assert res["error"] == "response too short"
 
 
-def test_parse_dnskey_response_no_answers():
+def test_parse_dnskey_response_no_answers() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     data = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0) + question
     res = _parse_dnskey_response(data, "example.com")
@@ -706,7 +706,7 @@ def test_parse_dnskey_response_no_answers():
     assert res["keys"] == []
 
 
-def test_parse_dnskey_response_truncated_answer():
+def test_parse_dnskey_response_truncated_answer() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     # rdlength claims 20 bytes but only 4 are present; the parser slices
     # available data and still emits a key with the bytes it could read.
@@ -733,7 +733,7 @@ def _ds_response_with_digest(digest: bytes = b"\xaa\xbb\xcc") -> bytes:
     return header + question + answer
 
 
-def test_parse_ds_response_full():
+def test_parse_ds_response_full() -> None:
     data = _ds_response_with_digest()
     res: dict[str, Any] = _parse_ds_response(data, "example.com")
     assert res["success"] is True
@@ -747,7 +747,7 @@ def test_parse_ds_response_full():
     assert rec["digest"] == "aabbcc"
 
 
-def test_parse_ds_response_response_code_error():
+def test_parse_ds_response_response_code_error() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DS_QTYPE, 1)
     data = struct.pack(">HHHHHH", 0x1234, 0x8102, 1, 0, 0, 0) + question
     res = _parse_ds_response(data, "example.com")
@@ -755,13 +755,13 @@ def test_parse_ds_response_response_code_error():
     assert res["error"] == "response code 2"
 
 
-def test_parse_ds_response_too_short():
+def test_parse_ds_response_too_short() -> None:
     res = _parse_ds_response(b"\x00\x00", "example.com")
     assert res["success"] is False
     assert res["error"] == "response too short"
 
 
-def test_parse_ds_response_no_answers():
+def test_parse_ds_response_no_answers() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DS_QTYPE, 1)
     data = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0) + question
     res = _parse_ds_response(data, "example.com")
@@ -769,7 +769,7 @@ def test_parse_ds_response_no_answers():
     assert res["records"] == []
 
 
-def test_parse_ds_response_wrong_record_type():
+def test_parse_ds_response_wrong_record_type() -> None:
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     header = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0)
     digest = b"\xaa\xbb\xcc"
@@ -796,7 +796,7 @@ def _mock_udp_sock(recvfrom_ret=None, recvfrom_exc=None):
     return inst
 
 
-def test_query_udp_success():
+def test_query_udp_success() -> None:
     with patch("ethscan.dnssec.socket.socket") as msock:
         inst = _mock_udp_sock(recvfrom_ret=(b"resp", ("1.2.3.4", 53)))
         msock.return_value = inst
@@ -806,21 +806,21 @@ def test_query_udp_success():
         inst.settimeout.assert_called_once_with(1.0)
 
 
-def test_query_udp_timeout():
+def test_query_udp_timeout() -> None:
     with patch("ethscan.dnssec.socket.socket") as msock:
         inst = _mock_udp_sock(recvfrom_exc=socket.timeout())
         msock.return_value = inst
         assert _query_udp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_udp_gaierror():
+def test_query_udp_gaierror() -> None:
     with patch("ethscan.dnssec.socket.socket") as msock:
         inst = _mock_udp_sock(recvfrom_exc=socket.gaierror())
         msock.return_value = inst
         assert _query_udp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_udp_oserror():
+def test_query_udp_oserror() -> None:
     with patch("ethscan.dnssec.socket.socket") as msock:
         inst = _mock_udp_sock(recvfrom_exc=OSError("boom"))
         msock.return_value = inst
@@ -834,7 +834,7 @@ def _mock_tcp_sock(recv_side_effect):
     return inst
 
 
-def test_query_tcp_success(monkeypatch):
+def test_query_tcp_success(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -875,7 +875,7 @@ def test_query_tcp_success(monkeypatch):
     assert r == b"hello"
 
 
-def test_query_tcp_short_length_prefix(monkeypatch):
+def test_query_tcp_short_length_prefix(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -913,7 +913,7 @@ def test_query_tcp_short_length_prefix(monkeypatch):
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_truncated_data(monkeypatch):
+def test_query_tcp_truncated_data(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -956,7 +956,7 @@ def test_query_tcp_truncated_data(monkeypatch):
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) == b"ab"
 
 
-def test_query_tcp_connection_refused(monkeypatch):
+def test_query_tcp_connection_refused(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -994,7 +994,7 @@ def test_query_tcp_connection_refused(monkeypatch):
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_timeout(monkeypatch):
+def test_query_tcp_timeout(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -1032,7 +1032,7 @@ def test_query_tcp_timeout(monkeypatch):
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_oserror(monkeypatch):
+def test_query_tcp_oserror(monkeypatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
@@ -1073,7 +1073,7 @@ def test_query_tcp_oserror(monkeypatch):
 # --- Family-aware transport tests for _query_udp ---
 
 
-def test_query_udp_ipv6_uses_af_inet6(monkeypatch):
+def test_query_udp_ipv6_uses_af_inet6(monkeypatch) -> None:
     """An IPv6 nameserver resolves to an AF_INET6 UDP socket."""
     import socket
 
@@ -1123,7 +1123,7 @@ def test_query_udp_ipv6_uses_af_inet6(monkeypatch):
     assert captured["sockaddr"] == ("::1", 53, 0, 0)
 
 
-def test_query_udp_ipv4_uses_af_inet(monkeypatch):
+def test_query_udp_ipv4_uses_af_inet(monkeypatch) -> None:
     """An IPv4 nameserver resolves to an AF_INET UDP socket."""
     import socket
 
@@ -1170,7 +1170,7 @@ def test_query_udp_ipv4_uses_af_inet(monkeypatch):
     assert captured["sockaddr"] == ("1.2.3.4", 53)
 
 
-def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch):
+def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     """getaddrinfo OSError is reported as None."""
     import socket
 
@@ -1185,7 +1185,7 @@ def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch):
     assert r is None
 
 
-def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch):
+def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch) -> None:
     """Empty getaddrinfo result is reported as None."""
     import ethscan.dnssec as dnssec_mod
 
@@ -1201,7 +1201,7 @@ def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch):
 # --- Family-aware transport tests for _query_tcp ---
 
 
-def test_query_tcp_ipv6_uses_af_inet6(monkeypatch):
+def test_query_tcp_ipv6_uses_af_inet6(monkeypatch) -> None:
     """An IPv6 nameserver resolves to an AF_INET6 TCP socket via getaddrinfo."""
     import socket
 
@@ -1254,7 +1254,7 @@ def test_query_tcp_ipv6_uses_af_inet6(monkeypatch):
     assert captured["family"] == socket.AF_INET6
 
 
-def test_query_tcp_ipv4_uses_af_inet(monkeypatch):
+def test_query_tcp_ipv4_uses_af_inet(monkeypatch) -> None:
     """An IPv4 nameserver resolves to an AF_INET TCP socket via getaddrinfo."""
     import socket
 
@@ -1305,7 +1305,7 @@ def test_query_tcp_ipv4_uses_af_inet(monkeypatch):
     assert captured["family"] == socket.AF_INET
 
 
-def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch):
+def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     """getaddrinfo OSError is reported as None."""
     import socket
 
@@ -1320,7 +1320,7 @@ def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch):
     assert r is None
 
 
-def test_query_tcp_empty_getaddrinfo_is_reported(monkeypatch):
+def test_query_tcp_empty_getaddrinfo_is_reported(monkeypatch) -> None:
     """Empty getaddrinfo result is reported as None."""
     import ethscan.dnssec as dnssec_mod
 
@@ -1333,7 +1333,7 @@ def test_query_tcp_empty_getaddrinfo_is_reported(monkeypatch):
     assert r is None
 
 
-def test_resolve_nameservers_success():
+def test_resolve_nameservers_success() -> None:
     previous = socket.getdefaulttimeout()
     with patch("ethscan.dnssec.socket.getaddrinfo") as m, \
          patch("ethscan.dnssec.socket.setdefaulttimeout") as mset:
@@ -1347,12 +1347,12 @@ def test_resolve_nameservers_success():
         assert mset.call_args_list == [call(1.0), call(previous)]
 
 
-def test_resolve_nameservers_gaierror():
+def test_resolve_nameservers_gaierror() -> None:
     with patch("ethscan.dnssec.socket.getaddrinfo", side_effect=socket.gaierror()):
         assert _resolve_nameservers("bad.invalid", 1.0) == []
 
 
-def test_resolve_nameservers_timeout():
+def test_resolve_nameservers_timeout() -> None:
     with patch("ethscan.dnssec.socket.getaddrinfo", side_effect=socket.timeout()):
         assert _resolve_nameservers("bad.invalid", 1.0) == []
 
@@ -1378,7 +1378,7 @@ def test_resolve_nameservers_restores_default_socket_timeout() -> None:
             socket.setdefaulttimeout(previous)
 
 
-def test_query_dnskey_raw_udp_success():
+def test_query_dnskey_raw_udp_success() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=b"resp") as mudp, \
          patch("ethscan.dnssec._parse_dnskey_response", return_value={"success": True, "keys": [], "error": None}) as mp:
         r = _query_dnskey_raw("1.2.3.4", "example.com", 1.0)
@@ -1387,7 +1387,7 @@ def test_query_dnskey_raw_udp_success():
         mp.assert_called_once_with(b"resp", "example.com")
 
 
-def test_query_dnskey_raw_udp_none_falls_back_to_tcp():
+def test_query_dnskey_raw_udp_none_falls_back_to_tcp() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=None), \
          patch("ethscan.dnssec._query_tcp", return_value=b"tcPresp") as mtcp, \
          patch("ethscan.dnssec._parse_dnskey_response", return_value={"success": True, "keys": [1], "error": None}):
@@ -1396,7 +1396,7 @@ def test_query_dnskey_raw_udp_none_falls_back_to_tcp():
         mtcp.assert_called_once_with("1.2.3.4", ANY, 1.0)
 
 
-def test_query_dnskey_raw_udp_oversize_falls_back_to_tcp():
+def test_query_dnskey_raw_udp_oversize_falls_back_to_tcp() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=b"x" * 600), \
          patch("ethscan.dnssec._query_tcp", return_value=b"tcPresp") as mtcp, \
          patch("ethscan.dnssec._parse_dnskey_response", return_value={"success": True, "keys": [], "error": None}):
@@ -1404,14 +1404,14 @@ def test_query_dnskey_raw_udp_oversize_falls_back_to_tcp():
         mtcp.assert_called_once()
 
 
-def test_query_dnskey_raw_both_none():
+def test_query_dnskey_raw_both_none() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=None), \
          patch("ethscan.dnssec._query_tcp", return_value=None):
         r = _query_dnskey_raw("1.2.3.4", "example.com", 1.0)
         assert r == {"success": False, "keys": [], "error": "no response"}
 
 
-def test_query_ds_raw_udp_success():
+def test_query_ds_raw_udp_success() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=b"resp"), \
          patch("ethscan.dnssec._parse_ds_response", return_value={"success": True, "records": [], "error": None}) as mp:
         r = _query_ds_raw("1.2.3.4", "example.com", 1.0)
@@ -1419,7 +1419,7 @@ def test_query_ds_raw_udp_success():
         mp.assert_called_once_with(b"resp", "example.com")
 
 
-def test_query_ds_raw_udp_none_falls_back_to_tcp():
+def test_query_ds_raw_udp_none_falls_back_to_tcp() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=None), \
          patch("ethscan.dnssec._query_tcp", return_value=b"tcPresp") as mtcp, \
          patch("ethscan.dnssec._parse_ds_response", return_value={"success": True, "records": [1], "error": None}):
@@ -1428,14 +1428,14 @@ def test_query_ds_raw_udp_none_falls_back_to_tcp():
         mtcp.assert_called_once()
 
 
-def test_query_ds_raw_both_none():
+def test_query_ds_raw_both_none() -> None:
     with patch("ethscan.dnssec._query_udp", return_value=None), \
          patch("ethscan.dnssec._query_tcp", return_value=None):
         r = _query_ds_raw("1.2.3.4", "example.com", 1.0)
         assert r == {"success": False, "records": [], "error": "no response"}
 
 
-def test_run_dnssec_dnspython_dnskey_failed(monkeypatch):
+def test_run_dnssec_dnspython_dnskey_failed(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnssec._query_dnskey_dnspython",
@@ -1453,7 +1453,7 @@ def test_run_dnssec_dnspython_dnskey_failed(monkeypatch):
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_dnspython_unsigned_zone(monkeypatch):
+def test_run_dnssec_dnspython_unsigned_zone(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnssec._query_dnskey_dnspython",
@@ -1470,7 +1470,7 @@ def test_run_dnssec_dnspython_unsigned_zone(monkeypatch):
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_single_label_no_ds_query(monkeypatch):
+def test_run_dnssec_single_label_no_ds_query(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     called = {"ds": False}
 
@@ -1490,7 +1490,7 @@ def test_run_dnssec_single_label_no_ds_query(monkeypatch):
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_stdlib_nameservers_found(monkeypatch):
+def test_run_dnssec_stdlib_nameservers_found(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: ["8.8.8.8"])
     monkeypatch.setattr(
@@ -1508,7 +1508,7 @@ def test_run_dnssec_stdlib_nameservers_found(monkeypatch):
     assert len(results["chain"]) == 2
 
 
-def test_run_dnssec_stdlib_ds_failure(monkeypatch):
+def test_run_dnssec_stdlib_ds_failure(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: ["8.8.8.8"])
     monkeypatch.setattr(
@@ -1525,7 +1525,7 @@ def test_run_dnssec_stdlib_ds_failure(monkeypatch):
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_no_nameservers(monkeypatch):
+def test_run_dnssec_no_nameservers(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: [])
     results: dict[str, Any] = run_dnssec("example.com", timeout=1.0)
@@ -1535,7 +1535,7 @@ def test_run_dnssec_no_nameservers(monkeypatch):
     assert any("no nameservers found" in n for n in results["notes"])
 
 
-def test_run_dnssec_custom_server(monkeypatch):
+def test_run_dnssec_custom_server(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     received = {}
 
@@ -1554,7 +1554,7 @@ def test_run_dnssec_custom_server(monkeypatch):
     assert received["ds_server"] == "9.9.9.9"
 
 
-def test_markdown_escape():
+def test_markdown_escape() -> None:
     assert _markdown_escape("a|b") == "a\\|b"
     assert _markdown_escape("a\nb") == "a b"
     assert _markdown_escape(None) == "None"
@@ -1562,7 +1562,7 @@ def test_markdown_escape():
     assert _markdown_escape("plain") == "plain"
 
 
-def test_format_dnssec_report_markdown_dnskey_unsigned():
+def test_format_dnssec_report_markdown_dnskey_unsigned() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1578,7 +1578,7 @@ def test_format_dnssec_report_markdown_dnskey_unsigned():
     assert "*Query failed: no response*" in out
 
 
-def test_format_dnssec_report_markdown_ds_no_records():
+def test_format_dnssec_report_markdown_ds_no_records() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1593,7 +1593,7 @@ def test_format_dnssec_report_markdown_ds_no_records():
     assert "*No DS records found at parent zone*" in out
 
 
-def test_format_dnssec_report_markdown_chain_errors():
+def test_format_dnssec_report_markdown_chain_errors() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1612,7 +1612,7 @@ def test_format_dnssec_report_markdown_chain_errors():
     assert "**DS Error:** boom" in out
 
 
-def test_format_dnssec_report_markdown_chain_unsigned():
+def test_format_dnssec_report_markdown_chain_unsigned() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1631,7 +1631,7 @@ def test_format_dnssec_report_markdown_chain_unsigned():
     assert "**DS Records:** None" in out
 
 
-def test_format_dnssec_report_markdown_key_tag_none_and_pipe_escape():
+def test_format_dnssec_report_markdown_key_tag_none_and_pipe_escape() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1659,7 +1659,7 @@ def test_format_dnssec_report_markdown_key_tag_none_and_pipe_escape():
     assert "| None |" in out
 
 
-def test_format_dnssec_report_csv_chain_rows():
+def test_format_dnssec_report_csv_chain_rows() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1685,7 +1685,7 @@ def test_format_dnssec_report_csv_chain_rows():
     assert reader[4][12] == "true"
 
 
-def test_format_dnssec_report_csv_dnskey_no_key_tag():
+def test_format_dnssec_report_csv_dnskey_no_key_tag() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1714,7 +1714,7 @@ def test_format_dnssec_report_csv_dnskey_no_key_tag():
     assert reader[1][8] == "None"
 
 
-def test_format_dnssec_report_json_with_chain():
+def test_format_dnssec_report_json_with_chain() -> None:
     data = {
         "target": "example.com",
         "domain": "example.com",
@@ -1735,21 +1735,21 @@ def test_format_dnssec_report_json_with_chain():
     assert parsed["notes"] == ["note"]
 
 
-def test_parse_dns_name_pointer_truncated():
+def test_parse_dns_name_pointer_truncated() -> None:
     """Compression pointer with only one byte remaining hits the truncated break."""
     name, off = _parse_dns_name(b"\xc0", 0)
     assert name == ""
     assert off == 2
 
 
-def test_parse_dns_name_invalid_length_bits():
+def test_parse_dns_name_invalid_length_bits() -> None:
     """Label length with high bits set but not a pointer stops parsing."""
     name, off = _parse_dns_name(b"\x40\x00", 0)
     assert name == ""
     assert off == 1
 
 
-def test_parse_dnskey_response_truncated_key_data():
+def test_parse_dnskey_response_truncated_key_data() -> None:
     """DNSKEY answer claiming more rdlength bytes than present stops at line 283."""
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DNSKEY_QTYPE, 1)
     header = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0)
@@ -1761,7 +1761,7 @@ def test_parse_dnskey_response_truncated_key_data():
     assert res["keys"] == []
 
 
-def test_parse_ds_response_truncated_key_data():
+def test_parse_ds_response_truncated_key_data() -> None:
     """DS answer claiming more rdlength bytes than present stops at line 348."""
     question = b"\x07example\x03com\x00" + struct.pack(">HH", DS_QTYPE, 1)
     header = struct.pack(">HHHHHH", 0x1234, 0x8000, 1, 1, 0, 0)
@@ -1772,7 +1772,7 @@ def test_parse_ds_response_truncated_key_data():
     assert res["records"] == []
 
 
-def test_query_dnskey_dnspython_success(monkeypatch):
+def test_query_dnskey_dnspython_success(monkeypatch) -> None:
     mock_dns = MagicMock()
     mock_rdata = MagicMock()
     mock_rdata.rdtype = mock_dns.rdatatype.DNSKEY
@@ -1799,7 +1799,7 @@ def test_query_dnskey_dnspython_success(monkeypatch):
     assert r["keys"][0]["algorithm_name"] == "RSASHA256"
 
 
-def test_query_dnskey_dnspython_error(monkeypatch):
+def test_query_dnskey_dnspython_error(monkeypatch) -> None:
     mock_dns = MagicMock()
 
     class FakeDNSException(Exception):
@@ -1817,7 +1817,7 @@ def test_query_dnskey_dnspython_error(monkeypatch):
     assert "network down" in r["error"]
 
 
-def test_query_ds_dnspython_success(monkeypatch):
+def test_query_ds_dnspython_success(monkeypatch) -> None:
     mock_dns = MagicMock()
     mock_rdata = MagicMock()
     mock_rdata.rdtype = mock_dns.rdatatype.DS
@@ -1845,7 +1845,7 @@ def test_query_ds_dnspython_success(monkeypatch):
     assert rec["digest_type_name"] == "SHA-256"
 
 
-def test_query_ds_dnspython_error(monkeypatch):
+def test_query_ds_dnspython_error(monkeypatch) -> None:
     mock_dns = MagicMock()
 
     class FakeDNSException(Exception):
@@ -1863,7 +1863,7 @@ def test_query_ds_dnspython_error(monkeypatch):
     assert "servfail" in r["error"]
 
 
-def test_format_dnssec_report_markdown_ds_query_failed_unknown_error():
+def test_format_dnssec_report_markdown_ds_query_failed_unknown_error() -> None:
     """DS failure with no error string emits 'unknown error'."""
     data = {
         "target": "example.com",
@@ -1879,7 +1879,7 @@ def test_format_dnssec_report_markdown_ds_query_failed_unknown_error():
     assert "*Query failed: unknown error*" in out
 
 
-def test_dnssec_import_error(monkeypatch):
+def test_dnssec_import_error(monkeypatch) -> None:
     """Test DNS_AVAILABLE is False when dns modules are missing."""
     import sys
     from importlib import reload
@@ -1907,7 +1907,7 @@ ESCAPE_TYPES = [
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """_query_dnskey_dnspython returns a failure dict instead of raising unlisted exceptions (line 404)."""
     mock_dns = MagicMock()
 
@@ -1927,7 +1927,7 @@ def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
+def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
     """_query_ds_dnspython returns a failure dict instead of raising unlisted exceptions (line 436)."""
     mock_dns = MagicMock()
 
@@ -1947,7 +1947,7 @@ def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dnssec_does_not_crash_on_unlisted_exceptions(monkeypatch, exc):
+def test_run_dnssec_does_not_crash_on_unlisted_exceptions(monkeypatch, exc) -> None:
     """run_dnssec reports a failed DNSKEY/DS query instead of crashing on unlisted exceptions."""
     mock_dns = MagicMock()
 
@@ -1978,7 +1978,7 @@ class Hostile(Exception):
     """
 
 
-def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch):
+def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch) -> None:
     """_query_dnskey_dnspython returns a failure dict when the transport raises an unlisted type."""
     mock_dns = MagicMock()
 
@@ -1997,7 +1997,7 @@ def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch):
     assert "hostile" in r["error"]
 
 
-def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch):
+def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch) -> None:
     """_query_ds_dnspython returns a failure dict when the transport raises an unlisted type."""
     mock_dns = MagicMock()
 
@@ -2016,7 +2016,7 @@ def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch):
     assert "hostile" in r["error"]
 
 
-def test_run_dnssec_does_not_crash_on_hostile_exception(monkeypatch):
+def test_run_dnssec_does_not_crash_on_hostile_exception(monkeypatch) -> None:
     """run_dnssec reports a failed DNSKEY/DS query instead of crashing on an unlisted exception."""
     mock_dns = MagicMock()
 
@@ -2087,7 +2087,7 @@ def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
         reload(dnssec_mod)
 
 
-def test_format_dnssec_report_markdown_skips_non_dicts_and_branches():
+def test_format_dnssec_report_markdown_skips_non_dicts_and_branches() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2115,7 +2115,7 @@ def test_format_dnssec_report_markdown_skips_non_dicts_and_branches():
     assert "Query failed" in md
 
 
-def test_format_dnssec_report_markdown_dnskey_not_dict_and_ds_not_dict():
+def test_format_dnssec_report_markdown_dnskey_not_dict_and_ds_not_dict() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2131,7 +2131,7 @@ def test_format_dnssec_report_markdown_dnskey_not_dict_and_ds_not_dict():
     assert "unknown error" in md
 
 
-def test_format_dnssec_report_csv_branches():
+def test_format_dnssec_report_csv_branches() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2153,7 +2153,7 @@ def test_format_dnssec_report_csv_branches():
     assert "chain" in csv_out
 
 
-def test_format_dnssec_report_csv_missing_keys():
+def test_format_dnssec_report_csv_missing_keys() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2168,7 +2168,7 @@ def test_format_dnssec_report_csv_missing_keys():
     assert "dnskey" in csv_out
 
 
-def test_format_dnssec_report_csv_dnskey_non_list_keys_empty():
+def test_format_dnssec_report_csv_dnskey_non_list_keys_empty() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2187,7 +2187,7 @@ class HostileExc(Exception):
     pass
 
 
-def test_run_dnssec_catches_hostile_exception_in_main_try(monkeypatch):
+def test_run_dnssec_catches_hostile_exception_in_main_try(monkeypatch) -> None:
     import ethscan.dnssec as dnssec_mod
 
     def boom(*args, **kwargs):
@@ -2201,7 +2201,7 @@ def test_run_dnssec_catches_hostile_exception_in_main_try(monkeypatch):
     assert "dnssec probe failed" in str(results["dnskey"]["error"])
 
 
-def test_format_dnssec_report_markdown_dnskey_success_no_keys():
+def test_format_dnssec_report_markdown_dnskey_success_no_keys() -> None:
     from ethscan import dnssec
     data = {
         "target": "t",
@@ -2216,7 +2216,7 @@ def test_format_dnssec_report_markdown_dnskey_success_no_keys():
     assert "*No DNSKEY records found" in md
 
 
-def test_format_dnssec_report_markdown_ds_success_no_records():
+def test_format_dnssec_report_markdown_ds_success_no_records() -> None:
     from ethscan import dnssec
     data = {
         "target": "t",
@@ -2231,7 +2231,7 @@ def test_format_dnssec_report_markdown_ds_success_no_records():
     assert "*No DS records found" in md
 
 
-def test_format_dnssec_report_markdown_chain_dnskey_keys_list_int():
+def test_format_dnssec_report_markdown_chain_dnskey_keys_list_int() -> None:
     from ethscan import dnssec
     data = {
         "target": "t",
@@ -2246,7 +2246,7 @@ def test_format_dnssec_report_markdown_chain_dnskey_keys_list_int():
     assert "key(s) found" in md
 
 
-def test_format_dnssec_report_markdown_chain_ds_records_not_list():
+def test_format_dnssec_report_markdown_chain_ds_records_not_list() -> None:
     from ethscan import dnssec
     data = {
         "target": "t",
@@ -2292,7 +2292,7 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
         reload(dnssec_mod)
 
 
-def test_format_dnssec_report_markdown_ds_records_skip_non_dict():
+def test_format_dnssec_report_markdown_ds_records_skip_non_dict() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2312,7 +2312,7 @@ def test_format_dnssec_report_markdown_ds_records_skip_non_dict():
     assert "| Name |" in md
 
 
-def test_format_dnssec_report_csv_ds_records_skip_non_dict():
+def test_format_dnssec_report_csv_ds_records_skip_non_dict() -> None:
     from ethscan import dnssec
 
     data = {
@@ -2330,14 +2330,14 @@ def test_format_dnssec_report_csv_ds_records_skip_non_dict():
     assert "ds,x," in csv_out
 
 
-def test_format_dnssec_report_markdown_non_dict():
+def test_format_dnssec_report_markdown_non_dict() -> None:
     """A non-dict input to the markdown formatter is normalized to {} (ethscan/dnssec.py:615)."""
     output = format_dnssec_report_markdown(cast(Any, "not a dict"))
     assert "# ethscan DNSSEC Validation Report" in output
     assert "No" in output
 
 
-def test_format_dnssec_report_csv_non_dict():
+def test_format_dnssec_report_csv_non_dict() -> None:
     """A non-dict input to the CSV formatter is normalized to {} (ethscan/dnssec.py:822)."""
     output = format_dnssec_report_csv(cast(Any, ["not", "a", "dict"]))
     assert "target,domain,validated,record_type,name" in output

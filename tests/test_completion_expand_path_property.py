@@ -40,24 +40,24 @@ _SPEC_VECTORS: tuple[tuple[str, str], ...] = (
 )
 
 
-def test_spec_vectors():
+def test_spec_vectors() -> None:
     for inp, expected in _SPEC_VECTORS:
         got = _expand_path(inp)
         assert isinstance(got, Path), (inp, got)
         assert str(got) == expected, (inp, got, expected)
 
 
-def test_returns_path_instance():
+def test_returns_path_instance() -> None:
     for inp in ("~", "~/x", "/a/b", "", "foo"):
         assert isinstance(_expand_path(inp), Path)
 
 
-def test_determinism():
+def test_determinism() -> None:
     for inp in ("~", "~/x", "/a/b", ""):
         assert _expand_path(inp) == _expand_path(inp)
 
 
-def test_matches_oracle_fuzz():
+def test_matches_oracle_fuzz() -> None:
     rng = random.Random(_PROPERTY_SEED)
     for _ in range(4000):
         # Generate a mix of tilde and non-tilde paths.
@@ -73,7 +73,7 @@ def test_matches_oracle_fuzz():
         assert got == exp, (inp, got, exp)
 
 
-def test_never_raises_hostile_sweep():
+def test_never_raises_hostile_sweep() -> None:
     rng = random.Random(_PROPERTY_SEED + 1)
     hostile = [
         "",

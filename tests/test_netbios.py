@@ -1542,7 +1542,7 @@ def test_format_netbios_report_markdown_domain_member() -> None:
 # Extra coverage for previously-uncovered branches
 
 
-def test_parse_dns_name_truncated_compression_pointer():
+def test_parse_dns_name_truncated_compression_pointer() -> None:
     # offset+1 >= len(data)
     data = b"\xc0"
     with pytest.raises(ValueError):
@@ -1550,7 +1550,7 @@ def test_parse_dns_name_truncated_compression_pointer():
         _parse_dns_name(data, 0)
 
 
-def test_parse_dns_name_decode_valueerror_fallback():
+def test_parse_dns_name_decode_valueerror_fallback() -> None:
     # raw bytes that make _decode_name_chars raise
     from ethscan.netbios import _parse_dns_name
     # build one label with invalid length? Instead trigger via decode error by
@@ -1561,20 +1561,20 @@ def test_parse_dns_name_decode_valueerror_fallback():
     assert isinstance(name, str)
 
 
-def test_skip_question_truncated():
+def test_skip_question_truncated() -> None:
     from ethscan.netbios import _skip_question
     with pytest.raises(ValueError):
         _skip_question(b"\x20A" * 1, 0, 1)
 
 
-def test_skip_question_truncated_question_record():
+def test_skip_question_truncated_question_record() -> None:
     # A valid question name followed by fewer than 4 type/class bytes.
     from ethscan.netbios import _skip_question
     with pytest.raises(ValueError):
         _skip_question(b"\x05hello\x00\x00\x00", 0, 1)
 
 
-def test_send_recv_real_and_errors():
+def test_send_recv_real_and_errors() -> None:
     import socket as _s
     from unittest.mock import patch
 
