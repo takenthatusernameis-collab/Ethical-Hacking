@@ -829,3 +829,47 @@ def test_format_recon_report_markdown_dns_records_non_list_falsy() -> None:
     output = format_recon_report_markdown(data)
     assert "A Records" in output
     assert "No records found" in output
+
+
+def test_format_recon_report_csv_dns_records_non_list_truthy() -> None:
+    """A scalar (non-list) DNS record value is emitted as a single CSV row.
+
+    The Markdown formatter renders a scalar record value
+    (test_format_recon_report_markdown_dns_records_non_list_truthy) and
+    ``ethscan.dns.format_dns_report_csv`` does the same; the recon CSV
+    formatter previously dropped it via ``_as_list``. It now emits a
+    ``["dns", <type>, <value>]`` row so no record value is silently lost.
+    """
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "modules_run": ["dns"],
+        "subdomains": None,
+        "dns": {"record_types_queried": ["A"], "records": {"A": "1.2.3.4"}},
+        "whois": None,
+        "geo": None,
+        "trace": None,
+        "notes": [],
+    }
+    output = format_recon_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    assert ["dns", "A", "1.2.3.4"] in reader
+
+
+def test_format_recon_report_csv_dns_records_none_dropped() -> None:
+    """A ``None`` DNS record value is dropped (no row), matching dns.py CSV."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "modules_run": ["dns"],
+        "subdomains": None,
+        "dns": {"record_types_queried": ["A"], "records": {"A": None}},
+        "whois": None,
+        "geo": None,
+        "trace": None,
+        "notes": [],
+    }
+    output = format_recon_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    assert ["dns", "A", "None"] not in reader
+    assert not any(row and row[0] == "dns" for row in reader)

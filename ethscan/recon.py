@@ -373,8 +373,14 @@ def format_recon_report_csv(data: Mapping[str, object]) -> str:
     if isinstance(dns, dict):
         records = _as_dict(dns.get("records"))
         for rtype, values in records.items():
-            for value in _as_list(values):
-                writer.writerow(["dns", str(rtype), str(value)])
+            # A scalar (non-list) record value is rendered as a single row,
+            # matching ``format_recon_report_markdown`` and
+            # ``ethscan.dns.format_dns_report_csv``; only ``None`` is dropped.
+            if isinstance(values, (list, tuple, set)):
+                for value in values:
+                    writer.writerow(["dns", str(rtype), str(value)])
+            elif values is not None:
+                writer.writerow(["dns", str(rtype), str(values)])
 
     whois = data.get("whois")
     if isinstance(whois, dict):

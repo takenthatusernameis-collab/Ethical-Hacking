@@ -2369,3 +2369,27 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - CSV formula injection, parser/adversarial STRING fuzz, formatter/assessor hostile contracts, CLI target/option hostile sweeps, nested-field & per-key hostile sweeps, broad `except Exception`, radix math, `target.py` parsers, hash/passwords/jwt/scanner/cidr wrong-output fuzz, whois/s3/mac/nmap/tls/version/netbios/config/service probes: clean in prior sessions; not repeated. No remaining un-probed deterministic lead in the handoff lists.
 ## Next task
 - None pending. Repository fully green with no demonstrated gap (62559 passed, 100% coverage). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Fri Dec 04 2026, recon CSV scalar DNS record data-loss fix)
+## This session
+- No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per the task rules I did NOT repeat a verification-only session as progress; I independently re-verified the true baseline first-hand, then reproduced and fixed a concrete data-loss defect.
+- Baseline re-verified at start: `pytest -q` -> 62559 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (364 files); `ruff` clean; `check_readme.py` 54/54; coverage TOTAL 100% (16315 stmts, 6186 branches, 0 missing); `git status` clean.
+## The defect (reproduced)
+- `ethscan.recon.format_recon_report_csv` read each DNS record value via `_as_list(values)`, which returns `[]` for a scalar (non-list/tuple/set) value, so a scalar record value was SILENTLY DROPPED from the CSV. Both `format_recon_report_markdown` (recon.py:237-238 `elif values:`) and `ethscan.dns.format_dns_report_csv` (dns.py:269-270 `elif values is not None:`) render a scalar value, so the recon CSV was inconsistent with its sibling formatters and lost data.
+- Reproduction: `format_recon_report_csv({"dns":{"records":{"A":"1.2.3.4"}}})` emitted no `dns` row, while `format_recon_report_markdown` rendered `- 1.2.3.4` and `ethscan.dns.format_dns_report_csv` rendered `...,A,1.2.3.4`.
+## What changed
+- `ethscan/recon.py` (`format_recon_report_csv`): the DNS loop now mirrors dns.py -- `isinstance(values,(list,tuple,set))` iterates; `elif values is not None` emits a single row; `None` dropped. Valid list output byte-identical. +8/-2.
+- `tests/test_recon.py`: added `test_format_recon_report_csv_dns_records_non_list_truthy` (scalar -> `["dns","A","1.2.3.4"]`) and `test_format_recon_report_csv_dns_records_none_dropped` (`None` -> no dns row).
+## Verification
+- Focused: `pytest tests/test_recon.py tests/test_recon_formatter_hostile_sweep.py tests/test_recon_hostile_sweep.py tests/test_csv_rectangularity_property.py -q` -> 200 passed.
+- `python -m pytest -q` (full) -> 62561 passed, 147 skipped, 0 failed (baseline 62559; +2).
+- `python -m mypy ethscan/ tests/` -> Success (364 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16318 stmts, 6190 branches, 0 missing).
+- `git status` -> only `ethscan/recon.py` + `tests/test_recon.py` modified. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- The recon hostile sweep (`test_recon_formatter_hostile_sweep.py`) only asserts "never raises"/"returns str", so it did not pin the scalar-drop; the fix keeps it green. No existing test asserted the old drop behavior.
+- Property-test track (geo/headers/service/recon/stale/subdomains) probed clean for crashes/wrong-output on valid input prior to this; the recon CSV scalar drop was the one concrete inconsistency found (valid-input behavior unchanged; only hostile/hand-crafted scalar record values change from dropped to rendered).
+## Next task
+- None pending. Repo fully green with 100% coverage (62561 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
