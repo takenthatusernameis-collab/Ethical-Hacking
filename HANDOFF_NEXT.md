@@ -7,10 +7,10 @@
 
 ### What was verified first-hand (evidence)
 - `python -m pytest -q` → **62559 passed, 147 skipped, 0 failed** (~240s).
-- `python -m mypy ethscan/ tests/` → **Success: no issues in 364 source files**.
+- `python -m mypy ethscan/ tests/` → **Success: no issues found in 364 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 commands, 0 drift both directions, exit 0**.
-- `git status` → clean working tree. Handoff claim (green, no pending task) confirmed accurate, not stale.
+- `git status` → clean working tree; branch up to date with origin/main. Handoff claim (green, no pending task) confirmed accurate, not stale.
 
 ### Constraints
 - Do not modify `.github/workflows/*. Do not commit manually.

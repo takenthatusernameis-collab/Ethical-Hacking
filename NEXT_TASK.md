@@ -7,8 +7,8 @@
 
 ### Verified first-hand
 - `python -m pytest -q` → 62559 passed, 147 skipped, 0 failed.
-- `python -m mypy ethscan/ tests/` → Success, no issues in 364 files.
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All passed.
+- `python -m mypy ethscan/ tests/` → Success, no issues in 364 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54/54, exit 0.
 
 ### Precise next task
