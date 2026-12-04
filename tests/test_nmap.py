@@ -90,7 +90,7 @@ NO_HOSTS_NMAP_XML = """<runscanner version="1.0" scanner="nmap" args="nmap -oX -
 """
 
 
-def test_parse_nmap_xml_basic():
+def test_parse_nmap_xml_basic() -> None:
     hosts = parse_nmap_xml(SAMPLE_NMAP_XML)
     assert len(hosts) == 2
 
@@ -128,19 +128,19 @@ def test_parse_nmap_xml_basic():
     assert len(host2["ports"]) == 2
 
 
-def test_parse_nmap_xml_empty_hosts():
+def test_parse_nmap_xml_empty_hosts() -> None:
     hosts = parse_nmap_xml(NO_HOSTS_NMAP_XML)
     assert len(hosts) == 0
 
 
-def test_parse_nmap_xml_no_open_ports():
+def test_parse_nmap_xml_no_open_ports() -> None:
     hosts = parse_nmap_xml(EMPTY_NMAP_XML)
     assert len(hosts) == 1
     assert len(hosts[0]["ports"]) == 1
     assert hosts[0]["ports"][0]["state"] == "closed"
 
 
-def test_run_nmap_offline_target():
+def test_run_nmap_offline_target() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(SAMPLE_NMAP_XML)
         temp_path = f.name
@@ -168,7 +168,7 @@ def test_run_nmap_offline_target():
         Path(temp_path).unlink()
 
 
-def test_run_nmap_no_open_ports():
+def test_run_nmap_no_open_ports() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(EMPTY_NMAP_XML)
         temp_path = f.name
@@ -182,12 +182,12 @@ def test_run_nmap_no_open_ports():
         Path(temp_path).unlink()
 
 
-def test_run_nmap_missing_file():
+def test_run_nmap_missing_file() -> None:
     with pytest.raises(FileNotFoundError):
         run_nmap("/nonexistent/file.xml")
 
 
-def test_format_nmap_report_json():
+def test_format_nmap_report_json() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(SAMPLE_NMAP_XML)
         temp_path = f.name
@@ -202,7 +202,7 @@ def test_format_nmap_report_json():
         Path(temp_path).unlink()
 
 
-def test_format_nmap_report_markdown():
+def test_format_nmap_report_markdown() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(SAMPLE_NMAP_XML)
         temp_path = f.name
@@ -220,7 +220,7 @@ def test_format_nmap_report_markdown():
         Path(temp_path).unlink()
 
 
-def test_format_nmap_report_markdown_no_findings():
+def test_format_nmap_report_markdown_no_findings() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(EMPTY_NMAP_XML)
         temp_path = f.name
@@ -233,7 +233,7 @@ def test_format_nmap_report_markdown_no_findings():
         Path(temp_path).unlink()
 
 
-def test_run_nmap_banner_parsing_fallback():
+def test_run_nmap_banner_parsing_fallback() -> None:
     # Test that banner parsing works when product/version are missing but banner has them
     xml_with_banner_only = """<runscanner version="1.0" scanner="nmap" args="nmap -oX - 192.168.1.1" start="1234567890" nmap_version="7.94" xmloutputversion="1.05">
 <scaninfo type="syn" protocol="tcp" numservices="1000" services="1-1000"/>
@@ -264,7 +264,7 @@ def test_run_nmap_banner_parsing_fallback():
         Path(temp_path).unlink()
 
 
-def test_run_nmap_severity_counts():
+def test_run_nmap_severity_counts() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(SAMPLE_NMAP_XML)
         temp_path = f.name
@@ -281,7 +281,7 @@ def test_run_nmap_severity_counts():
         Path(temp_path).unlink()
 
 
-def test_format_nmap_report_csv():
+def test_format_nmap_report_csv() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(SAMPLE_NMAP_XML)
         temp_path = f.name
@@ -311,7 +311,7 @@ def test_format_nmap_report_csv():
         Path(temp_path).unlink()
 
 
-def test_format_nmap_report_csv_no_findings():
+def test_format_nmap_report_csv_no_findings() -> None:
     with tempfile.NamedTemporaryFile(mode="w", suffix=".xml", delete=False) as f:
         f.write(EMPTY_NMAP_XML)
         temp_path = f.name
@@ -327,7 +327,7 @@ def test_format_nmap_report_csv_no_findings():
         Path(temp_path).unlink()
 
 
-def test_format_nmap_report_csv_missing_optional_fields():
+def test_format_nmap_report_csv_missing_optional_fields() -> None:
     data: dict[str, Any] = {
         "findings": [
             {
@@ -364,7 +364,7 @@ def test_format_nmap_report_csv_missing_optional_fields():
     assert "open" in lines[1]
 
 
-def test_extract_text_with_element_and_text():
+def test_extract_text_with_element_and_text() -> None:
     """Test _extract_text when element exists and has text (line 26-27)."""
     import xml.etree.ElementTree as ET
     elem = ET.Element("test")
@@ -373,7 +373,7 @@ def test_extract_text_with_element_and_text():
     assert _extract_text(elem, default="fallback") == "hello world"
 
 
-def test_extract_text_with_empty_text():
+def test_extract_text_with_empty_text() -> None:
     """Test _extract_text when element has empty/whitespace text (line 28 fallback after strip)."""
     import xml.etree.ElementTree as ET
     elem = ET.Element("test")
@@ -383,13 +383,13 @@ def test_extract_text_with_empty_text():
     assert _extract_text(elem, default="fallback") == ""
 
 
-def test_extract_text_with_none_element():
+def test_extract_text_with_none_element() -> None:
     """Test _extract_text when element is None (line 28 fallback)."""
     assert _extract_text(None) == ""
     assert _extract_text(None, default="fallback") == "fallback"
 
 
-def test_parse_port_with_ostype():
+def test_parse_port_with_ostype() -> None:
     """Test _parse_port ostype branch (line 67)."""
     import xml.etree.ElementTree as ET
     port_elem = ET.Element("port", {"portid": "22", "protocol": "tcp"})
@@ -408,7 +408,7 @@ def test_parse_port_with_ostype():
     assert "Linux" in result["banner"]
 
 
-def test_finding_detail_protocol_kind():
+def test_finding_detail_protocol_kind() -> None:
     """Test _finding_detail with kind='protocol' (line 259-260)."""
     finding: dict[str, Any] = {
         "kind": "protocol",
@@ -420,27 +420,27 @@ def test_finding_detail_protocol_kind():
     assert detail == "TLSv1.0"
 
 
-def test_parse_port_skips_a_port_id_that_is_not_a_number():
+def test_parse_port_skips_a_port_id_that_is_not_a_number() -> None:
     """A port whose id is not a number is skipped, it is not a crash."""
     import xml.etree.ElementTree as ET
     port_elem = ET.Element("port", {"portid": "not-a-number", "protocol": "tcp"})
     assert _parse_port(port_elem) is None
 
 
-def test_parse_port_skips_a_port_id_out_of_range():
+def test_parse_port_skips_a_port_id_out_of_range() -> None:
     """A port whose id is out of range is skipped, it is not a crash."""
     import xml.etree.ElementTree as ET
     port_elem = ET.Element("port", {"portid": "70000", "protocol": "tcp"})
     assert _parse_port(port_elem) is None
 
 
-def test_parse_nmap_xml_raises_on_content_that_is_not_xml():
+def test_parse_nmap_xml_raises_on_content_that_is_not_xml() -> None:
     """Content that is not XML is reported, it is not a crash."""
     with pytest.raises(NmapParseError):
         parse_nmap_xml("this is not xml at all")
 
 
-def test_run_nmap_skips_a_port_with_an_invalid_id(tmp_path):
+def test_run_nmap_skips_a_port_with_an_invalid_id(tmp_path) -> None:
     """A port with an invalid id does not abort the report of the other ports."""
     path = tmp_path / "scan.xml"
     path.write_text(
@@ -455,7 +455,7 @@ def test_run_nmap_skips_a_port_with_an_invalid_id(tmp_path):
     assert result["services"][0]["port"] == 22
 
 
-def test_finding_detail_cipher_kind():
+def test_finding_detail_cipher_kind() -> None:
     """Test _finding_detail with kind='cipher' (line 261-262)."""
     finding: dict[str, Any] = {
         "kind": "cipher",
@@ -467,7 +467,7 @@ def test_finding_detail_cipher_kind():
     assert detail == "AES128-SHA"
 
 
-def test_finding_detail_certificate_kind_with_key_size():
+def test_finding_detail_certificate_kind_with_key_size() -> None:
     """Test _finding_detail with kind='certificate' and key_size (lines 263-266)."""
     finding: dict[str, Any] = {
         "kind": "certificate",
@@ -479,7 +479,7 @@ def test_finding_detail_certificate_kind_with_key_size():
     assert detail == "key size 1024 bits"
 
 
-def test_finding_detail_certificate_kind_with_signature_algorithm():
+def test_finding_detail_certificate_kind_with_signature_algorithm() -> None:
     """Test _finding_detail with kind='certificate' and signature_algorithm (lines 267-269)."""
     finding: dict[str, Any] = {
         "kind": "certificate",
@@ -491,7 +491,7 @@ def test_finding_detail_certificate_kind_with_signature_algorithm():
     assert detail == "signature algorithm sha1WithRSAEncryption"
 
 
-def test_finding_detail_certificate_kind_default():
+def test_finding_detail_certificate_kind_default() -> None:
     """Test _finding_detail with kind='certificate' and no key_size/signature (line 270)."""
     finding: dict[str, Any] = {
         "kind": "certificate",
@@ -502,7 +502,7 @@ def test_finding_detail_certificate_kind_default():
     assert detail == ""
 
 
-def test_finding_detail_unknown_kind():
+def test_finding_detail_unknown_kind() -> None:
     """Test _finding_detail with unknown kind (line 271 default return)."""
     finding: dict[str, Any] = {
         "kind": "unknown_type",
@@ -513,7 +513,7 @@ def test_finding_detail_unknown_kind():
     assert detail == ""
 
 
-def test_format_nmap_report_csv_score_none():
+def test_format_nmap_report_csv_score_none() -> None:
     """Test format_nmap_report_csv with finding score=None (line 376)."""
     data: dict[str, Any] = {
         "findings": [
@@ -541,7 +541,7 @@ def test_format_nmap_report_csv_score_none():
     assert lines[1].endswith(",Test Finding") or "TEST-CVE" in lines[1]
 
 
-def test_escape_pipe_characters():
+def test_escape_pipe_characters() -> None:
     """Test _escape function for pipe escaping in Markdown."""
     assert _escape("a|b") == "a\\|b"
     assert _escape("no pipes") == "no pipes"
@@ -549,7 +549,7 @@ def test_escape_pipe_characters():
     assert _escape("") == ""
 
 
-def test_escape_newlines():
+def test_escape_newlines() -> None:
     """Test _escape function for newline escaping in Markdown."""
     assert _escape("a\nb") == "a b"
     assert _escape("line1\nline2\nline3") == "line1 line2 line3"
@@ -558,7 +558,7 @@ def test_escape_newlines():
     assert _escape("trailing\n") == "trailing "
 
 
-def test_format_nmap_report_markdown_newlines_in_fields():
+def test_format_nmap_report_markdown_newlines_in_fields() -> None:
     """Test Markdown output remains valid when fields contain newlines."""
     data: NmapResult = {
         "input_file": "test.xml",
@@ -661,7 +661,7 @@ def _oracle_nmap_counts(xml: str) -> tuple[int, int, int]:
     return len(hosts), total_ports, open_ports
 
 
-def test_run_nmap_aggregation_counts_match_xml_oracle(tmp_path):
+def test_run_nmap_aggregation_counts_match_xml_oracle(tmp_path) -> None:
     """Property test: report counts must match an independent XML oracle.
 
     Locks the user-visible aggregation invariants (hosts_scanned,
