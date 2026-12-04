@@ -126,7 +126,12 @@ def format_version_report_csv(data: object) -> str:
     if git_info:
         writer.writerow(["git.commit", git_info.get("commit", "")])
         writer.writerow(["git.commit_date", git_info.get("commit_date", "")])
-    return output_io.getvalue()
+    # Strip the trailing ``\r\n`` so this formatter matches every other
+    # ``format_*_report_csv`` helper (all of which return a string with no
+    # trailing newline); the CLI's ``click.echo(output.rstrip())`` already
+    # normalized this, so the change is invisible there but keeps the public
+    # formatter API consistent.
+    return output_io.getvalue().rstrip("\r\n")
 
 
 def format_version_report_markdown(data: object) -> str:

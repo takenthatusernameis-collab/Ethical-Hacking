@@ -260,6 +260,22 @@ def test_format_version_report_csv_handles_empty_git() -> None:
     assert "git.commit_date" not in output
 
 
+def test_format_version_report_csv_has_no_trailing_newline() -> None:
+    """CSV formatter strips the trailing newline like every other CSV helper.
+
+    ``csv.writer`` terminates each row with ``\r\n``; all sibling
+    ``format_*_report_csv`` helpers return ``...getvalue().rstrip("\r\n")`` so
+    the returned string carries no trailing newline. ``version`` was the lone
+    outlier, so pin the shared contract to prevent a regression.
+    """
+    data = _collect_version_data()
+    output = format_version_report_csv(data)
+    assert not output.endswith("\n")
+    assert not output.endswith("\r")
+    # The stripped output is exactly the raw CSV minus its final terminator.
+    assert output == output.rstrip("\r\n")
+
+
 def test_format_version_report_markdown_handles_empty_git() -> None:
     """Markdown formatter omits Git section when absent."""
     data = _collect_version_data()
