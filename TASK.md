@@ -2334,3 +2334,23 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 
 ## Next task
 - None pending. Repository is fully green with no demonstrated gap (62559 passed, 100% coverage per prior coverage gate). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+# Session (Fri Dec 04 2026 — baseline re-verification + isolated-env packaging check)
+## This session
+- No prior source/test assignment; prior handoff said "none pending". Independently re-verified the baseline and extended verification to a previously unchecked dimension: clean-room packaging.
+- No source or test changes. Doc/handoff updates only. No commit made.
+
+## Verified first-hand (evidence)
+- `python -m pytest -q` → 62559 passed, 147 skipped, 0 failed (240s).
+- `python -m mypy ethscan/ tests/` → Success: no issues in 364 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
+- NEW: `python -m venv` clean env + `pip install <repo>` (base deps only: click, pyyaml; no dev/dns extras). Installed `ethscan` entry point ran `--version`, `--help`, and offline subcommands (`validate`, `hash`, `cidr`, `jwt --help`) correctly. Temp venv removed.
+- No TODO/FIXME/XXX/HACK in `ethscan/`. All 147 skips are legitimate conditional skips (excluded sweep commands, no-applicable-option, one flaky UDP assertion).
+
+## Approaches already tried / ruled out
+- Verification-only repeat: avoided as sole progress; added the new clean-room packaging dimension instead.
+- `ethscan/cli.py:4316` unreachable defensive guard (`pragma: no cover`) is intentional safety, not a gap. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per documented contract (exit 0, in-band error). Do not modify `.github/workflows/**`.
+
+## Next task
+- None pending. Repository fully green with no demonstrated gap (full gate + clean-room install). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
