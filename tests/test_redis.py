@@ -30,54 +30,54 @@ from ethscan.redis import (
 from ethscan.target import TargetSpecError
 
 
-def test_normalize_target_basic():
+def test_normalize_target_basic() -> None:
     assert _normalize_target("redis://localhost:6379") == ("localhost", 6379)
     assert _normalize_target("localhost:6379") == ("localhost", 6379)
     assert _normalize_target("127.0.0.1") == ("127.0.0.1", DEFAULT_PORT)
     assert _normalize_target("example.com") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_ipv6():
+def test_normalize_target_ipv6() -> None:
     assert _normalize_target("redis://[::1]:6379") == ("::1", 6379)
     assert _normalize_target("[::1]:6379") == ("::1", 6379)
     assert _normalize_target("[::1]") == ("::1", DEFAULT_PORT)
 
 
-def test_build_resp_array_ping():
+def test_build_resp_array_ping() -> None:
     req = _build_resp_array("PING")
     assert req == b"*1\r\n$4\r\nPING\r\n"
 
 
-def test_build_resp_array_multi():
+def test_build_resp_array_multi() -> None:
     req = _build_resp_array("INFO", "server")
     assert req == b"*2\r\n$4\r\nINFO\r\n$6\r\nserver\r\n"
 
 
-def test_parse_resp_simple_string():
+def test_parse_resp_simple_string() -> None:
     parsed, c = _parse_resp(b"+PONG\r\n")
     assert parsed == "PONG"
     assert c == 7
 
 
-def test_parse_resp_bulk_string():
+def test_parse_resp_bulk_string() -> None:
     parsed, c = _parse_resp_bulk_string(b"$5\r\nhello\r\n")
     assert parsed == "hello"
     assert c == 11
 
 
-def test_parse_resp_bulk_string_null():
+def test_parse_resp_bulk_string_null() -> None:
     parsed, c = _parse_resp_bulk_string(b"$-1\r\n")
     assert parsed is None
     assert c == 5
 
 
-def test_parse_resp_array():
+def test_parse_resp_array() -> None:
     resp = b"*2\r\n$5\r\nhello\r\n$5\r\nworld\r\n"
     parsed, _c = _parse_resp(resp)
     assert parsed == ["hello", "world"]
 
 
-def test_parse_info():
+def test_parse_info() -> None:
     content = "redis_version:6.2.0\r\nos:Linux\r\nrole:master\r\n"
     bcontent = content.encode('utf-8')
     data = b'$' + str(len(bcontent)).encode('ascii') + b'\r\n' + bcontent + b'\r\n'
@@ -86,14 +86,14 @@ def test_parse_info():
     assert info["os"] == "Linux"
 
 
-def test_parse_config():
+def test_parse_config() -> None:
     data = b'*4\r\n$4\r\nbind\r\n$7\r\n0.0.0.0\r\n$11\r\nrequirepass\r\n$0\r\n\r\n'
     cfg = _parse_config(data)
     assert cfg["bind"] == "0.0.0.0"
     assert cfg["requirepass"] == ""
 
 
-def test_send_recv_with_connector():
+def test_send_recv_with_connector() -> None:
     def fake(host, port, req, timeout):
         return b"+PONG\r\n", None
     data, err = _send_recv("h", 6379, b"req", 5.0, connector=fake)
@@ -101,7 +101,7 @@ def test_send_recv_with_connector():
     assert err is None
 
 
-def test_send_recv_connector_error():
+def test_send_recv_connector_error() -> None:
     def fake(host, port, req, timeout):
         return None, "boom"
     data, err = _send_recv("h", 6379, b"req", 5.0, connector=fake)
@@ -109,7 +109,7 @@ def test_send_recv_connector_error():
     assert err == "boom"
 
 
-def test_run_redis_ping_only():
+def test_run_redis_ping_only() -> None:
     calls = []
 
     def fake(host, port, req, timeout):
@@ -122,7 +122,7 @@ def test_run_redis_ping_only():
     assert len(calls) == 1
 
 
-def test_run_redis_all_probes():
+def test_run_redis_all_probes() -> None:
     def fake(host, port, req, timeout):
         s = req.decode('utf-8', errors='replace')
         if 'PING' in s:
@@ -141,13 +141,13 @@ def test_run_redis_all_probes():
     assert any("bind is set to 0.0.0.0" in f for f in res["dangerous_findings"])
 
 
-def test_format_redis_json():
+def test_format_redis_json() -> None:
     data = {"target": "example.com", "host": "example.com", "port": 6379, "ping": "PONG", "accessible": True}
     out = format_redis_report_json(data)
     assert json.loads(out)["target"] == "example.com"
 
 
-def test_format_redis_markdown():
+def test_format_redis_markdown() -> None:
     data = {"target": "example.com", "host": "example.com", "port": 6379, "ping": "PONG", "accessible": True,
             "info": {"redis_version": "6.2.0"}, "config": {}, "dangerous_findings": []}
     out = format_redis_report_markdown(data)
@@ -155,7 +155,7 @@ def test_format_redis_markdown():
     assert "PONG" in out
 
 
-def test_format_redis_csv():
+def test_format_redis_csv() -> None:
     data = {"target": "example.com", "host": "example.com", "port": 6379, "ping": "PONG", "accessible": True,
             "info": {"redis_version": "6.2.0", "os": "Linux", "role": "master", "connected_clients": "1"},
             "config": {"bind": "127.0.0.1", "requirepass": "pw"}, "dangerous_findings": [],
@@ -172,35 +172,35 @@ def test_format_redis_csv():
 # ---------------------------------------------------------------------------
 
 
-def test_normalize_target_url_no_port():
+def test_normalize_target_url_no_port() -> None:
     assert _normalize_target("redis://localhost") == ("localhost", DEFAULT_PORT)
     assert _normalize_target("redis://example.com") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_bare_host_with_port():
+def test_normalize_target_bare_host_with_port() -> None:
     assert _normalize_target("localhost:6380") == ("localhost", 6380)
     assert _normalize_target("example.com:16379") == ("example.com", 16379)
 
 
-def test_normalize_target_ipv6_brackets_no_port():
+def test_normalize_target_ipv6_brackets_no_port() -> None:
     assert _normalize_target("[::1]") == ("::1", DEFAULT_PORT)
     assert _normalize_target("redis://[::1]") == ("::1", DEFAULT_PORT)
 
 
-def test_normalize_target_strips_whitespace():
+def test_normalize_target_strips_whitespace() -> None:
     assert _normalize_target("  example.com:6379  ") == ("example.com", 6379)
 
 
-def test_normalize_target_empty_raises():
+def test_normalize_target_empty_raises() -> None:
     with pytest.raises(ValueError, match="Could not parse host"):
         _normalize_target("")
 
 
-def test_normalize_target_url_with_path():
+def test_normalize_target_url_with_path() -> None:
     assert _normalize_target("redis://example.com/0") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_bare_host_non_digit_port_suffix():
+def test_normalize_target_bare_host_non_digit_port_suffix() -> None:
     """A non-digit port suffix keeps the host:port form intact for bare hosts; URLs raise."""
     assert _normalize_target("example.com:abc") == ("example.com:abc", DEFAULT_PORT)
     import pytest
@@ -213,11 +213,11 @@ def test_normalize_target_bare_host_non_digit_port_suffix():
 # ---------------------------------------------------------------------------
 
 
-def test_build_resp_array_empty():
+def test_build_resp_array_empty() -> None:
     assert _build_resp_array() == b"*0\r\n"
 
 
-def test_build_resp_array_config_get():
+def test_build_resp_array_config_get() -> None:
     req = _build_resp_array("CONFIG", "GET", "*")
     assert req == b"*3\r\n$6\r\nCONFIG\r\n$3\r\nGET\r\n$1\r\n*\r\n"
 
@@ -227,11 +227,11 @@ def test_build_resp_array_config_get():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_resp_simple_string_without_newline():
+def test_parse_resp_simple_string_without_newline() -> None:
     assert _parse_resp_simple_string(b"+OK") == "+OK"
 
 
-def test_parse_resp_simple_string_direct():
+def test_parse_resp_simple_string_direct() -> None:
     assert _parse_resp_simple_string(b"+PONG\r\n") == "PONG"
 
 
@@ -240,25 +240,25 @@ def test_parse_resp_simple_string_direct():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_resp_bulk_string_empty():
+def test_parse_resp_bulk_string_empty() -> None:
     parsed, c = _parse_resp_bulk_string(b"$0\r\n\r\n")
     assert parsed == ""
     assert c == 6
 
 
-def test_parse_resp_bulk_string_non_dollar_prefix():
+def test_parse_resp_bulk_string_non_dollar_prefix() -> None:
     parsed, c = _parse_resp_bulk_string(b"hello")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_bulk_string_no_newline():
+def test_parse_resp_bulk_string_no_newline() -> None:
     parsed, c = _parse_resp_bulk_string(b"$5")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_bulk_string_incomplete():
+def test_parse_resp_bulk_string_incomplete() -> None:
     parsed, c = _parse_resp_bulk_string(b"$5\r\nhel")
     assert parsed is None
     assert c == 0
@@ -269,61 +269,61 @@ def test_parse_resp_bulk_string_incomplete():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_resp_error():
+def test_parse_resp_error() -> None:
     parsed, c = _parse_resp(b"-ERR unknown command\r\n")
     assert parsed == "ERR unknown command"
     assert c == 22
 
 
-def test_parse_resp_error_no_newline():
+def test_parse_resp_error_no_newline() -> None:
     parsed, c = _parse_resp(b"-ERR")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_integer():
+def test_parse_resp_integer() -> None:
     parsed, c = _parse_resp(b":42\r\n")
     assert parsed == 42
     assert c == 5
 
 
-def test_parse_resp_integer_invalid():
+def test_parse_resp_integer_invalid() -> None:
     parsed, c = _parse_resp(b":abc\r\n")
     assert parsed == "abc"
     assert c == 6
 
 
-def test_parse_resp_integer_no_newline():
+def test_parse_resp_integer_no_newline() -> None:
     parsed, c = _parse_resp(b":42")
     assert parsed is None
     assert c == 0
 
 
 
-def test_parse_resp_empty_data():
+def test_parse_resp_empty_data() -> None:
     parsed, c = _parse_resp(b"")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_null_bulk_in_array():
+def test_parse_resp_null_bulk_in_array() -> None:
     parsed, _c = _parse_resp(b"*2\r\n$-1\r\n$5\r\nhello\r\n")
     assert parsed == [None, "hello"]
 
 
-def test_parse_resp_array_truncated():
+def test_parse_resp_array_truncated() -> None:
     parsed, c = _parse_resp(b"*2\r\n$5\r\nhello")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_array_invalid_count():
+def test_parse_resp_array_invalid_count() -> None:
     parsed, c = _parse_resp(b"*abc\r\n")
     assert parsed is None
     assert c == 0
 
 
-def test_parse_resp_unknown_type():
+def test_parse_resp_unknown_type() -> None:
     parsed, c = _parse_resp(b"hello\r\n")
     assert parsed is None
     assert c == 0
@@ -334,7 +334,7 @@ def test_parse_resp_unknown_type():
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_connector_passes_all_args():
+def test_send_recv_connector_passes_all_args() -> None:
     received = {}
 
     def fake(host, port, req, timeout):
@@ -351,7 +351,7 @@ def test_send_recv_connector_passes_all_args():
     assert received["timeout"] == 2.5
 
 
-def test_send_recv_socket_timeout():
+def test_send_recv_socket_timeout() -> None:
     with patch("ethscan.redis.socket.socket") as mock_sock_cls:
         mock_sock = MagicMock()
         mock_sock_cls.return_value = mock_sock
@@ -362,7 +362,7 @@ def test_send_recv_socket_timeout():
         mock_sock.close.assert_called_once()
 
 
-def test_send_recv_socket_oserror():
+def test_send_recv_socket_oserror() -> None:
     with patch("ethscan.redis.socket.socket") as mock_sock_cls:
         mock_sock = MagicMock()
         mock_sock_cls.return_value = mock_sock
@@ -373,7 +373,7 @@ def test_send_recv_socket_oserror():
         assert "Connection refused" in err
 
 
-def test_send_recv_socket_success():
+def test_send_recv_socket_success() -> None:
     with patch("ethscan.redis.socket.socket") as mock_sock_cls:
         mock_sock = MagicMock()
         mock_sock_cls.return_value = mock_sock
@@ -383,7 +383,7 @@ def test_send_recv_socket_success():
         assert err is None
 
 
-def test_send_recv_ipv6_uses_af_inet6():
+def test_send_recv_ipv6_uses_af_inet6() -> None:
     """An IPv6 literal resolves to an AF_INET6 TCP socket."""
     with patch("ethscan.redis.socket.getaddrinfo") as mock_gai, patch(
         "ethscan.redis.socket.socket"
@@ -409,7 +409,7 @@ def test_send_recv_ipv6_uses_af_inet6():
     mock_sock.connect.assert_called_once_with(("::1", 6379, 0, 0))
 
 
-def test_send_recv_ipv4_uses_af_inet():
+def test_send_recv_ipv4_uses_af_inet() -> None:
     """An IPv4 literal resolves to an AF_INET TCP socket."""
     with patch("ethscan.redis.socket.getaddrinfo") as mock_gai, patch(
         "ethscan.redis.socket.socket"
@@ -435,7 +435,7 @@ def test_send_recv_ipv4_uses_af_inet():
     mock_sock.connect.assert_called_once_with(("127.0.0.1", 6379))
 
 
-def test_send_recv_getaddrinfo_failure_is_reported():
+def test_send_recv_getaddrinfo_failure_is_reported() -> None:
     """A resolution failure is surfaced without creating a socket."""
     with patch("ethscan.redis.socket.getaddrinfo") as mock_gai, patch(
         "ethscan.redis.socket.socket"
@@ -449,7 +449,7 @@ def test_send_recv_getaddrinfo_failure_is_reported():
     mock_sock_cls.assert_not_called()
 
 
-def test_send_recv_empty_getaddrinfo_is_reported():
+def test_send_recv_empty_getaddrinfo_is_reported() -> None:
     """An empty resolution result is surfaced as an error."""
     with patch("ethscan.redis.socket.getaddrinfo") as mock_gai, patch(
         "ethscan.redis.socket.socket"
@@ -468,7 +468,7 @@ def test_send_recv_empty_getaddrinfo_is_reported():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_info_with_section_headers():
+def test_parse_info_with_section_headers() -> None:
     raw = "# Server\r\nredis_version:7.0.0\r\nos:Linux\r\n\r\n# Clients\r\nconnected_clients:3\r\n"
     bcontent = raw.encode("utf-8")
     data = b"$" + str(len(bcontent)).encode("ascii") + b"\r\n" + bcontent + b"\r\n"
@@ -479,24 +479,24 @@ def test_parse_info_with_section_headers():
     assert "#" not in info
 
 
-def test_parse_info_empty():
+def test_parse_info_empty() -> None:
     bcontent = b""
     data = b"$" + str(len(bcontent)).encode("ascii") + b"\r\n" + bcontent + b"\r\n"
     info = _parse_info(data)
     assert info == {}
 
 
-def test_parse_info_non_bulk_string():
+def test_parse_info_non_bulk_string() -> None:
     info = _parse_info(b"+OK\r\n")
     assert info == {}
 
 
-def test_parse_info_error_response():
+def test_parse_info_error_response() -> None:
     info = _parse_info(b"-ERR no such key\r\n")
     assert info == {}
 
 
-def test_parse_info_null_bulk_string():
+def test_parse_info_null_bulk_string() -> None:
     info = _parse_info(b"$-1\r\n")
     assert info == {}
 
@@ -506,29 +506,29 @@ def test_parse_info_null_bulk_string():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_config_odd_length():
+def test_parse_config_odd_length() -> None:
     data = b"*3\r\n$4\r\nbind\r\n$7\r\n0.0.0.0\r\n$11\r\nrequirepass\r\n"
     cfg = _parse_config(data)
     assert cfg == {}
 
 
-def test_parse_config_empty_response():
+def test_parse_config_empty_response() -> None:
     cfg = _parse_config(b"*0\r\n")
     assert cfg == {}
 
 
-def test_parse_config_non_list():
+def test_parse_config_non_list() -> None:
     cfg = _parse_config(b"+OK\r\n")
     assert cfg == {}
 
 
-def test_parse_config_null_value():
+def test_parse_config_null_value() -> None:
     data = b"*2\r\n$11\r\nrequirepass\r\n$-1\r\n"
     cfg = _parse_config(data)
     assert cfg["requirepass"] == ""
 
 
-def test_parse_config_error():
+def test_parse_config_error() -> None:
     cfg = _parse_config(b"-ERR config get failed\r\n")
     assert cfg == {}
 
@@ -538,38 +538,38 @@ def test_parse_config_error():
 # ---------------------------------------------------------------------------
 
 
-def test_assess_dangerous_bind_000():
+def test_assess_dangerous_bind_000() -> None:
     findings = _assess_dangerous({"bind": "0.0.0.0", "requirepass": ""})
     assert any("0.0.0.0" in f for f in findings)
 
 
-def test_assess_dangerous_bind_localhost():
+def test_assess_dangerous_bind_localhost() -> None:
     findings = _assess_dangerous({"bind": "127.0.0.1", "requirepass": "secret"})
     assert not any("0.0.0.0" in f for f in findings)
     assert not any("authentication" in f for f in findings)
 
 
-def test_assess_dangerous_no_requirepass():
+def test_assess_dangerous_no_requirepass() -> None:
     findings = _assess_dangerous({})
     assert any("no authentication" in f for f in findings)
 
 
-def test_assess_dangerous_with_requirepass():
+def test_assess_dangerous_with_requirepass() -> None:
     findings = _assess_dangerous({"requirepass": "secret"})
     assert not any("no authentication" in f for f in findings)
 
 
-def test_assess_dangerous_dir_configured():
+def test_assess_dangerous_dir_configured() -> None:
     findings = _assess_dangerous({"dir": "/var/lib/redis", "requirepass": "pw"})
     assert any("writable dir configured: /var/lib/redis" in f for f in findings)
 
 
-def test_assess_dangerous_dbfilename():
+def test_assess_dangerous_dbfilename() -> None:
     findings = _assess_dangerous({"dbfilename": "dump.rdb", "requirepass": "pw"})
     assert any("dbfilename configured: dump.rdb" in f for f in findings)
 
 
-def test_assess_dangerous_multiple_findings():
+def test_assess_dangerous_multiple_findings() -> None:
     findings = _assess_dangerous({
         "bind": "0.0.0.0",
         "requirepass": "",
@@ -579,12 +579,12 @@ def test_assess_dangerous_multiple_findings():
     assert len(findings) == 4
 
 
-def test_assess_dangerous_no_findings():
+def test_assess_dangerous_no_findings() -> None:
     findings = _assess_dangerous({"bind": "127.0.0.1", "requirepass": "secret"})
     assert findings == []
 
 
-def test_assess_redis_old_version():
+def test_assess_redis_old_version() -> None:
     """Old Redis major versions are flagged as out of support."""
     info = {"redis_version": "6.2.0", "os": "Linux"}
     findings = _assess_redis(info)
@@ -592,7 +592,7 @@ def test_assess_redis_old_version():
     assert any("Old Redis server version detected" in f for f in findings)
 
 
-def test_assess_redis_modern_version():
+def test_assess_redis_modern_version() -> None:
     """Modern Redis major versions are not flagged as old."""
     info = {"redis_version": "7.0.0", "os": "Linux"}
     findings = _assess_redis(info)
@@ -600,7 +600,7 @@ def test_assess_redis_modern_version():
     assert not any("Old Redis server version detected" in f for f in findings)
 
 
-def test_assess_redis_version_none():
+def test_assess_redis_version_none() -> None:
     """A missing version produces no version finding."""
     info = {"os": "Linux"}
     findings = _assess_redis(info)
@@ -608,12 +608,12 @@ def test_assess_redis_version_none():
     assert not any("Old Redis" in f for f in findings)
 
 
-def test_assess_redis_empty_dict():
+def test_assess_redis_empty_dict() -> None:
     findings = _assess_redis({})
     assert findings == []
 
 
-def test_assess_redis_non_numeric_version():
+def test_assess_redis_non_numeric_version() -> None:
     """A non-numeric version is tolerated without raising."""
     info = {"redis_version": "unknown", "os": "Linux"}
     findings = _assess_redis(info)
@@ -626,23 +626,23 @@ def test_assess_redis_non_numeric_version():
 # ---------------------------------------------------------------------------
 
 
-def test_markdown_escape_pipe():
+def test_markdown_escape_pipe() -> None:
     assert _markdown_escape("a|b") == "a\\|b"
 
 
-def test_markdown_escape_newline():
+def test_markdown_escape_newline() -> None:
     assert _markdown_escape("a\nb") == "a b"
 
 
-def test_markdown_escape_pipe_and_newline():
+def test_markdown_escape_pipe_and_newline() -> None:
     assert _markdown_escape("a|b\nc") == "a\\|b c"
 
 
-def test_markdown_escape_no_special():
+def test_markdown_escape_no_special() -> None:
     assert _markdown_escape("hello") == "hello"
 
 
-def test_markdown_escape_non_string():
+def test_markdown_escape_non_string() -> None:
     assert _markdown_escape(42) == "42"
 
 
@@ -651,7 +651,7 @@ def test_markdown_escape_non_string():
 # ---------------------------------------------------------------------------
 
 
-def test_run_redis_ping_error():
+def test_run_redis_ping_error() -> None:
     def fake(host, port, req, timeout):
         return None, "timeout"
 
@@ -661,7 +661,7 @@ def test_run_redis_ping_error():
     assert res["ping"] is None
 
 
-def test_run_redis_info_error():
+def test_run_redis_info_error() -> None:
     def fake(host, port, req, timeout):
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
@@ -674,7 +674,7 @@ def test_run_redis_info_error():
     assert res["config"] == {}
 
 
-def test_run_redis_config_error():
+def test_run_redis_config_error() -> None:
     def fake(host, port, req, timeout):
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
@@ -689,7 +689,7 @@ def test_run_redis_config_error():
     assert res["accessible"] is True
 
 
-def test_run_redis_info_fallback_to_full():
+def test_run_redis_info_fallback_to_full() -> None:
     call_count = {"info_server": 0, "info_full": 0}
 
     def fake(host, port, req, timeout):
@@ -712,7 +712,7 @@ def test_run_redis_info_fallback_to_full():
     assert call_count["info_full"] == 1
 
 
-def test_run_redis_info_fallback_error():
+def test_run_redis_info_fallback_error() -> None:
     call_count = {"info_server": 0, "info_full": 0}
 
     def fake(host, port, req, timeout):
@@ -733,7 +733,7 @@ def test_run_redis_info_fallback_error():
     assert call_count["info_full"] == 1
 
 
-def test_run_redis_config_only():
+def test_run_redis_config_only() -> None:
     def fake(host, port, req, timeout):
         s = req.decode("utf-8", errors="replace")
         if "CONFIG" in s:
@@ -747,7 +747,7 @@ def test_run_redis_config_only():
     assert res["ping"] is None
 
 
-def test_run_redis_empty_probes_defaults():
+def test_run_redis_empty_probes_defaults() -> None:
     """An empty/falsy probes list defaults to DEFAULT_PROBES."""
     calls = []
 
@@ -768,7 +768,7 @@ def test_run_redis_empty_probes_defaults():
     assert res["accessible"] is True
 
 
-def test_run_redis_ping_bytes_response():
+def test_run_redis_ping_bytes_response() -> None:
     def fake(host, port, req, timeout):
         if b"PING" in req:
             return b"+PONG\r\n", None
@@ -779,7 +779,7 @@ def test_run_redis_ping_bytes_response():
     assert res["accessible"] is True
 
 
-def test_run_redis_ping_bytes_response_non_pong():
+def test_run_redis_ping_bytes_response_non_pong() -> None:
     def fake(host, port, req, timeout):
         if b"PING" in req:
             return b"$4\r\nPONG\r\n", None
@@ -790,7 +790,7 @@ def test_run_redis_ping_bytes_response_non_pong():
     assert res["accessible"] is True
 
 
-def test_run_redis_custom_probes_subset():
+def test_run_redis_custom_probes_subset() -> None:
     def fake(host, port, req, timeout):
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
@@ -807,11 +807,11 @@ def test_run_redis_custom_probes_subset():
     assert res["info"] == {}
 
 
-def test_run_redis_default_probes():
+def test_run_redis_default_probes() -> None:
     assert list(DEFAULT_PROBES) == ["ping", "info", "config"]
 
 
-def test_run_redis_port_from_target():
+def test_run_redis_port_from_target() -> None:
     def fake(host, port, req, timeout):
         return b"+PONG\r\n", None
 
@@ -824,7 +824,7 @@ def test_run_redis_port_from_target():
 # ---------------------------------------------------------------------------
 
 
-def test_format_redis_json_with_error():
+def test_format_redis_json_with_error() -> None:
     data = {"target": "bad", "host": "bad", "port": 6379, "ping": None,
             "info": {}, "config": {}, "dangerous_findings": [],
             "accessible": False, "error": "ping request failed: timeout"}
@@ -834,7 +834,7 @@ def test_format_redis_json_with_error():
     assert parsed["accessible"] is False
 
 
-def test_format_redis_json_with_dangerous_findings():
+def test_format_redis_json_with_dangerous_findings() -> None:
     data = {"target": "example.com", "host": "example.com", "port": 6379,
             "ping": "PONG", "accessible": True,
             "info": {"redis_version": "7.0.0"},
@@ -851,7 +851,7 @@ def test_format_redis_json_with_dangerous_findings():
 # ---------------------------------------------------------------------------
 
 
-def test_format_redis_markdown_with_error():
+def test_format_redis_markdown_with_error() -> None:
     data = {"target": "bad", "host": "bad", "port": 6379, "ping": None,
             "info": {}, "config": {}, "dangerous_findings": [],
             "accessible": False, "error": "connection refused"}
@@ -860,7 +860,7 @@ def test_format_redis_markdown_with_error():
     assert "Accessible:** No" in out
 
 
-def test_format_redis_markdown_full_info():
+def test_format_redis_markdown_full_info() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": "PONG", "accessible": True,
@@ -882,7 +882,7 @@ def test_format_redis_markdown_full_info():
     assert "Connected Clients" in out
 
 
-def test_format_redis_markdown_config_fields():
+def test_format_redis_markdown_config_fields() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": None, "accessible": True,
@@ -899,7 +899,7 @@ def test_format_redis_markdown_config_fields():
     assert "Dangerous Findings" in out
 
 
-def test_format_redis_markdown_dangerous_findings():
+def test_format_redis_markdown_dangerous_findings() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": "PONG", "accessible": True,
@@ -913,7 +913,7 @@ def test_format_redis_markdown_dangerous_findings():
     assert "- finding2" in out
 
 
-def test_format_redis_markdown_no_dangerous_findings():
+def test_format_redis_markdown_no_dangerous_findings() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": None, "accessible": False,
@@ -926,7 +926,7 @@ def test_format_redis_markdown_no_dangerous_findings():
     assert "None detected" in out
 
 
-def test_format_redis_markdown_target_with_pipe():
+def test_format_redis_markdown_target_with_pipe() -> None:
     data = {
         "target": "a|b", "host": "a|b", "port": 6379,
         "ping": None, "accessible": True,
@@ -943,7 +943,7 @@ def test_format_redis_markdown_target_with_pipe():
 # ---------------------------------------------------------------------------
 
 
-def test_format_redis_csv_with_dangerous_findings():
+def test_format_redis_csv_with_dangerous_findings() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": "PONG", "accessible": True,
@@ -963,7 +963,7 @@ def test_format_redis_csv_with_dangerous_findings():
     assert "no authentication" in findings_col
 
 
-def test_format_redis_csv_with_error():
+def test_format_redis_csv_with_error() -> None:
     data = {
         "target": "bad", "host": "bad", "port": 6379,
         "ping": None, "accessible": False,
@@ -977,7 +977,7 @@ def test_format_redis_csv_with_error():
     assert rows[1][12] == "connection refused"
 
 
-def test_format_redis_csv_findings_newline_escaped():
+def test_format_redis_csv_findings_newline_escaped() -> None:
     data = {
         "target": "example.com", "host": "example.com", "port": 6379,
         "ping": "PONG", "accessible": True,
@@ -990,7 +990,7 @@ def test_format_redis_csv_findings_newline_escaped():
     assert "line1 line2" in rows[1][11]
 
 
-def test_format_redis_csv_default_port_missing():
+def test_format_redis_csv_default_port_missing() -> None:
     data: dict[str, Any] = {"target": "h", "host": "h", "ping": None,
             "info": {}, "config": {}, "dangerous_findings": [],
             "accessible": False, "error": None}
@@ -999,27 +999,27 @@ def test_format_redis_csv_default_port_missing():
     assert rows[1][2] == str(DEFAULT_PORT)
 
 
-def test_normalize_target_bracketed_ipv6_nondigit_port():
+def test_normalize_target_bracketed_ipv6_nondigit_port() -> None:
     assert _normalize_target("[::1]:notaport") == ("[::1]:notaport", DEFAULT_PORT)
 
 
-def test_parse_resp_bulk_string_bad_length():
+def test_parse_resp_bulk_string_bad_length() -> None:
     assert _parse_resp_bulk_string(b"$abc\r\n") == (None, 0)
 
 
-def test_parse_resp_simple_string_no_newline():
+def test_parse_resp_simple_string_no_newline() -> None:
     assert _parse_resp(b"+PONG") == (None, 0)
 
 
-def test_parse_resp_array_count_no_newline():
+def test_parse_resp_array_count_no_newline() -> None:
     assert _parse_resp(b"*2") == (None, 0)
 
 
-def test_parse_resp_array_null_bulk_truncated():
+def test_parse_resp_array_null_bulk_truncated() -> None:
     assert _parse_resp(b"*2\r\n$-1") == (None, 0)
 
 
-def test_send_recv_close_raises():
+def test_send_recv_close_raises() -> None:
     with patch("ethscan.redis.socket.socket") as mock_sock_cls:
         mock_sock = MagicMock()
         mock_sock_cls.return_value = mock_sock
@@ -1030,15 +1030,15 @@ def test_send_recv_close_raises():
         assert err is None
 
 
-def test_parse_info_exception():
+def test_parse_info_exception() -> None:
     assert _parse_info(cast(Any, None)) == {}
 
 
-def test_parse_config_exception():
+def test_parse_config_exception() -> None:
     assert _parse_config(cast(Any, None)) == {}
 
 
-def test_run_redis_ping_bytes_decode_branch():
+def test_run_redis_ping_bytes_decode_branch() -> None:
     def fake(host, port, req, timeout):
         return b"+PONG\r\n", None
 
@@ -1049,7 +1049,7 @@ def test_run_redis_ping_bytes_decode_branch():
     assert res["accessible"] is True
 
 
-def test_run_redis_ping_integer_response():
+def test_run_redis_ping_integer_response() -> None:
     def fake(host, port, req, timeout):
         return b":42\r\n", None
 
@@ -1058,7 +1058,7 @@ def test_run_redis_ping_integer_response():
     assert res["ping"] == "42"
 
 
-def test_run_redis_ping_non_pong():
+def test_run_redis_ping_non_pong() -> None:
     def fake(host, port, req, timeout):
         return b"+OK\r\n", None
 
@@ -1067,15 +1067,15 @@ def test_run_redis_ping_non_pong():
     assert res["ping"] == "OK"
     assert res["accessible"] is True
 
-def test_normalize_target_ipv6_non_numeric_port_suffix():
+def test_normalize_target_ipv6_non_numeric_port_suffix() -> None:
     # Exercise branch where [IPv6]:port has non-digit port part
     assert _normalize_target("[::1]:abc") == ("[::1]:abc", DEFAULT_PORT)
 
-def test_normalize_target_ipv6_malformed_port_with_trailing_bracket():
+def test_normalize_target_ipv6_malformed_port_with_trailing_bracket() -> None:
     # Malformed case that exercises the else branch with endswith(']')
     assert _normalize_target("[::1]:abc]") == ("::1]:abc", DEFAULT_PORT)
 
-def test_normalize_target_ipv6_bracket_end_nonpositive_branch():
+def test_normalize_target_ipv6_bracket_end_nonpositive_branch() -> None:
     # Try to hit elif when bracket_end > 0 is false but host ends with ]
     # This is hard to hit given the outer conditions; try odd forms
     # Case where ]: appears but bracket_end is 0? e.g. starts with ]: but also starts with [ is false - so outer if false
@@ -1084,7 +1084,7 @@ def test_normalize_target_ipv6_bracket_end_nonpositive_branch():
     pass
 
 
-def test_run_redis_assess_raises(monkeypatch):
+def test_run_redis_assess_raises(monkeypatch) -> None:
     def fake(host, port, req, timeout):
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
@@ -1125,13 +1125,13 @@ def test_normalize_target_ipv6_bracket_bad_port() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_format_redis_report_markdown_non_dict_input():
+def test_format_redis_report_markdown_non_dict_input() -> None:
     rendered = format_redis_report_markdown(cast(Any, None))
     assert "# ethscan Redis Reconnaissance Report" in rendered
     assert "**Accessible:** No" in rendered
 
 
-def test_format_redis_report_csv_non_dict_input():
+def test_format_redis_report_csv_non_dict_input() -> None:
     rendered = format_redis_report_csv(cast(Any, None))
     lines = rendered.strip().splitlines()
     assert len(lines) == 2
@@ -1142,7 +1142,7 @@ HOSTILE_SCALARS = [1, 0, "config", None, True, 3.14]
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_redis_report_markdown_hostile_config(value):
+def test_format_redis_report_markdown_hostile_config(value) -> None:
     """A non-dict ``config`` field is treated as empty (line 422)."""
     rendered = format_redis_report_markdown({"config": value})
     assert "Configuration (selected)" not in rendered
@@ -1150,7 +1150,7 @@ def test_format_redis_report_markdown_hostile_config(value):
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_redis_report_csv_hostile_config(value):
+def test_format_redis_report_csv_hostile_config(value) -> None:
     """A non-dict ``config`` field is treated as empty (line 469)."""
     rendered = format_redis_report_csv({"config": value})
     lines = rendered.strip().splitlines()
