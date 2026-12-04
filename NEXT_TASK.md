@@ -1,9 +1,10 @@
 # Next task
 
-## This session (Fri Dec 04 2026 — typing-hygiene pass, closure)
+## This session (Fri Dec 04 2026 — baseline re-verification; no gap found)
 
 ### What changed
-- No source or test changes made. The assigned next task — continue the mechanical `-> None` pass on `tests/test_redis.py` (reported 121 untyped `test_*` funcs) — was already complete: AST audit found all 124 `test_*` functions already annotated `-> None`. Repo-wide audit of every `tests/test_*.py` found 0 untyped `test_*` functions remaining. The `-> None` typing-hygiene pass is finished.
+- No source or test changes. Verification-only session.
+- Corrected the stale claim that `tests/test_ping.py` is blocked: verified 86 passed + mypy clean on Python 3.14.4 (the reported "6 runtime failures, 2 typing errors" do not reproduce here).
 
 ### Verified first-hand
 - `pytest -q` → 62559 passed, 147 skipped, 0 failed.
@@ -13,4 +14,4 @@
 - coverage → TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
 
 ### Precise next task
-- None pending. Repository fully green. If future work is needed, pick a single bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. `oracle`/`postgresql` empty-target handling remains out of scope. Skip `tests/test_ping.py` (pre-existing Python 3.14 `socket.timeout` blocker).
+- **None pending.** Repository fully green with no demonstrated gap. Do not fabricate work or repeat verification-only sessions as progress. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral-vs-documented-contract evidence), apply the smallest safe fix, then rerun focused + full gate.
