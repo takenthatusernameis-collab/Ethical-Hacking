@@ -17,6 +17,7 @@ exits with non-zero code if any oracle mismatch is found.
 
 from __future__ import annotations
 
+import ipaddress
 import random
 import re
 import struct
@@ -41,48 +42,111 @@ from ethscan.target import TargetSpecError
 ORACLE_VERSION_RE = re.compile(r"^\d+(\.\d+)*$")
 
 
+def _check_port(port: int | str) -> int:
+    """Validate and return port number, raising TargetSpecError if invalid."""
+    if isinstance(port, str):
+        try:
+            value = int(port)
+        except ValueError:
+            raise TargetSpecError(f"Invalid port {port!r}")
+    else:
+        value = port
+    if value < 0 or value > 65535:
+        raise TargetSpecError("Port out of range 0-65535")
+    return value
+
+
+def _bracket_ipv6_netloc(parsed) -> tuple[str, int | None]:
+    """Bracket an unbracketed IPv6 literal in the authority of parsed.
+
+    Returns (hostname, port) tuple.
+    """
+    netloc = parsed.netloc
+    if not netloc or "[" in netloc:
+        port = parsed.port
+        if port is not None:
+            port = _check_port(port)
+        return parsed.hostname or "", port
+
+    port_part: str | None = None
+    host_part = netloc
+    if ":" in netloc:
+        head, _, tail = netloc.rpartition(":")
+        if tail and tail.isdigit():
+            port_part = tail
+            host_part = head
+
+    candidates = [host_part, netloc]
+    for candidate in candidates:
+        try:
+            ip = ipaddress.ip_address(candidate)
+        except ValueError:
+            continue
+        if isinstance(ip, ipaddress.IPv4Address):
+            continue
+        if candidate == netloc:
+            new_netloc = "[" + candidate + "]"
+        else:
+            new_netloc = "[" + candidate + "]:" + (port_part or "")
+        # Re-parse with bracketed netloc
+        from urllib.parse import urlparse
+        try:
+            reparsed = urlparse(parsed._replace(netloc=new_netloc).geturl())
+        except ValueError:
+            raise TargetSpecError(f"Could not parse host from target")
+        port = reparsed.port
+        if port is not None:
+            port = _check_port(port)
+        return reparsed.hostname or "", port
+    # No IPv6 literal found, return original parsed result
+    port = parsed.port
+    if port is not None:
+        port = _check_port(port)
+    return parsed.hostname or "", port
+
+
 def oracle_normalize_target(target: str) -> tuple[str, int] | None:
     """Oracle for _normalize_target using stdlib only.
 
     Returns (host, port) tuple or None if target has no usable host.
+    Raises TargetSpecError for empty/whitespace targets to match ethscan behavior.
     """
     normalized = (target or "").strip()
     if not normalized:
-        return None
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
 
     host: str | None = None
     port: int | None = None
 
     if "://" in normalized:
-        # Parse URL using stdlib
         try:
             from urllib.parse import urlparse
-
             parsed = urlparse(normalized)
         except ValueError:
-            return None
+            raise TargetSpecError(f"Could not parse host from target {target!r}")
 
-        host = (parsed.hostname or "").strip()
-        port = parsed.port
+        try:
+            host, port = _bracket_ipv6_netloc(parsed)
+        except ValueError:
+            raise TargetSpecError(f"Could not parse host from target {target!r}")
+        host = (host or "").strip()
     else:
         host = normalized
-        # Handle bracketed IPv6 with port
         if host and host.startswith("["):
             close = host.find("]")
             if close > 0:
                 maybe_port = host[close + 1:]
                 if maybe_port.startswith(":") and maybe_port[1:].isdigit():
-                    port = port or int(maybe_port[1:])
+                    port = _check_port(maybe_port[1:])
                 host = host[1:close]
-        # Bare host:port with exactly one colon
         elif host and host.count(":") == 1 and "]" not in host:
             base, _, rest = host.rpartition(":")
             if rest.isdigit():
                 host = base
-                port = port or int(rest)
+                port = _check_port(rest)
 
     if not host:
-        return None
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
 
     return host, int(port) if port else DEFAULT_PORT
 
@@ -474,16 +538,13 @@ def verify_build_connect_request() -> list[tuple[str, str, str]]:
         for desired_version in version_list:
             for min_version in [0x0000, 0x0100, 0x03FF]:
                 desc = f"connect_data={connect_data!r}, desired={desired_version}, min={min_version}"
-                try:
-                    our_result = _build_connect_request(desired_version, min_version, connect_data)
-                except Exception as exc:
-                    mismatches.append((desc, f"EXCEPTION: {type(exc).__name__}: {exc}", "ORACLE_N/A"))
-                    continue
-
-                oracle_result = oracle_build_connect_request(desired_version, min_version, connect_data)
-
-                if our_result != oracle_result:
-                    mismatches.append((desc, our_result.hex(), oracle_result.hex()))
+                g = _call(_build_connect_request, desired_version, min_version, connect_data)
+                e = _call(oracle_build_connect_request, desired_version, min_version, connect_data)
+                if g != e:
+                    if g[0] == "ok" and e[0] == "ok":
+                        mismatches.append((desc, g[1].hex(), e[1].hex()))
+                    else:
+                        mismatches.append((desc, str(g), str(e)))
 
     return mismatches
 
@@ -508,16 +569,10 @@ def verify_parse_accept_response() -> list[tuple[str, str, str]]:
 
     for resp in responses:
         desc = resp.hex() if len(resp) < 100 else f"<{len(resp)} bytes>"
-        try:
-            our_result = _parse_accept_response(resp)
-        except Exception as exc:
-            mismatches.append((desc, f"EXCEPTION: {type(exc).__name__}: {exc}", "ORACLE_N/A"))
-            continue
-
-        oracle_result = oracle_parse_accept_response(resp)
-
-        if our_result != oracle_result:
-            mismatches.append((desc, str(our_result), str(oracle_result)))
+        g = _call(_parse_accept_response, resp)
+        e = _call(oracle_parse_accept_response, resp)
+        if g != e:
+            mismatches.append((desc, str(g), str(e)))
 
     return mismatches
 
@@ -546,16 +601,10 @@ def verify_parse_refuse_response() -> list[tuple[str, str, str]]:
 
     for resp in responses:
         desc = resp.hex() if len(resp) < 100 else f"<{len(resp)} bytes>"
-        try:
-            our_result = _parse_refuse_response(resp)
-        except Exception as exc:
-            mismatches.append((desc, f"EXCEPTION: {type(exc).__name__}: {exc}", "ORACLE_N/A"))
-            continue
-
-        oracle_result = oracle_parse_refuse_response(resp)
-
-        if our_result != oracle_result:
-            mismatches.append((desc, str(our_result), str(oracle_result)))
+        g = _call(_parse_refuse_response, resp)
+        e = _call(oracle_parse_refuse_response, resp)
+        if g != e:
+            mismatches.append((desc, str(g), str(e)))
 
     return mismatches
 
