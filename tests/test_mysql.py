@@ -20,26 +20,26 @@ from ethscan.mysql import (
 )
 
 
-def test_normalize_target_basic():
+def test_normalize_target_basic() -> None:
     assert _normalize_target("mysql://localhost:3306") == ("localhost", 3306)
     assert _normalize_target("localhost:3306") == ("localhost", 3306)
     assert _normalize_target("127.0.0.1") == ("127.0.0.1", DEFAULT_PORT)
     assert _normalize_target("example.com") == ("example.com", DEFAULT_PORT)
 
 
-def test_normalize_target_ipv6():
+def test_normalize_target_ipv6() -> None:
     assert _normalize_target("[::1]:3306") == ("::1", 3306)
     assert _normalize_target("[::1]") == ("::1", DEFAULT_PORT)
     # URL form with IPv6
     assert _normalize_target("mysql://[::1]:3306") == ("::1", 3306)
 
 
-def test_normalize_target_invalid():
+def test_normalize_target_invalid() -> None:
     with pytest.raises(TargetSpecError, match="Could not parse host from target"):
         _normalize_target("")
 
 
-def test_normalize_target_edge_cases():
+def test_normalize_target_edge_cases() -> None:
     # IPv6 with port in URL
     assert _normalize_target("mysql://[::1]:3307") == ("::1", 3307)
     # An unbracketed IPv6 literal is a whole address: the numeric tail is
@@ -57,19 +57,19 @@ def test_normalize_target_edge_cases():
         _normalize_target("   ")
 
 
-def test_normalize_target_rejects_empty_target():
+def test_normalize_target_rejects_empty_target() -> None:
     for raw in ("", "   ", "https://"):
         with pytest.raises(TargetSpecError, match="Could not parse host from target"):
             _normalize_target(raw)
 
 
-def test_parse_handshake_empty():
+def test_parse_handshake_empty() -> None:
     assert _parse_handshake(cast(Any, None)) == {}
     assert _parse_handshake(b"") == {}
     assert _parse_handshake(b"abc") == {}
 
 
-def test_parse_handshake_truncated_after_protocol():
+def test_parse_handshake_truncated_after_protocol() -> None:
     # Only protocol version, then nothing
     data = b"\x00\x00\x00\x01\x0a"  # length=1, seq=0, payload: protocol_version=0x0a
     parsed = _parse_handshake(data)
@@ -77,7 +77,7 @@ def test_parse_handshake_truncated_after_protocol():
     assert parsed.get("server_version") == ""
 
 
-def test_parse_handshake_empty_server_version():
+def test_parse_handshake_empty_server_version() -> None:
     # protocol version, then null terminator for server version
     data = b"\x00\x00\x00\x02\x0a\x00"  # length=2, seq=0, payload: 0x0a then null
     parsed = _parse_handshake(data)
@@ -85,7 +85,7 @@ def test_parse_handshake_empty_server_version():
     assert parsed["server_version"] == ""
 
 
-def test_parse_handshake_no_thread_id_space():
+def test_parse_handshake_no_thread_id_space() -> None:
     # Have protocol version and server version, but not enough for thread_id
     data = b"\x00\x00\x00\x02\x0a\x05\x00\x00"  # after server version null, we have only 1 byte (0x05) but need 4 for thread_id
     parsed = _parse_handshake(data)
@@ -98,7 +98,7 @@ def test_parse_handshake_no_thread_id_space():
     assert "server_version" in parsed
 
 
-def test_parse_handshake_full():
+def test_parse_handshake_full() -> None:
     # Build a handshake packet that results in the early return after auth_plugin_data_length
     # We'll use the same payload as in test_run_mysql_handshake_simple but ensure we hit the early return.
     payload = b"\x0a" + b"8.0.28\x00"
@@ -125,11 +125,11 @@ def test_parse_handshake_full():
     # Note: salt, salt2, auth_plugin_name are not present in this early return
 
 
-def test_assess_handshake_empty():
+def test_assess_handshake_empty() -> None:
     assert _assess_handshake({}) == []
 
 
-def test_assess_handshake_version_only():
+def test_assess_handshake_version_only() -> None:
     handshake = {"server_version": "5.7.0"}
     findings = _assess_handshake(handshake)
     assert any("MySQL/MariaDB server version: 5.7.0" in f for f in findings)
@@ -137,14 +137,14 @@ def test_assess_handshake_version_only():
     assert findings[0] =="MySQL/MariaDB server version: 5.7.0"
 
 
-def test_assess_handshake_old_version():
+def test_assess_handshake_old_version() -> None:
     handshake = {"server_version": "5.1.50"}
     findings = _assess_handshake(handshake)
     assert any("MySQL/MariaDB server version: 5.1.50" in f for f in findings)
     assert any("Old MySQL version detected" in f for f in findings)
 
 
-def test_assess_handshake_mariadb():
+def test_assess_handshake_mariadb() -> None:
     handshake = {"server_version": "10.5.10-MariaDB"}
     findings = _assess_handshake(handshake)
     assert any("MySQL/MariaDB server version: 10.5.10-MariaDB" in f for f in findings)
@@ -167,7 +167,7 @@ def test_assess_handshake_hostile_version_never_raises(hostile: object) -> None:
     assert any("MySQL/MariaDB server version" in f for f in findings)
 
 
-def test_assess_handshake_capabilities_none():
+def test_assess_handshake_capabilities_none() -> None:
     handshake: dict[str, Any] = {}
     findings = _assess_handshake(handshake)
     assert findings == []  # no capabilities key
@@ -177,7 +177,7 @@ def test_assess_handshake_capabilities_none():
     assert findings == []  # capabilities is None, so we skip
 
 
-def test_assess_handshake_error_in_capabilities():
+def test_assess_handshake_error_in_capabilities() -> None:
     # If capabilities is not an integer, the try block will raise and we pass
     handshake = {"capabilities": "not an int"}
     findings = _assess_handshake(handshake)
@@ -189,7 +189,7 @@ def test_assess_handshake_error_in_capabilities():
     assert len(findings) == 1
 
 
-def test_send_recv_with_connector():
+def test_send_recv_with_connector() -> None:
     def fake(host, port, req, timeout):
         assert host == "127.0.0.1"
         assert port == 3306
@@ -202,7 +202,7 @@ def test_send_recv_with_connector():
     assert err is None
 
 
-def test_send_recv_connector_error():
+def test_send_recv_connector_error() -> None:
     def fake(host, port, req, timeout):
         raise ValueError("test error")
 
@@ -211,7 +211,7 @@ def test_send_recv_connector_error():
     assert err == "connector error: test error"
 
 
-def test_send_recv_connector_passes_all_args():
+def test_send_recv_connector_passes_all_args() -> None:
     received = {}
 
     def fake(host, port, req, timeout):
@@ -225,7 +225,7 @@ def test_send_recv_connector_passes_all_args():
     assert received["timeout"] == 2.5
 
 
-def test_send_recv_socket_timeout_recv():
+def test_send_recv_socket_timeout_recv() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -236,7 +236,7 @@ def test_send_recv_socket_timeout_recv():
         assert err == "Timeout"
 
 
-def test_send_recv_socket_timeout_connect():
+def test_send_recv_socket_timeout_connect() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = socket.timeout("Connection timed out")
         data, err = _send_recv("127.0.0.1", 3306, b"req", 1.0)
@@ -244,7 +244,7 @@ def test_send_recv_socket_timeout_connect():
         assert err == "Timeout"
 
 
-def test_send_recv_socket_connection_refused():
+def test_send_recv_socket_connection_refused() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = ConnectionRefusedError()
         data, err = _send_recv("127.0.0.1", 3306, b"req", 1.0)
@@ -252,7 +252,7 @@ def test_send_recv_socket_connection_refused():
         assert err == "Connection refused"
 
 
-def test_send_recv_socket_oserror():
+def test_send_recv_socket_oserror() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_conn.side_effect = OSError("Network unreachable")
         data, err = _send_recv("127.0.0.1", 3306, b"req", 1.0)
@@ -261,7 +261,7 @@ def test_send_recv_socket_oserror():
         assert "Network unreachable" in err
 
 
-def test_send_recv_socket_success():
+def test_send_recv_socket_success() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -272,7 +272,7 @@ def test_send_recv_socket_success():
         assert err is None
 
 
-def test_send_recv_socket_empty_request():
+def test_send_recv_socket_empty_request() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -285,7 +285,7 @@ def test_send_recv_socket_empty_request():
         mock_sock.sendall.assert_not_called()
 
 
-def test_send_recv_socket_no_data():
+def test_send_recv_socket_no_data() -> None:
     with patch("ethscan.mysql.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -296,7 +296,7 @@ def test_send_recv_socket_no_data():
         assert err is None
 
 
-def test_run_mysql_handshake_simple():
+def test_run_mysql_handshake_simple() -> None:
     def connector(host, port, request, timeout):
         # Server handshake V10 - construct a minimal one
         payload = b"\x0a" + b"8.0.28\x00"
@@ -317,7 +317,7 @@ def test_run_mysql_handshake_simple():
     assert results["handshake"]["protocol_version"] == 10
 
 
-def test_run_mysql_timeout():
+def test_run_mysql_timeout() -> None:
     def connector(host, port, request, timeout):
         return None, "Timeout"
 
@@ -326,7 +326,7 @@ def test_run_mysql_timeout():
     assert results["error"] == "Timeout"
 
 
-def test_run_mysql_connection_refused():
+def test_run_mysql_connection_refused() -> None:
     def connector(host, port, request, timeout):
         return None, "Connection refused"
 
@@ -335,7 +335,7 @@ def test_run_mysql_connection_refused():
     assert results["error"] == "Connection refused"
 
 
-def test_run_mysql_url_format():
+def test_run_mysql_url_format() -> None:
     def conn(host, port, request, timeout):
         assert host == "db.example.com"
         assert port == 3306
@@ -348,7 +348,7 @@ def test_run_mysql_url_format():
     assert results["version"] == "5.7.44"
 
 
-def test_run_mysql_case_insensitive_probes():
+def test_run_mysql_case_insensitive_probes() -> None:
     def conn(host, port, request, timeout):
         payload = b"\x0a" + b"8.0.0\x00" + b"\x01\x00\x00\x00"
         header = bytes([len(payload), 0, 0, 0])
@@ -358,12 +358,12 @@ def test_run_mysql_case_insensitive_probes():
     assert results["version"] == "8.0.0"
 
 
-def test_run_mysql_invalid_target():
+def test_run_mysql_invalid_target() -> None:
     with pytest.raises(TargetSpecError, match="Could not parse host from target"):
         run_mysql("")
 
 
-def test_run_mysql_response_too_short():
+def test_run_mysql_response_too_short() -> None:
     def connector(host, port, request, timeout):
         # Return less than 5 bytes (so that _parse_handshake returns empty dict)
         return b"1234", None  # 4 bytes
@@ -376,7 +376,7 @@ def test_run_mysql_response_too_short():
     assert results["error"] is None
 
 
-def test_run_mysql_unexpected_packet_type():
+def test_run_mysql_unexpected_packet_type() -> None:
     # There is no packet type in MySQL handshake, but we can send garbage that doesn't parse as handshake
     def connector(host, port, request, timeout):
         return b"\x00\x00\x00\x01\xff", None  # random bytes
@@ -390,7 +390,7 @@ def test_run_mysql_unexpected_packet_type():
     assert results["error"] is None
 
 
-def test_run_mysql_whitespace_probe_names():
+def test_run_mysql_whitespace_probe_names() -> None:
     def connector(host, port, request, timeout):
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
         header = bytes([len(payload), 0, 0, 0])
@@ -400,7 +400,7 @@ def test_run_mysql_whitespace_probe_names():
     assert results["version"] == "5.7.0"
 
 
-def test_run_mysql_unknown_probe():
+def test_run_mysql_unknown_probe() -> None:
     def connector(host, port, request, timeout):
         return b"", None  # no response
 
@@ -409,7 +409,7 @@ def test_run_mysql_unknown_probe():
     assert results["error"] == "No response from server"
 
 
-def test_run_mysql_connector_exception():
+def test_run_mysql_connector_exception() -> None:
     def connector(host, port, request, timeout):
         raise RuntimeError("test")
 
@@ -417,7 +417,7 @@ def test_run_mysql_connector_exception():
     assert results["accessible"] is False
     assert results["error"] == "connector error: test"
 
-def test_run_mysql_transport_failure_is_reported(monkeypatch):
+def test_run_mysql_transport_failure_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -430,7 +430,7 @@ def test_run_mysql_transport_failure_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch):
+def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -443,7 +443,7 @@ def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_mysql_default_port():
+def test_run_mysql_default_port() -> None:
     def connector(host, port, request, timeout):
         assert port == 3306  # default port
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
@@ -461,7 +461,7 @@ def test_run_mysql_default_port():
     assert results["version"] == "5.7.0"
 
 
-def test_run_mysql_ipv6_host():
+def test_run_mysql_ipv6_host() -> None:
     def connector(host, port, request, timeout):
         assert host == "::1"
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
@@ -479,7 +479,7 @@ def test_run_mysql_ipv6_host():
     assert results["version"] == "5.7.0"
 
 
-def test_run_mysql_url_with_ipv6():
+def test_run_mysql_url_with_ipv6() -> None:
     def connector(host, port, request, timeout):
         assert host == "::1"
         assert port == 3307
@@ -499,7 +499,7 @@ def test_run_mysql_url_with_ipv6():
     assert results["version"] == "5.7.0"
 
 
-def test_format_mysql_report_json():
+def test_format_mysql_report_json() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -514,7 +514,7 @@ def test_format_mysql_report_json():
     assert json.loads(s) == data
 
 
-def test_format_mysql_report_json_with_error():
+def test_format_mysql_report_json_with_error() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -530,7 +530,7 @@ def test_format_mysql_report_json_with_error():
     assert parsed == data
 
 
-def test_format_mysql_report_markdown_accessible():
+def test_format_mysql_report_markdown_accessible() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -547,7 +547,7 @@ def test_format_mysql_report_markdown_accessible():
     assert "8.0.28" in out
 
 
-def test_format_mysql_report_markdown_inaccessible():
+def test_format_mysql_report_markdown_inaccessible() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -563,7 +563,7 @@ def test_format_mysql_report_markdown_inaccessible():
     assert "**Error:** Connection refused" in out
 
 
-def test_format_mysql_report_markdown_no_findings():
+def test_format_mysql_report_markdown_no_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -579,7 +579,7 @@ def test_format_mysql_report_markdown_no_findings():
     assert "- No notable findings" in out
 
 
-def test_format_mysql_report_markdown_none_host():
+def test_format_mysql_report_markdown_none_host() -> None:
     data: dict[str, Any] = {
         "target": "",
         "host": None,
@@ -594,7 +594,7 @@ def test_format_mysql_report_markdown_none_host():
     assert "**Host:** N/A" in out  # Because data.get('host') or 'N/A'
 
 
-def test_format_mysql_report_markdown_empty_handshake():
+def test_format_mysql_report_markdown_empty_handshake() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -610,7 +610,7 @@ def test_format_mysql_report_markdown_empty_handshake():
     assert "## Handshake" not in out
 
 
-def test_format_mysql_report_markdown_with_handshake_fields():
+def test_format_mysql_report_markdown_with_handshake_fields() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -637,7 +637,7 @@ def test_format_mysql_report_markdown_with_handshake_fields():
     assert "- **auth_plugin_name:** mysql_native_password" in out
 
 
-def test_format_mysql_report_markdown_error_section():
+def test_format_mysql_report_markdown_error_section() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -653,7 +653,7 @@ def test_format_mysql_report_markdown_error_section():
     assert "**Error:** Something went wrong" in out
 
 
-def test_format_mysql_report_csv():
+def test_format_mysql_report_csv() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -679,7 +679,7 @@ def test_format_mysql_report_csv():
     assert "8.0.28" in lines[1]
 
 
-def test_format_mysql_report_csv_inaccessible():
+def test_format_mysql_report_csv_inaccessible() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -696,7 +696,7 @@ def test_format_mysql_report_csv_inaccessible():
     assert "Connection refused" in lines[1]
 
 
-def test_format_mysql_report_csv_escapes_findings():
+def test_format_mysql_report_csv_escapes_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -711,7 +711,7 @@ def test_format_mysql_report_csv_escapes_findings():
     assert "Old MySQL version" in out
 
 
-def test_format_mysql_report_csv_empty_findings():
+def test_format_mysql_report_csv_empty_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -728,7 +728,7 @@ def test_format_mysql_report_csv_empty_findings():
     assert lines[1].split(",")[11] == ""  # findings is the 12th column (0-indexed 11)
 
 
-def test_format_mysql_report_csv_escape_comma_in_findings():
+def test_format_mysql_report_csv_escape_comma_in_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -744,7 +744,7 @@ def test_format_mysql_report_csv_escape_comma_in_findings():
     assert '"Hello, world"' in out
 
 
-def test_format_mysql_report_csv_escape_newline_in_findings():
+def test_format_mysql_report_csv_escape_newline_in_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -760,7 +760,7 @@ def test_format_mysql_report_csv_escape_newline_in_findings():
     assert "Hello world" in out
 
 
-def test_format_mysql_report_csv_escape_pipe_in_findings():
+def test_format_mysql_report_csv_escape_pipe_in_findings() -> None:
     data = {
         "target": "localhost:3306",
         "host": "localhost",
@@ -775,7 +775,7 @@ def test_format_mysql_report_csv_escape_pipe_in_findings():
     assert "Hello | world" in out
 # Additional targeted tests for mysql.py coverage
 
-def test_parse_handshake_payload_empty_after_trim():
+def test_parse_handshake_payload_empty_after_trim() -> None:
     # payload would be empty after data[4:] check only if len(data) <= 4
     data = b"\x00\x00\x00\x00"
     assert _parse_handshake(data) == {}
@@ -788,7 +788,7 @@ def test_parse_handshake_payload_empty_after_trim():
     # Maybe not directly hittable as written; but let’s ensure code path exists
 
 
-def test_parse_handshake_salt1_len_bounds():
+def test_parse_handshake_salt1_len_bounds() -> None:
     # salt1_len > 12 case (line 151-152)
     payload = b"\x0a" + b"5.7.0\x00"  # protocol + version
     payload += b"\x01\x02\x03\x04"  # thread id (4 bytes)
@@ -802,7 +802,7 @@ def test_parse_handshake_salt1_len_bounds():
     assert parsed["salt1"] == "a" * 8
 
 
-def test_parse_handshake_salt1_no_null():
+def test_parse_handshake_salt1_no_null() -> None:
     # null1 == -1 case (lines 156-157)
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"  # thread id
@@ -822,7 +822,7 @@ def test_parse_handshake_salt1_no_null():
     assert parsed["protocol_version"] == 10
 
 
-def test_parse_handshake_capabilities_lower_missing():
+def test_parse_handshake_capabilities_lower_missing() -> None:
     # pos + 2 > len after salt1: full 8-byte salt + filler, then EOF
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"  # thread id
@@ -838,7 +838,7 @@ def test_parse_handshake_capabilities_lower_missing():
     assert parsed["salt1"] == "salt1234"
 
 
-def test_parse_handshake_truncated_salt():
+def test_parse_handshake_truncated_salt() -> None:
     # Fewer than 8 salt bytes remain (truncated packet): the fixed window is
     # clamped to the available bytes and no filler byte is consumed.
     payload = b"\x0a" + b"5.7.0\x00"
@@ -853,7 +853,7 @@ def test_parse_handshake_truncated_salt():
     assert "capabilities" not in parsed
 
 
-def test_parse_handshake_null_byte_in_salt():
+def test_parse_handshake_null_byte_in_salt() -> None:
     # Regression: auth-plugin-data-part-1 is a fixed 8-byte field and the salt
     # bytes may legitimately contain 0x00. A null inside the salt must NOT
     # truncate it or misalign the following capabilities/charset/status.
@@ -876,7 +876,7 @@ def test_parse_handshake_null_byte_in_salt():
     assert parsed["status"] == 2
 
 
-def test_parse_handshake_pos_geq_after_caps_lower():
+def test_parse_handshake_pos_geq_after_caps_lower() -> None:
     # pos >= len after reading caps lower
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"
@@ -890,7 +890,7 @@ def test_parse_handshake_pos_geq_after_caps_lower():
     assert "charset" not in parsed
 
 
-def test_parse_handshake_charset_missing_space():
+def test_parse_handshake_charset_missing_space() -> None:
     # pos + 2 > len after charset (line 183-191)
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"
@@ -907,7 +907,7 @@ def test_parse_handshake_charset_missing_space():
     assert "status" not in parsed
 
 
-def test_parse_handshake_status_missing_space():
+def test_parse_handshake_status_missing_space() -> None:
     # pos + 2 > len after status (line 196-205)
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"
@@ -924,7 +924,7 @@ def test_parse_handshake_status_missing_space():
     assert "auth_plugin_data_length" not in parsed
 
 
-def test_parse_handshake_auth_plugin_len_missing():
+def test_parse_handshake_auth_plugin_len_missing() -> None:
     # pos >= len after reading caps upper (line 212-223)
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"
@@ -941,7 +941,7 @@ def test_parse_handshake_auth_plugin_len_missing():
     assert parsed["capabilities"] == 197121  # ((3<<16)|2) = 196610
     assert "auth_plugin_data_length" not in parsed
 
-def test_parse_handshake_reserved_missing_space():
+def test_parse_handshake_reserved_missing_space() -> None:
     # pos >= len after skipping reserved 10 bytes (line 230-238)
     payload = b"\x0a" + b"5.7.0\x00"
     payload += b"\x01\x02\x03\x04"
@@ -960,7 +960,7 @@ def test_parse_handshake_reserved_missing_space():
     assert "salt2" not in parsed
 
 
-def test_parse_handshake_salt2_variants():
+def test_parse_handshake_salt2_variants() -> None:
     # salt2 with null terminator inside
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"  # thread id
@@ -986,7 +986,7 @@ def test_parse_handshake_salt2_variants():
     assert "mysql_native_password" in parsed["auth_plugin_name"] or parsed["auth_plugin_name"].endswith("mysql_native_password")
 
 
-def test_parse_handshake_salt2_no_space():
+def test_parse_handshake_salt2_no_space() -> None:
     # salt2_max > 0 but pos + salt2_max >= len? remaining calculation
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"
@@ -1006,7 +1006,7 @@ def test_parse_handshake_salt2_no_space():
     assert parsed["salt"] == "salt1234ab"
 
 
-def test_parse_handshake_auth_plugin_name_no_null():
+def test_parse_handshake_auth_plugin_name_no_null() -> None:
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"
     payload += b"salt1234"  # salt1 (fixed 8 bytes)
@@ -1025,7 +1025,7 @@ def test_parse_handshake_auth_plugin_name_no_null():
     assert parsed["auth_plugin_name"] == "mysql_native_password"
 
 
-def test_parse_handshake_auth_plugin_name_starts_with_null():
+def test_parse_handshake_auth_plugin_name_starts_with_null() -> None:
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"
     payload += b"salt1234"  # salt1 (fixed 8 bytes)
@@ -1043,7 +1043,7 @@ def test_parse_handshake_auth_plugin_name_starts_with_null():
     parsed = _parse_handshake(data)
     assert parsed["auth_plugin_name"] == "mysql_plugin"
 
-def test_assess_handshake_exceptions():
+def test_assess_handshake_exceptions() -> None:
     # capabilities might not be int-like? force exception path
     handshake = {"capabilities": "notanint"}
     res = _assess_handshake(handshake)
@@ -1051,7 +1051,7 @@ def test_assess_handshake_exceptions():
     assert isinstance(res, list)
 
 
-def test_assess_handshake_version_checks():
+def test_assess_handshake_version_checks() -> None:
     res = _assess_handshake({"server_version": "5.0.95"})
     assert any("Old MySQL version" in x for x in res)
     res = _assess_handshake({"server_version": "5.1.73"})
@@ -1061,7 +1061,7 @@ def test_assess_handshake_version_checks():
     res = _assess_handshake({"server_version": "10.5.9-MariaDB"})
     assert any("MariaDB" in x for x in res)
 
-def test_assess_handshake_capabilities():
+def test_assess_handshake_capabilities() -> None:
     # CLIENT_SECURE_CONNECTION is 1<<11 = 2048
     res = _assess_handshake({"capabilities": 1 << 11})
     assert any("Secure connection" in x for x in res)
@@ -1069,14 +1069,14 @@ def test_assess_handshake_capabilities():
     res = _assess_handshake({"capabilities": 1 << 9})
     assert any("SSL/TLS" in x for x in res)
 
-def test_run_mysql_empty_probes():
+def test_run_mysql_empty_probes() -> None:
     res = run_mysql("localhost", probes=[])
     assert res["accessible"] is False
     assert res["error"] is None
     assert res["host"] == "localhost"
 
 
-def test_run_mysql_port_override():
+def test_run_mysql_port_override() -> None:
     with patch("ethscan.mysql._send_recv") as mock_sr:
         mock_sr.return_value = (b"", "timeout")
         res = run_mysql("localhost", port=3307, timeout=5.0)
@@ -1087,7 +1087,7 @@ def test_run_mysql_port_override():
         assert args[3] == 5.0
 
 
-def test_run_mysql_no_response():
+def test_run_mysql_no_response() -> None:
     with patch("ethscan.mysql._send_recv") as mock_sr:
         mock_sr.return_value = (b"", None)  # no error but no response
         res = run_mysql("localhost")
@@ -1095,7 +1095,7 @@ def test_run_mysql_no_response():
         assert res["error"] == "No response from server"
 
 
-def test_run_mysql_exception():
+def test_run_mysql_exception() -> None:
     with patch("ethscan.mysql._send_recv") as mock_sr:
         mock_sr.side_effect = RuntimeError("boom")
         res = run_mysql("localhost")
@@ -1103,13 +1103,13 @@ def test_run_mysql_exception():
         assert res["error"] == "boom"
 
 
-def test_run_mysql_with_probes_list():
+def test_run_mysql_with_probes_list() -> None:
     with patch("ethscan.mysql._send_recv") as mock_sr:
         mock_sr.return_value = (b"", None)
         res = run_mysql("localhost", probes=["  HANDSHAKE  "])
         assert res["accessible"] is False
 
-def test_formatters_full():
+def test_formatters_full() -> None:
     data = {
         "target": "mysql://localhost:3306",
         "host": "localhost",
@@ -1137,7 +1137,7 @@ def test_formatters_full():
     assert "target,host,port,accessible,version" in c
 
 
-def test_formatters_minimal():
+def test_formatters_minimal() -> None:
     data: dict[str, Any] = {
         "target": "localhost",
         "host": None,
@@ -1156,7 +1156,7 @@ def test_formatters_minimal():
     assert "timeout" in c
 
 
-def test_format_csv_escapes():
+def test_format_csv_escapes() -> None:
     data = {
         "target": "localhost",
         "host": "localhost",
@@ -1171,7 +1171,7 @@ def test_format_csv_escapes():
     assert '"has,comma"' in c or "has,comma" in c  # csv will quote
 
 
-def test_parse_handshake_salt1_no_null_terminator():
+def test_parse_handshake_salt1_no_null_terminator() -> None:
     # salt1 with no null byte and no null bytes after it → line 157 (else branch)
     # 9 salt bytes (payload len 20) so pos+2 > len triggers the early return
     # before capabilities/charset are read; salt1_len is capped at 8.
@@ -1186,12 +1186,12 @@ def test_parse_handshake_salt1_no_null_terminator():
     assert "capabilities" not in parsed
     assert "charset" not in parsed
 
-def test_parse_handshake_minimal():
+def test_parse_handshake_minimal() -> None:
     from ethscan.mysql import _parse_handshake
     # data with exactly 4 bytes gives empty payload
     assert _parse_handshake(b'\x00\x00\x00\x00') == {}
 
-def test_parse_handshake_edge_cases():
+def test_parse_handshake_edge_cases() -> None:
     from ethscan.mysql import _parse_handshake
     # exactly 4 bytes
     assert _parse_handshake(b'\x00\x00\x00\x00') == {}
@@ -1204,19 +1204,19 @@ def test_parse_handshake_edge_cases():
     assert 'protocol_version' in res
 
 
-def test_assess_handshake_old_version_major5_clean():
+def test_assess_handshake_old_version_major5_clean() -> None:
     handshake = {"server_version": "5.0"}
     findings = _assess_handshake(handshake)
     assert any("Old MySQL version detected" in f for f in findings)
 
 
-def test_assess_handshake_unparseable_version_marker():
+def test_assess_handshake_unparseable_version_marker() -> None:
     handshake = {"server_version": "foo-5.0.bar"}
     findings = _assess_handshake(handshake)
     assert any("Old MySQL version detected" in f for f in findings)
 
 
-def test_run_mysql_normalize_target_value_error_branch(monkeypatch):
+def test_run_mysql_normalize_target_value_error_branch(monkeypatch) -> None:
     def _boom(_target):
         raise ValueError("boom")
 
@@ -1227,13 +1227,13 @@ def test_run_mysql_normalize_target_value_error_branch(monkeypatch):
     assert result["error"] == "boom"
 
 
-def test_format_mysql_report_markdown_non_dict_input():
+def test_format_mysql_report_markdown_non_dict_input() -> None:
     rendered = format_mysql_report_markdown(cast(Any, None))
     assert "# MySQL Reconnaissance Report" in rendered
     assert "**Host:** N/A" in rendered
 
 
-def test_format_mysql_report_csv_non_dict_input():
+def test_format_mysql_report_csv_non_dict_input() -> None:
     rendered = format_mysql_report_csv(cast(Any, None))
     lines = rendered.strip().splitlines()
     assert len(lines) == 2
