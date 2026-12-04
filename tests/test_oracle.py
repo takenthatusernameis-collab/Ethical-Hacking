@@ -65,7 +65,7 @@ def _build_refuse_response(error_data: str = "(DESCRIPTION=(ERR=12514))") -> byt
     return header + bytes(payload)
 
 
-def test_normalize_target():
+def test_normalize_target() -> None:
     """Test target normalization."""
     assert _normalize_target("localhost") == ("localhost", DEFAULT_PORT)
     assert _normalize_target("localhost:1522") == ("localhost", 1522)
@@ -77,7 +77,7 @@ def test_normalize_target():
     assert _normalize_target("tns://[::1]:1522") == ("::1", 1522)
 
 
-def test_build_connect_request():
+def test_build_connect_request() -> None:
     """Test building a TNS Connect request."""
     req = _build_connect_request(
         desired_version=0x03FF,
@@ -98,7 +98,7 @@ def test_build_connect_request():
     assert len(req) > 58  # offset to connect data in our build
 
 
-def test_parse_accept_response():
+def test_parse_accept_response() -> None:
     """Test parsing an Accept response."""
     accept_pkt = _build_accept_response(0x03EF)  # version 1007
     parsed = _parse_accept_response(accept_pkt)
@@ -106,7 +106,7 @@ def test_parse_accept_response():
     assert parsed["error"] is None
 
 
-def test_parse_accept_response_truncated():
+def test_parse_accept_response_truncated() -> None:
     """Test parsing a truncated Accept response."""
     # Too short for TNS header
     parsed = _parse_accept_response(b"")
@@ -116,7 +116,7 @@ def test_parse_accept_response_truncated():
     assert parsed["error"] is not None
 
 
-def test_parse_refuse_response():
+def test_parse_refuse_response() -> None:
     """Test parsing a Refuse response."""
     refuse_pkt = _build_refuse_response("(DESCRIPTION=(ERR=12514))")
     parsed = _parse_refuse_response(refuse_pkt)
@@ -124,7 +124,7 @@ def test_parse_refuse_response():
     assert parsed["error_code"] == 12514
 
 
-def test_parse_refuse_response_no_error_code():
+def test_parse_refuse_response_no_error_code() -> None:
     """Test parsing a Refuse response without an error code."""
     refuse_pkt = _build_refuse_response("Some error message")
     parsed = _parse_refuse_response(refuse_pkt)
@@ -132,7 +132,7 @@ def test_parse_refuse_response_no_error_code():
     assert parsed["error_code"] is None
 
 
-def test_assess_version():
+def test_assess_version() -> None:
     """Test version assessment."""
     accept_resp = {"version": "12.2.0.1", "error": None}
     findings = _assess_version(accept_resp)
@@ -145,7 +145,7 @@ def test_assess_version():
     assert any("Error: Some error" in f for f in findings)
 
 
-def test_assess_version_old():
+def test_assess_version_old() -> None:
     """Old Oracle major versions are flagged as out of support."""
     accept_resp = {"version": "11.2.0.4.0", "error": None}
     findings = _assess_version(accept_resp)
@@ -153,7 +153,7 @@ def test_assess_version_old():
     assert any("Old Oracle server version detected" in f for f in findings)
 
 
-def test_assess_version_modern():
+def test_assess_version_modern() -> None:
     """Modern Oracle major versions are not flagged as old."""
     accept_resp = {"version": "19.0.0.0.0", "error": None}
     findings = _assess_version(accept_resp)
@@ -161,7 +161,7 @@ def test_assess_version_modern():
     assert not any("Old Oracle server version detected" in f for f in findings)
 
 
-def test_assess_version_non_numeric_version():
+def test_assess_version_non_numeric_version() -> None:
     """A non-numeric version string is swallowed defensively (no crash)."""
     accept_resp = {"version": "not-a-version", "error": None}
     findings = _assess_version(accept_resp)
@@ -169,7 +169,7 @@ def test_assess_version_non_numeric_version():
     assert not any("Old Oracle" in f for f in findings)
 
 
-def test_assess_version_none():
+def test_assess_version_none() -> None:
     """A missing version produces no version finding."""
     accept_resp = {"version": None, "error": None}
     findings = _assess_version(accept_resp)
@@ -213,7 +213,7 @@ def _mock_connector_exception(host, port, request, timeout):
     raise ValueError("connector blew up")
 
 
-def test_run_oracle_success():
+def test_run_oracle_success() -> None:
     """Test run_oracle with a successful Accept response."""
     results = run_oracle(
         "localhost",
@@ -228,7 +228,7 @@ def test_run_oracle_success():
     assert results["error"] is None
 
 
-def test_run_oracle_refuse():
+def test_run_oracle_refuse() -> None:
     """Test run_oracle with a Refuse response."""
     results = run_oracle(
         "localhost",
@@ -243,7 +243,7 @@ def test_run_oracle_refuse():
     assert any("Error: (DESCRIPTION=(ERR=12514))" in f for f in results["findings"])
 
 
-def test_run_oracle_timeout():
+def test_run_oracle_timeout() -> None:
     """Test run_oracle with a timeout."""
     results = run_oracle(
         "localhost",
@@ -258,7 +258,7 @@ def test_run_oracle_timeout():
     assert results["findings"] == []
 
 
-def test_run_oracle_defaults():
+def test_run_oracle_defaults() -> None:
     """Test run_oracle with default arguments."""
     results = run_oracle(
         "localhost",
@@ -268,7 +268,7 @@ def test_run_oracle_defaults():
     assert results["accessible"] is True
 
 
-def test_format_oracle_report_json():
+def test_format_oracle_report_json() -> None:
     """Test JSON formatting."""
     data = {
         "target": "localhost",
@@ -285,7 +285,7 @@ def test_format_oracle_report_json():
     assert parsed["version"] == "1007"
 
 
-def test_format_oracle_report_markdown():
+def test_format_oracle_report_markdown() -> None:
     """Test Markdown formatting."""
     data = {
         "target": "localhost",
@@ -302,7 +302,7 @@ def test_format_oracle_report_markdown():
     assert "- Oracle TNS server version: 1007" in md_output
 
 
-def test_format_oracle_report_csv():
+def test_format_oracle_report_csv() -> None:
     """Test CSV formatting."""
     data = {
         "target": "localhost",
@@ -325,27 +325,27 @@ def test_format_oracle_report_csv():
 # ---------------------------------------------------------------------------
 
 
-def test_normalize_target_url_no_port():
+def test_normalize_target_url_no_port() -> None:
     """URL with scheme but no port defaults to DEFAULT_PORT."""
     assert _normalize_target("oracle://localhost") == ("localhost", DEFAULT_PORT)
 
 
-def test_normalize_target_tns_url_no_port():
+def test_normalize_target_tns_url_no_port() -> None:
     assert _normalize_target("tns://localhost") == ("localhost", DEFAULT_PORT)
 
 
-def test_normalize_target_strips_whitespace():
+def test_normalize_target_strips_whitespace() -> None:
     assert _normalize_target("  localhost:1522  ") == ("localhost", 1522)
 
 
-def test_normalize_target_empty_raises():
+def test_normalize_target_empty_raises() -> None:
     import pytest
 
     with pytest.raises(ValueError):
         _normalize_target("")
 
 
-def test_normalize_target_none_raises():
+def test_normalize_target_none_raises() -> None:
     import pytest
     from typing import Any, cast
 
@@ -353,28 +353,28 @@ def test_normalize_target_none_raises():
         _normalize_target(cast(Any, None))
 
 
-def test_normalize_target_port_zero_defaults():
+def test_normalize_target_port_zero_defaults() -> None:
     """Port 0 is falsy so it falls back to DEFAULT_PORT."""
     assert _normalize_target("localhost:0") == ("localhost", DEFAULT_PORT)
 
 
-def test_normalize_target_url_with_path():
+def test_normalize_target_url_with_path() -> None:
     assert _normalize_target("oracle://localhost:1522/servicename") == ("localhost", 1522)
 
 
-def test_normalize_target_url_with_path_no_port():
+def test_normalize_target_url_with_path_no_port() -> None:
     assert _normalize_target("oracle://localhost/servicename") == ("localhost", DEFAULT_PORT)
 
 
-def test_normalize_target_ipv6_url_no_port():
+def test_normalize_target_ipv6_url_no_port() -> None:
     assert _normalize_target("oracle://[::1]") == ("::1", DEFAULT_PORT)
 
 
-def test_normalize_target_url_with_port_and_path():
+def test_normalize_target_url_with_port_and_path() -> None:
     assert _normalize_target("tns://example.com:1522/sid") == ("example.com", 1522)
 
 
-def test_normalize_target_non_digit_port_suffix():
+def test_normalize_target_non_digit_port_suffix() -> None:
     """A non-digit port suffix keeps the host:port form intact for bare hosts; URLs raise."""
     assert _normalize_target("example.com:abc") == ("example.com:abc", DEFAULT_PORT)
     import pytest
@@ -387,7 +387,7 @@ def test_normalize_target_non_digit_port_suffix():
 # ---------------------------------------------------------------------------
 
 
-def test_build_connect_request_header_fields():
+def test_build_connect_request_header_fields() -> None:
     """Validate the TNS header fields of a Connect packet."""
     cd = "(DESCRIPTION=(CONNECT_DATA=(SERVICE_NAME=TEST)))"
     req = _build_connect_request(connect_data=cd)
@@ -400,7 +400,7 @@ def test_build_connect_request_header_fields():
     assert hdr_chk_sum == 0x0000
 
 
-def test_build_connect_request_default_empty_connect_data():
+def test_build_connect_request_default_empty_connect_data() -> None:
     """Default args produce a 58-byte packet with no connect data."""
     req = _build_connect_request()
     assert len(req) == 58
@@ -408,14 +408,14 @@ def test_build_connect_request_default_empty_connect_data():
     assert req[58:] == b""
 
 
-def test_build_connect_request_versions():
+def test_build_connect_request_versions() -> None:
     """Desired and minimum version fields are placed at offset 8 and 10."""
     req = _build_connect_request(desired_version=0x03FF, min_version=0x0100)
     assert struct.unpack("!H", req[8:10])[0] == 0x03FF
     assert struct.unpack("!H", req[10:12])[0] == 0x0100
 
 
-def test_build_connect_request_fixed_fields():
+def test_build_connect_request_fixed_fields() -> None:
     """Check the fixed protocol fields after the version pair."""
     req = _build_connect_request()
     assert struct.unpack("!H", req[12:14])[0] == 0x0000          # Service Options
@@ -434,7 +434,7 @@ def test_build_connect_request_fixed_fields():
     assert req[50:58] == b"\x00" * 8                             # Reserved
 
 
-def test_build_connect_request_connect_data_placement():
+def test_build_connect_request_connect_data_placement() -> None:
     """Connect data is appended at offset 58 and length field matches."""
     cd = "HELLO"
     req = _build_connect_request(connect_data=cd)
@@ -443,7 +443,7 @@ def test_build_connect_request_connect_data_placement():
     assert req[58:] == cd.encode("utf-8")
 
 
-def test_build_connect_request_length_matches_data():
+def test_build_connect_request_length_matches_data() -> None:
     cd = "(DESCRIPTION=(CONNECT_DATA=(SERVICE_NAME=ORCL)))"
     req = _build_connect_request(connect_data=cd)
     assert struct.unpack("!H", req[0:2])[0] == len(req)
@@ -455,7 +455,7 @@ def test_build_connect_request_length_matches_data():
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_with_connector():
+def test_send_recv_with_connector() -> None:
     def fake(host, port, req, timeout):
         return _build_accept_response(0x03EF), None
 
@@ -464,7 +464,7 @@ def test_send_recv_with_connector():
     assert err is None
 
 
-def test_send_recv_connector_error():
+def test_send_recv_connector_error() -> None:
     def fake(host, port, req, timeout):
         raise ValueError("connector broken")
 
@@ -475,7 +475,7 @@ def test_send_recv_connector_error():
     assert "connector broken" in err
 
 
-def test_send_recv_connector_passes_all_args():
+def test_send_recv_connector_passes_all_args() -> None:
     received = {}
 
     def fake(host, port, req, timeout):
@@ -492,7 +492,7 @@ def test_send_recv_connector_passes_all_args():
     assert received["timeout"] == 2.5
 
 
-def test_send_recv_socket_timeout_recv():
+def test_send_recv_socket_timeout_recv() -> None:
     """Inner recv timeout is swallowed; returns (None, None)."""
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
@@ -505,7 +505,7 @@ def test_send_recv_socket_timeout_recv():
         mock_sock.sendall.assert_called_once_with(b"req")
 
 
-def test_send_recv_socket_timeout_connect():
+def test_send_recv_socket_timeout_connect() -> None:
     """Outer connect timeout returns the 'Timeout' message."""
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_conn.side_effect = socket.timeout("Connection timed out")
@@ -514,7 +514,7 @@ def test_send_recv_socket_timeout_connect():
         assert err == "Timeout"
 
 
-def test_send_recv_socket_connection_refused():
+def test_send_recv_socket_connection_refused() -> None:
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_conn.side_effect = ConnectionRefusedError()
         data, err = _send_recv("127.0.0.1", 1521, b"req", 1.0)
@@ -522,7 +522,7 @@ def test_send_recv_socket_connection_refused():
         assert err == "Connection refused"
 
 
-def test_send_recv_socket_oserror():
+def test_send_recv_socket_oserror() -> None:
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_conn.side_effect = OSError("Network unreachable")
         data, err = _send_recv("127.0.0.1", 1521, b"req", 1.0)
@@ -531,7 +531,7 @@ def test_send_recv_socket_oserror():
         assert "Network unreachable" in err
 
 
-def test_send_recv_socket_success():
+def test_send_recv_socket_success() -> None:
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
         mock_conn.return_value = mock_sock
@@ -543,7 +543,7 @@ def test_send_recv_socket_success():
         mock_sock.sendall.assert_called_once_with(b"req")
 
 
-def test_send_recv_socket_empty_request():
+def test_send_recv_socket_empty_request() -> None:
     """Empty request skips sendall but still reads data."""
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
@@ -556,7 +556,7 @@ def test_send_recv_socket_empty_request():
         mock_sock.sendall.assert_not_called()
 
 
-def test_send_recv_socket_no_data():
+def test_send_recv_socket_no_data() -> None:
     """Server closes immediately (empty first recv) -> (None, None)."""
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
@@ -568,7 +568,7 @@ def test_send_recv_socket_no_data():
         assert err is None
 
 
-def test_send_recv_socket_multi_chunk():
+def test_send_recv_socket_multi_chunk() -> None:
     """Multiple recv chunks are concatenated."""
     with patch("ethscan.oracle.socket.create_connection") as mock_conn:
         mock_sock = MagicMock()
@@ -585,7 +585,7 @@ def test_send_recv_socket_multi_chunk():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_accept_response_wrong_type():
+def test_parse_accept_response_wrong_type() -> None:
     bad = _tns_header(0x01, 10) + struct.pack("!H", 0x03EF)
     parsed = _parse_accept_response(bad)
     assert parsed["version"] is None
@@ -593,7 +593,7 @@ def test_parse_accept_response_wrong_type():
     assert "0x01" in parsed["error"]
 
 
-def test_parse_accept_response_payload_too_short():
+def test_parse_accept_response_payload_too_short() -> None:
     # Header is accept (0x02), but payload has only 1 byte (< 2 for version)
     short = _tns_header(0x02, 9) + b"\x00"
     parsed = _parse_accept_response(short)
@@ -601,14 +601,14 @@ def test_parse_accept_response_payload_too_short():
     assert "too short to contain version" in parsed["error"]
 
 
-def test_parse_accept_response_version_zero():
+def test_parse_accept_response_version_zero() -> None:
     pkt = _build_accept_response(0)
     parsed = _parse_accept_response(pkt)
     assert parsed["version"] == "0"
     assert parsed["error"] is None
 
 
-def test_parse_accept_response_empty_data():
+def test_parse_accept_response_empty_data() -> None:
     parsed = _parse_accept_response(b"")
     assert parsed["version"] is None
     assert "too short" in parsed["error"]
@@ -619,7 +619,7 @@ def test_parse_accept_response_empty_data():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_refuse_response_wrong_type():
+def test_parse_refuse_response_wrong_type() -> None:
     bad = _tns_header(0x02, 10) + struct.pack("!H", 0x03EF)
     parsed = _parse_refuse_response(bad)
     assert parsed["error_code"] is None
@@ -627,13 +627,13 @@ def test_parse_refuse_response_wrong_type():
     assert "0x02" in parsed["error"]
 
 
-def test_parse_refuse_response_empty_data():
+def test_parse_refuse_response_empty_data() -> None:
     parsed = _parse_refuse_response(b"")
     assert "too short" in parsed["error"]
     assert parsed["error_code"] is None
 
 
-def test_parse_refuse_response_payload_too_short():
+def test_parse_refuse_response_payload_too_short() -> None:
     # Header is Refuse (0x04) but payload has fewer than 4 bytes
     short = _tns_header(0x04, 9) + b"\x00\x00"
     parsed = _parse_refuse_response(short)
@@ -641,7 +641,7 @@ def test_parse_refuse_response_payload_too_short():
     assert parsed["error_code"] is None
 
 
-def test_parse_refuse_response_data_length_mismatch():
+def test_parse_refuse_response_data_length_mismatch() -> None:
     hdr = _tns_header(0x04, 10)
     payload = struct.pack("!HH", 0x0000, 99)  # claim 99 bytes but none follow
     parsed = _parse_refuse_response(hdr + payload)
@@ -649,7 +649,7 @@ def test_parse_refuse_response_data_length_mismatch():
     assert parsed["error_code"] is None
 
 
-def test_parse_refuse_response_zero_length_error():
+def test_parse_refuse_response_zero_length_error() -> None:
     hdr = _tns_header(0x04, 12)
     payload = struct.pack("!HH", 0x0000, 0)  # reason 0, data_length 0
     parsed = _parse_refuse_response(hdr + payload)
@@ -657,7 +657,7 @@ def test_parse_refuse_response_zero_length_error():
     assert parsed["error_code"] is None
 
 
-def test_parse_refuse_response_binary_data():
+def test_parse_refuse_response_binary_data() -> None:
     """Non-UTF-8 bytes are decoded with replacement rather than crashing."""
     hdr = _tns_header(0x04, 15)
     payload = struct.pack("!HH", 0x0000, 3) + b"\xff\xfe\xfd"
@@ -666,7 +666,7 @@ def test_parse_refuse_response_binary_data():
     assert parsed["error_code"] is None
 
 
-def test_parse_refuse_response_multiple_unknown_codes():
+def test_parse_refuse_response_multiple_unknown_codes() -> None:
     """Each call extracts the first (ERR=...) code only."""
     refuse_pkt = _build_refuse_response("(ERR=12541)(ERR=12543)")
     parsed = _parse_refuse_response(refuse_pkt)
@@ -679,22 +679,22 @@ def test_parse_refuse_response_multiple_unknown_codes():
 # ---------------------------------------------------------------------------
 
 
-def test_assess_version_none_version_no_error():
+def test_assess_version_none_version_no_error() -> None:
     findings = _assess_version({"version": None, "error": None})
     assert findings == []
 
 
-def test_assess_version_error_only():
+def test_assess_version_error_only() -> None:
     findings = _assess_version({"version": None, "error": "TNS refused"})
     assert findings == ["Error: TNS refused"]
 
 
-def test_assess_version_empty_dict():
+def test_assess_version_empty_dict() -> None:
     findings = _assess_version({})
     assert findings == []
 
 
-def test_assess_version_version_and_error():
+def test_assess_version_version_and_error() -> None:
     findings = _assess_version({"version": "12.2.0.1", "error": "boom"})
     assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
     assert any("Error: boom" in f for f in findings)
@@ -705,7 +705,7 @@ def test_assess_version_version_and_error():
 # ---------------------------------------------------------------------------
 
 
-def test_run_oracle_empty_probes():
+def test_run_oracle_empty_probes() -> None:
     """Empty probe list short-circuits without contacting the server."""
     called = []
 
@@ -720,21 +720,21 @@ def test_run_oracle_empty_probes():
     assert called == []
 
 
-def test_run_oracle_invalid_target():
+def test_run_oracle_invalid_target() -> None:
     results = run_oracle("", connector=_mock_connector_success)
     assert results["accessible"] is False
     assert results["error"] is not None
     assert "Could not parse host" in results["error"]
 
 
-def test_run_oracle_no_response():
+def test_run_oracle_no_response() -> None:
     results = run_oracle("localhost", connector=_mock_connector_no_response)
     assert results["accessible"] is False
     assert results["version"] is None
     assert results["error"] == "No response from server"
 
 
-def test_run_oracle_response_too_short():
+def test_run_oracle_response_too_short() -> None:
     results = run_oracle("localhost", connector=_mock_connector_short)
     assert results["accessible"] is True
     assert results["version"] is None
@@ -743,7 +743,7 @@ def test_run_oracle_response_too_short():
     assert "too short" in err.lower()
 
 
-def test_run_oracle_unexpected_packet_type():
+def test_run_oracle_unexpected_packet_type() -> None:
     results = run_oracle("localhost", connector=_mock_connector_unexpected)
     assert results["accessible"] is True
     err = results["error"]
@@ -751,7 +751,7 @@ def test_run_oracle_unexpected_packet_type():
     assert "Unexpected packet type" in err
 
 
-def test_run_oracle_case_insensitive_probes():
+def test_run_oracle_case_insensitive_probes() -> None:
     results = run_oracle(
         "localhost",
         probes=["VERSION"],
@@ -762,7 +762,7 @@ def test_run_oracle_case_insensitive_probes():
     assert any("Oracle TNS server version: 1007" in f for f in results["findings"])
 
 
-def test_run_oracle_unknown_probe():
+def test_run_oracle_unknown_probe() -> None:
     """An unrecognized probe runs nothing and reports not accessible."""
     results = run_oracle("localhost", probes=["bogus"], connector=_mock_connector_success)
     assert results["accessible"] is False
@@ -771,39 +771,39 @@ def test_run_oracle_unknown_probe():
     assert results["findings"] == []
 
 
-def test_run_oracle_connector_exception():
+def test_run_oracle_connector_exception() -> None:
     results = run_oracle("localhost", connector=_mock_connector_exception)
     assert results["accessible"] is False
     assert results["version"] is None
     assert "connector error" in results["error"]
 
 
-def test_run_oracle_explicit_port():
+def test_run_oracle_explicit_port() -> None:
     results = run_oracle("10.0.0.5:1522", connector=_mock_connector_success)
     assert results["port"] == 1522
     assert results["host"] == "10.0.0.5"
 
 
-def test_run_oracle_default_port():
+def test_run_oracle_default_port() -> None:
     results = run_oracle("oracle.example.com", connector=_mock_connector_success)
     assert results["port"] == DEFAULT_PORT
 
 
-def test_run_oracle_refuse_is_accessible_with_error():
+def test_run_oracle_refuse_is_accessible_with_error() -> None:
     results = run_oracle("localhost", connector=_mock_connector_refuse)
     assert results["accessible"] is True
     assert results["version"] is None
     assert results["error"] == "(DESCRIPTION=(ERR=12514))"
 
 
-def test_run_oracle_defaults_use_version_probe():
+def test_run_oracle_defaults_use_version_probe() -> None:
     """When probes is None the default VERSION probe is used."""
     results = run_oracle("localhost", connector=_mock_connector_success)
     assert results["accessible"] is True
     assert results["version"] == "1007"
 
 
-def test_run_oracle_whitespace_probe_names():
+def test_run_oracle_whitespace_probe_names() -> None:
     results = run_oracle("localhost", probes=["  version  "], connector=_mock_connector_success)
     assert results["accessible"] is True
     assert results["version"] == "1007"
@@ -814,7 +814,7 @@ def test_run_oracle_whitespace_probe_names():
 # ---------------------------------------------------------------------------
 
 
-def test_format_oracle_report_markdown_error_section():
+def test_format_oracle_report_markdown_error_section() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": False,
         "version": None, "findings": [], "error": "boom",
@@ -823,7 +823,7 @@ def test_format_oracle_report_markdown_error_section():
     assert "**Error:** boom" in md
 
 
-def test_format_oracle_report_markdown_no_findings():
+def test_format_oracle_report_markdown_no_findings() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": True,
         "version": None, "findings": [], "error": None,
@@ -831,7 +831,7 @@ def test_format_oracle_report_markdown_no_findings():
     assert "- No notable findings" in md
 
 
-def test_format_oracle_report_markdown_none_host():
+def test_format_oracle_report_markdown_none_host() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": None, "port": 1521, "accessible": False,
         "version": None, "findings": [], "error": None,
@@ -839,7 +839,7 @@ def test_format_oracle_report_markdown_none_host():
     assert "**Host:** N/A" in md
 
 
-def test_format_oracle_report_markdown_no_version():
+def test_format_oracle_report_markdown_no_version() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": True,
         "version": None, "findings": [], "error": None,
@@ -847,7 +847,7 @@ def test_format_oracle_report_markdown_no_version():
     assert "Server Version" not in md
 
 
-def test_format_oracle_report_markdown_not_accessible():
+def test_format_oracle_report_markdown_not_accessible() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": False,
         "version": None, "findings": [], "error": None,
@@ -855,7 +855,7 @@ def test_format_oracle_report_markdown_not_accessible():
     assert "Accessible:** No" in md
 
 
-def test_format_oracle_report_markdown_with_version():
+def test_format_oracle_report_markdown_with_version() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": True,
         "version": "1007", "findings": ["Oracle TNS server version: 1007"], "error": None,
@@ -864,7 +864,7 @@ def test_format_oracle_report_markdown_with_version():
     assert "- Oracle TNS server version: 1007" in md
 
 
-def test_format_oracle_report_csv_header_schema():
+def test_format_oracle_report_csv_header_schema() -> None:
     out = format_oracle_report_csv({
         "target": "h", "host": "h", "port": 1521, "accessible": True,
         "version": "1007", "error": None,
@@ -873,7 +873,7 @@ def test_format_oracle_report_csv_header_schema():
     assert lines[0] == "target,host,port,accessible,version,error"
 
 
-def test_format_oracle_report_csv_empty_version():
+def test_format_oracle_report_csv_empty_version() -> None:
     out = format_oracle_report_csv({
         "target": "h", "host": "h", "port": 1521, "accessible": False,
         "version": None, "error": None,
@@ -882,7 +882,7 @@ def test_format_oracle_report_csv_empty_version():
     assert lines[1] == "h,h,1521,false,,"
 
 
-def test_format_oracle_report_csv_error_populated():
+def test_format_oracle_report_csv_error_populated() -> None:
     out = format_oracle_report_csv({
         "target": "h", "host": "h", "port": 1521, "accessible": False,
         "version": None, "error": "boom",
@@ -891,7 +891,7 @@ def test_format_oracle_report_csv_error_populated():
     assert lines[1].endswith("boom")
 
 
-def test_format_oracle_report_csv_comma_in_host():
+def test_format_oracle_report_csv_comma_in_host() -> None:
     """Comma in a field is escaped by the csv writer (quoted)."""
     out = format_oracle_report_csv({
         "target": "h", "host": "a,b", "port": 1521, "accessible": False,
@@ -901,7 +901,7 @@ def test_format_oracle_report_csv_comma_in_host():
     assert rows[1][1] == "a,b"
 
 
-def test_format_oracle_report_csv_newline_in_error():
+def test_format_oracle_report_csv_newline_in_error() -> None:
     """Newline in a field is escaped by the csv writer (quoted)."""
     out = format_oracle_report_csv({
         "target": "h", "host": "h", "port": 1521, "accessible": False,
@@ -911,7 +911,7 @@ def test_format_oracle_report_csv_newline_in_error():
     assert rows[1][5] == "line1\nline2"
 
 
-def test_format_oracle_report_json_with_error():
+def test_format_oracle_report_json_with_error() -> None:
     data = {
         "target": "h", "host": "h", "port": 1521, "accessible": False,
         "version": None, "findings": [], "error": "boom",
@@ -921,7 +921,7 @@ def test_format_oracle_report_json_with_error():
     assert parsed["accessible"] is False
 
 
-def test_format_oracle_report_json_accessible_full():
+def test_format_oracle_report_json_accessible_full() -> None:
     data = {
         "target": "localhost", "host": "localhost", "port": 1521,
         "accessible": True, "version": "1007",
@@ -938,19 +938,19 @@ def test_format_oracle_report_json_accessible_full():
 # ---------------------------------------------------------------------------
 
 
-def test_markdown_escape_pipe():
+def test_markdown_escape_pipe() -> None:
     assert _markdown_escape("foo|bar") == "foo\\|bar"
 
 
-def test_markdown_escape_newline():
+def test_markdown_escape_newline() -> None:
     assert _markdown_escape("foo\nbar") == "foo bar"
 
 
-def test_markdown_escape_none():
+def test_markdown_escape_none() -> None:
     assert _markdown_escape(None) == "None"
 
 
-def test_markdown_escape_no_change():
+def test_markdown_escape_no_change() -> None:
     assert _markdown_escape("plain text") == "plain text"
 
 # ---------------------------------------------------------------------------
@@ -958,7 +958,7 @@ def test_markdown_escape_no_change():
 # ---------------------------------------------------------------------------
 
 
-def test_parse_accept_response_bad_header():
+def test_parse_accept_response_bad_header() -> None:
     """Test parsing Accept response with corrupted TNS header."""
     # 8 bytes but invalid struct - we need bytes that are exactly 8 but cause unpack issues
     bad_data = b"\x00\x00\x00"  # less than 8
@@ -966,7 +966,7 @@ def test_parse_accept_response_bad_header():
     assert parsed["error"] is not None
 
 
-def test_parse_accept_response_bad_version_payload():
+def test_parse_accept_response_bad_version_payload() -> None:
     """Test parsing Accept response where version bytes can't be unpacked."""
     # TNS header for accept (type 0x02), total length 8+2=10
     header = struct.pack("!HHBBH", 10, 0x0000, 0x02, 0x00, 0x0000)
@@ -976,7 +976,7 @@ def test_parse_accept_response_bad_version_payload():
     assert parsed["error"] is not None
 
 
-def test_parse_accept_response_corrupted_header():
+def test_parse_accept_response_corrupted_header() -> None:
     """Test parsing Accept response with corrupted header struct."""
     # exactly 8 bytes but corrupted in a way that causes struct.error
     # struct.unpack('!HHBBH') needs 8 bytes - all good. To get struct.error we need odd cases?
@@ -984,14 +984,14 @@ def test_parse_accept_response_corrupted_header():
     # Or just test the case where payload[:2] doesn't unpack as H if payload is empty? We already did.
 
 
-def test_parse_refuse_response_bad_header():
+def test_parse_refuse_response_bad_header() -> None:
     """Test parsing Refuse response with bad header."""
     bad_data = b"\x00\x00\x00"
     parsed = _parse_refuse_response(bad_data)
     assert parsed["error"] is not None
 
 
-def test_parse_refuse_response_bad_data_length():
+def test_parse_refuse_response_bad_data_length() -> None:
     """Test parsing Refuse response with bad data length."""
     # header for refuse (type 0x04), total 8+4=12
     header = struct.pack("!HHBBH", 12, 0x0000, 0x04, 0x00, 0x0000)
@@ -1002,7 +1002,7 @@ def test_parse_refuse_response_bad_data_length():
     assert parsed["error"] == "Refuse payload too short"
 
 
-def test_parse_refuse_response_mismatched_data_length():
+def test_parse_refuse_response_mismatched_data_length() -> None:
     """Test parsing Refuse response where indicated data length doesn't match."""
     header = struct.pack("!HHBBH", 8 + 10, 0x0000, 0x04, 0x00, 0x0000)
     # payload: reason(2) + data_len(2, say 100) + only 4 bytes of data
@@ -1011,7 +1011,7 @@ def test_parse_refuse_response_mismatched_data_length():
     assert "length does not match" in parsed["error"]
 
 
-def test_parse_refuse_response_decode_error():
+def test_parse_refuse_response_decode_error() -> None:
     """Test parsing Refuse response with non-decodable bytes (should use replace/hex)."""
     header = struct.pack("!HHBBH", 8 + 6, 0x0000, 0x04, 0x00, 0x0000)
     error_data = b"\xff\xfe\xfd"  # invalid UTF-8
@@ -1020,7 +1020,7 @@ def test_parse_refuse_response_decode_error():
     assert parsed["error"] is not None
 
 
-def test_parse_refuse_response_invalid_error_code():
+def test_parse_refuse_response_invalid_error_code() -> None:
     """Test parsing Refuse response with invalid error code format."""
     header = struct.pack("!HHBBH", 8 + 30, 0x0000, 0x04, 0x00, 0x0000)
     error_data = b"(ERR=ABCDEF)"  # non-numeric
@@ -1029,7 +1029,7 @@ def test_parse_refuse_response_invalid_error_code():
     assert parsed["error_code"] is None
 
 
-def test_run_oracle_bad_pkt_type():
+def test_run_oracle_bad_pkt_type() -> None:
     """Test run_oracle when response has unexpected packet type."""
     # Build response with packet type 0x03 (Redirect) instead of Accept/Refuse
     header = struct.pack("!HHBBH", 8 + 2, 0x0000, 0x03, 0x00, 0x0000)  # type 0x03
@@ -1040,7 +1040,7 @@ def test_run_oracle_bad_pkt_type():
     assert "Unexpected packet type" in (result.get("error") or "")
 
 
-def test_run_oracle_response_too_short_for_pkt_type():
+def test_run_oracle_response_too_short_for_pkt_type() -> None:
     """Test run_oracle when response is >=8 bytes but parsing pkt_type fails?"""
     # Response is just 5 bytes total - so len(resp) >= 8 is False
     def connector(host, port, request, timeout):
@@ -1049,7 +1049,7 @@ def test_run_oracle_response_too_short_for_pkt_type():
     assert result.get("error") == "Response too short to determine packet type"
 
 
-def test_run_oracle_pkt_type_struct_error():
+def test_run_oracle_pkt_type_struct_error() -> None:
     """Test run_oracle when pkt_type byte can't be unpacked."""
     # Make resp >=8 bytes but the specific byte slice causes issues
     # resp[4:5] should always unpack as B for 1 byte
@@ -1061,7 +1061,7 @@ def test_run_oracle_pkt_type_struct_error():
     result = run_oracle("localhost", port=1521, timeout=1.0, connector=connector)
     assert result.get("error") == "Response too short to determine packet type"
 
-def test_parse_accept_response_header_struct_error():
+def test_parse_accept_response_header_struct_error() -> None:
     """Trigger struct.error when parsing TNS header (line ~218-220)."""
     # Create 8 bytes that might cause struct.unpack issues? No - 8 bytes is fine.
     # But we can monkeypatch struct.unpack to raise
@@ -1081,7 +1081,7 @@ def test_parse_accept_response_header_struct_error():
         s.unpack = orig
 
 
-def test_parse_accept_response_version_struct_error():
+def test_parse_accept_response_version_struct_error() -> None:
     """Trigger struct.error when parsing version (line ~239-241)."""
     import struct as s
 
@@ -1101,7 +1101,7 @@ def test_parse_accept_response_version_struct_error():
         s.unpack = orig
 
 
-def test_parse_refuse_response_header_struct_error():
+def test_parse_refuse_response_header_struct_error() -> None:
     """Trigger struct.error when parsing refuse header (line ~272-274)."""
     import struct as s
 
@@ -1119,7 +1119,7 @@ def test_parse_refuse_response_header_struct_error():
         s.unpack = orig
 
 
-def test_parse_refuse_response_datalen_struct_error():
+def test_parse_refuse_response_datalen_struct_error() -> None:
     """Trigger struct.error when parsing data length (line ~292-294)."""
     import struct as s
 
@@ -1139,7 +1139,7 @@ def test_parse_refuse_response_datalen_struct_error():
         s.unpack = orig
 
 
-def test_parse_refuse_response_decode_fallback():
+def test_parse_refuse_response_decode_fallback() -> None:
     """Ensure decode fallback to hex works (line ~304-305)."""
     import struct as s
 
@@ -1152,7 +1152,7 @@ def test_parse_refuse_response_decode_fallback():
     assert parsed['error'] is not None
 
 
-def test_parse_refuse_response_invalid_code_valueerror():
+def test_parse_refuse_response_invalid_code_valueerror() -> None:
     """Handle ValueError when converting error code (line ~315-316)."""
     import re as r
     import struct as s
@@ -1173,7 +1173,7 @@ def test_parse_refuse_response_invalid_code_valueerror():
         r.search = orig_search
 
 
-def test_run_oracle_pkt_type_struct_error_in_resp():
+def test_run_oracle_pkt_type_struct_error_in_resp() -> None:
     """Trigger struct.error when unpacking pkt_type (line ~412-413)."""
     import struct as s
 
@@ -1196,7 +1196,7 @@ def test_run_oracle_pkt_type_struct_error_in_resp():
     finally:
         s.unpack = orig
 
-def test_parse_refuse_response_decode_raises():
+def test_parse_refuse_response_decode_raises() -> None:
     """Force decode to raise to hit except block (304-305)."""
     import struct as s
 
@@ -1212,7 +1212,7 @@ def test_parse_refuse_response_decode_raises():
     assert parsed['error'] is not None
 
 
-def test_run_oracle_pkt_type_struct_error_precise():
+def test_run_oracle_pkt_type_struct_error_precise() -> None:
     """More precise trigger for pkt_type struct.error (412-413)."""
     import struct as s
 
@@ -1234,7 +1234,7 @@ def test_run_oracle_pkt_type_struct_error_precise():
     finally:
         s.unpack = orig
 
-def test_parse_refuse_response_decode_fallback2():
+def test_parse_refuse_response_decode_fallback2() -> None:
     """Force decode to raise via monkeypatching (304-305)."""
     import struct as s
 
@@ -1252,7 +1252,7 @@ def test_parse_refuse_response_decode_fallback2():
     parsed = oracle._parse_refuse_response(header + payload2)
     assert parsed['error'] is not None
 
-def test_parse_refuse_response_decode_exception_direct():
+def test_parse_refuse_response_decode_exception_direct() -> None:
     """Directly test the decode exception path."""
     import struct as s
 
@@ -1278,7 +1278,7 @@ def test_parse_refuse_response_decode_exception_direct():
     # This won't hit it. Let us patch _parse_refuse_response's internal behavior by
     # creating a custom test that forces the except
 
-def test_run_oracle_transport_failure_is_reported(monkeypatch):
+def test_run_oracle_transport_failure_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -1291,7 +1291,7 @@ def test_run_oracle_transport_failure_is_reported(monkeypatch):
     assert "hostile transport" in results["error"]
 
 
-def test_run_oracle_transport_failure_of_unnamed_type_is_reported(monkeypatch):
+def test_run_oracle_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
     def boom(*args, **kwargs):
@@ -1433,7 +1433,7 @@ def _build_redirect(data: bytes = b"") -> bytes:
     return _tns_header_audit(0x03, 8 + len(data)) + data
 
 
-def test_parse_accept_response_minimal():
+def test_parse_accept_response_minimal() -> None:
     """Minimal Accept packet (header + 2-byte version) parses correctly."""
     for version in (0x0000, 0x0100, 0x03EF, 0x03FF, 0xFFFF):
         pkt = _build_accept_minimal(version)
@@ -1442,7 +1442,7 @@ def test_parse_accept_response_minimal():
         assert parsed["error"] is None
 
 
-def test_parse_accept_response_standard():
+def test_parse_accept_response_standard() -> None:
     """Standard Accept packet (version + protocol params) parses correctly."""
     for version in (0x0100, 0x03EF, 0x03FF):
         pkt = _build_accept_standard(version)
@@ -1451,7 +1451,7 @@ def test_parse_accept_response_standard():
         assert parsed["error"] is None
 
 
-def test_parse_accept_response_complete():
+def test_parse_accept_response_complete() -> None:
     """Complete Accept packet (full Connect echo) parses correctly."""
     for version in (0x0100, 0x03EF):
         pkt = _build_accept_complete(version)
@@ -1460,7 +1460,7 @@ def test_parse_accept_response_complete():
         assert parsed["error"] is None
 
 
-def test_parse_accept_response_version_zero_audit():
+def test_parse_accept_response_version_zero_audit() -> None:
     """Version 0x0000 is a valid (if unusual) protocol version."""
     pkt = _build_accept_standard(0x0000)
     parsed = _parse_accept_response(pkt)
@@ -1468,7 +1468,7 @@ def test_parse_accept_response_version_zero_audit():
     assert parsed["error"] is None
 
 
-def test_parse_accept_response_max_version():
+def test_parse_accept_response_max_version() -> None:
     """Maximum version 0xFFFF parses correctly."""
     pkt = _build_accept_standard(0xFFFF)
     parsed = _parse_accept_response(pkt)
@@ -1476,7 +1476,7 @@ def test_parse_accept_response_max_version():
     assert parsed["error"] is None
 
 
-def test_parse_refuse_response_standard():
+def test_parse_refuse_response_standard() -> None:
     """Standard Refuse packet parses error message and code."""
     pkt = _build_refuse_standard("(DESCRIPTION=(ERR=12514))")
     parsed = _parse_refuse_response(pkt)
@@ -1484,7 +1484,7 @@ def test_parse_refuse_response_standard():
     assert parsed["error_code"] == 12514
 
 
-def test_parse_refuse_response_various_errors():
+def test_parse_refuse_response_various_errors() -> None:
     """Refuse packet handles various error message formats."""
     test_cases = [
         ("(DESCRIPTION=(ERR=12541))", 12541),
@@ -1501,7 +1501,7 @@ def test_parse_refuse_response_various_errors():
         assert parsed["error_code"] == expected_code, f"Code mismatch for {error_msg!r}"
 
 
-def test_parse_refuse_response_nonzero_reason():
+def test_parse_refuse_response_nonzero_reason() -> None:
     """Refuse packet with non-zero reason field still parses error data."""
     pkt = _build_refuse_with_reason("(DESCRIPTION=(ERR=12514))", reason=0x0001)
     parsed = _parse_refuse_response(pkt)
@@ -1509,7 +1509,7 @@ def test_parse_refuse_response_nonzero_reason():
     assert parsed["error_code"] == 12514
 
 
-def test_parse_refuse_response_zero_length_data():
+def test_parse_refuse_response_zero_length_data() -> None:
     """Refuse packet with zero-length error data."""
     pkt = _build_refuse_standard("")
     parsed = _parse_refuse_response(pkt)
@@ -1517,7 +1517,7 @@ def test_parse_refuse_response_zero_length_data():
     assert parsed["error_code"] is None
 
 
-def test_parse_redirect_packet():
+def test_parse_redirect_packet() -> None:
     """Redirect/Resend packet (type 0x03) is recognized as unexpected type."""
     pkt = _build_redirect(b"redirect data")
     # _parse_accept_response should reject it
@@ -1533,7 +1533,7 @@ def test_parse_redirect_packet():
     assert "0x03" in parsed_refuse["error"]
 
 
-def test_run_oracle_redirect_packet():
+def test_run_oracle_redirect_packet() -> None:
     """run_oracle handles Redirect packet (type 0x03) gracefully."""
     def connector(host, port, request, timeout):
         return _build_redirect(b""), None
@@ -1544,7 +1544,7 @@ def test_run_oracle_redirect_packet():
     assert "Unexpected packet type 0x03" in results["error"]
 
 
-def test_build_connect_request_wire_format():
+def test_build_connect_request_wire_format() -> None:
     """_build_connect_request produces correct TNS wire format."""
     cd = "(DESCRIPTION=(CONNECT_DATA=(SERVICE_NAME=TEST)))"
     req = _build_connect_request(connect_data=cd)
@@ -1585,21 +1585,21 @@ def test_build_connect_request_wire_format():
     assert req[58:] == cd.encode("utf-8")
 
 
-def test_build_connect_request_default_version():
+def test_build_connect_request_default_version() -> None:
     """Default version parameters produce expected wire format."""
     req = _build_connect_request()
     assert struct.unpack("!H", req[8:10])[0] == 0x03FF
     assert struct.unpack("!H", req[10:12])[0] == 0x0000
 
 
-def test_build_connect_request_custom_versions():
+def test_build_connect_request_custom_versions() -> None:
     """Custom desired/min versions are encoded correctly."""
     req = _build_connect_request(desired_version=0x0200, min_version=0x0100)
     assert struct.unpack("!H", req[8:10])[0] == 0x0200
     assert struct.unpack("!H", req[10:12])[0] == 0x0100
 
 
-def test_normalize_target_oracle_schemes():
+def test_normalize_target_oracle_schemes() -> None:
     """oracle:// and tns:// schemes are parsed correctly."""
     assert _normalize_target("oracle://localhost") == ("localhost", DEFAULT_PORT)
     assert _normalize_target("oracle://localhost:1522") == ("localhost", 1522)
@@ -1609,19 +1609,19 @@ def test_normalize_target_oracle_schemes():
     assert _normalize_target("tns://[::1]:1522") == ("::1", 1522)
 
 
-def test_normalize_target_bare_host_port():
+def test_normalize_target_bare_host_port() -> None:
     """Bare host:port is parsed correctly (exactly one colon)."""
     assert _normalize_target("example.com:1522") == ("example.com", 1522)
     assert _normalize_target("192.168.1.1:1522") == ("192.168.1.1", 1522)
 
 
-def test_normalize_target_ipv6_bracketed():
+def test_normalize_target_ipv6_bracketed() -> None:
     """Bracketed IPv6 with port is parsed correctly."""
     assert _normalize_target("[::1]:1522") == ("::1", 1522)
     assert _normalize_target("[2001:db8::1]:1522") == ("2001:db8::1", 1522)
 
 
-def test_normalize_target_ipv6_unbracketed_no_port():
+def test_normalize_target_ipv6_unbracketed_no_port() -> None:
     """Unbracketed IPv6 without port is treated as host (no port split)."""
     # Multiple colons -> no port split
     assert _normalize_target("::1") == ("::1", DEFAULT_PORT)
@@ -1629,13 +1629,13 @@ def test_normalize_target_ipv6_unbracketed_no_port():
     assert _normalize_target("fe80::1%eth0") == ("fe80::1%eth0", DEFAULT_PORT)
 
 
-def test_normalize_target_whitespace():
+def test_normalize_target_whitespace() -> None:
     """Leading/trailing whitespace is stripped."""
     assert _normalize_target("  localhost:1522  ") == ("localhost", 1522)
     assert _normalize_target("\toracle://example.com:1522\n") == ("example.com", 1522)
 
 
-def test_normalize_target_empty_raises_audit():
+def test_normalize_target_empty_raises_audit() -> None:
     """Empty string raises TargetSpecError."""
     import pytest
     from ethscan.target import TargetSpecError
@@ -1645,7 +1645,7 @@ def test_normalize_target_empty_raises_audit():
         _normalize_target("   ")
 
 
-def test_assess_version_tns_protocol_versions():
+def test_assess_version_tns_protocol_versions() -> None:
     """_assess_version handles TNS protocol version integers (e.g., '1007')."""
     # TNS protocol version 0x03EF = 1007 (decimal)
     # The assessment treats the first dot-separated component as major
@@ -1662,7 +1662,7 @@ def test_assess_version_tns_protocol_versions():
     assert any("Old Oracle" in f for f in findings)
 
 
-def test_assess_version_dotted_database_versions():
+def test_assess_version_dotted_database_versions() -> None:
     """_assess_version handles dotted database versions (e.g., '12.2.0.1')."""
     # Modern versions (major >= 12)
     for version in ("12.2.0.1", "18.0.0.0", "19.0.0.0", "21.0.0.0", "23.0.0.0"):
@@ -1679,7 +1679,7 @@ def test_assess_version_dotted_database_versions():
         assert any("Old Oracle" in f for f in findings), f"Failed for {version}"
 
 
-def test_assess_version_non_numeric_major():
+def test_assess_version_non_numeric_major() -> None:
     """Non-numeric major version component is handled gracefully."""
     resp = {"version": "not.a.version", "error": None}
     findings = _assess_version(resp)
@@ -1687,7 +1687,7 @@ def test_assess_version_non_numeric_major():
     assert not any("Old Oracle" in f for f in findings)
 
 
-def test_assess_version_with_error():
+def test_assess_version_with_error() -> None:
     """Error in response is included in findings alongside version."""
     resp = {"version": "12.2.0.1", "error": "TNS listener refused"}
     findings = _assess_version(resp)

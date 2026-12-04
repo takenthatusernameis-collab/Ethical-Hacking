@@ -1,26 +1,30 @@
 # Handoff
 
-## This session (Fri Dec 04 2026, verification-only — repo fully green at HEAD `1493960`)
+## This session (Fri Dec 04 2026 — typing-hygiene pass, `tests/test_oracle.py`)
 
 ### What changed
-- No source or test changes. Verified existing state only.
-- Installed dev dependencies (`python -m pip install -e ".[dev,dns]"`) — pytest 9.2.0, mypy 2.4.1, ruff 0.17.6, coverage 7.18.0, dnspython 2.9.2 were missing from the environment.
-- Full gate re-verified first-hand (did not trust stale handoff claims):
-  - `python -m pytest -q` → 62559 passed, 147 skipped, 0 failed.
-  - `python -m mypy ethscan/ tests/` → Success: no issues in 364 source files.
-  - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-  - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
-  - `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
+- Continued the per-file `-> None` return-annotation pass the previous agent started on `tests/test_nmap.py` (commit `2863446`).
+- `tests/test_oracle.py`: added `-> None` to all **139** previously-untyped `test_*` functions (test-only; no logic/behavior change). Diff is exactly 139 insertions / 139 deletions, every added line is `... -> None:`.
+- Why it matters: mypy (non-strict config) skips the bodies of *untyped* test functions (`annotation-unchecked` notes). Adding `-> None` makes those 139 bodies type-checked. Measured on a temp copy first: **0 mypy errors** surfaced — the bodies are already type-clean, so this is zero-risk and durable (future edits to those bodies are now checked).
+- No `ethscan/` source changes. No new tests. Fully reversible.
 
 ### What was verified first-hand (evidence)
-- Coverage report: TOTAL 100% (16315 stmts, 6186 branches, 0 missing).
-- All quality gates pass; working tree clean; HEAD `1493960` on `main`.
-- AST audit of every `ethscan/*.py` top-level `def` vs `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, matched by module prefix to `test_<mod>..._property.py`: no pure helper with a real contract, only indirect coverage, and no property file remains worth fixing.
+- Baseline re-verified before starting (did not trust stale handoff): `pytest -q` → 62559 passed, 147 skipped, 0 failed.
+- After change, full gate:
+  - `python -m pytest -q` → **62559 passed, 147 skipped, 0 failed**.
+  - `python -m mypy ethscan/ tests/` → **Success: no issues in 364 source files**.
+  - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
+  - `python3 check_readme.py` → 54/54, 0 drift, exit 0.
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16315 stmts, 6186 branches, 0 missing)**.
+- `tests/test_oracle.py` alone: 143 passed; ruff clean; mypy clean; `py_compile` OK.
+- Diff audit: no multi-line signatures mangled; added lines all end ` -> None:`, removed lines all end `:`.
 
 ### Constraints
 - Do not modify .github/workflows/*. Do not commit manually (controller stages/commits).
 - Do not alter intentional in-band empty-target behavior of oracle/postgresql.
-- Do not add duplicate property/oracle files for already-covered helpers.
+- Keep the change mechanical: only add `-> None` to untyped `test_*` funcs; do not change test logic.
 
 ### Precise next task
-None pending. Repo fully green with 100% coverage (first-hand re-verified this session; HEAD `1493960`). Do NOT fabricate work or repeat a verification-only session as progress. If future work is needed, FIRST re-run the full gate (`python -m coverage run --branch --source=ethscan -m pytest -q`, then mypy/ruff/check_readme) and do not trust a stale "green" claim. To find a real gap, run an AST audit of every `ethscan/*.py` top-level `def`, count `\b<name>\b` references across `tests/*.py` + `oracle_verify_*.py`, match property coverage by module PREFIX (`test_<mod>..._property.py`). Pick a pure helper with a real contract, only indirect coverage, and no property file for it; reproduce a concrete gap, apply the smallest safe fix (often a new property test, no source change), rerun focused then the full gate. Remaining zero-ref pure helpers (re-verify each with a direct `grep` first): `fileio.csv_writer` (trivial one-line factory — low value). Avoid `ssh._ssh_connect` (network/subprocess, impure).
+Continue the same mechanical `-> None` pass on the next-largest file: **`tests/test_redis.py` (121 untyped `test_*` funcs)**. Method (proven this session): script an AST pass that, for each `test_*` FunctionDef with no param annotations and no return annotation, inserts ` -> None` before the signature colon on the `def` line; then run `python -m mypy tests/test_redis.py`, `python -m ruff check tests/test_redis.py`, `python -m pytest tests/test_redis.py -q`, and finally the full gate (`pytest -q`, `mypy ethscan/ tests/`, `ruff`, `check_readme.py`, coverage). If mypy surfaces real errors, fix them minimally (they are latent bugs — high value); if 0 errors, keep the annotations and move on.
+
+Remaining untyped `test_*` counts after this session (re-audit with the AST script before trusting): test_redis 121, test_mysql 92, test_dnssec 92, test_mssql 90, test_memcached 70, test_postgresql 59, test_trace 51, test_stale 48, test_mongodb 43, test_radix 28, test_ssl 27, test_headers 23, test_version 22, and smaller tails. Total was 1004 across 35 files before this session; 865 remain across 34 files.
