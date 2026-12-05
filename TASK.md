@@ -2418,3 +2418,31 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Adding `# pragma: no cover`/deleting the sort rejected: the sort is needed for deterministic output; the fix preserves it.
 ## Next task
 - None pending. Repo fully green with 100% coverage (62570 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. Candidate fresh angle: audit other report formatters that iterate dict `.items()`/`sorted()` for mixed-type-key crashes (config was the reproduced one). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sat Dec 05 2026, oracle-verify urlcheck pure helper)
+## This session
+- Executed the prior agent's assigned next task (HANDOFF_NEXT.md / NEXT_TASK.md): oracle-verify one small pure-helper module lacking an `oracle_verify_*.py` script, mirroring `oracle_verify_target.py`. Independently re-verified the baseline first-hand: `pytest -q` → 62570 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (364 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; coverage TOTAL 100% (16318 stmts, 6190 branches, 0 missing); `git status` clean.
+- Selected `ethscan.urlcheck._normalize_url` (urlcheck.py:23-28) as the pure helper: it is deterministic, I/O-free, and `urlcheck.py` lacked an `oracle_verify_*.py` script. (`headers.run_headers` was rejected — it performs network I/O via `fetch_headers`, so it is not offline-verifiable.)
+- `_normalize_url` already has thorough example + property tests (`tests/test_urlcheck.py`, `tests/test_urlcheck_property.py`), so no defect was expected; the goal was a durable standalone regression artifact, not a fix.
+
+## What changed
+- Added `oracle_verify_urlcheck.py` (new standalone regression script): independent stdlib-only oracle for `_normalize_url` over a hostile input matrix (~10k cases: empty/whitespace, no-scheme/already-schemed URLs, IPv4/IPv6 bracketed/unbracketed, scheme-like edge forms, control chars, percent-encoded/unicode, very long inputs, plus 5000 randomized cases). Mirrors `oracle_verify_target.py` structure (shebang, docstring, oracle functions, hostile generators, verify functions, `main()` returning exit code). **No source or test changes.**
+
+## What was actually verified (evidence)
+- `python oracle_verify_urlcheck.py` → **exit 0, 0 mismatches** ("ALL VERIFICATIONS PASSED"); `_normalize_url` matches the independent stdlib oracle on every hostile case — correctness confirmed with evidence; no defect to fix.
+- `python -m ruff check oracle_verify_urlcheck.py` → All checks passed.
+- `python -m mypy oracle_verify_urlcheck.py` → Success: no issues found.
+- `python -m pytest tests/test_urlcheck.py tests/test_urlcheck_property.py -q` → 40 passed (no regression).
+- Repo baseline unchanged (no source/test edits): prior full gate remains green — 62570 passed, 147 skipped, 0 failed; coverage TOTAL 100% (16318 stmts, 6190 branches, 0 missing); mypy ethscan/ tests/ clean (364 files); ruff clean; check_readme.py 54 commands, 0 drift.
+- `git status` → only `HANDOFF_NEXT.md`, `NEXT_TASK.md` modified + new `oracle_verify_urlcheck.py` (untracked). No source/test changes. Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- `headers.run_headers` as oracle target: rejected — network I/O (`fetch_headers`), not pure/offline-verifiable.
+- Mixed-type-key formatter crash hunt, hostile nested-shape formatter crash hunt, clean-install/packaging: exhausted in prior sessions; not repeated.
+- urlcheck `_normalize_url` oracle verification: complete, 0 mismatches; no defect found, so no source fix warranted (do not fabricate work).
+
+## Next task
+- None pending. Repository fully green with no demonstrated gap (62570 passed, 100% coverage). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Evidence-based leads not yet done (revisit only with a NEW angle): property-check `wifi._parse_proc_net_wireless` vs an independent line-format oracle; `mac._normalize_mac_for_api`/`_is_mac_address` vs a stdlib `re`/`ipaddress` oracle. Prior sessions report these clean, so only revisit with a new angle. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
