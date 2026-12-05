@@ -19,7 +19,7 @@ from __future__ import annotations
 import random
 import re
 import sys
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from ethscan.smtp import (
     _assess_smtp_version,
@@ -286,7 +286,7 @@ def generate_parse_response_inputs() -> list[ParseResponseCase]:
     for _ in range(200):
         count = rng.randint(0, 10)
         lines = []
-        for i in range(count):
+        for _ in range(count):
             length = rng.randint(0, 50)
             random_bytes = bytes(rng.randint(0, 255) for _ in range(length))
             line = random_bytes.decode("utf-8", errors="replace")

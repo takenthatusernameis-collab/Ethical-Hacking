@@ -18,7 +18,7 @@ from __future__ import annotations
 import random
 import re
 import sys
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from ethscan.web import (
     _assess_web_server_version,
@@ -330,7 +330,7 @@ def generate_check_security_headers_inputs() -> list[CheckSecurityHeadersCase]:
         for header in all_headers:
             if rng.random() < 0.3:
                 headers[header.lower()] = "value"
-        cases.append(CheckSecurityHeadersCase(headers, f"random_subset"))
+        cases.append(CheckSecurityHeadersCase(headers, "random_subset"))
 
     return cases
 
@@ -391,7 +391,7 @@ def generate_check_info_disclosure_inputs() -> list[CheckInfoDisclosureCase]:
         for header in all_headers:
             if rng.random() < 0.3:
                 headers[header.lower()] = "value"
-        cases.append(CheckInfoDisclosureCase(headers, f"random_subset"))
+        cases.append(CheckInfoDisclosureCase(headers, "random_subset"))
 
     return cases
 

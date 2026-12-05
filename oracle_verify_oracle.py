@@ -48,7 +48,7 @@ def _check_port(port: int | str) -> int:
         try:
             value = int(port)
         except ValueError:
-            raise TargetSpecError(f"Invalid port {port!r}")
+            raise TargetSpecError(f"Invalid port {port!r}") from None
     else:
         value = port
     if value < 0 or value > 65535:
@@ -93,7 +93,7 @@ def _bracket_ipv6_netloc(parsed) -> tuple[str, int | None]:
         try:
             reparsed = urlparse(parsed._replace(netloc=new_netloc).geturl())
         except ValueError:
-            raise TargetSpecError(f"Could not parse host from target")
+            raise TargetSpecError("Could not parse host from target") from None
         port = reparsed.port
         if port is not None:
             port = _check_port(port)
@@ -123,12 +123,12 @@ def oracle_normalize_target(target: str) -> tuple[str, int] | None:
             from urllib.parse import urlparse
             parsed = urlparse(normalized)
         except ValueError:
-            raise TargetSpecError(f"Could not parse host from target {target!r}")
+            raise TargetSpecError(f"Could not parse host from target {target!r}") from None
 
         try:
             host, port = _bracket_ipv6_netloc(parsed)
         except ValueError:
-            raise TargetSpecError(f"Could not parse host from target {target!r}")
+            raise TargetSpecError(f"Could not parse host from target {target!r}") from None
         host = (host or "").strip()
     else:
         host = normalized
@@ -484,7 +484,7 @@ def _call(fn, *args):
     """Return ('ok', value) or ('err', ExceptionTypeName)."""
     try:
         return ("ok", fn(*args))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - oracle harness reports any error type
         return ("err", type(exc).__name__)
 
 
@@ -634,7 +634,7 @@ def verify_assess_version() -> list[tuple[str, str, str]]:
     for case in test_cases:
         try:
             our_result = _assess_version(case)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - report any mismatch as an error row
             mismatches.append((str(case), f"EXCEPTION: {type(exc).__name__}: {exc}", "ORACLE_N/A"))
             continue
 
