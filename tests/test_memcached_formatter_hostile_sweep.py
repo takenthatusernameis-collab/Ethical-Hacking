@@ -133,3 +133,30 @@ def test_memcached_formatters_still_render_well_formed_stats(
         assert "3600" in output
         assert "1048576" in output
         assert "10" in output
+
+
+# ---------------------------------------------------------------------------
+# Regression: mixed-type (non-string) keys in the ``others`` stats bucket.
+# ``sorted(others)`` raises ``TypeError`` on Python 3 when keys mix ``int`` and
+# ``str``; the Markdown formatter must sort with ``key=str`` so a hostile stats
+# dict never crashes rendering. These keys are all non-primary so they land in
+# the ``others`` table that performs the sort.
+# ---------------------------------------------------------------------------
+
+MIXED_TYPE_KEY_STATS: dict[object, object] = {
+    1: "int-key",
+    "custom": "str-key",
+    "pid": "1234",
+}
+
+
+@pytest.mark.parametrize("formatter", MEMCACHED_FORMATTERS, ids=_formatter_id)
+def test_memcached_formatters_tolerate_mixed_type_stat_keys(
+    formatter: Callable[[dict[str, Any]], str]
+) -> None:
+    output = formatter({"stats": dict(MIXED_TYPE_KEY_STATS)})
+    assert isinstance(output, str)
+    if "markdown" in formatter.__name__:
+        assert "### Other Stats" in output
+        assert "int-key" in output
+        assert "str-key" in output
