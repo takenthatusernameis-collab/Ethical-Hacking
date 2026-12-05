@@ -388,7 +388,7 @@ def format_memcached_report_markdown(data: dict[str, Any]) -> str:
             lines.append("### Other Stats")
             lines.append("| Stat | Value |")
             lines.append("|------|-------|")
-            for key in sorted(others):
+            for key in sorted(others, key=str):
                 lines.append(f"| {key} | {_markdown_escape(others[key])} |")
             lines.append("")
     elif data.get("error") is None:
