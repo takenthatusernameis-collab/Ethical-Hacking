@@ -194,3 +194,25 @@
 
 ### Precise next task
 - **None pending.** The oracle campaign is complete for all offline-verifiable pure-helper modules. Repository is fully green with no demonstrated gap (62,568 passed, 100% coverage, mypy/ruff/check_readme clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Continuing the oracle campaign on the remaining network-adjacent-but-pure-formatter modules (`ethscan.brute`, `ethscan.fuzz`, `ethscan.smb`, `ethscan.subtake`, `ethscan.wifi` formatters) is the natural follow-up only if a concrete gap is reproduced; `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+
+
+## This session (Sat Dec 05 2026 — hostile-shape reproduction on remaining formatter modules)
+
+### What changed
+- No source or test changes. Ran a hostile-shape reproduction fuzzer (630 formatter calls) across the five pure-formatter modules without oracle scripts: `ethscan.smb`, `ethscan.brute`, `ethscan.fuzz`, `ethscan.wifi`, `ethscan.subtake` (json/markdown/csv each), over hostile scalars, hostile lists, and hostile dict shapes including nested non-list fields (`capability_flags`, `notes`, `security_flags`).
+
+### What was actually verified (evidence, this session)
+- Fuzzer: 0 crashes; all formatters returned strings.
+- `python -m pytest tests/test_smb.py tests/test_brute.py tests/test_fuzz.py tests/test_wifi.py tests/test_subtake.py -q` → 302 passed.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0.
+- `python -m ruff check` and `python -m mypy` on the five modules → clean.
+- Working tree clean; `git status` → clean; branch up to date with origin/main.
+
+### Blockers
+- None.
+
+### Approaches already tried / ruled out (do not repeat)
+- Hostile-shape fuzz of `smb`/`brute`/`fuzz`/`wifi`/`subtake` formatters: 0 crashes, no gap found. Do not repeat.
+
+### Precise next task
+- **None pending.** Repository is fully green with no demonstrated gap (last full gate: pytest 62,568 passed, 151 skipped, 0 failed; mypy clean 364 files; ruff clean; check_readme 54/54; coverage TOTAL 100%). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
