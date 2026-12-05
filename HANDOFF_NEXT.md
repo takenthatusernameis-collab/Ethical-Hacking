@@ -1,17 +1,17 @@
 # Handoff
 
-## Prior session (Sat Dec 05 2026 — oracle-verify urlcheck pure helper + independent baseline re-verification)
+## Prior session (Sat Dec 05 2026 — independent full-gate re-verification)
 
 ### What changed
-- **No source/test change.** The prior sessions completed oracle verification of `ethscan.urlcheck._normalize_url` (0 mismatches) and independent baseline re-verification. Both found the repository fully green with no demonstrated gap.
+- No source or test changes. Independently re-verified the full gate first-hand.
 
 ### What was actually verified (evidence, this session)
-- `python -m pytest tests/test_target.py tests/test_config.py tests/test_urlcheck.py -q` → **389 passed** (sample)
+- `python -m pytest -q` → **62570 passed, 147 skipped, 0 failed**
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 364 source files**
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**
-- `python check_readme.py` → **54 commands, 0 drift both directions, exit 0**
+- `python3 check_readme.py` → **54 commands, 0 drift both directions, exit 0**
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16318 stmts, 6190 branches, 0 missing)**
 - `git status` → **clean** (no uncommitted changes)
-- Prior full gate remains green: 62570+ passed, 147 skipped, 0 failed; coverage TOTAL 100%; mypy/ruff clean; check_readme 54/54.
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually.
