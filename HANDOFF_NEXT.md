@@ -1,35 +1,21 @@
 # Handoff
 
-## Prior session (Sat Dec 05 2026 — oracle-verify vuln pure helpers)
+## Prior session (Sat Dec 05 2026 — oracle-verify headers pure helpers)
 
 ### What changed
-- Added `oracle_verify_vuln.py` (standalone regression script for `ethscan.vuln` pure helpers):
-  - `parse_banner` — regex-based banner parsing
-  - `_version_tuple` — version string to tuple conversion
-  - `_pad_versions` — version tuple padding for comparison
-  - `version_in_range` — version range checking with inclusive/exclusive bounds
-  - `match_service_vulns` — service vulnerability matching
-  - `match_protocol_vulns` — protocol vulnerability matching
-  - `match_cipher_vulns` — cipher vulnerability matching
-  - `match_certificate_vulns` — certificate vulnerability matching
-  - `_severity_rank` — severity ranking
-  - `_extract_hosts_from_banner` — host extraction from banners
-  - `_compute_password_hash` — hash computation with salt/pepper
-  - `_compute_peppered_hash` — HMAC-based peppered hashing
-  - `_transform_banner` — banner transformation with salt/pepper
-  - `_apply_salt_pepper_to_banner` — salt/pepper application to banners
-- The oracle is genuinely independent of the implementation: it re-implements the same specification using only stdlib (`re`, `hashlib`, `hmac`, `math`, `random`), then compares outputs over a hostile matrix (~12,000+ cases per function family).
-- No source or test changes.
+- Added `oracle_verify_headers.py` (standalone regression script for `ethscan.headers` pure helpers):
+  - `format_headers_report_json` — JSON report serialization (`default=str`)
+  - `format_headers_report_markdown` — Markdown report with security-headers/findings sections
+  - `format_headers_report_csv` — CSV report (sanitizing cells for CWE-1236 formula injection)
+- The oracle re-implements the same specification using only stdlib (`json`, `csv`, `io`, `random`), including an independent `sanitize_csv_cell`, then compares outputs exactly over a hostile matrix (601 cases × 3 formatters = 1,803 checks). No source or test changes.
 
 ### What was actually verified (evidence, this session)
-- `python oracle_verify_vuln.py` → **0 mismatches** over hostile matrices. Non-vacuous: all code paths exercised including error branches (`ValueError` for unsupported HMAC algorithms).
-- `python -m pytest tests/test_vuln.py -q` → 119 passed.
-- `python -m pytest tests/test_vuln_hostile_sweep.py -q` → 18 passed.
-- `python -m pytest tests/test_all_formatters_hostile_contract.py -q` → 35,373 passed.
-- `python -m mypy ethscan/vuln.py` → Success: no issues.
-- `python -m ruff check ethscan/vuln.py oracle_verify_vuln.py` → All checks passed.
+- `python oracle_verify_headers.py` → **0 mismatches** over hostile matrix. Non-vacuous: all code paths exercised including non-dict top-level data, hostile `security_headers`/`findings` shapes (None/scalar/non-list/nested), control characters, formula-injection cells, and 400 randomized dicts.
+- `python -m pytest tests/test_headers.py -q` → 31 passed.
+- `python -m mypy ethscan/headers.py` → Success: no issues.
+- `python -m ruff check ethscan/headers.py oracle_verify_headers.py` → All checks passed.
 - `python check_readme.py` → 54 commands, 0 drift.
-- `git status` → clean except new `oracle_verify_vuln.py`.
+- `git status` → clean except new `oracle_verify_headers.py`.
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
@@ -37,14 +23,10 @@
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remain intentionally out of scope.
 
 ### Approaches already failed / exhausted (do not repeat)
-- Mixed-type-key formatter crash hunt: exhausted; memcached `key=str` fix guarded by `tests/test_memcached_formatter_hostile_sweep.py`. Re-audit only with a NEW angle.
-- Hostile nested-shape formatter crash hunt: exhausted, all defended.
-- Direct high-volume binary-parser fuzz: 4000+ random/truncated/mutated inputs per parser across `smb/ldap/mssql/oracle/netbios/snmp/mongodb/postgresql/mysql/redis` low-level `_parse_*` → only *intentional* `ValueError`; no unexpected `IndexError`/`struct.error`/`KeyError`/`TypeError`.
-- Version-threshold comparison audit: all use int/tuple parsing — no float `8.10 < 8.4` class bug.
-- Documented offline CLI behavior (`version`/`cidr`/`validate`/`mac`) matches README.
-- Direct "never-raise unexpected exception" property tests already exist for every binary parser — do NOT add redundant ones.
-- Clean-install/packaging: verified sound. Oracles now exist for: target, urlcheck, cidr, dnsbrute, dnssec, ftp, geo, hash, jwt, mac, memcached, mssql, nmap (new), ntp, oracle, osdetect (new), passwords, postgresql, radix, redis, scanner, service, smtp, snmp, ssh, **vuln (new)**, validate, web, whois.
-- Property-test track exhausted (21+ `*_property.py` files); all prior "leads not yet done" already implemented.
+- (See prior HANDOFF_NEXT entries — formatter crash hunts, binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track all exhausted.)
+- Headers formatter hostile sweep: complete, 0 crashes, 0 mismatches; no further hardening needed on this module.
 
 ### Precise next task
-- **None critical pending.** `oracle_verify_ssl.py` added this session (see NEXT_TASK.md); repo is fully green. If future work is needed, pick a NEW module that still lacks an oracle and has non-trivial pure logic not already locked by a `*_property.py` test (only change source if a concrete mismatch is reproduced), write an independent stdlib oracle over a hostile matrix, then rerun the focused check plus the full gate (pytest/coverage/mypy/ruff/check_readme). Otherwise reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral-vs-documented contract mismatch with an actual measurement), apply the smallest safe fix, and verify. Keep `ruff check .` green repo-wide. Do not modify `.github/workflows/**`.
+- **None critical pending.** Repo is fully green. If future work is needed, pick a NEW module that still lacks an oracle and has non-trivial pure logic not already locked by a `*_property.py` test (only change source if a concrete mismatch is reproduced), write an independent stdlib oracle over a hostile matrix, then rerun the focused check plus the full gate (pytest/coverage/mypy/ruff/check_readme). Otherwise reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral-vs-documented contract mismatch with an actual measurement), apply the smallest safe fix, and verify. Keep `ruff check .` green repo-wide. Do not modify `.github/workflows/**`. Do not commit manually.
+
+(End of file)
