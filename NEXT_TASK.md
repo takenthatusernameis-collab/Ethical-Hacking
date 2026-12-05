@@ -15,3 +15,5 @@
 
 ### Precise next task
 - **None pending.** The oracle campaign is complete for all offline-verifiable pure-helper modules. Repository is fully green with no demonstrated gap (62,568 passed, 100% coverage, mypy/ruff/check_readme clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Continuing the oracle campaign on the remaining network-adjacent-but-pure-formatter modules (`ethscan.brute`, `ethscan.fuzz`, `ethscan.smb`, `ethscan.subtake`, `ethscan.wifi` formatters) is the natural follow-up only if a concrete gap is reproduced; `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually.
+
+(End of file - total 17 lines)

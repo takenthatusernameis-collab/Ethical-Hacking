@@ -30,3 +30,5 @@
 
 ## Precise next task
 - **None pending.** Repository is fully green with no demonstrated gap (62,568 passed, 100% coverage, mypy/ruff/README clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+
+(End of file - total 32 lines)
