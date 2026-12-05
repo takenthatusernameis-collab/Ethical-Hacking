@@ -129,3 +129,35 @@
 
 ### Precise next task
 - **None pending.** Repository is fully green with no demonstrated gap (62568 passed, 100% coverage per prior coverage gate, mypy/ruff/README clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+
+
+## This session (Sat Dec 05 2026 — oracle-verify completion pure helpers)
+
+### What changed
+- Added `oracle_verify_completion.py`: independent stdlib oracle for `ethscan.completion` pure helpers over a hostile matrix.
+- Functions verified: `format_completion_report_json/markdown/csv`, `format_install_report_json/markdown/csv`. Each mirrors its source using stdlib only (`json`, `csv`, `io`), including an independent `oracle_sanitize_csv_cell` matching `SanitizingCSVWriter` for CWE-1236 protection. `generate_completion_script`, `run_completion` and `install_completion` (click internals / filesystem I/O) are out of scope.
+
+### What was actually verified (evidence, this session)
+- `python oracle_verify_completion.py` → ALL VERIFICATIONS PASSED (0 mismatches, 36,864 checks).
+- Non-vacuous proof (mutation, reverted via `git checkout -- ethscan/completion.py`): changed `format_completion_report_csv` to plain `csv.writer` (dropping sanitization) ⇒ oracle exit 1 with 6,082+ mismatches; source restored clean; oracle green again (36,864 checks).
+- `python -m mypy oracle_verify_completion.py` → Success: no issues found.
+- `python -m ruff check oracle_verify_completion.py` → All checks passed.
+- Full gate: `python -m pytest -q` → 62,568 passed, 151 skipped, 0 failed (baseline unchanged; new file not collected by pytest).
+- Full gate: `python -m mypy ethscan/ tests/` → Success: no issues found in 364 source files.
+- Full gate: `python -m ruff check .` → All checks passed (repo-wide, includes the new oracle).
+- `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0.
+- `git status` → clean except new `oracle_verify_completion.py`; `ethscan/completion.py` restored (no diff).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
+- Do not fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remain intentionally out of scope.
+
+### Approaches already failed / exhausted (do not repeat)
+- (See prior HANDOFF_NEXT entries — formatter crash hunts, binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track all exhausted.)
+- `stale`/`version`/`recon`/`fileio` formatter hostile sweeps: complete, 0 mismatches; no further hardening needed.
+- `config` formatter hostile sweep: complete, 0 mismatches (7355 checks); no further hardening needed on this module.
+- `completion` formatter hostile sweep: complete, 0 mismatches (36,864 checks); no further hardening needed on this module.
+
+### Precise next task
+- Continue the oracle campaign for the remaining pure-helper module without an oracle script: `ethscan.report` (`format_report_json/markdown/csv`). Add `oracle_verify_report.py` mirroring `oracle_verify_completion.py`, reproduce with a hostile matrix, prove non-vacuous via mutation, then run the full gate (pytest/mypy/ruff/check_readme). Only proceed if the reproduction confirms a gap worth guarding; otherwise the repository remains fully green with no pending task. `oracle`/`postgresql` empty-target handling remains intentionally out of scope.
