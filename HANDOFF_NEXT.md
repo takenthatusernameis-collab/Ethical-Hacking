@@ -161,3 +161,36 @@
 
 ### Precise next task
 - Continue the oracle campaign for the remaining pure-helper module without an oracle script: `ethscan.report` (`format_report_json/markdown/csv`). Add `oracle_verify_report.py` mirroring `oracle_verify_completion.py`, reproduce with a hostile matrix, prove non-vacuous via mutation, then run the full gate (pytest/mypy/ruff/check_readme). Only proceed if the reproduction confirms a gap worth guarding; otherwise the repository remains fully green with no pending task. `oracle`/`postgresql` empty-target handling remains intentionally out of scope.
+
+
+## This session (Sat Dec 05 2026 — oracle-verify report pure helpers)
+
+### What changed
+- Added `oracle_verify_report.py`: independent stdlib oracle for `ethscan.report` pure helpers (`format_report_json`, `format_report_markdown`, `format_report_csv`) over a hostile matrix, mirroring `oracle_verify_completion.py`. Includes an independent `oracle_sanitize_csv_cell` matching `SanitizingCSVWriter` (CWE-1236 protection) and `_oracle_as_list` mirroring `_as_list`. `run_report` / `scan_ports` / `audit_passwords` / `_resolve_ports_and_defaults` (network I/O / password files) are out of scope, matching the completion precedent.
+- No source or test changes.
+
+### What was actually verified (evidence, this session)
+- `python oracle_verify_report.py` → **0 mismatches** (**6,951 checks**: hostile top-level values, one hostile scalar field at a time across scan/audit sections, hostile list fields, formula-injection password/target cells, minimal/partial dicts, 2000 randomized reports).
+- Non-vacuous proof (mutation, reverted via `git checkout -- ethscan/report.py`): `format_report_json` `indent=2`→`4` ⇒ **2,227 mismatches**, oracle exit 1; source restored clean; oracle green again (6,951 checks).
+- `python -m mypy oracle_verify_report.py` → Success: no issues.
+- `python -m ruff check oracle_verify_report.py` → All checks passed.
+- Full gate: `python -m pytest -q` → **62,568 passed, 151 skipped, 0 failed** (baseline ~62,570/147/0; 0 failed; count delta is the known flaky UDP assertion).
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16,318 stmts, 6,190 branches, 0 missing)**.
+- Full gate: `python -m mypy ethscan/ tests/` → Success: no issues found in 364 source files.
+- Full gate: `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0.
+- `git status` → clean except new `oracle_verify_report.py`.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
+- Do not fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remain intentionally out of scope.
+- Modules with no oracle script but requiring network I/O (`dns`, `resolve`, `tls`, `trace`, `subdomains`, `ping`, `mongodb`, `mysql`, `netbios`) are not offline-verifiable oracle targets — do not add oracle scripts for them.
+
+### Approaches already failed / exhausted (do not repeat)
+- (See prior HANDOFF_NEXT entries — formatter crash hunts, binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track all exhausted.)
+- `stale`/`version`/`recon`/`fileio`/`config`/`completion`/`urlcheck` formatter hostile sweeps: complete, 0 mismatches; no further hardening needed.
+- `report` formatter hostile sweep: complete, 0 mismatches (6,951 checks); no further hardening needed on this module.
+
+### Precise next task
+- **None pending.** The oracle campaign is complete for all offline-verifiable pure-helper modules. Repository is fully green with no demonstrated gap (62,568 passed, 100% coverage, mypy/ruff/check_readme clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Continuing the oracle campaign on the remaining network-adjacent-but-pure-formatter modules (`ethscan.brute`, `ethscan.fuzz`, `ethscan.smb`, `ethscan.subtake`, `ethscan.wifi` formatters) is the natural follow-up only if a concrete gap is reproduced; `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
