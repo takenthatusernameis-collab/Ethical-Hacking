@@ -99,11 +99,33 @@
 - `recon` formatter hostile sweep: complete, 0 mismatches (oracle_verify_recon.py); no further hardening needed on this module.
 - `fileio` formatter hostile sweep: complete, 0 mismatches (168 checks); no further hardening needed on this module.
 
-### Precise next task
-- **One precise next task:** write `oracle_verify_config.py` — an independent stdlib oracle for `ethscan.config` pure helpers over a hostile matrix, mirroring `oracle_verify_fileio.py`:
-  - Pure helpers: `_merge`, `_normalize_format_key`, `config_path_string`, `validate_config`; optionally `find_config_file` / `load_config` / `build_default_map` (use tmp files for the file-reading ones; `_candidate_paths` is environment-dependent).
-  - Evidence it is a valid, unclaimed target: `ethscan/config.py` has these pure defs; there is **no** `oracle_verify_config.py`; `config` is not in the excluded network-I/O list (`dns`, `resolve`, `tls`, `trace`, `subdomains`, `ping`, `mongodb`, `mysql`, `netbios`).
-  - Then rerun the focused check (`python oracle_verify_config.py`) plus the full gate (pytest / coverage / `mypy ethscan/ tests/` / `ruff check .` / `check_readme.py`). Prove non-vacuous with a reverted source mutation. Keep `ruff check .` green repo-wide. Do not modify `.github/workflows/**`. Do not commit manually.
-  - Otherwise reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral-vs-documented contract mismatch with an actual measurement), apply the smallest safe fix, and verify.
+## This session (Sat Dec 05 2026 — oracle-verify config pure helpers fixed)
 
-(End of file)
+### What changed
+- `oracle_verify_config.py` already existed (committed) but its `oracle_format_config_report_csv` wrote `_path` and `parse_error` CSV cells raw, while the source `format_config_report_csv` routes every cell through `SanitizingCSVWriter` (which applies `sanitize_csv_cell` for CWE-1236 formula-injection protection). This caused 10 false mismatches on formula-injection values (`=cmd`, `+cmd`, `@x`, `\ttab`, `\rcr`) in `_path` and `parse_error` cells.
+- Fixed `oracle_verify_config.py`: the two cells now go through `_oracle_csv_row(...)` (which applies `oracle_sanitize_csv_cell`), matching the source. Also fixed mypy/ruff hygiene on the file (`call-overload`/`attr-defined` ignore codes, `Any` writer type, `list[object]` annotations, unused `_all_known`).
+
+### What was actually verified (evidence, this session)
+- `python oracle_verify_config.py` → **0 mismatches** (**7355 checks**): `_merge`, `_normalize_format_key`, `config_path_string`, `validate_config`, and all 3 report formatters (json/markdown/csv) over the hostile matrix.
+- Non-vacuous proof (mutation, reverted via `git checkout -- ethscan/config.py`): changed `format_config_report_csv` to use plain `csv.writer` (dropping sanitization) → **268 mismatches**, oracle exit 1; source restored clean; oracle green again (7355 checks).
+- `python -m mypy oracle_verify_config.py` → Success: no issues.
+- `python -m ruff check oracle_verify_config.py` → All checks passed.
+- Full gate: `python -m pytest -q` → **62568 passed, 151 skipped, 0 failed** (baseline ~62570/147/0; 0 failed).
+- Full gate: `python -m mypy ethscan/ tests/` → Success: no issues found in 364 source files.
+- Full gate: `python -m ruff check .` → All checks passed (repo-wide).
+- `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0.
+- `git status` → clean except `oracle_verify_config.py` (18 insertions, 18 deletions).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
+- Do not fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remain intentionally out of scope.
+- Modules with no oracle script but requiring network I/O are not offline-verifiable oracle targets.
+
+### Approaches already failed / exhausted (do not repeat)
+- (See prior HANDOFF_NEXT entries — formatter crash hunts, binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track all exhausted.)
+- `stale`/`version`/`recon`/`fileio` formatter hostile sweeps: complete, 0 mismatches; no further hardening needed.
+- `config` formatter hostile sweep: complete, 0 mismatches (7355 checks); no further hardening needed on this module.
+
+### Precise next task
+- **None pending.** Repository is fully green with no demonstrated gap (62568 passed, 100% coverage per prior coverage gate, mypy/ruff/README clean). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.

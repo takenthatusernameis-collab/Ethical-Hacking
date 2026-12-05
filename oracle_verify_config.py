@@ -54,8 +54,8 @@ def oracle_merge(defaults: object, overrides: object) -> dict[str, Any]:
     Both arguments must be dict-like (support .items()), otherwise raises.
     """
     merged: dict[str, Any] = {}
-    merged.update(defaults)  # type: ignore[arg-type]
-    merged.update(overrides)  # type: ignore[arg-type]
+    merged.update(defaults)  # type: ignore[call-overload]
+    merged.update(overrides)  # type: ignore[call-overload]
     return merged
 
 
@@ -81,7 +81,7 @@ def oracle_config_path_string(config: object) -> str | None:
     Returns the "_path" value if it is a string, otherwise None.
     Raises AttributeError if config is not a dict.
     """
-    path = config.get("_path")  # type: ignore[union-attr]
+    path = config.get("_path")  # type: ignore[attr-defined]
     if isinstance(path, str):
         return path
     return None
@@ -99,13 +99,13 @@ def oracle_validate_config(
     """
     warnings: list[str] = []
 
-    parse_error = config.get("_parse_error")  # type: ignore[union-attr]
+    parse_error = config.get("_parse_error")  # type: ignore[attr-defined]
     if isinstance(parse_error, str):
         warnings.append(parse_error)
         return warnings
 
-    defaults = config.get("defaults")  # type: ignore[union-attr]
-    commands = config.get("commands")  # type: ignore[union-attr]
+    defaults = config.get("defaults")  # type: ignore[attr-defined]
+    commands = config.get("commands")  # type: ignore[attr-defined]
 
     if defaults is not None:
         if not isinstance(defaults, dict):
@@ -254,7 +254,7 @@ def oracle_sanitize_csv_cell(value: object) -> object:
     return value
 
 
-def _oracle_csv_row(writer: csv.writer, row: list[object]) -> None:
+def _oracle_csv_row(writer: Any, row: list[object]) -> None:
     """Write one CSV row, sanitizing every cell."""
     writer.writerow([oracle_sanitize_csv_cell(cell) for cell in row])
 
@@ -271,12 +271,12 @@ def oracle_format_config_report_csv(config: object) -> str:
     # Config file path
     path = config.get("_path")
     if path:
-        writer.writerow(["config", "path", path])
+        _oracle_csv_row(writer, ["config", "path", path])
 
     # Parse error
     parse_error = config.get("_parse_error")
     if parse_error:
-        writer.writerow(["config", "parse_error", parse_error])
+        _oracle_csv_row(writer, ["config", "parse_error", parse_error])
 
     # Global defaults
     defaults = config.get("defaults") or {}
@@ -356,12 +356,12 @@ def generate_hostile_merge_values() -> list[tuple[object, object]]:
         ([1, 2], {}),
     ]
     # Add more combinations from hostile scalars (dict-like ones)
-    dict_like = [v for v in _HOSTILE_SCALARS if isinstance(v, dict)]
+    dict_like: list[object] = [v for v in _HOSTILE_SCALARS if isinstance(v, dict)]
     for d in dict_like:
         for o in dict_like:
             pairs.append((d, o))
     # Cross product with non-dict (will crash)
-    non_dict = [v for v in _HOSTILE_SCALARS if not isinstance(v, dict)]
+    non_dict: list[object] = [v for v in _HOSTILE_SCALARS if not isinstance(v, dict)]
     for d in dict_like:
         for o in non_dict:
             pairs.append((d, o))
@@ -447,7 +447,7 @@ def generate_hostile_validate_config_values() -> list[tuple[object, list[str] | 
         triples.append(({"defaults": {}, "commands": {"scan": hostile}}, known_commands, known_options))
 
     # Unknown options in defaults (validated against union of all known options)
-    all_known = set().union(*known_options.values())
+    _all_known = set().union(*known_options.values())
     for hostile_key in ["timeot", "workrs", "unknown", "evil", 123, None, True]:
         triples.append(({"defaults": {hostile_key: "value"}, "commands": {}}, known_commands, known_options))
 
@@ -505,7 +505,7 @@ def generate_hostile_format_report_configs() -> list[object]:
         reports.append(d)
 
     # Hostile defaults (non-dict, non-string keys, formula injection values)
-    hostile_defaults = [
+    hostile_defaults: list[object] = [
         None, 5, "string", [],
         {"timeout": "=cmd", "workers": "+100", "format": "@x"},
         {1: "one", 2: "two"},
@@ -520,7 +520,7 @@ def generate_hostile_format_report_configs() -> list[object]:
         reports.append(d)
 
     # Hostile commands (non-dict, unknown command names, non-dict command values)
-    hostile_commands = [
+    hostile_commands: list[object] = [
         None, 5, "string", [],
         {"scan": None, "subdomains": 5},
         {"scan": "not a dict", "subdomains": {}},
@@ -552,10 +552,10 @@ def generate_hostile_format_report_configs() -> list[object]:
 
     # Randomized reports over hostile field pools
     rng = random.Random(20261205)
-    defaults_pool = [None, {}, {"timeout": 5}, {"format": "=cmd"}, {1: "one"}, []]
-    commands_pool = [None, {}, {"scan": {}}, {"scan": {"timeout": 1}}, {"evil": {}}, []]
-    path_pool = [None, "/path", 123, ""]
-    error_pool = [None, "error", 5, []]
+    defaults_pool: list[object] = [None, {}, {"timeout": 5}, {"format": "=cmd"}, {1: "one"}, []]
+    commands_pool: list[object] = [None, {}, {"scan": {}}, {"scan": {"timeout": 1}}, {"evil": {}}, []]
+    path_pool: list[object] = [None, "/path", 123, ""]
+    error_pool: list[object] = [None, "error", 5, []]
 
     for _ in range(2000):
         report: dict[str, object] = {}
