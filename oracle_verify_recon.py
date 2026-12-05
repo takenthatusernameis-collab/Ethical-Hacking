@@ -27,7 +27,6 @@ import io
 import json
 import random
 import sys
-from collections.abc import Callable
 from typing import Any
 
 from ethscan.recon import (

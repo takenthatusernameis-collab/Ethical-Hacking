@@ -38,14 +38,30 @@
 - `stale` formatter hostile sweep: complete, 0 mismatches; no further hardening needed on this module.
 - `version` formatter hostile sweep: complete, 0 mismatches (10,308 checks); no further hardening needed on this module.
 
+### This session (Sat Dec 05 2026 — oracle-verify recon pure helpers)
+- Completed `oracle_verify_recon.py`: independent stdlib oracle for `ethscan.recon` pure helpers (`_normalize_domain`, `_markdown_escape`, `_as_dict`, `_as_list`, `format_recon_report_json`, `format_recon_report_markdown`, `format_recon_report_csv`) over a hostile matrix.
+- Fixed unused `collections.abc.Callable` import (ruff F401) in `oracle_verify_recon.py:30`.
+- Non-vacuous proof (mutation, reverted via `git checkout -- ethscan/recon.py`):
+  - JSON `indent=2`→`4` ⇒ **3003 mismatches**, oracle exit 1; source restored clean; oracle green again.
+- Full gate: `pytest -q` → **62572 passed, 147 skipped, 0 failed** (unchanged from baseline); coverage **TOTAL 100% (16318 stmts, 6190 branches, 0 missing)**; `mypy ethscan/ tests/` → Success (364 source files); `ruff check .` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift; `git status` clean (only `oracle_verify_recon.py` present, including the import fix).
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
+- Do not fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remain intentionally out of scope.
+- Modules with no oracle script but requiring network I/O (`dns`, `resolve`, `tls`, `trace`, `subdomains`, `ping`, `mongodb`, `mysql`, `netbios`) are not offline-verifiable oracle targets — do not add oracle scripts for them.
+
+### Approaches already failed / exhausted (do not repeat)
+- (See prior HANDOFF_NEXT entries — formatter crash hunts, binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track all exhausted.)
+- `stale` formatter hostile sweep: complete, 0 mismatches; no further hardening needed on this module.
+- `version` formatter hostile sweep: complete, 0 mismatches (10,308 checks); no further hardening needed on this module.
+- `recon` formatter hostile sweep: complete, 0 mismatches (oracle_verify_recon.py); no further hardening needed on this module.
+
 ### Precise next task
-- **One precise next task:** write `oracle_verify_recon.py` — an independent stdlib oracle for the `ethscan.recon` pure helpers over a hostile matrix, mirroring `oracle_verify_version.py`:
-  - `_normalize_domain` (pure string normalization)
-  - `_markdown_escape`
-  - `_as_dict`, `_as_list`
-  - `format_recon_report_json`, `format_recon_report_markdown`, `format_recon_report_csv`
-  - Evidence it is a valid, unclaimed target: `ethscan/recon.py` has these pure defs; there is **no** `oracle_verify_recon.py` and **no** `tests/test_recon*_property.py`; `recon` is not in the excluded network-I/O list. Existing `tests/test_recon.py`, `tests/test_recon_hostile_sweep.py`, `tests/test_recon_formatter_hostile_sweep.py` are example-based, not an independent randomized oracle.
-  - Then rerun the focused check (`python oracle_verify_recon.py`, `pytest tests/test_recon*.py`) plus the full gate (pytest / coverage / `mypy ethscan/ tests/` / `ruff check .` / `check_readme.py`). Prove non-vacuous with a reverted source mutation. Keep `ruff check .` green repo-wide. Do not modify `.github/workflows/**`. Do not commit manually.
+- **One precise next task:** write `oracle_verify_fileio.py` — an independent stdlib oracle for `ethscan.fileio` pure helpers over a hostile matrix, mirroring `oracle_verify_version.py`:
+  - `sanitize_csv_cell` (CWE-1236 formula-injection sanitizer — security-relevant), and optionally `read_text`/`read_lines`/`load_json`/`is_utf8` (use tmp files for the file-reading ones).
+  - Evidence it is a valid, unclaimed target: `ethscan/fileio.py` has these pure defs; there is **no** `oracle_verify_fileio.py`; `fileio` is not in the excluded network-I/O list.
+  - Then rerun the focused check (`python oracle_verify_fileio.py`) plus the full gate (pytest / coverage / `mypy ethscan/ tests/` / `ruff check .` / `check_readme.py`). Prove non-vacuous with a reverted source mutation. Keep `ruff check .` green repo-wide. Do not modify `.github/workflows/**`. Do not commit manually.
   - Otherwise reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral-vs-documented contract mismatch with an actual measurement), apply the smallest safe fix, and verify.
 
 (End of file)
