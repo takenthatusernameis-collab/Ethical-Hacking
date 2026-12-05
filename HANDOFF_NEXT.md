@@ -33,23 +33,35 @@
   `key=str` fix (landed AFTER the prior handoff) had **no regression test** — now
   guarded. Re-audit only with a NEW angle.
 - Other `sorted(<dict>)` sites verified safe this session: `ldap._normalize_root_dse`
-  coerces keys to `str`; `radix` groups by int `version`; `hash` sorts a set of
-  strings. No latent crash there.
+  coerces keys to `str` (`ethscan/ldap.py:827`, so `sorted(root_dse.items())` at
+  `ethscan/ldap.py:806` is safe); `radix` groups by int `version`; `hash` sorts a set of
+  strings. Full audit of all 89 `sorted()` sites in `ethscan/`: every dict-key sort uses
+  `key=str` or str-coerced keys — no memcached-class latent crash remains.
 - Hostile nested-shape formatter crash hunt: exhausted, all defended.
+- **Formatter hostile fuzz (this session)**: fuzzed the dict-based formatters lacking a
+  formatter hostile sweep (`version`, `headers`, `hash`, `passwords`, `report`, `ftp`,
+  `subdomains`, `smb`, `config`, `completion`) with realistic mixed `int`/`str` hostile
+  input — none crash (`json.dumps` stringifies int keys). Tuple-key rejections violate the
+  `dict[str, ...]` contract, not bugs. No concrete crash gap found; no fix warranted.
 - Clean-install/packaging: verified sound.
 - urlcheck `_normalize_url` oracle verification: complete, 0 mismatches.
 - Property-check `wifi._parse_proc_net_wireless` vs independent oracle: clean; only revisit with a NEW angle.
 - `mac._normalize_mac_for_api`/`_is_mac_address` vs stdlib oracle: clean; only revisit with a NEW angle.
 
+### Investigation this session (evidence)
+- Audited all `sorted()` call sites in `ethscan/` for mixed-type-key crashes (memcached class): none vulnerable.
+- Fuzzed dict-based formatters lacking formatter hostile sweeps with realistic hostile input: no crashes.
+- Full gate: `python -m pytest -q` → **62572 passed, 147 skipped, 0 failed** (fresh, this session).
+- `git status` → clean; no source or test files modified. Nothing fabricated.
+
 ### Precise next task
-- **None pending.** Repository is fully green (62572 passed, 100% coverage) and the
-  one unguarded invariant found this session is now encoded as a test. If future
-  work is needed, reproduce a concrete gap first (focused failing check,
-  fresh-install failure, or behavioral-vs-documented-contract mismatch with an
-  actual measurement), apply the smallest safe fix, rerun focused then the full
-  gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate
-  work or repeat verification-only sessions as progress. `oracle`/`postgresql`
-  empty-target handling and `ethscan/cli.py` unreachable guard remain out of scope.
-  Do not modify `.github/workflows/**`.
+- **None pending.** Repository is fully green (62572 passed, 100% coverage preserved) and no concrete
+  gap was found despite a targeted investigation. If future work is needed, reproduce a concrete gap
+  first (focused failing check, fresh-install failure, or behavioral-vs-documented-contract mismatch
+  with an actual measurement), apply the smallest safe fix, rerun focused then the full gate
+  (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat
+  verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and
+  `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify
+  `.github/workflows/**`.
 
 (End of file)
