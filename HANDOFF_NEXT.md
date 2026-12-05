@@ -1,51 +1,68 @@
 # Handoff
 
-## This session (Sat Dec 05 2026 — config CSV non-string-key crash fix)
+## This session (Sat Dec 05 2026 — formatter-robustness audit + clean-install check)
 
 ### What changed
-- `ethscan/config.py` (`format_config_report_csv`): the three `sorted(...items())`
-  calls (defaults / commands / per-command opts) now sort by `str(key)`
-  (`key=lambda item: str(item[0])`). A valid YAML config with non-string keys
-  (e.g. `defaults: {1: a, timeout: 5}` or `true/1.5/null` keys) previously
-  raised `TypeError: '<' not supported between instances of 'str' and 'int'`
-  and crashed `ethscan config --format csv` (exit 1 + traceback), while the JSON
-  (`default=str`) and Markdown (f-string) siblings rendered it (exit 0). Sorting
-  by `str(key)` is a total order; output is byte-identical for the normal
-  all-string-key case (verified empirically against the pre-fix formatter).
-- `tests/test_config.py`: +7 tests (parametrized non-string default keys,
-  non-string command/option keys, string-key ordering-unchanged regression, and
-  an end-to-end `config --config <intkey> --format csv` CLI test).
-- No other source changed. Fully reversible.
+- **No source/test change.** The prior agent's candidate next task (audit other
+  report formatters for mixed-type-key / hostile-shape crashes like the fixed
+  config CSV bug) was executed to completion and found **no new reproducible
+  defect**. Fabricating a fix would violate the "do not fabricate work" rule, so
+  nothing was committed. This handoff is the durable output.
 
 ### What was actually verified (evidence, this session)
-- Repro before fix: `config --config <intkey.yaml> --format csv` → exit 1
-  `TypeError` at `config.py:473`; JSON + Markdown → exit 0. After fix: CSV → exit 0.
-- `python -m pytest tests/test_config.py -q` → 95 passed.
-- `python -m pytest -q` → 62570 passed, 147 skipped, 0 failed (baseline 62563; +7).
-- `python -m mypy ethscan/ tests/` → Success, 364 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100%
-  (16318 stmts, 6190 branches, 0 missing); `ethscan/config.py` 100%.
-- `git status` → only `ethscan/config.py` + `tests/test_config.py` modified;
-  `git diff --check` clean. Not committed (controller commits).
+- **Formatter hostile-input probe** (`probe_formatters.py`, temp): non-string-key
+  YAML (`{1: a, true: b, 1.5: c, null: d}`) and hostile nested JSON fed to
+  config (csv/json/md/validate/build_default_map), jwt (md/csv/json),
+  vuln (`_service_document`/`_tls_document`/`_certificate_document`), report
+  (md/csv/json), osdetect → **all 15 cases PASS (no crash)**.
+- **Mixed-type-key audit conclusion:** `config.py:143 yaml.safe_load` is the only
+  YAML (non-string-key-capable) source in the tree; JSON keys are always strings.
+  config CSV was fixed by the prior agent; jwt already `key=str`-guarded; every
+  other `sorted(...items())` derives keys from string-keyed sources
+  (ldap root_dse normalized, memcached/geo/cve/cert string keys, radix int
+  version keys) or is already `key=str` (postgresql, subdomains). No residual
+  mixed-type-key crash.
+- **Hostile-shape audit:** `_load_json_file` (cli.py:689) enforces top-level dict;
+  vuln/osdetect/report formatters coerce hostile nested shapes (non-dict,
+  non-list, non-dict entries) without raising.
+- **Import sanity:** every `ethscan.*` module imports cleanly (0 failures);
+  `ethscan.cli:cli` entry point resolves.
+- **Clean-install / packaging:** `python -m venv` → `pip install .` → console
+  script `ethscan` runs; `version`/`config`/`cidr`/`hash`/`jwt` all exit 0;
+  `py.typed` packaged; optional `dnspython` reported "not installed" gracefully.
+- **Full gate (first-hand, current tree):**
+  - `coverage run --branch --source=ethscan -m pytest -q` → **62570 passed,
+    147 skipped, 0 failed** (297s); `coverage report` → **TOTAL 100%**
+    (16318 stmts, 6190 branches, 0 missing).
+  - `mypy ethscan/ tests/` → Success (364 files).
+  - `ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+  - `check_readme.py` → 54 commands, 0 drift both directions, exit 0.
+- `git status` clean; no commits made (controller commits).
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually.
-- `oracle`/`postgresql` empty-target handling remains intentionally out of scope
-  (exit 0, in-band error) per their documented contract.
-- `ethscan/cli.py` unreachable defensive guard (`pragma: no cover`) remains a
-  documented known limitation.
 - Do not fabricate work, repeat verification-only sessions as progress, or make
   empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  defensive guard (`pragma: no cover`) remain intentionally out of scope.
+
+### Approaches already failed / exhausted (do not repeat)
+- Mixed-type-key formatter crash hunt: **exhausted**, no reproducible gap.
+- Hostile nested-shape formatter crash hunt: **exhausted**, all defended.
+- Clean-install/packaging: **verified sound**, nothing to fix.
 
 ### Precise next task
-- **None critical pending.** Repository fully green with 100% coverage. If future
-  work is needed, reproduce a concrete gap first (focused failing check,
-  fresh-install failure, or behavioral-vs-documented-contract evidence with an
-  actual measurement), apply the smallest safe fix, then rerun the focused check
-  and the full gate (pytest/coverage/mypy/ruff/check_readme). A still-unexplored
-  sibling-formatter angle: audit other `sorted(...)`/`.items()` iteration in
-  report formatters for mixed-type-key crashes (config was the one reproduced).
+- The formatter-robustness and packaging angles are exhausted with evidence above;
+  do **not** re-probe them. Pick a genuinely new, bounded angle and **reproduce a
+  concrete gap first** (a focused failing check, a fresh-install failure, or a
+  behavioral-vs-documented-contract mismatch with an actual measurement), then
+  apply the smallest safe fix and rerun the focused check + full gate
+  (pytest/coverage/mypy/ruff/check_readme).
+- Concrete candidate: **oracle-verify one small pure-helper module that lacks an
+  `oracle_verify_*.py` script** (e.g. `ethscan/headers.py` or
+  `ethscan/urlcheck.py` pure helpers) against a stdlib-only oracle over a hostile
+  input matrix, mirroring `oracle_verify_target.py`. This is bounded, produces a
+  durable regression artifact, and either finds a defect or confirms correctness
+  with evidence.
 
 (End of file)
