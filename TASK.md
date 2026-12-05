@@ -2393,3 +2393,28 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Property-test track (geo/headers/service/recon/stale/subdomains) probed clean for crashes/wrong-output on valid input prior to this; the recon CSV scalar drop was the one concrete inconsistency found (valid-input behavior unchanged; only hostile/hand-crafted scalar record values change from dropped to rendered).
 ## Next task
 - None pending. Repo fully green with 100% coverage (62561 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sat Dec 05 2026, config CSV non-string-key crash fix)
+## This session
+- No prior concrete assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" (62563 passed). Per the task rules I did NOT repeat a verification-only session as progress; I independently re-verified the true baseline first-hand, then reproduced and fixed a concrete crash.
+- Baseline re-verified at start: `pytest -q` -> 62563 passed / 147 skipped / 0 failed; `mypy ethscan/ tests/` clean (364 files); `ruff` clean; `check_readme.py` 54/54; `git status` clean. Handoff accurate, not stale.
+## The defect (reproduced)
+- `ethscan.config.format_config_report_csv` sorted dict items with `sorted(defaults.items())` / `sorted(commands.items())` / `sorted(opts.items())`. A VALID YAML config with non-string keys (e.g. `defaults: {1: a, timeout: 5}`, or `true`/`1.5`/`null` keys) made `sorted` compare mixed str/int/bool/None keys -> `TypeError: '<' not supported between instances of 'str' and 'int'`, crashing `python -m ethscan config --config <file> --format csv` (exit 1 + traceback). The JSON (`json.dumps(default=str)`) and Markdown (f-string) siblings rendered the same config (exit 0). Same class as the prior recon CSV scalar-drop bug: CSV formatter inconsistent with its siblings.
+- Repro: `config --config /tmp/ethscan_intkey.yaml --format csv` -> exit 1 `TypeError` at config.py:473; `--format json`/`--format markdown` -> exit 0. (Single-key dicts don't crash — `sorted` needs >=2 incomparable keys.)
+## What changed
+- `ethscan/config.py` (`format_config_report_csv`): the three sorts now use `key=lambda item: str(item[0])` (total order; byte-identical for the normal all-string-key case — verified empirically against the pre-fix formatter). +8/-3.
+- `tests/test_config.py`: +7 tests — parametrized non-string default keys (int+str, bool/float/None, int-only, 0+str), non-string command/option keys, string-key ordering-unchanged regression, and an end-to-end `config --config <intkey> --format csv` CLI test (exit 0, rows present).
+## Verification
+- Repro after fix: all non-string-key configs -> CSV exit 0; normal all-string config output byte-identical to pre-fix.
+- `python -m pytest tests/test_config.py -q` -> 95 passed.
+- `python -m pytest -q` (full) -> 62570 passed, 147 skipped, 0 failed (baseline 62563; +7).
+- `python -m mypy ethscan/ tests/` -> Success (364 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16318 stmts, 6190 branches, 0 missing); `ethscan/config.py` 100%.
+- `git status` -> only `ethscan/config.py` + `tests/test_config.py` modified (+ handoff docs). Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Coercing keys to str earlier (in load_config) rejected: would change the in-memory config shape and the JSON/Markdown key rendering; the minimal, sibling-consistent fix is to sort by str(key) only in the CSV formatter.
+- Adding `# pragma: no cover`/deleting the sort rejected: the sort is needed for deterministic output; the fix preserves it.
+## Next task
+- None pending. Repo fully green with 100% coverage (62570 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate. Candidate fresh angle: audit other report formatters that iterate dict `.items()`/`sorted()` for mixed-type-key crashes (config was the reproduced one). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.

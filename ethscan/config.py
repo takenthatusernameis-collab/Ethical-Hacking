@@ -470,16 +470,22 @@ def format_config_report_csv(config: dict[str, Any]) -> str:
     defaults = config.get("defaults") or {}
     if not isinstance(defaults, dict):
         defaults = {}
-    for key, value in sorted(defaults.items()):
+    # Sort by the string form of each key. A YAML mapping may carry non-string
+    # keys (e.g. ``1: a`` or ``true: x``); ``sorted`` on the raw items would
+    # raise ``TypeError`` comparing mixed str/int/bool/None keys, crashing the
+    # CSV report while the JSON (``default=str``) and Markdown (f-string)
+    # siblings render them. Sorting by ``str(key)`` is a total order and is
+    # byte-identical to the plain sort for the normal all-string case.
+    for key, value in sorted(defaults.items(), key=lambda item: str(item[0])):
         writer.writerow(["defaults", key, value])
 
     # Per-command overrides
     commands = config.get("commands") or {}
     if not isinstance(commands, dict):
         commands = {}
-    for cmd, opts in sorted(commands.items()):
+    for cmd, opts in sorted(commands.items(), key=lambda item: str(item[0])):
         if isinstance(opts, dict):
-            for key, value in sorted(opts.items()):
+            for key, value in sorted(opts.items(), key=lambda item: str(item[0])):
                 writer.writerow([f"commands.{cmd}", key, value])
 
     return output.getvalue().rstrip("\r\n")

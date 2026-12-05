@@ -426,6 +426,77 @@ def test_format_config_report_csv_escaping() -> None:
     output = format_config_report_csv(config)
     assert '"Hello, World"' in output
 
+
+@pytest.mark.parametrize(
+    "defaults",
+    [
+        {1: "a", "timeout": 5},
+        {True: "x", 1.5: "y", None: "z"},
+        {2: "b", 1: "a"},
+        {0: "zero", "workers": 50},
+    ],
+)
+def test_format_config_report_csv_non_string_default_keys_do_not_crash(
+    defaults: dict[Any, Any],
+) -> None:
+    # A YAML mapping may carry non-string keys (int/bool/float/None). ``sorted``
+    # on the raw items raises ``TypeError`` comparing mixed key types; the CSV
+    # formatter must instead render every key (stringified) like JSON/Markdown.
+    config: dict[str, Any] = {"defaults": defaults, "commands": {}}
+    output = format_config_report_csv(config)
+    lines = output.splitlines()
+    assert lines[0] == "section,option,value"
+    default_rows = [line for line in lines if line.startswith("defaults,")]
+    assert len(default_rows) == len(defaults)
+
+
+def test_format_config_report_csv_non_string_command_and_option_keys() -> None:
+    config: dict[str, Any] = {
+        "defaults": {},
+        "commands": {
+            1: {2: "b", "ports": "common"},
+            "scan": {3: "c", "timeout": 5},
+        },
+    }
+    output = format_config_report_csv(config)
+    lines = output.splitlines()
+    assert lines[0] == "section,option,value"
+    assert "commands.1,ports,common" in lines
+    assert "commands.1,2,b" in lines
+    assert "commands.scan,timeout,5" in lines
+    assert "commands.scan,3,c" in lines
+
+
+def test_format_config_report_csv_string_keys_remain_sorted() -> None:
+    # The fix must not change ordering for the normal all-string case.
+    config: dict[str, Any] = {
+        "defaults": {"workers": 50, "timeout": 3.0},
+        "commands": {"subdomains": {"workers": 100}, "scan": {"timeout": 5.0}},
+    }
+    output = format_config_report_csv(config)
+    default_keys = [
+        line.split(",")[1]
+        for line in output.splitlines()
+        if line.startswith("defaults,")
+    ]
+    assert default_keys == sorted(default_keys)
+    command_names = [
+        line.split(",")[0][len("commands.") :]
+        for line in output.splitlines()
+        if line.startswith("commands.")
+    ]
+    assert command_names == sorted(command_names)
+
+
+def test_config_csv_non_string_keys_cli(tmp_path) -> None:
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  1: a\n  timeout: 5\n")
+    runner = CliRunner()
+    result = runner.invoke(cli.cli, ["config", "--config", str(cfg), "--format", "csv"])
+    assert result.exit_code == 0, result.output
+    assert "defaults,1,a" in result.output
+    assert "defaults,timeout,5" in result.output
+
 def test_format_config_report_json_basic() -> None:
     config = {
         "_path": "/etc/ethscan.yaml",
