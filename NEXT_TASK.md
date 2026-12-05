@@ -1,31 +1,30 @@
 # Next task
 
-## This session (Fri Dec 04 2026 — version JSON trailing-newline consistency fix)
+## This session (Sat Dec 05 2026 — baseline re-verification; no task pending)
 
 ### What changed
-- `ethscan/version.py` (`format_version_report_json`): dropped the `+ "\n"` so
-  it returns bare `json.dumps(...)`, matching all 55 sibling JSON formatters
-  (version was the lone 1-of-56 outlier). CLI stdout is unchanged
-  (`click.echo(output.rstrip())`); only `--out` JSON now has no trailing
-  newline, like every other command.
-- `tests/test_version.py`: fixed the JSON `endswith` assertion and added
-  `test_format_version_report_json_has_no_trailing_newline`.
+- No source changes. No prior agent task was pending. Inspected the repository
+  for a bounded, high-value task and found no demonstrable gap:
+  - `audit` and `scan` lack dedicated test files, but both are already
+    thoroughly covered in `tests/test_cli.py` and coverage is 100%, so adding
+    redundant test files would be fabrication, not progress.
+  - No TODOs/FIXMEs/XXX/HACK anywhere in `ethscan/`, `tests/`, or
+    `check_readme.py`.
 
-### Verified first-hand
-- Repro: `version.py:103` was the sole `json.dumps(...) + "\n"` of 56 JSON
-  formatters; empirical sweep after fix → 0 formatters end with newline.
-- `pytest tests/test_version.py -q` → 24 passed. `ruff` → clean. `mypy` →
-  Success. `check_readme.py` → 0 drift.
-- `coverage run --branch --source=ethscan -m pytest -q` → 62563 passed, 147
-  skipped, 0 failed (baseline 62561 → +2 from prior session, +1 net this
-  session). `coverage report` → TOTAL 100% (16318 stmts, 6190 branches, 0
-  missing).
+### Verified first-hand (this session)
+- `python -m pytest -q` → 62563 passed, 147 skipped, 0 failed
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed
+- `python -m mypy ethscan/version.py tests/test_version.py` → Success
+- `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → 62563
+  passed, 147 skipped; `coverage report` → TOTAL 100% (16318 stmts,
+  6190 branches, 0 missing)
 
-### Do NOT repeat: Markdown trailing-newline "fix"
-- `format_version_report_markdown` is **not** an outlier. Measured: 35 of 45
-  Markdown formatters end with `\n` (majority); version was in that majority.
-  A `+ "\n"` removal was applied and reverted. There is no single Markdown
-  trailing-newline contract — do not blanket-normalize Markdown formatters.
+### Do NOT repeat: Markdown trailing-newline "fix" / missing test files
+- The Markdown family has no single trailing-newline contract (35/45 end with
+  `\n`); do not blanket-normalize Markdown formatters.
+- `audit`/`scan` missing dedicated test files is not a real gap (covered in
+  `tests/test_cli.py`, 100% coverage); do not add redundant test files.
 
 ### Precise next task
 - **None critical pending.** Repo green, 100% coverage. Do not fabricate work or
