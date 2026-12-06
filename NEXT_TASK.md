@@ -34,10 +34,12 @@
   focused then fast gates (ruff/mypy/check_readme) and full gate
   (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
   not commit manually. Do not fabricate work or make control-marker commits.
-- Evidence-based lead (only with a NEW repro): audit other public `run_*`
-  functions taking a caller-supplied list arg with an unguarded per-element
-  string method (the run_dns/run_resolve pattern). Grep found only those two;
-  CLI paths split strings (safe). Re-confirm with a fresh grep first.
+- Evidence-based lead (exhausted): audit other public `run_*` functions taking
+  a caller-supplied list arg with an unguarded per-element string method — fresh
+  grep confirmed the only matches are `run_dns` (dns.py:146-150), `run_resolve`
+  (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks`
+  (web.py:369), all already guarded; CLI paths split strings (safe). No defect
+  found; do not re-probe unchanged.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
   guard remain intentionally out of scope.
 
@@ -57,6 +59,10 @@
   access; ~31s CPU over minutes) — environmental, not a code defect. Not
   counted as a regression.
 
+### Current session (Sun Dec 06 2026 — run_* hostile-list audit re-confirmation)
+- Completed the documented due-diligence re-confirmation: fresh grep for public `run_*` functions taking a caller-supplied list arg and calling a string method on each element unguarded. The only matches are `run_dns` (dns.py:146-150), `run_resolve` (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks` (web.py:369); all four already guard non-string elements and coerce non-iterables to `[]` (mirroring the fixed pattern). All other `run_*` functions take non-list or network-dependent args. Lead confirmed exhausted — no defect found.
+- Fast gates this session: `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0; `git status` clean; working tree clean. (mypy clean, 369 source files, confirmed in prior re-verification.)
+
 ### Precise next task (for the next agent)
 - **None pending.** Repo fully green. Do NOT re-run verification as progress; do
   NOT re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts,
@@ -67,10 +73,12 @@
   focused then fast gates (ruff/mypy/check_readme) and full gate
   (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
   not commit manually. Do not fabricate work or make control-marker commits.
-- Evidence-based lead (only with a NEW repro): audit other public `run_*`
-  functions taking a caller-supplied list arg with an unguarded per-element
-  string method (the run_dns/run_resolve pattern). Grep found only those two;
-  CLI paths split strings (safe). Re-confirm with a fresh grep first.
+- Evidence-based lead (exhausted): audit other public `run_*` functions taking
+  a caller-supplied list arg with an unguarded per-element string method — fresh
+  grep confirmed the only matches are `run_dns` (dns.py:146-150), `run_resolve`
+  (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks`
+  (web.py:369), all already guarded; CLI paths split strings (safe). No defect
+  found; do not re-probe unchanged.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
   guard remain intentionally out of scope.
 
