@@ -339,9 +339,10 @@ def run_postgresql(
     # A hostile probes argument (a non-iterable, or a list carrying non-string
     # entries) must not crash enumeration; invalid entries are ignored,
     # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+    probe_source = probes if probes is not None else DEFAULT_PROBES
     valid_probes = {
         p.strip().lower()
-        for p in (probes if isinstance(probes, (list, tuple)) else [])
+        for p in (probe_source if isinstance(probe_source, (list, tuple)) else [])
         if isinstance(p, str) and p.strip()
     }
 

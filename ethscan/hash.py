@@ -372,8 +372,15 @@ def _supported_algorithms() -> list[str]:
 
 
 def _normalize_passwords(passwords: list[str]) -> list[str]:
-    """Strip whitespace and drop empty passwords."""
-    return [pwd.strip() for pwd in passwords if pwd.strip()]
+    """Strip whitespace and drop empty passwords.
+
+    A hostile ``passwords`` argument (a non-iterable, or a list carrying
+    non-string entries) must not crash hashing; invalid entries are ignored,
+    mirroring ``ethscan.dns.run_dns`` / ``ethscan.resolve.run_resolve``.
+    """
+    if not isinstance(passwords, (list, tuple)):
+        return []
+    return [pwd.strip() for pwd in passwords if isinstance(pwd, str) and pwd.strip()]
 
 
 def load_passwords_from_file(path: str) -> list[str]:

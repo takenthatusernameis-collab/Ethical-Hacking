@@ -344,31 +344,29 @@ def enumerate_tls(
     if versions is None:
         resolved_versions: list[ssl.TLSVersion] = list(TLS_VERSIONS)
     else:
-        # Filter valid string aliases, convert to canonical names, deduplicate.
-        canonical_names: list[str] = []
-        for v in (versions if isinstance(versions, (list, tuple)) else []):
-            if isinstance(v, str):
-                norm = v.strip()
-                if not norm:
-                    continue
-                key = norm.lower()
-                if key in VERSION_ALIASES:
-                    canonical_names.append(VERSION_ALIASES[key].name)
-        # Deduplicate canonical names while preserving order.
-        canonical_names = _dedupe_preserve_order(canonical_names)
-        # Resolve to ssl.TLSVersion enums.
-        resolved_versions = _resolve_versions(canonical_names)
+        # A hostile versions argument (a non-iterable, or a list carrying
+        # non-string/non-TLSVersion entries) must not crash enumeration; such
+        # entries are ignored. Unknown *string* names are still reported via
+        # _resolve_versions (the documented ValueError), matching the CLI
+        # contract that turns them into a usage error.
+        version_specs: list[VersionSpec] = [
+            v
+            for v in (versions if isinstance(versions, (list, tuple)) else [])
+            if isinstance(v, (str, ssl.TLSVersion))
+            and (not isinstance(v, str) or v.strip())
+        ]
+        resolved_versions = _dedupe_preserve_order(_resolve_versions(version_specs))
     if ciphers is None:
         cipher_list = list(COMMON_CIPHERS)
     else:
-        # Filter valid cipher strings, deduplicate while preserving order.
-        filtered: list[str] = []
-        for c in (ciphers if isinstance(ciphers, (list, tuple)) else []):
-            if isinstance(c, str):
-                norm = c.strip()
-                if norm and norm in COMMON_CIPHERS:
-                    filtered.append(norm)
-        cipher_list = _dedupe_preserve_order(filtered)
+        # Hostile non-string entries are ignored; unknown cipher strings are
+        # reported via _validate_ciphers (the documented ValueError).
+        cipher_specs = [
+            c
+            for c in (ciphers if isinstance(ciphers, (list, tuple)) else [])
+            if isinstance(c, str)
+        ]
+        cipher_list = _dedupe_preserve_order(_validate_ciphers(cipher_specs))
 
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []
