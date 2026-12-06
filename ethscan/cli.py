@@ -4332,7 +4332,7 @@ def completion(
     elif fmt_explicit:
         chosen_format = fmt
     else:
-        chosen_format = None  # type: ignore[assignment]
+        chosen_format = None
 
     if chosen_format == "json":
         output = format_completion_report_json(results)
