@@ -366,6 +366,7 @@ def run_web_checks(target: str, checks: list[str], timeout: float = 5.0) -> dict
         Structured results keyed by check name.
     """
     host, port, is_secure = _parse_url(target)
+    checks_list = [c for c in (checks if isinstance(checks, (list, tuple)) else []) if isinstance(c, str)]
     results: dict[str, object] = {
         "target": target,
         "host": host,
@@ -375,7 +376,7 @@ def run_web_checks(target: str, checks: list[str], timeout: float = 5.0) -> dict
     }
     headers: dict[str, str] = {}
 
-    needs_headers = any(c in checks for c in ["headers", "info_disclosure", "security_headers"])
+    needs_headers = any(c in checks_list for c in ["headers", "info_disclosure", "security_headers"])
     if needs_headers:
         stripped = target.strip()
         url = stripped if "://" in stripped else ("https://" + stripped if is_secure else "http://" + stripped)
@@ -391,13 +392,13 @@ def run_web_checks(target: str, checks: list[str], timeout: float = 5.0) -> dict
         if fetch_status is not None:
             results["status"] = fetch_status
 
-    if "headers" in checks or "security_headers" in checks:
+    if "headers" in checks_list or "security_headers" in checks_list:
         results["security_headers"] = check_security_headers(headers)
 
-    if "info_disclosure" in checks:
+    if "info_disclosure" in checks_list:
         results["information_disclosure"] = check_information_disclosure(headers)
 
-    if "ssl" in checks:
+    if "ssl" in checks_list:
         if is_secure:
             results["ssl"] = check_ssl_configuration(host, port=port, timeout=timeout)
         else:
