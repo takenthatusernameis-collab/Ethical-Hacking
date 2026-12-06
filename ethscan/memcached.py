@@ -272,11 +272,15 @@ def run_memcached(
     host, parsed_port = _normalize_target(target)
     server_port = port if port is not None else parsed_port
 
-    probe_list = (
-        [p.strip().lower() for p in probes if p.strip()]
-        if probes is not None
-        else list(DEFAULT_PROBES)
-    )
+    # A hostile probes argument (a non-iterable, or a list carrying non-string
+    # entries) must not crash enumeration; invalid entries are ignored,
+    # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+    probe_source = probes if probes is not None else DEFAULT_PROBES
+    probe_list = [
+        p.strip().lower()
+        for p in (probe_source if isinstance(probe_source, (list, tuple)) else [])
+        if isinstance(p, str) and p.strip()
+    ]
 
     results: dict[str, Any] = {
         "target": target,
