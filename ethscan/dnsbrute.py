@@ -528,7 +528,16 @@ def run_dnsbrute(
     labels = subdomains if subdomains is not None else DEFAULT_SUBDOMAINS
 
     if nameservers is not None:
-        ns_list = sorted({ns.strip() for ns in nameservers if ns and ns.strip()})
+        # A hostile nameservers (a non-iterable, or a list carrying non-string
+        # entries) must not crash enumeration; invalid entries are ignored,
+        # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+        ns_list = sorted(
+            {
+                ns.strip()
+                for ns in (nameservers if isinstance(nameservers, (list, tuple)) else [])
+                if isinstance(ns, str) and ns and ns.strip()
+            }
+        )
         ns_source = "option"
     else:
         ns_list = discover_nameservers(domain, timeout=timeout)
