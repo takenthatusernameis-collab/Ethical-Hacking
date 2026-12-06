@@ -611,7 +611,11 @@ def run_snmp(
     """
     host, parsed_port = _normalize_target(target)
     server_port = port if port is not None else parsed_port
-    community_list = list(communities) if communities is not None else list(DEFAULT_COMMUNITIES)
+    community_list = (
+        [c for c in (communities if isinstance(communities, (list, tuple)) else []) if isinstance(c, str)]
+        if communities is not None
+        else list(DEFAULT_COMMUNITIES)
+    )
 
     results: dict[str, Any] = {
         "target": target,

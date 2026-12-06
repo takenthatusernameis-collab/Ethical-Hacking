@@ -337,7 +337,11 @@ def run_redis(
     host, parsed_port = _normalize_target(target)
     server_port = port if port is not None else parsed_port
 
-    probe_list = list(probes) if probes else list(DEFAULT_PROBES)
+    probe_list = (
+        [p for p in (probes if isinstance(probes, (list, tuple)) else []) if isinstance(p, str)]
+        if probes
+        else list(DEFAULT_PROBES)
+    )
 
     results: dict[str, Any] = {
         "target": target,

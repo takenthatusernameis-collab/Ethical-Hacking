@@ -150,7 +150,11 @@ def run_subdomains(
         Structured results with target, domain, resolved subdomains, and all results.
     """
     domain = _normalize_domain(target)
-    labels = subdomains if subdomains is not None else DEFAULT_SUBDOMAINS
+    labels = (
+        [s for s in (subdomains if isinstance(subdomains, (list, tuple)) else []) if isinstance(s, str) and s]
+        if subdomains is not None
+        else DEFAULT_SUBDOMAINS
+    )
 
     all_results: list[dict[str, Any]] = []
     seen_hostnames: set[str] = set()

@@ -525,7 +525,11 @@ def run_dnsbrute(
         subdomains with their A/AAAA records.
     """
     domain = _normalize_domain(target)
-    labels = subdomains if subdomains is not None else DEFAULT_SUBDOMAINS
+    labels = (
+        [s for s in (subdomains if isinstance(subdomains, (list, tuple)) else []) if isinstance(s, str) and s]
+        if subdomains is not None
+        else DEFAULT_SUBDOMAINS
+    )
 
     if nameservers is not None:
         # A hostile nameservers (a non-iterable, or a list carrying non-string

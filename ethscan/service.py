@@ -236,7 +236,11 @@ def run_service(
     """
     host = normalize_host(target)
 
-    port_list = ports if ports is not None else DEFAULT_PORTS
+    port_list = (
+        [p for p in (ports if isinstance(ports, (list, tuple)) else []) if isinstance(p, int)]
+        if ports is not None
+        else DEFAULT_PORTS
+    )
 
     results: list[dict[str, object]] = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:

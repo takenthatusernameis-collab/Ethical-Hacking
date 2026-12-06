@@ -206,8 +206,16 @@ def run_brute(
 
     host = _normalize_host(target)
     resolved_port = port if port else _default_port(protocol)
-    users = list(usernames) if usernames is not None else DEFAULT_USERNAMES
-    passwds = list(passwords) if passwords is not None else DEFAULT_PASSWORDS
+    users = (
+        [u for u in (usernames if isinstance(usernames, (list, tuple)) else []) if isinstance(u, str)]
+        if usernames is not None
+        else DEFAULT_USERNAMES
+    )
+    passwds = (
+        [p for p in (passwords if isinstance(passwords, (list, tuple)) else []) if isinstance(p, str)]
+        if passwords is not None
+        else DEFAULT_PASSWORDS
+    )
 
     attempt = _attempt_ftp if protocol == "ftp" else _attempt_ssh
 

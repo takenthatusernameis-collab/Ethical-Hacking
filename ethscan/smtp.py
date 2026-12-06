@@ -309,6 +309,9 @@ def run_smtp(
             sock.close()  # pragma: no cover - defensive
         return results
 
+    # Guard against hostile users (non-iterable or non-string entries)
+    users_iter = users if isinstance(users, (list, tuple)) else []
+
     try:
         # EHLO to discover capabilities (and to check STARTTLS support).
         if check_starttls:
@@ -343,8 +346,8 @@ def run_smtp(
                 results["ehlo_success"] = False
 
         # Optional VRFY user enumeration.
-        if users:
-            for user in users:
+        if users_iter:
+            for user in users_iter:
                 if not user:
                     continue
                 entry: dict[str, Any] = {

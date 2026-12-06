@@ -170,7 +170,9 @@ def run_stale(
     Returns:
         Structured results with per-domain resolution and stale status.
     """
-    normalized_targets = [_normalize_domain(t) for t in targets]
+    # Guard against hostile targets (non-iterable or non-string entries)
+    targets_iter = targets if isinstance(targets, (list, tuple)) else []
+    normalized_targets = [_normalize_domain(t) for t in targets_iter if isinstance(t, str)]
     unique_targets = sorted(set(normalized_targets))
 
     results: list[dict[str, Any]] = []
