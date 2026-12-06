@@ -553,8 +553,17 @@ def run_mssql(
         }
 
     final_port = int(port) if port is not None else parsed_port
-    probe_list = probes if probes is not None else list(DEFAULT_PROBES)
-    if not probe_list:
+
+    # A hostile probes argument (a non-iterable, or a list carrying non-string
+    # entries) must not crash enumeration; invalid entries are ignored,
+    # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+    valid_probes = {
+        p.strip().lower()
+        for p in (probes if isinstance(probes, (list, tuple)) else [])
+        if isinstance(p, str) and p.strip()
+    }
+
+    if not valid_probes:
         return {
             "target": target,
             "host": host,
@@ -566,14 +575,12 @@ def run_mssql(
             "error": None,
         }
 
-    norm_probes = [p.strip().lower() for p in probe_list if p.strip()]
-
     prelogin_data: dict[str, Any] = {}
     version: str | None = None
     accessible = False
     error: str | None = None
 
-    if "prelogin" in norm_probes:
+    if "prelogin" in valid_probes:
         try:
             resp, err = _send_recv(
                 host, final_port, _build_prelogin_request(), timeout, connector

@@ -383,8 +383,17 @@ def run_oracle(
         }
 
     final_port = int(port) if port is not None else parsed_port
-    probe_list = probes if probes is not None else list(DEFAULT_PROBES)
-    if not probe_list:
+
+    # A hostile probes argument (a non-iterable, or a list carrying non-string
+    # entries) must not crash enumeration; invalid entries are ignored,
+    # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+    valid_probes = {
+        p.strip().lower()
+        for p in (probes if isinstance(probes, (list, tuple)) else [])
+        if isinstance(p, str) and p.strip()
+    }
+
+    if not valid_probes:
         return {
             "target": target,
             "host": host,
@@ -395,14 +404,12 @@ def run_oracle(
             "error": None,
         }
 
-    norm_probes = [p.strip().lower() for p in probe_list if p.strip()]
-
     version_data: dict[str, Any] = {}
     version: str | None = None
     accessible = False
     error: str | None = None
 
-    if "version" in norm_probes:
+    if "version" in valid_probes:
         # Build a minimal connect data string.
         # We'll use a dummy service name. The listener might refuse if the service name is invalid,
         # but we hope to still get an Accept packet with the version before checking the service name?
