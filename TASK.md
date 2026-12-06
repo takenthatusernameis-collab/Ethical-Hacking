@@ -2467,3 +2467,31 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - The report formatter hostile sweep is complete (0 mismatches); no defect found, so no source fix warranted (do not fabricate work).
 ## Next task
 - **None pending.** The oracle campaign is complete for all offline-verifiable pure-helper modules (`version`, `recon`, `fileio`, `config`, `completion`, `urlcheck`, `report`). Repository fully green with no demonstrated gap. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Continuing the oracle campaign on the remaining network-adjacent-but-pure-formatter modules (`ethscan.brute`, `ethscan.fuzz`, `ethscan.smb`, `ethscan.subtake`, `ethscan.wifi` formatters) is the natural follow-up only if a concrete gap is reproduced; `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 06 2026, per-formatter top-level field hostile sweep)
+## This session
+- No concrete prior assignment (HANDOFF_NEXT/NEXT_TASK said "None pending"; oracle campaign complete). Per the rules I did NOT repeat a verification-only session as progress; I independently re-verified the true baseline first-hand, ran a fresh broad differential fuzz, then closed a concrete, documented coverage gap with a durable executable guard.
+- Baseline re-verified at start: `pytest -q` -> 62572 passed / 147 skipped / 0 failed; `mypy ethscan/ tests/` clean (364 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; `git status` clean.
+## Fresh investigation (evidence)
+- Wrote a throwaway differential fuzzer (in /tmp, not committed) injecting a global union of ~130 plausible field names x 33 hostile values (incl. nested list/dict shapes and mixed-type-key dicts) into every dict-like `format_*` across all 56 modules: 330,951 + 205,440 calls, 0 real crashes. The only exceptions were inherent `json.dumps` tuple-key limits and non-report formatters (`target.format_host_header`, `passwords.format_audit_report_*`) — false positives, not report-data bugs. Confirms the formatter hostile-contract hardening is complete.
+- Config CLI end-to-end with 10 hostile-but-valid YAML files x {json,markdown,csv,--validate}: 0 crashes (the Dec 05 mixed-key CSV fix holds).
+## The gap (reproduced) and the fix
+- Reproduced a real coverage gap in `tests/test_all_formatters_hostile_contract.py`: its single hand-maintained `_VALID_REPORT` fixture is injected field-by-field, but an AST data-flow pass shows 98 of 109 single-arg report formatters read *top-level* fields absent from that fixture (e.g. `smb2`/`raw_preview`/`security_flags` for SMB, `interfaces`/`access_points` for Wi-Fi, `all_results`/`takeover` for subdomain takeover, `base_url`/`paths_tested` for fuzz, `successful`/`attempts` for brute). A future unguarded read of such a field — exactly the class that once crashed `format_install_report_markdown` on a hostile `message` (session 8) — would slip past the fixed-fixture test.
+- Added `tests/test_all_formatters_toplevel_field_sweep.py`: for every single-arg report formatter it derives the top-level field names read directly from the parameter (small AST pass; nested reads excluded) and injects each of 9 hostile values (incl. `{"k":[1,2]}` and `[None,{"a":1}]`), asserting no raise, `str` output, and parseable JSON for `*_report_json`. 7,200 cases across 163 formatters; the derivation auto-adapts as formatters/fields are added (executable invariant, rule 7). Non-vacuity guards assert >=150 formatters, >=80 with derived fields, >=500 cases.
+- No `ethscan/` source changes. Test-only, fully reversible.
+## What was actually verified (evidence)
+- Non-vacuity (mutation, reverted): reintroduced the session-8 bug (`f"{result.get('message','')}"` -> raw `result.get("message","")` in `ethscan/completion.py`) -> new test failed 8 `message` cases with the exact `TypeError: sequence item 10 ...`; source restored (`git diff` clean), test green again.
+- `python -m pytest tests/test_all_formatters_toplevel_field_sweep.py -q` -> 7201 passed.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 365 source files.
+- `python check_readme.py` -> 54 commands, 0 drift, exit 0.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> 69773 passed, 147 skipped, 0 failed (baseline 62572; +7201); TOTAL 100% (16318 stmts, 6190 branches, 0 missing).
+- `git status` -> only `tests/test_all_formatters_toplevel_field_sweep.py` added (+ handoff docs). No source/test edits to existing files, no stray files. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Broad crash fuzz (500k+ calls) and mixed-type-key dict injection: 0 real crashes; not a fixable finding — do not repeat.
+- `smb` CSV omits the `smb2`/`raw_preview` data that JSON/Markdown render: a schema-level design choice (README does not promise SMB2 in CSV), not a contract defect — left unchanged (speculative to "fix").
+- Expanding `_VALID_REPORT` by hand: rejected in favor of the auto-deriving AST sweep, which cannot go stale as new formatters/fields appear.
+## Next task
+- None pending. Repository fully green with 100% branch coverage (69773 passed). Do NOT fabricate work or repeat verification-only sessions. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
