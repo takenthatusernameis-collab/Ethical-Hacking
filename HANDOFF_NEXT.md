@@ -1,59 +1,94 @@
 # Handoff
 
-## This session (Sun Dec 06 2026 — independent first-hand behavioral audit of README contracts; no gap found)
+## This session (Sun Dec 06 2026 — run_resolve hostile record_types crash fix + run_dns non-iterable completion)
 
 ### What changed
-- No source or test changes. Working tree remains clean apart from this handoff file.
-- Activity was a materially different check from prior sessions: instead of adding/expanding the
-  test suite, I executed the README's documented CLI contracts directly as a black box and
-  compared actual output/exit codes to the documented text.
+- `ethscan/resolve.py` (`run_resolve`): a hostile `record_types` argument crashed
+  enumeration. A list carrying non-string entries (`[123]`, `[None]`, `[3.14]`,
+  `[True]`, `[b"A"]`) raised `AttributeError: '...' object has no attribute
+  'upper'`; a non-iterable (`123`, `3.14`, `True`, `object()`) raised
+  `TypeError: 'int' object is not iterable`. The loop now skips non-string
+  entries and a non-iterable `record_types` is coerced to `[]` (so
+  `record_types_queried` stays an honest `list[str]`). Valid list input is
+  byte-identical. This is the same defect class fixed for `ethscan.dns.run_dns`
+  on Nov 30 — `run_resolve` was missed.
+- `ethscan/dns.py` (`run_dns`): the Nov 30 fix only guarded non-string
+  *elements*; the non-iterable `record_types` case it claimed to fix still
+  raised `TypeError`. The comprehension now iterates
+  `(types if isinstance(types, (list, tuple)) else [])`; `record_types_queried`
+  still echoes the raw value (unchanged for list input).
+- `tests/test_resolve_record_types_property.py` (new, 11 tests, seed 20261206):
+  independent-oracle property test over 5000 seeded random record-type lists +
+  hostile-elements + non-iterable + 8 deterministic edge cases. Mirrors
+  `tests/test_dns_record_types_property.py`.
+- `tests/test_dns_record_types_property.py`: added
+  `test_run_dns_record_types_non_iterable_does_not_crash`.
+- No other source changes. Fully reversible.
 
 ### What was actually verified (evidence, this session, first-hand)
-- Fast gates re-confirmed green: `ruff check ethscan/ tests/ check_readme.py` → All checks passed;
-  `mypy ethscan/ tests/` → Success, 365 files; `check_readme.py` → 54 commands, 0 drift, exit 0.
-- README usage-error contracts reproduced byte-for-byte (all exit 2):
-  `scan --ports abc`, `cidr --cidr bogus`, `radix` mixed-family `--cidrs`,
-  `redis --target ""`, `web --target host:notaport`, `web --target "host name"`,
-  `web --target "https://example.com/a b"`, `redis --target example.com:99999`.
-- README s3 JSON example (`s3 --target "[::1]:443"`) reproduced exactly: 77 candidates,
-  `::1` / `::1-admin` buckets, identical `error` string, exit 0.
-- README config lifecycle reproduced in an isolated dir + `$HOME`:
-  `config --init` (sample matches README yaml), `config --set defaults.timeout=7.5` (JSON value,
-  writes back), `config` inspect, `--set` refuses unparseable file (exit 2),
-  explicit `--config` must already exist (exit 2). All match documented text.
-- README cache contract (corrupt cache is never an error, treated as empty): corrupt
-  `mac_cache.json` and non-object `geo_cache.json` both handled gracefully — fresh fetch / in-band
-  `status: fail`, exit 0, no traceback. Network was reachable this session.
+- Reproduction before fix: `run_resolve('example.com', record_types=[123])` ->
+  `AttributeError`; `record_types=123` -> `TypeError`. `run_dns(...,
+  record_types=123)` -> `TypeError`. After fix: all hostile shapes return
+  cleanly (records `[]`, valid entries still queried).
+- Mutation check (source reverted to HEAD, then restored): run_resolve property
+  test -> 4 fail with the original `AttributeError`/`TypeError`; run_dns
+  non-iterable test -> 1 fail with `TypeError: 'int' object is not iterable`.
+  Restored source -> 22 focused tests pass.
+- `python -m pytest -q` (full) -> **69785 passed, 147 skipped, 0 failed**
+  (baseline 69773; +12 new tests).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL
+  **100%** (16320 stmts, 6192 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success (366 source files).
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
+- `git diff --check` clean; `git status` -> only `ethscan/dns.py`,
+  `ethscan/resolve.py`, `tests/test_dns_record_types_property.py` modified +
+  new `tests/test_resolve_record_types_property.py` (untracked). Not committed
+  (controller commits).
 
 ### Constraints
-- Do not modify `.github/workflows/**`. Do not commit manually (the controller stages/commits/pushes).
-- Do not fabricate work, repeat verification-only sessions as progress, or make empty/control-marker commits.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard
-  (`pragma: no cover`) remain intentionally out of scope.
-- Modules requiring network I/O are not offline-verifiable oracle targets — do not add oracle scripts for them.
+- Do not modify `.github/workflows/**`. Do not commit manually (the controller
+  stages/commits/pushes).
+- Do not fabricate work, repeat verification-only sessions as progress, or make
+  empty/control-marker commits.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  defensive guard (`pragma: no cover`) remain intentionally out of scope.
+- Modules requiring network I/O are not offline-verifiable oracle targets — do
+  not add oracle scripts for them.
 
 ### Approaches already failed / exhausted (do not repeat)
-- Carried over: formatter crash hunt, mixed-type-key `sorted(...)` audit, `mac` case handling,
-  binary-parser fuzz, version-threshold audit, CLI doc drift, property-test track, CSV
-  formula-injection sweep, fresh-install reproducibility, per-key hostile sweep batches,
-  `ethscan.netbios` pure helpers, oracle campaign for offline pure-helper modules
-  (version/recon/fileio/config/completion/urlcheck/report), typing hygiene `-> None` pass,
-  broad 536k-call differential formatter crash fuzz, mixed-type-key dict injection,
-  config CLI hostile-YAML, `smb` CSV SMB2 omission (schema-level design choice, not a defect).
-- This session: black-box behavioral audit of README usage-error / s3 / config / cache contracts
-  (0 gaps). Do not re-run these same CLI spot-checks as "progress".
+- Carried over: formatter crash hunt, mixed-type-key `sorted(...)` audit (config
+  fixed; ldap guarded by `_normalize_root_dse` str-coercion; jwt/postgresql/
+  memcached use `key=str`), `mac` case handling, binary-parser fuzz,
+  version-threshold audit, CLI doc drift, property-test track, CSV
+  formula-injection sweep, fresh-install reproducibility, per-key hostile sweep
+  batches, `ethscan.netbios` pure helpers, oracle campaign for offline
+  pure-helper modules (version/recon/fileio/config/completion/urlcheck/report),
+  typing hygiene `-> None` pass, broad 536k-call differential formatter crash
+  fuzz, mixed-type-key dict injection, config CLI hostile-YAML, `smb` CSV SMB2
+  omission (schema-level design choice, not a defect), README black-box CLI
+  audit, per-formatter top-level field hostile sweep.
+- This session: `run_resolve`/`run_dns` hostile `record_types` — fixed and
+  property-tested; do not re-probe unchanged.
 
 ### Precise next task
-- **None pending.** All five gates green first-hand; coverage 100% (16318 stmts / 6190 branches,
-  0 missing); full suite 69773 passed / 147 skipped (per prior session, not re-run here).
-- Do NOT re-run verification as progress and do NOT re-explore cleared leads (including this
-  session's README black-box audit).
-- Only act on a CONCRETE, reproduced gap: a focused failing check, a fresh-install failure, or
-  behavioral evidence vs the documented README/docstring contract, with a minimal deterministic
-  repro. Only then apply the smallest safe fix, rerun the focused check, then the fast gates
-  (ruff/mypy/check_readme) and the full gate (pytest/coverage). Preserve safety; do not modify
-  `.github/workflows/**`; do not commit manually.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain
-  intentionally out of scope.
+- **None pending.** All five gates green first-hand; coverage 100% (16320 stmts
+  / 6192 branches, 0 missing); full suite 69785 passed / 147 skipped.
+- Do NOT re-run verification as progress and do NOT re-explore cleared leads
+  (including this session's run_resolve/run_dns record_types fix).
+- Only act on a CONCRETE, reproduced gap: a focused failing check, a
+  fresh-install failure, or behavioral evidence vs the documented
+  README/docstring contract, with a minimal deterministic repro. Only then
+  apply the smallest safe fix, rerun the focused check, then the fast gates
+  (ruff/mypy/check_readme) and the full gate (pytest/coverage). Preserve safety;
+  do not modify `.github/workflows/**`; do not commit manually.
+- Evidence-based lead (fresh angle, only if a NEW repro appears): audit other
+  public `run_*` library functions that take a caller-supplied list argument
+  and call a string method on each element unguarded (the `run_dns`/`run_resolve`
+  pattern). A targeted grep for `for X in <list-arg>` + `.upper()/.lower()` found
+  only these two; the CLI paths split strings (always safe). Re-confirm with a
+  fresh grep before trusting this.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  guard remain intentionally out of scope.
 
-(End of file - total 47 lines)
+(End of file - total 70 lines)

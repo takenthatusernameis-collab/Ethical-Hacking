@@ -2495,3 +2495,33 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Expanding `_VALID_REPORT` by hand: rejected in favor of the auto-deriving AST sweep, which cannot go stale as new formatters/fields appear.
 ## Next task
 - None pending. Repository fully green with 100% branch coverage (69773 passed). Do NOT fabricate work or repeat verification-only sessions. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 06 2026, run_resolve hostile record_types crash fix + run_dns non-iterable completion)
+## This session
+- No concrete prior assignment (HANDOFF_NEXT/NEXT_TASK said "None pending"; the last two commits were handoff-docs + the toplevel-field-sweep test). Per the rules I did NOT repeat a verification-only session as progress; I independently re-verified the true baseline first-hand (ruff/mypy/check_readme green; working tree clean), then followed the Dec 05 config session's explicit "next task" lead (audit formatters that `sorted()` dict items for mixed-type-key crashes) and a fresh angle (unguarded per-element string methods in public `run_*` library functions), reproduced a concrete defect, and fixed it.
+- Ruled out the mixed-type-key `sorted()` lead with evidence: `config.py`/`jwt.py` already coerce with `key=str`; `ldap.py` `sorted(others)`/`sorted(root_dse.items())` are guarded by `_normalize_root_dse` which coerces every key via `str(key)`; `postgresql.py`/`memcached.py` use `key=str`. No gap.
+## The defect (reproduced)
+- `ethscan.resolve.run_resolve` called `rtype.upper()` unguarded in `for rtype in types:`. A hostile `record_types` crashed enumeration: non-string elements (`[123]`, `[None]`, `[3.14]`, `[True]`, `[b"A"]`) -> `AttributeError: '...' object has no attribute 'upper'`; a non-iterable (`123`, `3.14`, `True`, `object()`) -> `TypeError: 'int' object is not iterable`. This is the SAME defect class fixed for `ethscan.dns.run_dns` on Nov 30 — `run_resolve` (the sibling forward/reverse resolver) was missed.
+- Additionally, the Nov 30 `run_dns` fix only guarded non-string *elements*; the non-iterable `record_types=123` case it claimed to fix STILL raised `TypeError` (verified first-hand).
+## What changed
+- `ethscan/resolve.py` (`run_resolve`): `types = record_types if isinstance(record_types, (list, tuple)) else []` (non-iterable -> `[]`, keeps `record_types_queried` an honest `list[str]`); the loop now `if not isinstance(rtype, str): continue` before `rtype.upper()`. Valid list input byte-identical. +7/-1.
+- `ethscan/dns.py` (`run_dns`): comprehension iterates `(types if isinstance(types, (list, tuple)) else [])`; `record_types_queried` still echoes the raw value (unchanged for list input). +5/-2 (comment + guard).
+- `tests/test_resolve_record_types_property.py` (new, 11 tests, seed 20261206): independent-oracle property test over 5000 seeded random record-type lists (valid/invalid/mixed-case/duplicate/whitespace/non-string) + hostile-elements + non-iterable + 8 deterministic edge cases. Mirrors `tests/test_dns_record_types_property.py`.
+- `tests/test_dns_record_types_property.py`: added `test_run_dns_record_types_non_iterable_does_not_crash`.
+## What was actually verified (evidence)
+- Repro after fix: all previously-crashing `run_resolve`/`run_dns` hostile shapes return cleanly (records `[]`, valid entries still queried); `['A', None, 123]` -> records `['A']`.
+- Mutation checks (source reverted to HEAD, then restored): run_resolve property test -> 4 fail with original `AttributeError`/`TypeError`; run_dns non-iterable test -> 1 fail with `TypeError`. Restored -> 22 focused pass.
+- `python -m pytest -q` (full) -> 69785 passed, 147 skipped, 0 failed (baseline 69773; +12).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16320 stmts, 6192 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success (366 files); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `git status` -> only `ethscan/dns.py`, `ethscan/resolve.py`, `tests/test_dns_record_types_property.py` modified + new `tests/test_resolve_record_types_property.py` (untracked) + handoff docs. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Mixed-type-key `sorted()` formatter audit: config/jwt fixed, ldap guarded by `_normalize_root_dse`, postgresql/memcached `key=str` — no gap; do not repeat.
+- `run_resolve`/`run_dns` hostile `record_types`: fixed and property-tested — do not re-probe unchanged.
+- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
+## Next task
+- None pending. Repo fully green, 100% coverage (69785 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate.
+- Evidence-based lead (only with a NEW repro): audit other public `run_*` library functions that take a caller-supplied list arg and call a string method on each element unguarded (the run_dns/run_resolve pattern). A grep for `for X in <list-arg>` + `.upper()/.lower()` found only these two; CLI paths split strings (always safe). Re-confirm with a fresh grep before trusting.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.

@@ -1,31 +1,44 @@
 # Next task
 
-## This session (Sun Dec 06 2026 — independent first-hand behavioral audit of README contracts; no gap found)
+## This session (Sun Dec 06 2026 — run_resolve hostile record_types crash fix + run_dns non-iterable completion)
 
 ### What changed
-- No source or test changes (working tree clean apart from handoff files). Ran the README's
-  documented CLI contracts as a black box and compared real output/exit codes to the docs.
+- `ethscan/resolve.py` (`run_resolve`): hostile `record_types` crashed
+  enumeration (non-string elements -> `AttributeError`; non-iterable ->
+  `TypeError`). Now non-string entries are skipped and a non-iterable is coerced
+  to `[]`. Same defect class as the Nov 30 `run_dns` fix; `run_resolve` was
+  missed. Valid list input byte-identical.
+- `ethscan/dns.py` (`run_dns`): completed the Nov 30 fix — the non-iterable
+  `record_types` case (claimed fixed then) still raised `TypeError`; now guarded.
+- `tests/test_resolve_record_types_property.py` (new, 11 tests, seed 20261206)
+  + `tests/test_dns_record_types_property.py` (+1 non-iterable test).
 
 ### Verified first-hand (evidence, this session)
-- Fast gates green: ruff (All checks passed), mypy (365 files, Success), check_readme (54 cmds, 0 drift).
-- 8 README usage-error contracts reproduced byte-for-byte (exit 2): scan --ports abc; cidr bogus;
-  radix mixed-family; redis empty target; web host:notaport; web "host name"; web path-with-space;
-  redis port 99999.
-- README s3 JSON example reproduced exactly (77 candidates, identical error strings, exit 0).
-- README config lifecycle reproduced: --init, --set (JSON value, write-back), inspect,
-  --set refuses unparseable (exit 2), explicit --config must exist (exit 2).
-- README cache contract: corrupt/non-object cache handled gracefully (treated as empty, exit 0).
+- Repro before fix: `run_resolve(record_types=[123])` -> AttributeError;
+  `record_types=123` -> TypeError; `run_dns(record_types=123)` -> TypeError.
+  After fix: all hostile shapes return cleanly.
+- Mutation check (reverted source -> tests fail with original errors; restored
+  -> pass).
+- Full gate: `pytest -q` -> 69785 passed / 147 skipped / 0 failed (baseline
+  69773; +12); coverage TOTAL 100% (16320 stmts, 6192 branches, 0 missing);
+  mypy clean (366 files); ruff clean; check_readme 54/54 0 drift.
+- `git status` -> only the two source files + two test files. Not committed.
 
 ### Precise next task
-- **None pending.** Repo green, 100% coverage. Do NOT re-run verification as progress; do NOT
-  re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts, config hostile-YAML,
-  smb CSV SMB2 omission, README black-box CLI audit).
-- Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install failure, or
-  behavioral evidence vs README/docstring) with a minimal deterministic repro; then smallest safe
-  fix, rerun focused check then fast gates (ruff/mypy/check_readme) and full gate (pytest/coverage).
-  Preserve safety. Do not modify `.github/workflows/**`. Do not commit manually. Do not fabricate
-  work or make control-marker commits.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain
-  intentionally out of scope.
+- **None pending.** Repo fully green. Do NOT re-run verification as progress; do
+  NOT re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts,
+  config hostile-YAML, smb CSV SMB2 omission, README black-box CLI audit,
+  per-formatter top-level field sweep, run_resolve/run_dns record_types).
+- Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install
+  failure, or behavioral evidence vs README/docstring). Smallest safe fix, rerun
+  focused then fast gates (ruff/mypy/check_readme) and full gate
+  (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
+  not commit manually. Do not fabricate work or make control-marker commits.
+- Evidence-based lead (only with a NEW repro): audit other public `run_*`
+  functions taking a caller-supplied list arg with an unguarded per-element
+  string method (the run_dns/run_resolve pattern). Grep found only those two;
+  CLI paths split strings (safe). Re-confirm with a fresh grep first.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  guard remain intentionally out of scope.
 
-(End of file - total 26 lines)
+(End of file - total 31 lines)

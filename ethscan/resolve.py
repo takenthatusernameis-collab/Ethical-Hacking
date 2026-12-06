@@ -192,12 +192,17 @@ def run_resolve(
         else:
             types = DEFAULT_RECORD_TYPES
     else:
-        types = record_types
+        # A hostile record_types (a non-iterable, or a list carrying non-string
+        # entries) must not crash enumeration; invalid entries are ignored,
+        # mirroring ethscan.dns.run_dns.
+        types = record_types if isinstance(record_types, (list, tuple)) else []
 
     results: dict[str, list[str]] = {}
     all_supported = {"A", "AAAA", "CNAME", "PTR"}
 
     for rtype in types:
+        if not isinstance(rtype, str):
+            continue
         rtype_upper = rtype.upper()
 
         if is_ip and rtype_upper != "PTR":

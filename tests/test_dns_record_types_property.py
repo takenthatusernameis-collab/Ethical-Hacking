@@ -94,6 +94,20 @@ def test_run_dns_record_types_hostile_elements_do_not_crash(monkeypatch: pytest.
         assert list(records.keys()) == _oracle_valid_types(types)
 
 
+def test_run_dns_record_types_non_iterable_does_not_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    _patch_resolvers(monkeypatch)
+    # A non-iterable record_types (previously TypeError) yields no valid types,
+    # while record_types_queried still echoes the raw value.
+    for types in (123, 3.14, True, object()):
+        results = cast(
+            "dict[str, object]",
+            run_dns("example.com", record_types=cast(Any, types), timeout=0.1, workers=1),
+        )
+        records = cast("dict[str, object]", results["records"])
+        assert list(records.keys()) == []
+        assert results["record_types_queried"] == types
+
+
 @pytest.mark.parametrize(
     "types,expected_keys",
     [

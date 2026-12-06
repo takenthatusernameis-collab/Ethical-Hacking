@@ -141,10 +141,11 @@ def run_dns(
 
     # Filter to only supported types, preserving input order. Non-string entries
     # are ignored so a hostile record_types argument cannot crash enumeration
-    # (invalid string types such as "INVALID" are already ignored here).
+    # (invalid string types such as "INVALID" are already ignored here). A
+    # non-iterable record_types (e.g. an int) yields no valid types.
     valid_types = [
         rtype.upper()
-        for rtype in types
+        for rtype in (types if isinstance(types, (list, tuple)) else [])
         if isinstance(rtype, str) and rtype.upper() in all_supported
     ]
 
