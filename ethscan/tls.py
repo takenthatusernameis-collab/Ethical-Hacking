@@ -325,17 +325,39 @@ def enumerate_tls(
     Returns:
         Structured results with per-version and per-cipher probe results,
         supported version/cipher summaries, and security notes.
-
-    Raises:
-        ValueError: If an unknown TLS version name is provided.
     """
-    resolved_versions = (
-        list(TLS_VERSIONS) if versions is None else _resolve_versions(versions)
-    )
-    if ciphers is None:
-        cipher_list = list(COMMON_CIPHERS)
+    # A hostile versions/ciphers argument (non-iterable, or a list carrying
+    # non-string entries) must not crash enumeration; invalid entries are
+    # ignored, mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+    # Deduplicate while preserving order of first appearance.
+    def _dedupe_preserve_order(items: list[str]) -> list[str]:
+        seen: set[str] = set()
+        out: list[str] = []
+        for item in items:
+            if item not in seen:
+                seen.add(item)
+                out.append(item)
+        return out
+
+    if versions is None:
+        version_specs = list(TLS_VERSIONS)
     else:
-        cipher_list = _validate_ciphers(ciphers)
+        version_specs = _dedupe_preserve_order([
+            v.strip()
+            for v in (versions if isinstance(versions, (list, tuple)) else [])
+            if isinstance(v, str) and v.strip() and v.strip().lower() in VERSION_ALIASES
+        ])
+    if ciphers is None:
+        cipher_specs = list(COMMON_CIPHERS)
+    else:
+        cipher_specs = _dedupe_preserve_order([
+            c.strip()
+            for c in (ciphers if isinstance(ciphers, (list, tuple)) else [])
+            if isinstance(c, str) and c.strip() and c.strip() in COMMON_CIPHERS
+        ])
+
+    resolved_versions = _resolve_versions(version_specs)
+    cipher_list = _validate_ciphers(cipher_specs)
 
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []
