@@ -1,21 +1,19 @@
 # Next task
 
-## This session (Sun Dec 06 2026 — no code change; no demonstrable gap)
+## This session (Sun Dec 06 2026 — no code change; independently re-verified baseline; no demonstrable gap)
 
 ### What changed
-- No source/test changes (a change would be fabrication; all gates green first-hand). Only these handoff notes were updated.
+- No source/test changes (a change would be fabrication; all gates green first-hand). Only these handoff notes were updated to record first-hand evidence that the prior handoff's green claim is accurate, not stale.
 
 ### Verified first-hand (evidence, this session)
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 364 source files
 - `python3 check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0
 - `python -m pytest -q` (full suite) → 62572 passed, 147 skipped, 0 failed (re-ran the full gate as baseline confirmation; matches prior handoff count exactly)
-- `python -m pytest -q` (focused subset) → 1496 passed
 
 ### Fresh-angle probes cleared (do not repeat)
-- Mixed-type-key `sorted(...).items()` crash audit: only `ethscan/ldap.py:806`; it consumes `_normalize_root_dse()` output which coerces all keys to `str` — safe, no gap.
-- Every `ethscan/*.py` module has a matching `tests/test_*.py` (305 test files); no module without tests.
-- Prior leads (`tls` helpers, netbios, no-oracle module list, hostile sweeps, radix math, `target.py` parsers, etc.) remain clean.
+- Independent re-verification of all four gates (ruff/mypy/check_readme/pytest) — all green, counts match handoff exactly. No gap reproduced; no fresh angle found.
+- Oracle campaign complete for all offline-verifiable pure-helper modules; typing hygiene `-> None` pass complete (0 untyped `test_*` functions remain).
 
 ### Precise next task
 - **None pending.** Repo green, no demonstrated gap. Do NOT re-run verification as progress; do NOT re-explore cleared leads.
