@@ -8,7 +8,9 @@ import socket
 import ssl
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Union
+from typing import Sequence, TypeVar, Union
+
+T = TypeVar("T")
 
 from ethscan.target import normalize_host
 
@@ -107,7 +109,7 @@ def _resolve_version(spec: VersionSpec) -> ssl.TLSVersion:
     raise ValueError(f"unknown TLS version: {spec!r}")
 
 
-def _resolve_versions(specs: list[VersionSpec]) -> list[ssl.TLSVersion]:
+def _resolve_versions(specs: Sequence[VersionSpec]) -> list[ssl.TLSVersion]:
     """Resolve a list of TLS version specs, raising for unknown names.
 
     Raises:
@@ -329,10 +331,10 @@ def enumerate_tls(
     # A hostile versions/ciphers argument (non-iterable, or a list carrying
     # non-string entries) must not crash enumeration; invalid entries are
     # ignored, mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
-    # Deduplicate while preserving order of first appearance.
-    def _dedupe_preserve_order(items: list[str]) -> list[str]:
-        seen: set[str] = set()
-        out: list[str] = []
+    # Deduplicate while preserving order of first appearance (on canonical names).
+    def _dedupe_preserve_order(items: list[T]) -> list[T]:
+        seen: set[T] = set()
+        out: list[T] = []
         for item in items:
             if item not in seen:
                 seen.add(item)
@@ -340,24 +342,33 @@ def enumerate_tls(
         return out
 
     if versions is None:
-        version_specs = list(TLS_VERSIONS)
+        resolved_versions: list[ssl.TLSVersion] = list(TLS_VERSIONS)
     else:
-        version_specs = _dedupe_preserve_order([
-            v.strip()
-            for v in (versions if isinstance(versions, (list, tuple)) else [])
-            if isinstance(v, str) and v.strip() and v.strip().lower() in VERSION_ALIASES
-        ])
+        # Filter valid string aliases, convert to canonical names, deduplicate.
+        canonical_names: list[str] = []
+        for v in (versions if isinstance(versions, (list, tuple)) else []):
+            if isinstance(v, str):
+                norm = v.strip()
+                if not norm:
+                    continue
+                key = norm.lower()
+                if key in VERSION_ALIASES:
+                    canonical_names.append(VERSION_ALIASES[key].name)
+        # Deduplicate canonical names while preserving order.
+        canonical_names = _dedupe_preserve_order(canonical_names)
+        # Resolve to ssl.TLSVersion enums.
+        resolved_versions = _resolve_versions(canonical_names)
     if ciphers is None:
-        cipher_specs = list(COMMON_CIPHERS)
+        cipher_list = list(COMMON_CIPHERS)
     else:
-        cipher_specs = _dedupe_preserve_order([
-            c.strip()
-            for c in (ciphers if isinstance(ciphers, (list, tuple)) else [])
-            if isinstance(c, str) and c.strip() and c.strip() in COMMON_CIPHERS
-        ])
-
-    resolved_versions = _resolve_versions(version_specs)
-    cipher_list = _validate_ciphers(cipher_specs)
+        # Filter valid cipher strings, deduplicate while preserving order.
+        filtered: list[str] = []
+        for c in (ciphers if isinstance(ciphers, (list, tuple)) else []):
+            if isinstance(c, str):
+                norm = c.strip()
+                if norm and norm in COMMON_CIPHERS:
+                    filtered.append(norm)
+        cipher_list = _dedupe_preserve_order(filtered)
 
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []

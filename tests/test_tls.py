@@ -300,11 +300,14 @@ def test_run_tls_custom_versions_and_ciphers(monkeypatch) -> None:
     assert result["supported_ciphers"] == ["AES128-GCM-SHA256", "AES256-GCM-SHA384"]
 
 
-def test_run_tls_invalid_version_raises() -> None:
-    with pytest.raises(ValueError) as excinfo:
-        run_tls("example.com", versions=["TLSv1_2", "BOGUS"], timeout=1.0)
-    assert "Unknown TLS versions" in str(excinfo.value)
-    assert "BOGUS" in str(excinfo.value)
+def test_run_tls_invalid_version_ignored() -> None:
+    # Invalid version names are ignored (not raise), mirroring dns/resolve behavior.
+    # Only valid versions are tested.
+    from typing import cast
+    result = cast("dict[str, object]", run_tls("example.com", versions=["TLSv1_2", "BOGUS"], timeout=1.0))
+    # BOGUS is ignored, only TLSv1_2 is tested
+    assert len(cast("list[object]", result["versions"])) == 1
+    assert cast("dict[str, object]", cast("list[object]", result["versions"])[0])["version"] == "TLSv1_2"
 
 
 def test_run_tls_empty_versions_and_ciphers(monkeypatch) -> None:

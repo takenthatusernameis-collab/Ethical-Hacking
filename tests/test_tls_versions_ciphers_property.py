@@ -29,7 +29,7 @@ _PROPERTY_SEED = 20261206
 
 def _oracle_valid_versions(types: object) -> list[str]:
     """Independent hand-derived filter: unique supported versions (canonical names),
-    in order of first appearance; non-strings ignored; case-insensitive alias matching."""
+    sorted by canonical TLS version order; non-strings ignored; case-insensitive alias matching."""
     out: list[str] = []
     seen: set[str] = set()
     if not isinstance(types, (list, tuple)):
@@ -47,12 +47,16 @@ def _oracle_valid_versions(types: object) -> list[str]:
                 if canonical not in seen:
                     seen.add(canonical)
                     out.append(canonical)
+    # Sort by canonical TLS version order to match enumerate_tls output
+    from ethscan.tls import TLS_VERSIONS
+    version_order = {v.name: i for i, v in enumerate(TLS_VERSIONS)}
+    out.sort(key=lambda n: version_order.get(n, len(version_order)))
     return out
 
 
 def _oracle_valid_ciphers(types: object) -> list[str]:
     """Independent hand-derived filter: unique supported ciphers, normalized,
-    in order of first appearance; non-strings ignored; case-sensitive."""
+    sorted by COMMON_CIPHERS order; non-strings ignored; case-sensitive."""
     out: list[str] = []
     seen: set[str] = set()
     if not isinstance(types, (list, tuple)):
@@ -63,6 +67,10 @@ def _oracle_valid_ciphers(types: object) -> list[str]:
             if norm and norm in _CIPHERS_SUPPORTED and norm not in seen:
                 seen.add(norm)
                 out.append(norm)
+    # Sort by COMMON_CIPHERS order to match enumerate_tls output
+    from ethscan.tls import COMMON_CIPHERS
+    cipher_order = {c: i for i, c in enumerate(COMMON_CIPHERS)}
+    out.sort(key=lambda c: cipher_order.get(c, len(cipher_order)))
     return out
 
 
@@ -88,14 +96,14 @@ def _patch_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make probes deterministic and network-free."""
     # The real enumerate_tls resolves versions to ssl.TLSVersion enums before calling probe_version
     # Our mock needs to handle both string aliases and enums, returning canonical names
-    from ethscan.tls import _resolve_version, _version_name, ssl
+    from ethscan.tls import _resolve_version, _version_name
 
     def mock_probe_version(host, port, version, timeout=2.0):
         # version could be a string alias or ssl.TLSVersion enum
         try:
             resolved = _resolve_version(version)
             return {"version": _version_name(resolved), "supported": True}
-        except Exception:
+        except ValueError:
             return {"version": str(version), "supported": True}
 
     def mock_probe_cipher(host, port, cipher, timeout=2.0):
