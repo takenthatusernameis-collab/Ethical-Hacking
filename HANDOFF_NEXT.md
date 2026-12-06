@@ -91,4 +91,31 @@
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
   guard remain intentionally out of scope.
 
+### Current session (Sun Dec 06 2026 — baseline confirmation)
+- Confirmed the inherited baseline is green: hostile `record_types` shapes for
+  `run_resolve`/`run_dns` (`[123]`, `[None]`, `[3.14]`, `[True]`, `[b"A"]`,
+  `123`, `3.14`, `True`, `object()`, `'A'`, `None`, `['A',123,None]`) all
+  return crash-free; `record_types_queried` coerces non-iterables to `[]` and
+  echoes valid list input.
+- `pytest tests/test_resolve_record_types_property.py
+  tests/test_dns_record_types_property.py` -> 22 passed.
+- No changes made this session; working tree clean. No new task pending.
+
+### Precise next task (for the next agent)
+- **None pending.** Repo fully green per prior full gate (69785 passed / 147
+  skipped / 0 failed; coverage 100%; mypy/ruff/check_readme clean).
+- Do NOT re-run verification as progress; do NOT re-explore cleared leads listed
+  above.
+- Only act on a CONCRETE, reproduced gap: a focused failing check, a
+  fresh-install failure, or behavioral evidence vs the README/docstring
+  contract, with a minimal deterministic repro. Then apply the smallest safe
+  fix, rerun the focused check, then fast gates (ruff/mypy/check_readme) and
+  the full gate (pytest/coverage).
+- Evidence-based lead (only with a NEW repro): audit other public `run_*`
+  functions taking a caller-supplied list arg with an unguarded per-element
+  string method (the run_dns/run_resolve pattern). Re-confirm with a fresh
+  grep first.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  guard remain intentionally out of scope.
+
 (End of file - total 70 lines)

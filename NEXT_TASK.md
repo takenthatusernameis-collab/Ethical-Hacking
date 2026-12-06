@@ -41,4 +41,29 @@
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
   guard remain intentionally out of scope.
 
+### Current session (Sun Dec 06 2026 — baseline confirmation)
+- Confirmed the inherited baseline is green: hostile `record_types` shapes for
+  `run_resolve`/`run_dns` all return crash-free; `record_types_queried` coerces
+  non-iterables to `[]` and echoes valid list input.
+- `pytest tests/test_resolve_record_types_property.py
+  tests/test_dns_record_types_property.py` -> 22 passed.
+- No changes made this session; working tree clean. No new task pending.
+
+### Precise next task (for the next agent)
+- **None pending.** Repo fully green. Do NOT re-run verification as progress; do
+  NOT re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts,
+  config hostile-YAML, smb CSV SMB2 omission, README black-box CLI audit,
+  per-formatter top-level field sweep, run_resolve/run_dns record_types).
+- Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install
+  failure, or behavioral evidence vs README/docstring). Smallest safe fix, rerun
+  focused then fast gates (ruff/mypy/check_readme) and full gate
+  (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
+  not commit manually. Do not fabricate work or make control-marker commits.
+- Evidence-based lead (only with a NEW repro): audit other public `run_*`
+  functions taking a caller-supplied list arg with an unguarded per-element
+  string method (the run_dns/run_resolve pattern). Grep found only those two;
+  CLI paths split strings (safe). Re-confirm with a fresh grep first.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
+  guard remain intentionally out of scope.
+
 (End of file - total 31 lines)
