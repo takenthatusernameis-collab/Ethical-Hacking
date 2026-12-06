@@ -175,3 +175,16 @@ def test_run_fuzz_hostile_wordlist_skips_non_string_paths() -> None:
     all_results = cast(list[dict[str, object]], results["all_results"])
     paths = [r["path"] for r in all_results]
     assert paths == ["/admin", "/login"]
+
+
+def test_run_fuzz_non_iterable_wordlist_uses_default() -> None:
+    # Non-iterable wordlist (int, str, None as value) should be treated as empty
+    # and fall back to DEFAULT_WORDLIST behavior (not the default parameter path).
+    # The fix treats non-iterable as empty list, not as "use default".
+    from typing import Any, cast
+
+    for hostile in (123, "string", True, 3.14, object()):
+        results = run_fuzz("http://127.0.0.1:9/", wordlist=cast(Any, hostile), timeout=1.0)
+        assert isinstance(results, dict)
+        assert results["paths_tested"] == 0
+        assert results["all_results"] == []

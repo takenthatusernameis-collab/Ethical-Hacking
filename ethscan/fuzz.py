@@ -146,11 +146,18 @@ def run_fuzz(
         Structured results with target, base_url, and findings.
     """
     base_url = _normalize_base_url(target)
-    paths = wordlist if wordlist is not None else DEFAULT_WORDLIST
-    # A wordlist handed in from a cache or pipeline can hold hostile entries
-    # (ints, None, lists): a path that is not a string is a skipped probe, not
-    # a crash of the command.
-    paths = [p for p in paths if isinstance(p, str)]
+    # Handle None case with default wordlist
+    if wordlist is None:
+        paths = list(DEFAULT_WORDLIST)
+    else:
+        # A hostile wordlist (a non-iterable, or a list carrying non-string
+        # entries) must not crash enumeration; non-string entries are ignored,
+        # mirroring ethscan.dns.run_dns and ethscan.resolve.run_resolve.
+        paths = [
+            p
+            for p in (wordlist if isinstance(wordlist, (list, tuple)) else [])
+            if isinstance(p, str)
+        ]
 
     results: list[dict[str, object]] = []
 
