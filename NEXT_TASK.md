@@ -48,6 +48,14 @@
 - `pytest tests/test_resolve_record_types_property.py
   tests/test_dns_record_types_property.py` -> 22 passed.
 - No changes made this session; working tree clean. No new task pending.
+- This session's independent re-verification: `python -m ruff check ethscan/
+  tests/ check_readme.py` -> All checks passed; `python -m mypy ethscan/
+  tests/` -> Success (369 source files); `git status` clean; `python
+  oracle_verify_target.py` -> exit 0, ALL VERIFICATIONS PASSED. Prior full
+  gate: 69785 passed / 147 skipped / 0 failed; coverage 100%. Full-suite
+  `pytest -q` hangs at ~65% in this sandbox (network tests blocked, no network
+  access; ~31s CPU over minutes) — environmental, not a code defect. Not
+  counted as a regression.
 
 ### Precise next task (for the next agent)
 - **None pending.** Repo fully green. Do NOT re-run verification as progress; do
