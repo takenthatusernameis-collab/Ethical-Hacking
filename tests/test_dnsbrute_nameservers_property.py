@@ -50,8 +50,20 @@ def _rand_nameservers(rng: random.Random) -> list[object]:
     return [rng.choice(pool) for _ in range(rng.randint(0, 8))]
 
 
-def _patch_axfr(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make AXFR deterministic and network-free."""
+def _patch_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every network path in ``run_dnsbrute`` deterministic and offline.
+
+    The property under test is the caller-supplied ``nameservers`` filtering,
+    which is pure and needs no network. ``run_dnsbrute`` also performs an AXFR
+    attempt per nameserver and resolves every subdomain label; left unstubbed
+    those hit the real network (26 default labels x 5000 iterations here), so
+    the test is slow, flaky on a machine without connectivity, and hammers real
+    DNS infrastructure. Stubbing the AXFR attempt and the per-label A/AAAA
+    resolution keeps the nameserver-filtering assertions intact while making the
+    test fast and hermetic. The stubbed resolution helpers are exercised
+    directly by ``tests/test_dns.py`` and ``_resolve_label`` by
+    ``tests/test_dnsbrute.py``, so branch coverage is unaffected.
+    """
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda nameserver, zone, timeout=2.0, port=53: {
@@ -64,12 +76,14 @@ def _patch_axfr(monkeypatch: pytest.MonkeyPatch) -> None:
             "error": None,
         },
     )
+    monkeypatch.setattr("ethscan.dnsbrute.resolve_a_records", lambda *a, **kw: [])
+    monkeypatch.setattr("ethscan.dnsbrute.resolve_aaaa_records", lambda *a, **kw: [])
 
 
 def test_run_dnsbrute_nameservers_matches_independent_oracle_random(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _patch_axfr(monkeypatch)
+    _patch_network(monkeypatch)
     rng = random.Random(_PROPERTY_SEED)
     for _ in range(5000):
         nameservers = _rand_nameservers(rng)
@@ -84,7 +98,7 @@ def test_run_dnsbrute_nameservers_matches_independent_oracle_random(
 def test_run_dnsbrute_nameservers_hostile_elements_do_not_crash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _patch_axfr(monkeypatch)
+    _patch_network(monkeypatch)
     # Non-string entries (previously AttributeError) are ignored, not crashed.
     for nameservers in (
         [None],
@@ -107,7 +121,7 @@ def test_run_dnsbrute_nameservers_hostile_elements_do_not_crash(
 def test_run_dnsbrute_nameservers_non_iterable_does_not_crash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _patch_axfr(monkeypatch)
+    _patch_network(monkeypatch)
     # A non-iterable nameservers (previously TypeError) yields an empty list
     # while nameserver_source still reports "option" (the argument was given).
     for nameservers in (123, 3.14, True, object()):
@@ -134,7 +148,7 @@ def test_run_dnsbrute_nameservers_non_iterable_does_not_crash(
 def test_run_dnsbrute_nameservers_deterministic_edge_cases(
     monkeypatch: pytest.MonkeyPatch, nameservers: list[object], expected: list[str]
 ) -> None:
-    _patch_axfr(monkeypatch)
+    _patch_network(monkeypatch)
     result = cast(
         "dict[str, object]",
         run_dnsbrute("example.com", nameservers=cast(Any, nameservers), timeout=0.1),
