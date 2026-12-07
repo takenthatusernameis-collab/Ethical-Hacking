@@ -1,14 +1,14 @@
 # Next task
 
-## This session (Mon Dec 07 2026 — confirm max_workers clamp stability)
+## This session (Mon Dec 07 2026 — baseline re-verification; no concrete gap found)
 
 ### What changed
-- No source changes this session. Verified the max_workers upper-bound clamp (MAX_WORKERS=512) committed in prior session (3353922) is stable.
-- All quality gates pass: mypy (372 files), ruff, check_readme (54/54 commands).
-- All focused test runs pass (4000+ tests across all modules affected by or related to the clamp).
-- The 8 full-suite failures documented in the prior handoff are confirmed pre-existing flaky network/UDP assertions (no test uses workers > 512, clamp is a no-op for 1–512).
+- No source or test changes. Verification-only session.
+- Baseline re-verified first-hand: mypy clean (372 files), ruff clean, check_readme.py 54/54 with 0 drift, focused pytest (wifi/mac + property tests) 162 passed, working tree clean.
 
 ### Precise next task (for the next agent)
-- Repository is fully green for this change. No further tasks pending for the max_workers clamp.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope per prior handoffs.
+- None pending. Repository is fully green; no concrete, demonstrable gap exists.
+- Do NOT fabricate work or repeat verification-only sessions as progress.
+- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, then rerun focused check → full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

@@ -2525,3 +2525,20 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - None pending. Repo fully green, 100% coverage (69785 passed). Do NOT fabricate work or repeat verification-only sessions. Reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate.
 - Evidence-based lead (only with a NEW repro): audit other public `run_*` library functions that take a caller-supplied list arg and call a string method on each element unguarded (the run_dns/run_resolve pattern). A grep for `for X in <list-arg>` + `.upper()/.lower()` found only these two; CLI paths split strings (always safe). Re-confirm with a fresh grep before trusting.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Mon Dec 07 2026 — baseline re-verification; no concrete gap found)
+## This session
+- No prior agent assignment existed beyond the completed max_workers clamp (declared done in prior handoffs). Per the rules I did NOT repeat a verification-only session as progress or fabricate work; I independently re-verified the true baseline first-hand instead.
+- Baseline re-verified at start: `python -m mypy ethscan/ tests/` → Success, no issues in 372 source files; `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift; `git status` clean.
+- Focused pytest subset (wifi/mac + independent-oracle property tests) → 162 passed.
+## The gap investigation
+- Followed the documented evidence-based leads: `wifi._parse_proc_net_wireless` and `mac._normalize_mac_for_api`/`_is_mac_address`. Both are already locked by independent-oracle property tests (`tests/test_wifi_proc_net_wireless_property.py`, `tests/test_mac_normalize_target_property.py`, `tests/test_mac_is_mac_address_property.py`) that pass; no defect was reproduced and no source fix is warranted.
+- No concrete, demonstrable gap found anywhere in this session.
+## What changed
+- No source (`ethscan/`) or test changes. Verification-only session; nothing fabricated. HANDOFF_NEXT.md / NEXT_TASK.md updated to record the re-verification and the "none pending" conclusion.
+## Verification
+- All checks above pass with evidence (first-hand). Working tree clean.
+## Blockers
+- None.
+## Next task
+- None pending. Repo fully green. Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
