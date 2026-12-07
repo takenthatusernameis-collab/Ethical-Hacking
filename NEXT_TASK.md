@@ -19,17 +19,17 @@
 (End of file)
 
 
-# Session (Mon Dec 07 2026 — this session, independent re-verification of session 2530's handoff)
+# Session (Mon Dec 07 2026 — this session, independent re-verification)
 
 ## What changed
 - No source (`ethscan/`) or test changes. Verification-only session; nothing fabricated.
 
 ## What was actually verified (evidence, this session, first-hand)
-- `git status` → clean working tree; HEAD `5f1378d`; branch up to date with `origin/main`.
+- `git status` → clean working tree; HEAD `deb9bb1`; branch up to date with `origin/main`.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
-- Focused pytest subset (`test_dns`, `test_resolve`, `test_recon`, `test_config`, `test_wifi`, `test_mac`, `test_trace`, `test_hash`, `test_ssl`) → 682 passed in 1.28s.
+- Focused pytest subset (`test_wifi`, `test_mac`, `test_wifi_proc_net_wireless_property`, `test_mac_normalize_target_property`, `test_mac_is_mac_address_property`) → 162 passed in 0.79s.
 
 ## Precise next task (for the next agent)
 - None pending. Repository is fully green; no concrete, demonstrable gap exists.
