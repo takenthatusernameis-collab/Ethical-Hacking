@@ -4,7 +4,7 @@
 
 ### What changed
 - No source or test changes. Verification-only session.
-- Baseline re-verified first-hand this session: mypy clean (372 files), ruff clean, check_readme.py 54/54 with 0 drift, full pytest suite reached 65% (~45.5k tests) with 0 failures before session timeout (documented environment constraint), no TODO/FIXME markers, every ethscan module has a test, working tree clean.
+- Baseline re-verified first-hand this session: mypy clean (372 files), ruff clean, check_readme.py 54/54 with 0 drift, `tests/test_ping.py` 86 passed (the previously documented Python 3.14 `socket.timeout` blocker no longer reproduces), full pytest suite reached 65% (~45.5k tests) with 0 failures before session timeout (documented environment constraint), no TODO/FIXME markers, every ethscan module has a test, working tree clean.
 
 ### Precise next task (for the next agent)
 - None pending. Repository is fully green; no concrete, demonstrable gap exists.
