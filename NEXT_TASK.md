@@ -1,99 +1,84 @@
 # Next task
 
-## This session (Sun Dec 06 2026 — run_resolve hostile record_types crash fix + run_dns non-iterable completion)
+## This session (Mon Dec 07 2026 — non-positive max_workers crash fix, scan/service path)
 
 ### What changed
-- `ethscan/resolve.py` (`run_resolve`): hostile `record_types` crashed
-  enumeration (non-string elements -> `AttributeError`; non-iterable ->
-  `TypeError`). Now non-string entries are skipped and a non-iterable is coerced
-  to `[]`. Same defect class as the Nov 30 `run_dns` fix; `run_resolve` was
-  missed. Valid list input byte-identical.
-- `ethscan/dns.py` (`run_dns`): completed the Nov 30 fix — the non-iterable
-  `record_types` case (claimed fixed then) still raised `TypeError`; now guarded.
-- `tests/test_resolve_record_types_property.py` (new, 11 tests, seed 20261206)
-  + `tests/test_dns_record_types_property.py` (+1 non-iterable test).
+- `ethscan/scanner.py`: `scan_ports`, `scan_udp_ports`, `scan_ports_with_service`
+  each passed `max_workers` straight to `ThreadPoolExecutor`, which raises
+  `ValueError: max_workers must be greater than 0` for any value `<= 0`. Added a
+  branchless clamp `max_workers = max(1, max_workers)` before each executor so a
+  non-positive value runs serially (one worker) instead of crashing. Valid input
+  is byte-identical.
+- `ethscan/service.py` (`run_service`): same unguarded `ThreadPoolExecutor`
+  (service.py:246); same one-line clamp added.
+- `tests/test_max_workers_nonpositive.py` (new, 12 tests): monkeypatches the
+  per-item worker (`scan_port`/`scan_udp_port`/`grab_banner`) so the tests are
+  offline and deterministic, then asserts `max_workers in {0, -1, -100}` returns
+  correct results without raising for all four functions.
+- No other source changes. Fully reversible. Controller commits (not committed here).
 
-### Verified first-hand (evidence, this session)
-- Repro before fix: `run_resolve(record_types=[123])` -> AttributeError;
-  `record_types=123` -> TypeError; `run_dns(record_types=123)` -> TypeError.
-  After fix: all hostile shapes return cleanly.
-- Mutation check (reverted source -> tests fail with original errors; restored
-  -> pass).
-- Full gate: `pytest -q` -> 69785 passed / 147 skipped / 0 failed (baseline
-  69773; +12); coverage TOTAL 100% (16320 stmts, 6192 branches, 0 missing);
-  mypy clean (366 files); ruff clean; check_readme 54/54 0 drift.
-- `git status` -> only the two source files + two test files. Not committed.
+### What was actually verified (evidence, this session, first-hand)
+- Pre-fix repro (all four): `scan_ports`/`scan_udp_ports`/
+  `scan_ports_with_service`/`run_service` with `max_workers=0` (and `-5`) ->
+  `ValueError: max_workers must be greater than 0`. After fix: all return
+  (`list`/`dict`) cleanly.
+- Mutation check: `git stash` the two source files -> all 12 new tests FAIL with
+  the original `ValueError`; `git stash pop` -> 12 pass. Proves the tests catch
+  the defect.
+- Focused: `pytest tests/test_scanner.py tests/test_service.py
+  tests/test_max_workers_nonpositive.py` -> 149 passed, 1 skipped.
+- Fast gates: `python -m ruff check ethscan/ tests/ check_readme.py` -> All
+  checks passed; `python -m mypy ethscan/ tests/` -> Success (370 source files);
+  `python3 check_readme.py` -> 54 commands, 0 drift both directions.
+- Coverage: `service.py` 100%; the new clamp lines in `scanner.py`
+  (90/121/189) are NOT in the missing set (covered). The subset run shows 87%
+  for scanner only because the full suite (not runnable here — network tests
+  hang) exercises the remaining lines; no new gap introduced (clamp is a
+  branchless statement already executed by existing scanner tests).
+- `git status` -> only `ethscan/scanner.py`, `ethscan/service.py` modified +
+  new `tests/test_max_workers_nonpositive.py` (untracked).
 
-### Precise next task
-- **None pending.** Repo fully green. Do NOT re-run verification as progress; do
-  NOT re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts,
-  config hostile-YAML, smb CSV SMB2 omission, README black-box CLI audit,
-  per-formatter top-level field sweep, run_resolve/run_dns record_types).
-- Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install
-  failure, or behavioral evidence vs README/docstring). Smallest safe fix, rerun
-  focused then fast gates (ruff/mypy/check_readme) and full gate
-  (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
-  not commit manually. Do not fabricate work or make control-marker commits.
-- Evidence-based lead (exhausted): audit other public `run_*` functions taking
-  a caller-supplied list arg with an unguarded per-element string method — fresh
-  grep confirmed the only matches are `run_dns` (dns.py:146-150), `run_resolve`
-  (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks`
-  (web.py:369), all already guarded; CLI paths split strings (safe). No defect
-  found; do not re-probe unchanged.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
-  guard remain intentionally out of scope.
-
-### Current session (Sun Dec 06 2026 — baseline confirmation)
-- Confirmed the inherited baseline is green: hostile `record_types` shapes for
-  `run_resolve`/`run_dns` all return crash-free; `record_types_queried` coerces
-  non-iterables to `[]` and echoes valid list input.
-- `pytest tests/test_resolve_record_types_property.py
-  tests/test_dns_record_types_property.py` -> 22 passed.
-- No changes made this session; working tree clean. No new task pending.
-- This session's independent re-verification: `python -m ruff check ethscan/
-  tests/ check_readme.py` -> All checks passed; `python -m mypy ethscan/
-  tests/` -> Success (369 source files); `git status` clean; `python
-  oracle_verify_target.py` -> exit 0, ALL VERIFICATIONS PASSED. Prior full
-  gate: 69785 passed / 147 skipped / 0 failed; coverage 100%. Full-suite
-  `pytest -q` hangs at ~65% in this sandbox (network tests blocked, no network
-  access; ~31s CPU over minutes) — environmental, not a code defect. Not
-  counted as a regression.
-
-### Current session (Sun Dec 06 2026 — run_* hostile-list audit re-confirmation)
-- Completed the documented due-diligence re-confirmation: fresh grep for public `run_*` functions taking a caller-supplied list arg and calling a string method on each element unguarded. The only matches are `run_dns` (dns.py:146-150), `run_resolve` (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks` (web.py:369); all four already guard non-string elements and coerce non-iterables to `[]` (mirroring the fixed pattern). All other `run_*` functions take non-list or network-dependent args. Lead confirmed exhausted — no defect found.
-- Fast gates this session: `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0; `git status` clean; working tree clean. (mypy clean, 369 source files, confirmed in prior re-verification.)
+### Why this task (and not verification-only)
+- The inherited handoff said "None pending; repo green; only act on a CONCRETE
+  reproduced gap." This is a concrete, reproduced crash on the public library
+  API, of the same hostile-input class the repo has been hardening, with an
+  established convention: `ethscan.fuzz.run_fuzz` runs serially for
+  `workers <= 1` and `ethscan.osdetect.run_osdetect` degrades (reports
+  NO-RESPONSE) instead of raising on `max_workers=0`
+  (tests/test_osdetect.py::test_run_osdetect_invalid_max_workers_reports_probes).
+  The scan/service path was the unguarded outlier. Not in the exhausted list.
 
 ### Precise next task (for the next agent)
-- **None pending.** Repo fully green. Do NOT re-run verification as progress; do
-  NOT re-explore cleared leads (broad formatter crash fuzz, mixed-key dicts,
-  config hostile-YAML, smb CSV SMB2 omission, README black-box CLI audit,
-  per-formatter top-level field sweep, run_resolve/run_dns record_types).
-- Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install
-  failure, or behavioral evidence vs README/docstring). Smallest safe fix, rerun
-  focused then fast gates (ruff/mypy/check_readme) and full gate
-  (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do
-  not commit manually. Do not fabricate work or make control-marker commits.
-- Evidence-based lead (exhausted): audit other public `run_*` functions taking
-  a caller-supplied list arg with an unguarded per-element string method — fresh
-  grep confirmed the only matches are `run_dns` (dns.py:146-150), `run_resolve`
-  (resolve.py:198-206), `run_fuzz` (fuzz.py:156-160), `run_web_checks`
-  (web.py:369), all already guarded; CLI paths split strings (safe). No defect
-  found; do not re-probe unchanged.
+- **Apply the identical one-line clamp to the 7 remaining sibling functions**
+  that still pass `max_workers` unguarded to `ThreadPoolExecutor` and crash on
+  `<= 0` (all reproduced or code-evident; exact sites):
+  - `ethscan/brute.py:223` `run_brute` (reproduced: ValueError)
+  - `ethscan/stale.py:180` `run_stale` (reproduced: ValueError)
+  - `ethscan/dnsbrute.py:590` `run_dnsbrute`
+  - `ethscan/s3.py:432` `run_s3`
+  - `ethscan/subdomains.py:169` `run_subdomains`
+  - `ethscan/subtake.py:539` `run_subtake`
+  - `ethscan/tls.py:374` `enumerate_tls` (the `tls.py:453` caller forwards
+    `max_workers` into it, so fixing 374 covers both)
+  - Fix: insert `max_workers = max(1, max_workers)` immediately before each
+    `with ThreadPoolExecutor(max_workers=max_workers) as executor:`. Branchless,
+    so coverage stays 100% (existing tests already execute those lines).
+  - Add focused offline tests mirroring `tests/test_max_workers_nonpositive.py`
+    (monkeypatch each module's per-item worker: `_attempt_ftp`/`_attempt_ssh`
+    for brute, `resolve_domain_all` for stale, `_resolve_label` for dnsbrute,
+    the HTTP probe for s3, the resolver worker for subdomains/subtake, the
+    per-version/cipher probe for tls). For functions that do network I/O before
+    the executor (dnsbrute/s3/subdomains/subtake/tls), monkeypatch that
+    pre-executor network too, or assert only "does not raise ValueError".
+  - Then rerun focused tests + fast gates (ruff/mypy/check_readme). Do NOT
+    modify `.github/workflows/**`. Do NOT commit manually.
+- Do NOT touch `ethscan/osdetect.py` (intentionally degrades, tested) or
+  `ethscan/fuzz.py` (already serial for `workers <= 1`).
+- Do NOT re-run verification as progress; do NOT re-explore cleared leads
+  (broad formatter crash fuzz, mixed-key dicts, config hostile-YAML, smb CSV
+  SMB2 omission, README black-box CLI audit, per-formatter top-level field
+  sweep, run_resolve/run_dns/run_fuzz/run_web_checks record_types/wordlist).
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable
   guard remain intentionally out of scope.
-
-### Current session (Sun Dec 06 2026 — baseline re-verification)
-- Independently re-verified the baseline rather than trusting the handoff: working tree clean (`git status` clean); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python -m mypy ethscan/ tests/` -> Success: no issues found in 369 source files; `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0. Full `python -m pytest -q` hangs at ~65% in this sandbox (network tests blocked, no network access) — environmental, not a code defect; prior first-hand gate was 69785 passed / 147 skipped / 0 failed with coverage TOTAL 100% (16320 stmts, 6192 branches, 0 missing). No source or test changes made.
-
-### Current session (Mon Dec 07 2026 — independent re-verification + fresh-angle probes)
-- Independently re-verified the baseline rather than trusting the handoff: working tree clean (`git status --short` empty); `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python -m mypy ethscan/ tests/` -> Success: no issues in 369 source files; `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0. Prior first-hand full gate: 69785 passed / 147 skipped / 0 failed; coverage TOTAL 100% (16320 stmts, 6192 branches, 0 missing). Full `pytest -q` hangs at ~65% in this sandbox (network tests blocked, no network access) — environmental, not a code defect.
-- Fresh-angle probes (all clean, no defect reproduced; do not re-probe unchanged):
-  - wifi `_parse_proc_net_wireless`: already property-tested via `tests/test_wifi_proc_net_wireless_property.py`; no gap.
-  - `ethscan.passwords.evaluate_password` + all 3 audit formatters vs hostile inputs (empty, 100k-char, unicode, NUL, newline/tab) -> 0 crashes, valid str output.
-  - `ethscan.cli.audit --file` path: `_require_utf8` -> `read_lines` -> empty-password early return; all guarded.
-- No source or test changes made; no reproducible gap found. Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), this session added no durable code change.
-
-### Precise next task (for the next agent)
-- **None pending.** Repo fully green per prior full gate (69785 passed / 147 skipped / 0 failed; coverage 100%; mypy/ruff/check_readme clean). Do NOT re-run verification as progress; do NOT re-explore cleared leads. Only act on a CONCRETE, reproduced gap (focused failing check, fresh-install failure, or behavioral evidence vs README/docstring contract) with a minimal deterministic repro. Apply the smallest safe fix, rerun focused then fast gates (ruff/mypy/check_readme) and full gate (pytest/coverage). Preserve safety. Do not modify `.github/workflows/**`. Do not commit manually. Do not fabricate work or make control-marker commits. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 (End of file - total 31 lines)

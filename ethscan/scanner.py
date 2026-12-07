@@ -91,6 +91,7 @@ def scan_ports(
         List of (port, is_open) tuples.
     """
     results = []
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_port, host, port, timeout): port for port in ports
@@ -118,6 +119,7 @@ def scan_udp_ports(
         List of (port, is_open_or_filtered) tuples.
     """
     results = []
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_udp_port, host, port, timeout): port for port in ports
@@ -184,6 +186,7 @@ def scan_ports_with_service(
         or if banner grabbing failed.
     """
     results = []
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_port, host, port, timeout): port for port in ports
