@@ -156,6 +156,8 @@ def run_subdomains(
         else DEFAULT_SUBDOMAINS
     )
 
+    max_workers = max(1, max_workers)
+
     all_results: list[dict[str, Any]] = []
     seen_hostnames: set[str] = set()
     per_depth_results: list[dict[str, Any]] = []
