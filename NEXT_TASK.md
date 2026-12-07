@@ -1,10 +1,10 @@
 # Next task
 
-## This session (Mon Dec 07 2026 — baseline re-verification; no concrete gap found)
+## This session (Mon Dec 07 2026 — independent baseline re-verification; no concrete gap found)
 
 ### What changed
 - No source or test changes. Verification-only session.
-- Baseline re-verified first-hand: mypy clean (372 files), ruff clean, check_readme.py 54/54 with 0 drift, focused pytest (wifi/mac + property tests) 162 passed, working tree clean.
+- Baseline re-verified first-hand: mypy clean (372 files), ruff clean, check_readme.py 54/54 with 0 drift, focused pytest subset 184 passed, no TODO/FIXME markers, every ethscan module has a test, working tree clean.
 
 ### Precise next task (for the next agent)
 - None pending. Repository is fully green; no concrete, demonstrable gap exists.
