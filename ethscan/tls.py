@@ -342,32 +342,47 @@ def enumerate_tls(
                 out.append(item)
         return out
 
+    resolved_versions: list[ssl.TLSVersion]
     if versions is None:
-        resolved_versions: list[ssl.TLSVersion] = list(TLS_VERSIONS)
+        resolved_versions = list(TLS_VERSIONS)
     else:
         # A hostile versions argument (a non-iterable, or a list carrying
-        # non-string/non-TLSVersion entries) must not crash enumeration; such
-        # entries are ignored. Unknown *string* names are still reported via
-        # _resolve_versions (the documented ValueError), matching the CLI
-        # contract that turns them into a usage error.
+        # non-string/non-TLSVersion entries or unknown string names) must not
+        # crash enumeration; such entries are ignored and dropped. Invalid
+        # entries are filtered out instead of reported, mirroring
+        # ethscan.dns.run_dns and ethscan.resolve.run_resolve.
         version_specs: list[VersionSpec] = [
             v
             for v in (versions if isinstance(versions, (list, tuple)) else [])
             if isinstance(v, (str, ssl.TLSVersion))
             and (not isinstance(v, str) or v.strip())
         ]
-        resolved_versions = _dedupe_preserve_order(_resolve_versions(version_specs))
+        collected: list[ssl.TLSVersion] = []
+        for spec in version_specs:
+            try:
+                collected.append(_resolve_version(spec))
+            except ValueError:
+                continue
+        resolved_versions = _dedupe_preserve_order(collected)
+    cipher_list: list[str]
     if ciphers is None:
         cipher_list = list(COMMON_CIPHERS)
     else:
-        # Hostile non-string entries are ignored; unknown cipher strings are
-        # reported via _validate_ciphers (the documented ValueError).
+        # Hostile non-string entries and unknown cipher strings are ignored;
+        # invalid entries are dropped instead of reported.
         cipher_specs = [
             c
             for c in (ciphers if isinstance(ciphers, (list, tuple)) else [])
             if isinstance(c, str)
         ]
-        cipher_list = _dedupe_preserve_order(_validate_ciphers(cipher_specs))
+        valid_ciphers = set(COMMON_CIPHERS)
+        collected_ciphers: list[str] = []
+        for cipher in cipher_specs:
+            cipher_stripped = cipher.strip()
+            if not cipher_stripped or cipher_stripped not in valid_ciphers:
+                continue
+            collected_ciphers.append(cipher_stripped)
+        cipher_list = _dedupe_preserve_order(collected_ciphers)
 
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []
@@ -443,9 +458,17 @@ def run_tls(
         Structured results with target, host, port, and enumeration data.
 
     Raises:
-        ValueError: If an unknown TLS version name is provided.
+        ValueError: If an unknown TLS version name or cipher suite is provided.
     """
     host = _normalize_host(target)
+    # Validate strictly before enumerating: an unknown version or cipher is an
+    # unusable option value, so run_tls raises (the CLI turns this into a usage
+    # error). enumerate_tls itself stays lenient and drops invalid entries for
+    # direct/library callers.
+    if versions is not None:
+        _resolve_versions(versions)
+    if ciphers is not None:
+        _validate_ciphers(ciphers)
     data = enumerate_tls(
         host,
         port=port,
