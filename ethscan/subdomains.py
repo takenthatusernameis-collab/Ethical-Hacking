@@ -23,6 +23,9 @@ except Exception:  # noqa: BLE001
     DNS_AVAILABLE = False  # pragma: no cover - defensive
 
 
+MAX_WORKERS = 512
+
+
 DEFAULT_SUBDOMAINS = [
     "www",
     "mail",
@@ -156,7 +159,7 @@ def run_subdomains(
         else DEFAULT_SUBDOMAINS
     )
 
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
 
     all_results: list[dict[str, Any]] = []
     seen_hostnames: set[str] = set()

@@ -9,6 +9,7 @@ import pytest
 from click.testing import CliRunner
 
 from ethscan.cli import cli
+from ethscan.stale import MAX_WORKERS
 from ethscan.web import SECURITY_HEADERS
 
 
@@ -4940,6 +4941,14 @@ def test_scan_workers_zero_rejected_with_usage_error() -> None:
     """
     runner = CliRunner()
     result = runner.invoke(cli, ["scan", "--target", "example.com", "--workers", "0"])
+    assert result.exit_code == 2
+    assert "not in the range" in result.output
+
+
+def test_scan_workers_above_max_rejected_with_usage_error() -> None:
+    """``--workers`` above MAX_WORKERS is a clean usage error, not a runaway executor."""
+    runner = CliRunner()
+    result = runner.invoke(cli, ["scan", "--target", "example.com", "--workers", str(MAX_WORKERS + 1)])
     assert result.exit_code == 2
     assert "not in the range" in result.output
 
@@ -25268,7 +25277,7 @@ def test_an_out_of_range_numeric_option_in_the_config_file_is_a_usage_error(
     config = tmp_path / "ethscan.yaml"
     (tmp_path / "passwords.txt").write_text("password\n")
     cases = (
-        ("scan", "commands:\n  scan:\n    workers: 0", ["--target", "127.0.0.1"], "--workers", "x>=1"),
+        ("scan", "commands:\n  scan:\n    workers: 0", ["--target", "127.0.0.1"], "--workers", "1<=x<=512"),
         ("scan", "defaults:\n  timeout: -1", ["--target", "127.0.0.1"], "--timeout", "x>=0.001"),
         ("whois", "commands:\n  whois:\n    timeout: 0", ["--target", "127.0.0.1"], "--timeout", "x>=0.001"),
         ("cve", "commands:\n  cve:\n    service_timeout: 0", ["--target", "127.0.0.1"], "--service-timeout", "x>=0.001"),

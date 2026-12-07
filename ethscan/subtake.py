@@ -25,6 +25,8 @@ try:
 except Exception:  # noqa: BLE001
     DNS_AVAILABLE = False  # pragma: no cover - defensive
 
+MAX_WORKERS = 512
+
 DEFAULT_SUBDOMAINS = [
     "www",
     "mail",
@@ -536,7 +538,7 @@ def run_subtake(
 
         return result
 
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_label = {
             executor.submit(_resolve_and_check, label): label

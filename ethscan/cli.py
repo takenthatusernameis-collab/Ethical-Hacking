@@ -303,6 +303,7 @@ from ethscan.ssl import (
 from ethscan.stale import (
     DEFAULT_MAX_WORKERS,
     DEFAULT_TIMEOUT,
+    MAX_WORKERS,
     format_stale_report_csv,
     format_stale_report_json,
     format_stale_report_markdown,
@@ -949,7 +950,7 @@ def _check_config_path(path: str) -> None:
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
 @click.option("--timeout", default=1.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=100, type=click.IntRange(min=1), help="Maximum concurrent workers")
+@click.option("--workers", default=100, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
 @click.option(
     "--service-detect/--no-service-detect",
     "service_detect",
@@ -1193,7 +1194,7 @@ def audit(
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
 @click.option("--timeout", default=1.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=100, type=click.IntRange(min=1), help="Maximum concurrent workers")
+@click.option("--workers", default=100, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
 @click.option(
     "--audit-file",
     "audit_file",

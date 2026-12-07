@@ -27,6 +27,7 @@ except Exception:  # noqa: BLE001
 
 
 DEFAULT_TIMEOUT = 2.0
+MAX_WORKERS = 512
 DNS_PORT = 53
 AXFR_QTYPE = 252
 DEFAULT_QUERY_ID = 0x2B00
@@ -587,7 +588,7 @@ def run_dnsbrute(
     recursive_total_records = sum(int(entry.get("records_count") or 0) for entry in recursive_axfr_results)
 
     results: list[_ResolvedLabel] = []
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_label = {
             executor.submit(_resolve_label, label, domain, timeout, resolver): label

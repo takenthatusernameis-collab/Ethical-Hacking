@@ -17,6 +17,7 @@ from ethscan.target import normalize_host
 DEFAULT_PORT = 443
 DEFAULT_TIMEOUT = 5.0
 DEFAULT_WORKERS = 10
+MAX_WORKERS = 512
 ERROR_MAX_LENGTH = 200
 
 TLS_VERSIONS = [
@@ -371,7 +372,7 @@ def enumerate_tls(
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []
 
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         version_futures = {
             executor.submit(probe_version, host, port, version, timeout): version

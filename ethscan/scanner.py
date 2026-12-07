@@ -10,6 +10,8 @@ from typing import Any
 from ethscan.target import format_host_header
 
 
+MAX_WORKERS = 512
+
 def scan_port(host: str, port: int, timeout: float = 1.0) -> tuple[int, bool]:
     """Scan a single TCP port on the target host.
 
@@ -91,7 +93,7 @@ def scan_ports(
         List of (port, is_open) tuples.
     """
     results = []
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_port, host, port, timeout): port for port in ports
@@ -119,7 +121,7 @@ def scan_udp_ports(
         List of (port, is_open_or_filtered) tuples.
     """
     results = []
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_udp_port, host, port, timeout): port for port in ports
@@ -186,7 +188,7 @@ def scan_ports_with_service(
         or if banner grabbing failed.
     """
     results = []
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
             executor.submit(scan_port, host, port, timeout): port for port in ports

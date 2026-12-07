@@ -23,6 +23,7 @@ from ethscan.target import TargetSpecError, check_target_host, parse_url
 
 DEFAULT_TIMEOUT = 5.0
 DEFAULT_MAX_WORKERS = 20
+MAX_WORKERS = 512
 DEFAULT_REGION = "us-east-1"
 
 S3_REGIONS = [
@@ -429,7 +430,7 @@ def run_s3(
                 "error": f"{exc.__class__.__name__}: {exc}",
             }
 
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_key = {}
         for candidate in candidates:

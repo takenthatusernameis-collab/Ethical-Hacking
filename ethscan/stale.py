@@ -13,6 +13,7 @@ from ethscan.target import normalize_host
 
 DEFAULT_TIMEOUT = 2.0
 DEFAULT_MAX_WORKERS = 50
+MAX_WORKERS = 512
 
 
 def _normalize_domain(target: str) -> str:
@@ -177,7 +178,7 @@ def run_stale(
 
     results: list[dict[str, Any]] = []
 
-    max_workers = max(1, max_workers)
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_domain = {
             executor.submit(resolve_domain_all, domain, timeout): domain
