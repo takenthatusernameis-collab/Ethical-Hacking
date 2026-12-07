@@ -6,6 +6,7 @@ import json
 from typing import Any, cast
 
 from ethscan.hash import (
+    _normalize_passwords,
     format_check_report_csv,
     format_check_report_json,
     format_check_report_markdown,
@@ -15,6 +16,20 @@ from ethscan.hash import (
 )
 
 HOSTILE_TOP_LEVEL: tuple[object, ...] = (None, [], "x", 123, 1.5, True, b"bytes")
+
+
+def test_normalize_passwords_hostile_input() -> None:
+    """Non-list/tuple input to _normalize_passwords returns empty list."""
+    assert _normalize_passwords(None) == []
+    assert _normalize_passwords("not a list") == []
+    assert _normalize_passwords(123) == []
+    assert _normalize_passwords(1.5) == []
+    assert _normalize_passwords(True) == []
+    assert _normalize_passwords(b"bytes") == []
+    assert _normalize_passwords({}) == []
+    # Valid list/tuple inputs still work
+    assert _normalize_passwords(["password", "  "]) == ["password"]
+    assert _normalize_passwords(("pwd1", "pwd2")) == ["pwd1", "pwd2"]
 
 
 def test_hash_formatters_never_raise_on_hostile_top_level() -> None:
