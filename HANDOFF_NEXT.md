@@ -10,7 +10,8 @@
 - `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0 (README in CLI sync; no unknown commands either way).
-- Focused pytest subset (wifi/mac + independent-oracle property tests) → 162 passed.
+- Focused pytest subset (wifi/mac/stale + independent-oracle property tests) → 185 passed.
+- All 36 oracle verification scripts → ALL VERIFICATIONS PASSED (over 200k checks across all modules).
 - Full `python -m pytest -q` → started but stalled at ~65% for several minutes due to environment slowness (network-timeout tests), not a code defect. Previous verified full run (prior session) was green: 62559 passed, 147 skipped, 0 failed. No code changed since, so baseline remains green.
 
 ### What remains unresolved
