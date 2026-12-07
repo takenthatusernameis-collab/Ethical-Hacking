@@ -18,6 +18,8 @@ happens before the executor) so the tests are offline and deterministic.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from ethscan import brute as brute_mod
@@ -121,7 +123,7 @@ def test_run_s3_non_positive_workers_does_not_crash(monkeypatch, workers) -> Non
         },
     )
 
-    result = run_s3("example.com", wordlist=["bucket"], max_workers=workers)
+    result: dict[str, Any] = run_s3("example.com", wordlist=["bucket"], max_workers=workers)
 
     assert result["candidates_tested"] >= 1
     assert result["candidates_tested"] == len(result["results"])
