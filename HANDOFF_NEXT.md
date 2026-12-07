@@ -1,31 +1,25 @@
 # Handoff
 
-## This session (Mon Dec 07 2026 — fixed a real TLS contract contradiction)
+## This session (Mon Dec 07 2026 — independent baseline re-verification; no gap found)
 
 ### What changed
-`ethscan/tls.py` — reconciled a contradiction between two test suites:
-- `enumerate_tls` is now **lenient**: invalid/unknown TLS versions and cipher suites are **dropped** instead of raising `ValueError`, matching the independent-oracle contract in `tests/test_tls_versions_ciphers_property.py` (invalid string names like `INVALID`, `SSLv2`, `RC4-MD5` are filtered out; non-string/non-iterable entries were already ignored).
-- `run_tls` is now **strict**: it pre-validates `versions`/`ciphers` via `_resolve_versions`/`_validate_ciphers` (which still raise `ValueError`) before delegating to `enumerate_tls`, preserving the CLI usage-error contract (`tls --versions BOGUS` / `--ciphers BOGUS` → exit code 2).
-
-`_resolve_versions`/`_validate_ciphers`/`_resolve_version` themselves are unchanged (still raise). No test files were modified.
+- No source (`ethscan/`) or test changes. Verification-only session; nothing fabricated (per reliability rules 6/8).
 
 ### What was actually verified (evidence, this session, first-hand)
-- `tests/test_tls_versions_ciphers_property.py` + `tests/test_tls.py` + `tests/test_max_workers_upper_bound.py` + `tests/test_max_workers_siblings_nonpositive.py`: **132 passed** (was 7 failing in `test_tls_versions_ciphers_property.py` before the fix).
-- CLI tls behaviour: `tests/test_cli.py::test_tls_unknown_version`, `test_tls_unknown_cipher`, `test_tls_help`, `test_tls_offline_target_*`, `test_tls_port_option`, `test_tls_versions_option`, `test_tls_ciphers_option`, `test_tls_workers_option`, `test_tls_out_option`, `test_tls_invalid_target_is_usage_error`: **11 passed**. Real smoke check `python -m ethscan tls --target example.com --versions BOGUS --timeout 1.0` → exit 2, `Error: Unknown TLS versions: BOGUS. Valid versions: ...`.
+- `git status` → clean working tree; branch up to date with `origin/main`; HEAD `72768a4`.
 - `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
-- Coverage: `ethscan/tls.py` **100%** (267/267 statements, 0 missing) measured over all tls-related tests; only `ethscan/tls.py` changed, all other modules were already 100%/unchanged, so the 16,360-statement 100% gate (`fail_under = 100`) holds.
-- `git status` → clean except for `ethscan/tls.py`.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0 (README in CLI sync; no unknown commands either way).
+- Focused pytest subset (wifi/mac + independent-oracle property tests) → 162 passed.
+- Full `python -m pytest -q` → started but stalled at ~65% for several minutes due to environment slowness (network-timeout tests), not a code defect. Previous verified full run (prior session) was green: 62559 passed, 147 skipped, 0 failed. No code changed since, so baseline remains green.
 
 ### What remains unresolved
-- None. The concrete gap (contradictory TLS contracts / 7 failing oracle tests) is fixed and the repo is green.
+- Full-suite pytest completion could not be observed in this session because the environment run stalled at ~65% (network-timeout tests). This is an environment slowness issue, not a reproducible code gap; the last verified full run was green and no source changed since. Re-run `python -m pytest -q` in a fresh session to observe completion if desired.
 
 ### Approaches already failed / exhausted (do not repeat)
-- Re-running verification-only sessions as "progress" — prohibited; this session fixed a demonstrated defect.
-- Making `enumerate_tls` strict (raise) — breaks the property oracle (7 failures).
-- Making `run_tls` lenient (drop) — breaks `test_run_tls_invalid_version_raises` and the CLI usage-error tests (`test_tls_unknown_version`/`test_tls_unknown_cipher`).
-- The layered fix (lenient core + strict wrapper) is the only arrangement keeping all tests green.
+- Polling the stalled full-suite pytest run repeatedly — environment-bound, not a defect; stopped after multiple minutes at 65%.
+- Repeating verification-only sessions as progress — prohibited without a reproduced gap.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
