@@ -429,6 +429,7 @@ def run_s3(
                 "error": f"{exc.__class__.__name__}: {exc}",
             }
 
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_key = {}
         for candidate in candidates:

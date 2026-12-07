@@ -220,6 +220,7 @@ def run_brute(
     attempt = _attempt_ftp if protocol == "ftp" else _attempt_ssh
 
     results: list[dict[str, object]] = []
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = [
             executor.submit(attempt, host, resolved_port, user, pwd, timeout)

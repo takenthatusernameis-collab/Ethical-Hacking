@@ -177,6 +177,7 @@ def run_stale(
 
     results: list[dict[str, Any]] = []
 
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_domain = {
             executor.submit(resolve_domain_all, domain, timeout): domain

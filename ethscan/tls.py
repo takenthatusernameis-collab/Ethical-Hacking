@@ -371,6 +371,7 @@ def enumerate_tls(
     version_results: list[dict[str, object]] = []
     cipher_results: list[dict[str, object]] = []
 
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         version_futures = {
             executor.submit(probe_version, host, port, version, timeout): version

@@ -587,6 +587,7 @@ def run_dnsbrute(
     recursive_total_records = sum(int(entry.get("records_count") or 0) for entry in recursive_axfr_results)
 
     results: list[_ResolvedLabel] = []
+    max_workers = max(1, max_workers)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_label = {
             executor.submit(_resolve_label, label, domain, timeout, resolver): label
