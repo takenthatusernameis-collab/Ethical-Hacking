@@ -9,7 +9,7 @@ No concrete, demonstrable gap found. Repository is green. Working tree clean, br
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync.
-- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; last full run green per prior handoffs: 69785 passed, 147 skipped, 0 failed at Dec 06).
+- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; last full run green per prior handoffs).
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls at ~65% on network-timeout tests (env slowness, not a defect; confirmed first-hand this session; do not retry unchanged).

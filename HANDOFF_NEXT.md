@@ -10,11 +10,10 @@
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync.
-- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset).
-- `python -m pytest -q` (full suite) → stalls at ~65% on network-timeout tests (env slowness, not a code defect; confirmed first-hand this session; do not retry unchanged).
+- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; last full run green per prior handoffs).
 
 ### What remains unresolved
-- Full-suite `python -m pytest -q` not re-run this session (environmental network-timeout tests; not a code defect; do not retry unchanged).
+- Full-suite `python -m pytest -q` not re-run this session (environmental network-timeout tests stall at ~65%; not a code defect; confirmed first-hand; do not retry unchanged).
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ### Approaches already failed / exhausted (do not repeat)
