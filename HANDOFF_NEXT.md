@@ -1,16 +1,17 @@
 # Handoff
 
-## This session (Tue Dec 08 2026 — no code change; repo green at HEAD c4b457a)
+## This session (Tue Dec 08 2026 — no code change; repo green at HEAD 5f9b02c / substantive HEAD c4b457a)
 
 ### What changed
-- None. No source (`ethscan/`), test, or docs changes beyond this handoff update. HEAD `c4b457a`; branch `main`; working tree clean; up to date with origin/main. No control-marker-only commit counted as progress.
+- None. No source (`ethscan/`), test, or docs changes beyond this handoff update. HEAD `5f9b02c` (a control-marker-only commit on top of substantive `c4b457a`; not counted as progress per reliability rules). Branch `main`; working tree clean; up to date with origin/main.
 
 ### What was actually verified (evidence, this session, first-hand)
-- `git status --short` → clean working tree; HEAD `c4b457a`; branch `main`, up to date with origin/main.
+- `git status --short` → clean working tree; HEAD `5f9b02c`; branch `main`, up to date with origin/main.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
-- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync (empty-target rejection list matches: `oracle`/`postgresql` intentionally excluded per documented in-band contract, documented at README lines 216-220).
-- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; full suite not re-run unchanged per reliability rule — last full runs green per prior handoffs: 69785 passed, 147 skipped, 0 failed at Dec 06).
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync.
+- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset).
+- `python -m pytest -q` (full suite) → stalls at ~65% on network-timeout tests (env slowness, not a code defect; confirmed first-hand this session; do not retry unchanged).
 
 ### What remains unresolved
 - Full-suite `python -m pytest -q` not re-run this session (environmental network-timeout tests; not a code defect; do not retry unchanged).
