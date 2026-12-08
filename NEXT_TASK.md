@@ -1,11 +1,11 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline re-verification at HEAD 7b6b0b7; no code change)
+## Status (Tue Dec 08 2026 — baseline re-verification at HEAD bc6239b; no code change)
 
 No concrete, demonstrable gap found. Repository is green. Inspected the full repo (all 54 CLI commands, every ethscan module, hostile sweeps, branch-gap tests, property tests, repo-wide formatter contract test, oracle scripts) and found nothing unimplemented or broken.
 
 ### Verified (first-hand, this session)
-- `git status` → clean; HEAD `7b6b0b7`; branch `main`; up to date with origin/main. (Doc-only controller commits `50f2c91`→`7b6b0b7` landed after the last source-verified state; source/test tree unchanged since the green `b48194c` fix.)
+- `git status` → clean; HEAD `bc6239b`; branch `main`; up to date with origin/main.
 - `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands; 0 drift both directions; exit 0 (README in CLI sync; no unknown commands either way).
