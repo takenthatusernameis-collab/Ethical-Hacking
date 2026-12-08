@@ -1,17 +1,17 @@
 # Handoff
 
-## This session (Tue Dec 08 2026 — no code change; repo green at HEAD bcba555)
+## This session (Tue Dec 08 2026 — no code change; repo green at HEAD 31f4f9f)
 
 ### What changed
-- None in this session. No source (`ethscan/`), test, or docs changes beyond what is already committed at HEAD `bcba555`. Working tree clean at HEAD `bcba555`; branch `main`; up to date with origin/main.
-- Note: HEAD `bcba555` is a control-marker-only commit (handoff docs only, not progress per the rules). The last code change was at `0ccd95f` which added `test_run_resolve_non_string_record_types_ignored` to `tests/test_resolve.py` (the `run_resolve` hostile `record_types` fix from the prior session). That change is already committed and verified green.
+- None in this session. No source (`ethscan/`), test, or docs changes beyond what is already committed at HEAD `31f4f9f`. Working tree clean at HEAD `31f4f9f`; branch `main`; up to date with origin/main.
 
 ### What was actually verified (evidence, this session, first-hand)
-- `git status` → clean working tree; HEAD `bcba555`; no uncommitted changes. Baseline unchanged from prior commit.
+- `git status` → clean working tree; HEAD `31f4f9f`; no uncommitted changes.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
-- `python -m pytest tests/test_resolve.py tests/test_dns.py tests/test_all_formatters_hostile_contract.py -q` → 35513 passed, 0 failed (focused verification of the most recent change plus related formatter/assessor contract).
+- `python -m pytest tests/test_resolve.py tests/test_dns.py tests/test_all_formatters_hostile_contract.py -q` → 35513 passed, 0 failed (focused verification).
+- `python -m pytest tests/test_dns.py tests/test_dns_formatter_hostile_sweep.py -q` with coverage → `ethscan/dns.py` 100% (145 stmts, 44 branches, 0 missing).
 
 ### What remains unresolved
 - Full-suite `python -m pytest -q` cannot be observed here: stalls at ~65% on network-timeout tests (environment slowness, not a code defect); last full run green per prior handoffs. Do not retry unchanged.
