@@ -5,7 +5,7 @@
 No concrete, demonstrable gap found. Repository is green.
 
 ### Verified (first-hand)
-- `git status` → clean; HEAD `b48194c`; up to date with origin/main.
+- `git status` → clean; HEAD `50f2c91`; up to date with origin/main.
 - `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands; 0 drift; exit 0.
