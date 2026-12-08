@@ -324,25 +324,17 @@ def _parse_refuse_response(data: bytes) -> dict[str, Any]:
 
 
 def _assess_version(accept_resp: dict[str, Any]) -> list[str]:
-    """Assess Accept response and return findings."""
+    """Assess Accept response and return findings.
+
+    The version in the Accept response is the negotiated TNS protocol version
+    (a 16-bit integer), not the Oracle database version. Database version
+    detection would require authenticated queries which this reconnaissance
+    tool does not perform.
+    """
     findings: list[str] = []
     version = accept_resp.get("version")
     if version:
-        findings.append(f"Oracle TNS server version: {version}")
-        # The version is rendered as ``major.minor...`` (e.g. ``12.2.0.1``
-        # for Oracle Database 12cR2). The major number maps to the release:
-        # 8=8i, 9=9i, 10=10g, 11=11g, 12=12c, 18=18c, 19=19c, 21=21c,
-        # 23=23ai. Releases with major < 12 are out of support and flagged
-        # accordingly.
-        try:
-            major = int(str(version).split(".")[0])
-            if major < 12:
-                findings.append(
-                    f"Old Oracle server version detected (major {major}; "
-                    "out of support, may lack security features)"
-                )
-        except (ValueError, AttributeError):
-            pass
+        findings.append(f"Oracle TNS protocol version: {version}")
     if accept_resp.get("error"):
         findings.append(f"Error: {accept_resp['error']}")
     return findings

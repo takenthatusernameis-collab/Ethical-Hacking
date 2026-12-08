@@ -291,16 +291,7 @@ def oracle_assess_version(accept_resp: dict[str, Any]) -> list[str]:
     findings: list[str] = []
     version = accept_resp.get("version")
     if version:
-        findings.append(f"Oracle TNS server version: {version}")
-        try:
-            major = int(str(version).split(".")[0])
-            if major < 12:
-                findings.append(
-                    f"Old Oracle server version detected (major {major}; "
-                    "out of support, may lack security features)"
-                )
-        except (ValueError, AttributeError):
-            pass
+        findings.append(f"Oracle TNS protocol version: {version}")
     if accept_resp.get("error"):
         findings.append(f"Error: {accept_resp['error']}")
     return findings

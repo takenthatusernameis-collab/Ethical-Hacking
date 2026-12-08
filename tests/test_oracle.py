@@ -136,45 +136,21 @@ def test_assess_version() -> None:
     """Test version assessment."""
     accept_resp = {"version": "12.2.0.1", "error": None}
     findings = _assess_version(accept_resp)
-    assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
+    assert any("Oracle TNS protocol version: 12.2.0.1" in f for f in findings)
     assert not any("Error:" in f for f in findings)
 
     accept_resp = {"version": "12.2.0.1", "error": "Some error"}
     findings = _assess_version(accept_resp)
-    assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
+    assert any("Oracle TNS protocol version: 12.2.0.1" in f for f in findings)
     assert any("Error: Some error" in f for f in findings)
-
-
-def test_assess_version_old() -> None:
-    """Old Oracle major versions are flagged as out of support."""
-    accept_resp = {"version": "11.2.0.4.0", "error": None}
-    findings = _assess_version(accept_resp)
-    assert any("Oracle TNS server version: 11.2.0.4.0" in f for f in findings)
-    assert any("Old Oracle server version detected" in f for f in findings)
-
-
-def test_assess_version_modern() -> None:
-    """Modern Oracle major versions are not flagged as old."""
-    accept_resp = {"version": "19.0.0.0.0", "error": None}
-    findings = _assess_version(accept_resp)
-    assert any("Oracle TNS server version: 19.0.0.0.0" in f for f in findings)
-    assert not any("Old Oracle server version detected" in f for f in findings)
-
-
-def test_assess_version_non_numeric_version() -> None:
-    """A non-numeric version string is swallowed defensively (no crash)."""
-    accept_resp = {"version": "not-a-version", "error": None}
-    findings = _assess_version(accept_resp)
-    assert any("Oracle TNS server version: not-a-version" in f for f in findings)
-    assert not any("Old Oracle" in f for f in findings)
 
 
 def test_assess_version_none() -> None:
     """A missing version produces no version finding."""
     accept_resp = {"version": None, "error": None}
     findings = _assess_version(accept_resp)
-    assert not any("Oracle TNS server version" in f for f in findings)
-    assert not any("Old Oracle" in f for f in findings)
+    assert not any("Oracle TNS protocol version" in f for f in findings)
+    assert not any("Error:" in f for f in findings)
 
 
 def _mock_connector_success(host, port, request, timeout):
@@ -224,7 +200,7 @@ def test_run_oracle_success() -> None:
     )
     assert results["accessible"] is True
     assert results["version"] == "1007"
-    assert any("Oracle TNS server version: 1007" in f for f in results["findings"])
+    assert any("Oracle TNS protocol version: 1007" in f for f in results["findings"])
     assert results["error"] is None
 
 
@@ -276,7 +252,7 @@ def test_format_oracle_report_json() -> None:
         "port": 1521,
         "accessible": True,
         "version": "1007",
-        "findings": ["Oracle TNS server version: 1007"],
+        "findings": ["Oracle TNS protocol version: 1007"],
         "error": None,
     }
     json_output = format_oracle_report_json(data)
@@ -293,13 +269,13 @@ def test_format_oracle_report_markdown() -> None:
         "port": 1521,
         "accessible": True,
         "version": "1007",
-        "findings": ["Oracle TNS server version: 1007"],
+        "findings": ["Oracle TNS protocol version: 1007"],
         "error": None,
     }
     md_output = format_oracle_report_markdown(data)
     assert "# Oracle Reconnaissance Report" in md_output
     assert "**Server Version:** 1007" in md_output
-    assert "- Oracle TNS server version: 1007" in md_output
+    assert "- Oracle TNS protocol version: 1007" in md_output
 
 
 def test_format_oracle_report_csv() -> None:
@@ -696,7 +672,7 @@ def test_assess_version_empty_dict() -> None:
 
 def test_assess_version_version_and_error() -> None:
     findings = _assess_version({"version": "12.2.0.1", "error": "boom"})
-    assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
+    assert any("Oracle TNS protocol version: 12.2.0.1" in f for f in findings)
     assert any("Error: boom" in f for f in findings)
 
 
@@ -759,7 +735,7 @@ def test_run_oracle_case_insensitive_probes() -> None:
     )
     assert results["accessible"] is True
     assert results["version"] == "1007"
-    assert any("Oracle TNS server version: 1007" in f for f in results["findings"])
+    assert any("Oracle TNS protocol version: 1007" in f for f in results["findings"])
 
 
 def test_run_oracle_unknown_probe() -> None:
@@ -858,10 +834,10 @@ def test_format_oracle_report_markdown_not_accessible() -> None:
 def test_format_oracle_report_markdown_with_version() -> None:
     md = format_oracle_report_markdown({
         "target": "h", "host": "h", "port": 1521, "accessible": True,
-        "version": "1007", "findings": ["Oracle TNS server version: 1007"], "error": None,
+        "version": "1007", "findings": ["Oracle TNS protocol version: 1007"], "error": None,
     })
     assert "**Server Version:** 1007" in md
-    assert "- Oracle TNS server version: 1007" in md
+    assert "- Oracle TNS protocol version: 1007" in md
 
 
 def test_format_oracle_report_csv_header_schema() -> None:
@@ -925,7 +901,7 @@ def test_format_oracle_report_json_accessible_full() -> None:
     data = {
         "target": "localhost", "host": "localhost", "port": 1521,
         "accessible": True, "version": "1007",
-        "findings": ["Oracle TNS server version: 1007"], "error": None,
+        "findings": ["Oracle TNS protocol version: 1007"], "error": None,
     }
     parsed = json.loads(format_oracle_report_json(data))
     assert parsed["accessible"] is True
@@ -1312,12 +1288,12 @@ def test_format_oracle_report_csv_with_findings() -> None:
         "accessible": True,
         "version": "12.1.0.2.0",
         "error": None,
-        "findings": ["Oracle TNS server version: 12.1.0.2.0", "Old Oracle server version detected (major 12; out of support, may lack security updates)"],
+        "findings": ["Oracle TNS protocol version: 12.1.0.2.0", "Old Oracle server version detected (major 12; out of support, may lack security updates)"],
     }
     output = format_oracle_report_csv(data)
     lines = output.splitlines()
     assert "finding" in lines
-    assert "Oracle TNS server version: 12.1.0.2.0" in lines
+    assert "Oracle TNS protocol version: 12.1.0.2.0" in lines
     assert any("Old Oracle server version detected" in line for line in lines)
 
 
@@ -1646,44 +1622,49 @@ def test_normalize_target_empty_raises_audit() -> None:
 
 
 def test_assess_version_tns_protocol_versions() -> None:
-    """_assess_version handles TNS protocol version integers (e.g., '1007')."""
+    """_assess_version reports TNS protocol version integers without assessment."""
     # TNS protocol version 0x03EF = 1007 (decimal)
-    # The assessment treats the first dot-separated component as major
-    # For integer strings, the whole string is the "major" component
     resp = {"version": "1007", "error": None}
     findings = _assess_version(resp)
-    assert any("Oracle TNS server version: 1007" in f for f in findings)
-    # 1007 > 12, so not flagged as old
+    assert any("Oracle TNS protocol version: 1007" in f for f in findings)
+    # No "Old Oracle" assessment for TNS protocol versions
     assert not any("Old Oracle" in f for f in findings)
 
-    # Version 0 is flagged as old (major 0 < 12)
+    # Version 0 is also just reported without assessment
     resp = {"version": "0", "error": None}
     findings = _assess_version(resp)
-    assert any("Old Oracle" in f for f in findings)
+    assert any("Oracle TNS protocol version: 0" in f for f in findings)
+    assert not any("Old Oracle" in f for f in findings)
 
 
 def test_assess_version_dotted_database_versions() -> None:
-    """_assess_version handles dotted database versions (e.g., '12.2.0.1')."""
-    # Modern versions (major >= 12)
+    """_assess_version reports dotted versions without database version assessment.
+
+    The version field in the Accept response is the negotiated TNS protocol
+    version, not the Oracle database version. Database version detection
+    would require authenticated queries which this reconnaissance tool does
+    not perform. Therefore, no "Old Oracle" assessment is made.
+    """
+    # Any version string is reported as-is
     for version in ("12.2.0.1", "18.0.0.0", "19.0.0.0", "21.0.0.0", "23.0.0.0"):
         resp = {"version": version, "error": None}
         findings = _assess_version(resp)
-        assert any(f"Oracle TNS server version: {version}" in f for f in findings)
+        assert any(f"Oracle TNS protocol version: {version}" in f for f in findings)
         assert not any("Old Oracle" in f for f in findings), f"Failed for {version}"
 
-    # Old versions (major < 12)
+    # Old database versions are also just reported without assessment
     for version in ("8.1.7", "9.2.0", "10.2.0", "11.2.0.4"):
         resp = {"version": version, "error": None}
         findings = _assess_version(resp)
-        assert any(f"Oracle TNS server version: {version}" in f for f in findings)
-        assert any("Old Oracle" in f for f in findings), f"Failed for {version}"
+        assert any(f"Oracle TNS protocol version: {version}" in f for f in findings)
+        assert not any("Old Oracle" in f for f in findings), f"Failed for {version}"
 
 
 def test_assess_version_non_numeric_major() -> None:
     """Non-numeric major version component is handled gracefully."""
     resp = {"version": "not.a.version", "error": None}
     findings = _assess_version(resp)
-    assert any("Oracle TNS server version: not.a.version" in f for f in findings)
+    assert any("Oracle TNS protocol version: not.a.version" in f for f in findings)
     assert not any("Old Oracle" in f for f in findings)
 
 
@@ -1691,5 +1672,5 @@ def test_assess_version_with_error() -> None:
     """Error in response is included in findings alongside version."""
     resp = {"version": "12.2.0.1", "error": "TNS listener refused"}
     findings = _assess_version(resp)
-    assert any("Oracle TNS server version: 12.2.0.1" in f for f in findings)
+    assert any("Oracle TNS protocol version: 12.2.0.1" in f for f in findings)
     assert any("Error: TNS listener refused" in f for f in findings)
