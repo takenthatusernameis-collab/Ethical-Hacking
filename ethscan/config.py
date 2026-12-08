@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import io
 import json
+import copy
 import os
 from pathlib import Path
 from typing import Any
@@ -129,7 +130,10 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
     """
     path = find_config_file(explicit)
     if path is None:
-        return dict(DEFAULT_CONFIG)
+        # Return a deep copy so callers that mutate the result (e.g. ``--set``
+        # via ``_set_nested``) cannot leak changes into the module-global
+        # ``DEFAULT_CONFIG`` across invocations within the same process.
+        return copy.deepcopy(DEFAULT_CONFIG)
 
     if yaml is None:
         return {

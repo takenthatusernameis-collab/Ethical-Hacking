@@ -1017,3 +1017,24 @@ def test_config_cli_set_format_csv_reflects_new_value(tmp_path) -> None:
     )
     assert result.exit_code == 0, result.output
     assert "9" in result.output
+
+
+def test_load_config_returns_isolated_copy() -> None:
+    """Mutating one ``load_config`` result must not leak into another or ``DEFAULT_CONFIG``.
+
+    ``load_config`` previously returned ``dict(DEFAULT_CONFIG)`` (a shallow
+    copy), so ``_set_nested`` mutations on ``config["defaults"]`` permanently
+    polluted the module-global ``DEFAULT_CONFIG`` and bled into unrelated
+    commands (e.g. profile timeout/worker defaults and ``config`` output).
+    """
+    first = load_config()
+    second = load_config()
+    assert first is not second
+    assert first["defaults"] is not second["defaults"]
+    assert first["defaults"] is not DEFAULT_CONFIG["defaults"]
+
+    _set_nested(first, "defaults.timeout", _parse_set_value("3"))
+    assert first["defaults"]["timeout"] == 3
+    assert second["defaults"] == {}
+    assert DEFAULT_CONFIG == {"defaults": {}, "commands": {}}
+    assert load_config()["defaults"] == {}
