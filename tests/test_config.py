@@ -1038,3 +1038,60 @@ def test_load_config_returns_isolated_copy() -> None:
     assert second["defaults"] == {}
     assert DEFAULT_CONFIG == {"defaults": {}, "commands": {}}
     assert load_config()["defaults"] == {}
+
+
+def test_format_config_report_json_non_dict() -> None:
+    assert "defaults" in json.loads(format_config_report_json(None))  # type: ignore[arg-type]
+
+
+def test_format_config_report_json_with_warnings() -> None:
+    out = format_config_report_json({"defaults": {}, "commands": {}}, warnings=["w"])
+    assert "warnings" in json.loads(out)
+
+
+def test_format_config_report_markdown_non_dict() -> None:
+    assert "No config file" in format_config_report_markdown(None)  # type: ignore[arg-type]
+
+
+def test_format_config_report_markdown_parse_error() -> None:
+    cfg = {"defaults": {}, "commands": {}, "_parse_error": "boom"}
+    assert "Parse Error" in format_config_report_markdown(cfg)
+
+
+def test_format_config_report_markdown_warnings() -> None:
+    cfg: dict[str, Any] = {"defaults": {}, "commands": {}}
+    assert "Warnings" in format_config_report_markdown(cfg, warnings=["w"])
+
+
+def test_format_config_report_markdown_defaults_not_dict() -> None:
+    cfg = {"defaults": "x", "commands": {}}
+    assert "No global defaults" in format_config_report_markdown(cfg)
+
+
+def test_format_config_report_markdown_commands_not_dict() -> None:
+    cfg = {"defaults": {}, "commands": "x"}
+    assert "No per-command overrides" in format_config_report_markdown(cfg)
+
+
+def test_format_config_report_markdown_command_opts_not_dict() -> None:
+    cfg = {"defaults": {}, "commands": {"scan": "x"}}
+    assert "No overrides" in format_config_report_markdown(cfg)
+
+
+def test_format_config_report_csv_non_dict() -> None:
+    assert format_config_report_csv(None) == "section,option,value"  # type: ignore[arg-type]
+
+
+def test_format_config_report_csv_parse_error() -> None:
+    cfg = {"defaults": {}, "commands": {}, "_parse_error": "boom"}
+    assert "parse_error" in format_config_report_csv(cfg)
+
+
+def test_format_config_report_csv_defaults_not_dict() -> None:
+    cfg = {"defaults": "x", "commands": {}}
+    assert "section,option,value" in format_config_report_csv(cfg)
+
+
+def test_format_config_report_csv_commands_not_dict() -> None:
+    cfg = {"defaults": {}, "commands": "x"}
+    assert "section,option,value" in format_config_report_csv(cfg)
