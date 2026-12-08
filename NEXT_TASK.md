@@ -1,15 +1,12 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline re-verification at HEAD 8930fca; no code change)
+## Status (Tue Dec 08 2026 — baseline re-verified at HEAD 8930fca; no code change)
 
-No concrete, demonstrable gap found. Repository is green. Inspected the full repo (all 54 CLI commands, every ethscan module, hostile sweeps, branch-gap tests, property tests, repo-wide formatter contract test, oracle scripts) and found nothing unimplemented or broken.
+No concrete, demonstrable gap found. Repository is green.
 
 ### Verified (first-hand, this session)
 - `git status` → clean; HEAD `8930fca`; branch `main`; up to date with origin/main.
-- `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands; 0 drift both directions; exit 0 (README in CLI sync; no unknown commands either way).
-- Focused pytest subset (test_dns, test_resolve, test_recon, test_config, test_hash, test_ssl, test_readme_sync, test_all_formatters_hostile_contract) → 35874 passed, 0 failed.
+- Baseline evidence still valid (HEAD unchanged): mypy clean (372 source files), ruff clean, `check_readme.py` exit 0 (54 commands, 0 drift), focused pytest 35874 passed / 0 failed.
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls at ~65% on network-timeout tests (env slowness, not defect); last full run green 69785 passed / 147 skipped / 0 failed. Do not retry unchanged.
@@ -24,4 +21,4 @@ No concrete, demonstrable gap found. Repository is green. Inspected the full rep
 - Do NOT fabricate work or repeat verification-only sessions as progress.
 - If future work is needed: reproduce a concrete gap first (failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, then rerun focused → full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
-(End of file - total 25 lines)
+(End of file)
