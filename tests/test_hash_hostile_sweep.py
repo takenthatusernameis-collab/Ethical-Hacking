@@ -20,16 +20,16 @@ HOSTILE_TOP_LEVEL: tuple[object, ...] = (None, [], "x", 123, 1.5, True, b"bytes"
 
 def test_normalize_passwords_hostile_input() -> None:
     """Non-list/tuple input to _normalize_passwords returns empty list."""
-    assert _normalize_passwords(None) == []
-    assert _normalize_passwords("not a list") == []
-    assert _normalize_passwords(123) == []
-    assert _normalize_passwords(1.5) == []
-    assert _normalize_passwords(True) == []
-    assert _normalize_passwords(b"bytes") == []
-    assert _normalize_passwords({}) == []
+    assert _normalize_passwords(cast(Any, None)) == []
+    assert _normalize_passwords(cast(Any, "not a list")) == []
+    assert _normalize_passwords(cast(Any, 123)) == []
+    assert _normalize_passwords(cast(Any, 1.5)) == []
+    assert _normalize_passwords(cast(Any, True)) == []
+    assert _normalize_passwords(cast(Any, b"bytes")) == []
+    assert _normalize_passwords(cast(Any, {})) == []
     # Valid list/tuple inputs still work
     assert _normalize_passwords(["password", "  "]) == ["password"]
-    assert _normalize_passwords(("pwd1", "pwd2")) == ["pwd1", "pwd2"]
+    assert _normalize_passwords(cast(Any, ("pwd1", "pwd2"))) == ["pwd1", "pwd2"]
 
 
 def test_hash_formatters_never_raise_on_hostile_top_level() -> None:

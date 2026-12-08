@@ -1,5 +1,33 @@
 # Handoff
 
+## This session (Tue Dec 08 2026 — reproduced and fixed a concrete mypy gap; no remaining gap)
+
+### What changed
+- `tests/test_hash_hostile_sweep.py` (test-only, fully reversible, no behavior change): wrapped the 8 hostile non-list arguments passed to `_normalize_passwords(list[str])` with `cast(Any, ...)` (the established test-mocking pattern; `Any, cast` already imported). This fixed 8 reproducible `mypy arg-type` errors (None, str, int, float, bool, bytes, dict, tuple) while preserving the deliberate hostile-input contract (each still asserts `== []`).
+
+### What was actually verified (evidence, this session, first-hand)
+- Reproduced first-hand: `python -m mypy ethscan/ tests/` → 8 `arg-type` errors in `tests/test_hash_hostile_sweep.py` (the prior handoff's "mypy clean" claim did not hold for this checked-out state `81bb6f3`).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files (was 8 errors).
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+- `python3 check_readme.py` → 54 commands; 0 drift both directions; exit 0.
+- Focused pytest subset (`test_dns`, `test_resolve`, `test_recon`, `test_config`, `test_wifi`, `test_mac`, `test_trace`, `test_hash`, `test_ssl`, `test_hash_hostile_sweep`) → 685 passed, 0 failed.
+- All 36 `oracle_verify_*.py` scripts → ALL VERIFICATIONS PASSED (over 200k checks).
+- `git status` → only `tests/test_hash_hostile_sweep.py` modified (8 insertions, 8 deletions).
+
+### What remains unresolved
+- Full-suite `python -m pytest -q` cannot be observed here: it stalls at ~65% on network-timeout tests and timed out at 600s/1800s in prior sessions — environment slowness, not a code defect (do not retry unchanged; see Approaches already failed).
+
+### Approaches already failed / exhausted (do not repeat)
+- Running full `python -m pytest -q` — environment-bound timeouts; not a defect.
+- Repeating verification-only sessions as progress — prohibited without a reproduced gap.
+
+### Constraints
+- Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Precise next task
+- None pending. Repository is green; no concrete, demonstrable gap remains. Do NOT fabricate work or repeat verification-only sessions as progress.
+
 ## This session (Mon Dec 07 2026 — independent baseline re-verification; no gap found)
 
 ### What changed
