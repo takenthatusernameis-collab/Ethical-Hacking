@@ -1,11 +1,11 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline re-verification at HEAD bc6239b; no code change)
+## Status (Tue Dec 08 2026 — baseline re-verification at HEAD 8930fca; no code change)
 
 No concrete, demonstrable gap found. Repository is green. Inspected the full repo (all 54 CLI commands, every ethscan module, hostile sweeps, branch-gap tests, property tests, repo-wide formatter contract test, oracle scripts) and found nothing unimplemented or broken.
 
 ### Verified (first-hand, this session)
-- `git status` → clean; HEAD `bc6239b`; branch `main`; up to date with origin/main.
+- `git status` → clean; HEAD `8930fca`; branch `main`; up to date with origin/main.
 - `python -m mypy ethscan/ tests/` → Success: no issues in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands; 0 drift both directions; exit 0 (README in CLI sync; no unknown commands either way).
@@ -23,3 +23,5 @@ No concrete, demonstrable gap found. Repository is green. Inspected the full rep
 - None pending. Repository is green; no concrete, demonstrable gap exists.
 - Do NOT fabricate work or repeat verification-only sessions as progress.
 - If future work is needed: reproduce a concrete gap first (failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, then rerun focused → full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+(End of file - total 25 lines)
