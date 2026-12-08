@@ -1,16 +1,15 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline re-verified at HEAD 31f4f9f; no code change this session)
+## Status (Tue Dec 08 2026 — baseline re-verified at HEAD e4b4365; no code change this session)
 
 No concrete, demonstrable gap found. Repository is green.
 
 ### Verified (first-hand, this session)
-- `git status` → clean; HEAD `31f4f9f`; branch `main`; up to date with origin/main.
+- `git status` → clean; HEAD `e4b4365`; branch `main`; up to date with origin/main.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
-- `python -m pytest tests/test_resolve.py tests/test_dns.py tests/test_all_formatters_hostile_contract.py -q` → 35513 passed, 0 failed.
-- `ethscan/dns.py` coverage → 100% (145 stmts, 44 branches, 0 missing) with hostile sweep included.
+- `python -m pytest tests/test_dns.py tests/test_resolve.py tests/test_all_formatters_hostile_contract.py -q` → 35514 passed, 0 failed.
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls at ~65% on network-timeout tests (env slowness, not defect); do not retry unchanged.
