@@ -1,13 +1,13 @@
 # Handoff
 
-## This session (Tue Dec 08 2026 — no code change; repo green at HEAD 0ccd95f)
+## This session (Tue Dec 08 2026 — no code change; repo green at HEAD bcba555)
 
 ### What changed
-- None in this session. No source (`ethscan/`), test, or docs changes beyond what is already committed at HEAD `0ccd95f`. Working tree clean at HEAD `0ccd95f`; branch `main`; up to date with origin/main.
-- Note: HEAD `0ccd95f` is 3 commits ahead of the stale `8930fca` referenced by prior handoffs: `e48cdc1` and `0ccd95f` are handoff-doc-only (control markers, not progress per the rules); `075d2c6` added `test_run_resolve_non_string_record_types_ignored` to `tests/test_resolve.py` (the `run_resolve` hostile `record_types` fix from the prior session). That change is already committed and verified green.
+- None in this session. No source (`ethscan/`), test, or docs changes beyond what is already committed at HEAD `bcba555`. Working tree clean at HEAD `bcba555`; branch `main`; up to date with origin/main.
+- Note: HEAD `bcba555` is a control-marker-only commit (handoff docs only, not progress per the rules). The last code change was at `0ccd95f` which added `test_run_resolve_non_string_record_types_ignored` to `tests/test_resolve.py` (the `run_resolve` hostile `record_types` fix from the prior session). That change is already committed and verified green.
 
 ### What was actually verified (evidence, this session, first-hand)
-- `git status` → clean working tree; HEAD `0ccd95f`; no uncommitted changes. Baseline unchanged from prior commit.
+- `git status` → clean working tree; HEAD `bcba555`; no uncommitted changes. Baseline unchanged from prior commit.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
