@@ -260,6 +260,17 @@ def test_run_resolve_unknown_types_ignored(monkeypatch) -> None:
     assert "INVALID" not in results["records"]
 
 
+def test_run_resolve_non_string_record_types_ignored(monkeypatch) -> None:
+    def mock_resolve_a(domain, timeout=2.0):
+        return ["93.184.216.34"]
+
+    monkeypatch.setattr("ethscan.resolve.resolve_a_records", mock_resolve_a)
+
+    results = run_resolve("example.com", record_types=cast(Any, ["A", None, 1, True, 3.14]), timeout=1.0)
+    assert "A" in results["records"]
+    assert results["record_types_queried"] == ["A", None, 1, True, 3.14]
+
+
 def test_run_resolve_domain_no_ptr(monkeypatch) -> None:
     def mock_resolve_a(domain, timeout=2.0):
         return ["93.184.216.34"]
