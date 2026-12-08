@@ -1,13 +1,12 @@
 # Handoff
 
-## This session (Tue Dec 08 2026 — no code change; repo green at HEAD 32e2d3f)
+## This session (Tue Dec 08 2026 — no code change; repo green at HEAD a88879b)
 
 ### What changed
-- None. No source (`ethscan/`), test, or docs changes. Working tree clean; branch `main`; up to date with origin/main. HEAD is `32e2d3f` (handoff-only update).
-- Prior typing-hygiene passes complete across the suite (0 untyped `test_*` functions remain per AST audit); no remaining backlog.
+- None. No source (`ethscan/`), test, or docs changes beyond this handoff update. HEAD `a88879b` is a control-marker-only commit (handoff docs only) — not counted as project progress. Working tree clean; branch `main`; up to date with origin/main.
 
 ### What was actually verified (evidence, this session, first-hand)
-- `git status --short` → clean working tree; HEAD `32e2d3f`; no uncommitted changes.
+- `git status --short` → clean working tree; HEAD `a88879b`; branch `main`, up to date with origin/main.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
@@ -30,4 +29,4 @@
 - None pending. Repository is green; no concrete, demonstrable gap remains. Do NOT fabricate work or repeat verification-only sessions as progress.
 - If future work is needed: reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, then rerun focused → full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
-(End of file - total 31 lines)
+(End of file)

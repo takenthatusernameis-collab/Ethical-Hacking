@@ -1,11 +1,11 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline independently re-verified at HEAD 32e2d3f; no code change this session)
+## Status (Tue Dec 08 2026 — baseline independently re-verified at HEAD a88879b; no code change this session)
 
-No concrete, demonstrable gap found. Repository is green. Working tree clean, branch `main`, up to date with origin/main.
+No concrete, demonstrable gap found. Repository is green. Working tree clean, branch `main`, up to date with origin/main. HEAD `a88879b` is a control-marker-only commit (handoff docs only) — not counted as project progress.
 
 ### Verified (first-hand, this session)
-- `git status` → clean; HEAD `32e2d3f`; branch `main`; up to date with origin/main.
+- `git status` → clean; HEAD `a88879b`; branch `main`; up to date with origin/main.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
@@ -24,4 +24,4 @@ No concrete, demonstrable gap found. Repository is green. Working tree clean, br
 - Do NOT fabricate work or repeat verification-only sessions as progress.
 - If future work is needed: reproduce a concrete gap first (failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, then rerun focused → full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
-(End of file - total 25 lines)
+(End of file)
