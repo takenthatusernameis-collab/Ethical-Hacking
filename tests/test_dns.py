@@ -748,6 +748,21 @@ def test_format_dns_report_markdown_none_record_values() -> None:
     assert "*No records found*" in out
 
 
+def test_format_dns_report_markdown_scalar_record_values() -> None:
+    """Cover the ``values is not None`` branch (line 237): scalar values become a single-element list."""
+    data: dict[str, Any] = {
+        "target": "example.com",
+        "domain": "example.com",
+        "record_types_queried": ["A", "TXT"],
+        "records": {"A": "1.2.3.4", "TXT": 123},
+        "dnspython_available": False,
+    }
+    out = format_dns_report_markdown(data)
+    assert "1.2.3.4" in out
+    assert "123" in out
+    assert "*No records found*" not in out
+
+
 def test_format_dns_report_markdown_non_dict() -> None:
     """Cover line 218: a non-dict payload is reset to {} instead of raising."""
     hostiles: tuple[object, ...] = (None, [], "not a dict", 123, ("tuple",), {"nested": {"bad": "data"}})
