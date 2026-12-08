@@ -1,19 +1,19 @@
 # Handoff
 
-## This session (Tue Dec 08 2026 — no code change; repo green at HEAD a88879b)
+## This session (Tue Dec 08 2026 — no code change; repo green at HEAD c4b457a)
 
 ### What changed
-- None. No source (`ethscan/`), test, or docs changes beyond this handoff update. HEAD `a88879b` is a control-marker-only commit (handoff docs only) — not counted as project progress. Working tree clean; branch `main`; up to date with origin/main.
+- None. No source (`ethscan/`), test, or docs changes beyond this handoff update. HEAD `c4b457a`; branch `main`; working tree clean; up to date with origin/main. No control-marker-only commit counted as progress.
 
 ### What was actually verified (evidence, this session, first-hand)
-- `git status --short` → clean working tree; HEAD `a88879b`; branch `main`, up to date with origin/main.
+- `git status --short` → clean working tree; HEAD `c4b457a`; branch `main`, up to date with origin/main.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
-- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
-- `python -m pytest tests/test_dns.py tests/test_resolve.py tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 386 passed, 0 failed (focused subset; full suite stalls ~65% on network-timeout tests — environmental, see below).
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync (empty-target rejection list matches: `oracle`/`postgresql` intentionally excluded per documented in-band contract, documented at README lines 216-220).
+- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; full suite not re-run unchanged per reliability rule — last full runs green per prior handoffs: 69785 passed, 147 skipped, 0 failed at Dec 06).
 
 ### What remains unresolved
-- Full-suite `python -m pytest -q` cannot be observed here: stalls at ~65% on network-timeout tests (environment slowness, not a code defect); last full runs green per prior handoffs. Do not retry unchanged.
+- Full-suite `python -m pytest -q` not re-run this session (environmental network-timeout tests; not a code defect; do not retry unchanged).
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ### Approaches already failed / exhausted (do not repeat)

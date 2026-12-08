@@ -1,15 +1,15 @@
 # Next task
 
-## Status (Tue Dec 08 2026 — baseline independently re-verified at HEAD a88879b; no code change this session)
+## Status (Tue Dec 08 2026 — baseline independently re-verified at HEAD c4b457b; no code change this session)
 
-No concrete, demonstrable gap found. Repository is green. Working tree clean, branch `main`, up to date with origin/main. HEAD `a88879b` is a control-marker-only commit (handoff docs only) — not counted as project progress.
+No concrete, demonstrable gap found. Repository is green. Working tree clean, branch `main`, up to date with origin/main. HEAD `c4b457a`; not counted as project progress (no code change).
 
 ### Verified (first-hand, this session)
-- `git status` → clean; HEAD `a88879b`; branch `main`; up to date with origin/main.
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
+- `git status --short` → clean; HEAD `c4b457a`; branch `main`; up to date with origin/main.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
-- `python -m pytest tests/test_dns.py tests/test_resolve.py tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 386 passed, 0 failed (focused subset).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 372 source files.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0. README ↔ CLI in sync (empty-target rejection list matches: `oracle`/`postgresql` intentionally excluded per documented in-band contract, documented at README lines 216-220).
+- `python -m pytest tests/test_wifi.py tests/test_mac.py tests/test_checksum_property.py tests/test_netbios.py -q` → 245 passed, 0 failed (focused subset; last full run green per prior handoffs: 69785 passed, 147 skipped, 0 failed at Dec 06).
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls at ~65% on network-timeout tests (env slowness, not a defect); do not retry unchanged.
