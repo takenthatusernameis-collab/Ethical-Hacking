@@ -1,35 +1,36 @@
 # Handoff
 
-## This session (Wed Dec 09 2026 — fixed test-isolation regression at HEAD 5f0c0a9)
+## This session (Wed Dec 09 2026 — fixed 15 mypy errors introduced by commit d527b3f)
 
 ### What changed
-- `tests/test_brute_run_property.py` — `_run()` now patches `run_brute.__globals__` (`ThreadPoolExecutor` + `_attempt_ftp`) instead of `ethscan.brute` module attributes.
-  - Root cause (reproduced first-hand): `test_brute.py::test_paramiko_import_error/success` reload `ethscan.brute`, creating a new module object. `test_brute_run_property.py` binds `run_brute` from the object present at collection, so patching `ethscan.brute.ThreadPoolExecutor` / `ethscan.brute._attempt_ftp` patched the *reloaded* object, not the one `run_brute.__globals__` reads. After the paramiko tests ran, `run_brute` used the real executor, so `_RecorderExecutor.__init__` never ran and `last_max_workers` stayed `None`.
-  - Source `ethscan/brute.py` (the `max_workers` int-coercion + clamp fix from HEAD 0f3c5d6) is correct and untouched; verified standalone + via the property tests.
-- No source (`ethscan/`) changes this session; test-only, fully reversible.
+- Commit `d527b3f` added test files (`test_cidr.py`, `test_dnsbrute.py`, `test_fuzz.py`, `test_ssh.py`, `test_subdomains.py`, `test_vuln.py`) that introduced 15 mypy errors. Fixed them all (test-only, no behavior change; fully reversible):
+  - `tests/test_ssh.py`: wrapped hostile non-mapping formatter args (`"not-a-dict"`, `123`, `None`) with `cast(Any, ...)` — 5 `arg-type` errors; added `cast` to the `typing` import.
+  - `tests/test_vuln.py`: wrapped `"not-a-dict"` args with `cast(Any, ...)` — 2 `arg-type` errors; added `from typing import Any, cast`.
+  - `tests/test_fuzz.py`: wrapped `"not-a-dict"` arg with `cast(Any, ...)` — 1 `arg-type` error; added `Any` to the `typing` import (also repaired an accidental dedent of a local `from typing import cast` inside `test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings`).
+  - `tests/test_cidr.py`: wrapped `"not-a-dict"` args with `cast(Any, ...)` — 2 `arg-type` errors; added `from typing import Any, cast`.
+  - `tests/test_subdomains.py`: wrapped `"not-a-dict"` args with `cast(Any, ...)` — 2 `arg-type` errors (`Any, cast` already imported).
+  - `tests/test_dnsbrute.py`: wrapped `"not-a-dict"` args with `cast(Any, ...)` — 2 `arg-type` errors; annotated `lines: list[str] = []` — 1 `var-annotated` error (`Any, cast` already imported).
+- No source (`ethscan/`) changes; the earlier brute test-isolation fix (commit `dae3c82`) is already in tree and untouched.
 
 ### What was actually verified (evidence, this session, first-hand)
-- Reproduced the regression: `tests/test_brute.py tests/test_brute_run_property.py` → 16 failed, 71 passed (`last_max_workers is None`); each file alone passes, so the failure is order/cumulative, caused by the module reload in `test_brute.py`.
-- After the fix: `tests/test_brute.py tests/test_brute_default_port_property.py tests/test_brute_run_property.py` → **87 passed** (now hermetic and fast, 0.19s; previously 22.92s because the real `_attempt_ftp` was being called).
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files.
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files (was 15 errors in 6 files before the fix).
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0 (README untouched).
-- `git status --short` → only `tests/test_brute_run_property.py` modified; working tree otherwise clean.
+- `python -m pytest tests/test_ssh.py tests/test_vuln.py tests/test_fuzz.py tests/test_cidr.py tests/test_subdomains.py tests/test_dnsbrute.py -q` → 542 passed.
+- `git status --short` → only the 6 test files modified; working tree otherwise clean (all committed at HEAD d527b3f + this session's fixes uncommitted).
 
 ### What remains unresolved
-- Full-suite `python -m pytest -q` not re-run: stalls on network-timeout tests (environmental slowness, not a code defect; confirmed first-hand in prior sessions; do not retry unchanged). Offline gates + focused brute suite are green.
+- Full-suite `python -m pytest -q` not re-run: stalls on network-timeout tests (environmental slowness, not a code defect; confirmed first-hand in prior sessions; do not retry unchanged). Focused pytest on the touched files is green.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ### Approaches already failed / exhausted (do not repeat)
-- Patching `ethscan.brute.ThreadPoolExecutor` / `ethscan.brute._attempt_ftp` as module attributes — broken by `test_brute.py`'s `ethscan.brute` reload; do not revert to that.
-- Running full `python -m pytest -q` — environment-bound timeouts; not a defect.
-- Repeating verification-only sessions as progress — prohibited without a reproduced gap.
+- None new. The `cast(Any, ...)` test-mocking pattern (established across many prior sessions) applied cleanly.
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ### Precise next task
-- None pending. Repository is green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the focused brute suite passes (87, hermetic). The `max_workers` crash fix in `ethscan/brute.py` is correct and property-tested; the test-isolation regression in the new test file is fixed. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat verification-only sessions as progress.
+- None pending. Repository is green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the touched test files pass (542). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat verification-only sessions as progress.
 
 (End of file)

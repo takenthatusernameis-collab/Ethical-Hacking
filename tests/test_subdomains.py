@@ -957,14 +957,14 @@ def test_format_subdomains_report_csv_all_results_non_dict_entries() -> None:
 
 def test_format_subdomains_report_markdown_non_dict_data() -> None:
     """Cover line 294: non-dict data is replaced with empty dict."""
-    output = format_subdomains_report_markdown("not-a-dict")
+    output = format_subdomains_report_markdown(cast(Any, "not-a-dict"))
     assert "# ethscan Subdomain Enumeration Report" in output
     assert "**Target:** " in output
 
 
 def test_format_subdomains_report_csv_non_dict_data() -> None:
     """Cover line 364: non-dict data is replaced with empty dict."""
-    output = format_subdomains_report_csv("not-a-dict")
+    output = format_subdomains_report_csv(cast(Any, "not-a-dict"))
     lines = output.splitlines()
     assert lines[0] == "subdomain,hostname,ip,resolved"
     assert len(lines) == 1

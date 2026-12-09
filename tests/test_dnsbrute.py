@@ -1501,14 +1501,14 @@ def test_format_dnsbrute_report_csv_mixed_subdomain_and_axfr() -> None:
 
 def test_format_dnsbrute_report_markdown_non_dict_data() -> None:
     """Cover line 672: non-dict data is replaced with an empty dict."""
-    output = format_dnsbrute_report_markdown("not-a-dict")
+    output = format_dnsbrute_report_markdown(cast(Any, "not-a-dict"))
     assert "# ethscan DNS Brute Force Report" in output
     assert "**Target:** None" in output
 
 
 def test_format_dnsbrute_report_csv_non_dict_data() -> None:
     """Cover line 833: non-dict data is replaced with an empty dict."""
-    output = format_dnsbrute_report_csv("not-a-dict")
+    output = format_dnsbrute_report_csv(cast(Any, "not-a-dict"))
     reader = list(csv.reader(io.StringIO(output)))
     assert reader[0][0] == "target"
     # Empty data produces only header row
@@ -1519,7 +1519,7 @@ def test_format_records_table_skips_non_mapping_entries() -> None:
     """Cover line 654: non-Mapping entries are skipped in _format_records_table."""
     from ethscan.dnsbrute import _format_records_table
 
-    lines = []
+    lines: list[str] = []
     entries = [
         {"subdomain": "www", "hostname": "www.example.com", "a": ["1.2.3.4"], "aaaa": []},
         "not-a-mapping",

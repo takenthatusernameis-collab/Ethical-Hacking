@@ -1,15 +1,15 @@
 # Next task
 
-## Status (Wed Dec 09 2026 — fix applied at HEAD 5f0c0a9)
+## Status (Wed Dec 09 2026 — mypy errors fixed at HEAD d527b3f + uncommitted fixes)
 
 ### What changed this session
-- Fixed a test-isolation regression in `tests/test_brute_run_property.py` introduced by the previous session's commit: `_run()` now patches `run_brute.__globals__` (`ThreadPoolExecutor` + `_attempt_ftp`) instead of `ethscan.brute` module attributes. `test_brute.py::test_paramiko_import_error/success` reload `ethscan.brute`, creating a new module object; patching the module attributes patched the wrong object, so `run_brute` used the real executor and `last_max_workers` stayed `None`.
-- Source `ethscan/brute.py` (the `max_workers` int-coercion + clamp fix) is correct and untouched; verified standalone and via the property tests.
+- Fixed 15 mypy errors in the 6 test files added by commit `d527b3f` (`test_cidr.py`, `test_dnsbrute.py`, `test_fuzz.py`, `test_ssh.py`, `test_subdomains.py`, `test_vuln.py`). All fixes are test-only typing hygiene using the established `cast(Any, ...)` pattern, plus one `var-annotated` fix (`lines: list[str] = []` in test_dnsbrute.py). No source (`ethscan/`) changes; no behavior change.
 
 ### What was verified (first-hand)
-- Reproduced the regression: `test_brute.py` + `test_brute_run_property.py` → 16 failed, 71 passed (`last_max_workers is None`); each file alone passes.
-- After the fix: all three brute test files → **87 passed**, hermetic and fast (0.19s).
-- `mypy ethscan/ tests/` → Success (373 files). `ruff check ethscan/ tests/ check_readme.py` → All checks passed. `check_readme.py` → 54 commands, 0 drift.
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files (was 15 errors before the fix).
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
+- `python -m pytest` on the 6 touched test files → 542 passed.
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls on network-timeout tests (env slowness, not a defect; do not retry unchanged).
@@ -20,6 +20,6 @@
 - Do not fabricate work or repeat verification-only sessions as progress.
 
 ### Precise next task
-- None pending. Repository is green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the focused brute suite passes (87). If future work is needed, reproduce a concrete gap first, apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+- None pending. Repository is fully green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the touched test files pass (542). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
 (End of file)

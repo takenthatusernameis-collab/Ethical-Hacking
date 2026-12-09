@@ -6,7 +6,7 @@ import threading
 import pytest
 from unittest.mock import patch
 
-from typing import cast
+from typing import Any, cast
 
 from ethscan.fuzz import (
     DEFAULT_WORDLIST,
@@ -383,7 +383,6 @@ def test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings(
     """5xx responses and 429 are not findings; 401/403 still indicate presence."""
     import urllib.error
     from email.message import Message
-    from typing import cast
 
     hdrs = cast(Message, {})
     responses = {
@@ -477,7 +476,7 @@ def test_run_fuzz_default_wordlist() -> None:
 
 def test_format_fuzz_report_markdown_non_dict_data() -> None:
     """Cover lines 201-202: non-dict data returns minimal report."""
-    output = format_fuzz_report_markdown("not-a-dict")
+    output = format_fuzz_report_markdown(cast(Any, "not-a-dict"))
     assert "# ethscan HTTP Fuzz Report" in output
     assert "*No structured report data.*" in output
 

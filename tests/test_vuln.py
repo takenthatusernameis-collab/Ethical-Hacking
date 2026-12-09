@@ -1,6 +1,7 @@
 """Tests for the ethscan vuln module."""
 
 import json
+from typing import Any, cast
 
 from ethscan.vuln import (
     CERTIFICATE_VULNS,
@@ -1474,7 +1475,7 @@ def test_finding_detail_fallback_empty() -> None:
 
 def test_format_vuln_report_csv_non_dict_data() -> None:
     """Cover line 1137: non-dict data returns empty CSV with header only."""
-    output = format_vuln_report_csv("not-a-dict")
+    output = format_vuln_report_csv(cast(Any, "not-a-dict"))
     lines = output.strip().split("\n")
     assert lines[0] == "id,type,severity,product,version,port,title,description"
     assert len(lines) == 1
@@ -1499,7 +1500,7 @@ def test_format_vuln_report_csv_skips_non_dict_findings() -> None:
 
 def test_format_vuln_report_markdown_non_dict_data() -> None:
     """Cover line 1193: non-dict data is replaced with empty dict."""
-    output = format_vuln_report_markdown("not-a-dict")
+    output = format_vuln_report_markdown(cast(Any, "not-a-dict"))
     assert "# ethscan Vulnerability Report" in output
     assert "- **Target:** None" in output
 

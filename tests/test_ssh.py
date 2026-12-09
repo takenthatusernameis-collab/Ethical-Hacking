@@ -7,7 +7,7 @@ import io
 import socket
 import struct
 import types
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 from ethscan.ssh import (
@@ -1236,17 +1236,17 @@ def test_normalize_algo_list_non_iterable() -> None:
 
 def test_format_ssh_report_json_non_mapping() -> None:
     """Cover line 636: non-Mapping data returns empty JSON object."""
-    output = format_ssh_report_json("not-a-dict")
+    output = format_ssh_report_json(cast(Any, "not-a-dict"))
     assert output == "{}"
-    output = format_ssh_report_json(123)
+    output = format_ssh_report_json(cast(Any, 123))
     assert output == "{}"
-    output = format_ssh_report_json(None)
+    output = format_ssh_report_json(cast(Any, None))
     assert output == "{}"
 
 
 def test_format_ssh_report_markdown_non_mapping() -> None:
     """Cover line 643: non-Mapping data is replaced with empty dict."""
-    output = format_ssh_report_markdown("not-a-dict")
+    output = format_ssh_report_markdown(cast(Any, "not-a-dict"))
     assert "# ethscan SSH Security Assessment Report" in output
     assert "**Target:** " in output
 
@@ -1303,7 +1303,7 @@ def test_format_ssh_report_markdown_skips_non_dict_finding() -> None:
 
 def test_format_ssh_report_csv_non_mapping() -> None:
     """Cover line 716: non-Mapping data is replaced with empty dict."""
-    output = format_ssh_report_csv("not-a-dict")
+    output = format_ssh_report_csv(cast(Any, "not-a-dict"))
     lines = [line.rstrip("\r") for line in output.strip().split("\n")]
     assert lines[0] == "type,algorithm,severity,description"
     assert len(lines) == 1
