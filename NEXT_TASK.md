@@ -3,7 +3,7 @@
 ## Status (Wed Dec 09 2026 — baseline re-verification; no pending task)
 
 ### What changed this session
-- No source (`ethscan/`) or test changes made. Working tree clean. Verification-only session; no work fabricated per reliability rules 6/8.
+- No source (`ethscan/`) or test changes made. Working tree clean. Verification-only session plus fresh-angle gap-probing; no work fabricated per reliability rules 6/8.
 
 ### What was verified (first-hand, this session)
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files.
@@ -12,6 +12,8 @@
 - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py -q` → 391 passed (focused offline subset).
 - Every `ethscan/*.py` module has a matching `tests/test_*.py` (verified by enumeration); no missing tests.
 - `git status` → clean working tree.
+- Fresh-angle probe: `fuzz`/`smb`/`subtake` formatters (9 formatters) × hostile nested fields as both `results` and top-level input → 0 crashes (rules out the `version.py`/`report.py` crash class in these modules).
+- `ethscan/ssl.py` formatters (`data: object`, same loose typing as the previously-fixed `version.py`) → already guarded with `isinstance` checks / `str(x)` joins; no unguarded subscript crash path.
 
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls on network-timeout tests at ~65% after several minutes (env slowness, not a code defect; reproduced first-hand this session; do not retry unchanged). Focused offline subsets run green.
