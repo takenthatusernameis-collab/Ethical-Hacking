@@ -1499,6 +1499,167 @@ def test_format_dnsbrute_report_csv_mixed_subdomain_and_axfr() -> None:
     assert "NS" in reader[2][13]
 
 
+def test_format_dnsbrute_report_markdown_non_dict_data() -> None:
+    """Cover line 672: non-dict data is replaced with an empty dict."""
+    output = format_dnsbrute_report_markdown("not-a-dict")
+    assert "# ethscan DNS Brute Force Report" in output
+    assert "**Target:** None" in output
+
+
+def test_format_dnsbrute_report_csv_non_dict_data() -> None:
+    """Cover line 833: non-dict data is replaced with an empty dict."""
+    output = format_dnsbrute_report_csv("not-a-dict")
+    reader = list(csv.reader(io.StringIO(output)))
+    assert reader[0][0] == "target"
+    # Empty data produces only header row
+    assert len(reader) == 1
+
+
+def test_format_records_table_skips_non_mapping_entries() -> None:
+    """Cover line 654: non-Mapping entries are skipped in _format_records_table."""
+    from ethscan.dnsbrute import _format_records_table
+
+    lines = []
+    entries = [
+        {"subdomain": "www", "hostname": "www.example.com", "a": ["1.2.3.4"], "aaaa": []},
+        "not-a-mapping",
+        123,
+        None,
+    ]
+    _format_records_table(lines, entries)
+    # Should have header, separator, one data row, and empty line
+    assert len(lines) == 4
+    assert "www.example.com" in lines[2]
+    assert "N/A" in lines[2]
+
+
+def test_format_dnsbrute_report_markdown_skips_non_mapping_axfr() -> None:
+    """Cover line 705: non-Mapping AXFR entries are skipped."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "zone": "example.com",
+        "nameservers": ["ns1.example.com"],
+        "nameserver_source": "option",
+        "dnspython_available": False,
+        "axfr": [
+            "not-a-mapping",
+            123,
+            {
+                "nameserver": "ns1.example.com",
+                "success": False,
+                "records_count": 0,
+                "records": [],
+                "error": "transfer refused",
+            },
+        ],
+        "axfr_success": False,
+        "axfr_total_records": 0,
+        "subdomains_tested": 0,
+        "resolved_count": 0,
+        "resolved": [],
+        "all_results": [],
+    }
+    output = format_dnsbrute_report_markdown(data)
+    assert "ns1.example.com" in output
+    assert "transfer refused" in output
+
+
+def test_format_dnsbrute_report_markdown_skips_non_mapping_recursive_axfr() -> None:
+    """Cover line 730: non-Mapping recursive AXFR entries are skipped."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "zone": "example.com",
+        "nameservers": ["ns1.example.com"],
+        "nameserver_source": "option",
+        "dnspython_available": False,
+        "axfr": [],
+        "axfr_success": False,
+        "axfr_total_records": 0,
+        "recursive_axfr": [
+            "not-a-mapping",
+            {
+                "nameserver": "ns1.sub.example.com",
+                "success": True,
+                "records_count": 1,
+                "records": ["sub.example.com 300 IN A 1.2.3.4"],
+                "error": None,
+            },
+        ],
+        "recursive_axfr_total_records": 1,
+        "subdomains_tested": 0,
+        "resolved_count": 0,
+        "resolved": [],
+        "all_results": [],
+        "recursive": True,
+        "max_depth": 2,
+    }
+    output = format_dnsbrute_report_markdown(data)
+    assert "ns1.sub.example.com" in output
+    assert "sub.example.com 300 IN A 1.2.3.4" in output
+
+
+def test_format_dnsbrute_report_csv_skips_non_dict_subdomain() -> None:
+    """Cover line 844: non-dict subdomain entries are skipped."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "all_results": [
+            {"subdomain": "www", "hostname": "www.example.com", "a": ["1.2.3.4"], "aaaa": []},
+            "not-a-dict",
+            123,
+        ],
+    }
+    output = format_dnsbrute_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header + 1 data row (only the dict entry)
+    assert len(reader) == 2
+    assert reader[1][3] == "www"
+
+
+def test_format_dnsbrute_report_csv_skips_non_dict_axfr() -> None:
+    """Cover line 850: non-dict AXFR entries are skipped."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "all_results": [],
+        "axfr": [
+            {"nameserver": "ns1.example.com", "success": True, "records_count": 1, "records": ["record1"], "error": None},
+            "not-a-dict",
+            123,
+        ],
+        "recursive_axfr": [],
+    }
+    output = format_dnsbrute_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header + 1 data row (only the dict entry)
+    assert len(reader) == 2
+    assert reader[1][2] == "axfr"
+    assert reader[1][8] == "ns1.example.com"
+
+
+def test_format_dnsbrute_report_csv_skips_non_dict_recursive_axfr() -> None:
+    """Cover line 863: non-dict recursive AXFR entries are skipped."""
+    data = {
+        "target": "example.com",
+        "domain": "example.com",
+        "all_results": [],
+        "axfr": [],
+        "recursive_axfr": [
+            {"nameserver": "ns1.sub.example.com", "success": True, "records_count": 1, "records": ["record1"], "error": None},
+            "not-a-dict",
+            123,
+        ],
+    }
+    output = format_dnsbrute_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header + 1 data row (only the dict entry)
+    assert len(reader) == 2
+    assert reader[1][2] == "recursive_axfr"
+    assert reader[1][8] == "ns1.sub.example.com"
+
+
 # ---------------------------------------------------------------------------
 # _parse_dns_name edge cases (truncated / malformed DNS names)
 # ---------------------------------------------------------------------------

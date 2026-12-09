@@ -1468,6 +1468,338 @@ def test_finding_detail_fallback_empty() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Coverage for defensive code paths in formatters
+# ---------------------------------------------------------------------------
+
+
+def test_format_vuln_report_csv_non_dict_data() -> None:
+    """Cover line 1137: non-dict data returns empty CSV with header only."""
+    output = format_vuln_report_csv("not-a-dict")
+    lines = output.strip().split("\n")
+    assert lines[0] == "id,type,severity,product,version,port,title,description"
+    assert len(lines) == 1
+
+
+def test_format_vuln_report_csv_skips_non_dict_findings() -> None:
+    """Cover line 1142: non-dict findings are skipped."""
+    data = {
+        "findings": [
+            {"id": "CVE-1", "kind": "service", "title": "Test", "severity": "high", "description": "desc"},
+            "not-a-dict",
+            123,
+            None,
+        ]
+    }
+    output = format_vuln_report_csv(data)
+    lines = output.strip().split("\n")
+    # Should have header + 1 finding row (only the dict entry)
+    assert len(lines) == 2
+    assert "CVE-1" in lines[1]
+
+
+def test_format_vuln_report_markdown_non_dict_data() -> None:
+    """Cover line 1193: non-dict data is replaced with empty dict."""
+    output = format_vuln_report_markdown("not-a-dict")
+    assert "# ethscan Vulnerability Report" in output
+    assert "- **Target:** None" in output
+
+
+def test_format_vuln_report_markdown_non_iterable_recursive_hosts() -> None:
+    """Cover line 1220: non-iterable recursive_hosts_scanned is replaced with empty list."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": "not-a-list",
+        "recursive_findings": [],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "**Recursive Hosts Scanned:** 0" in output
+
+
+def test_format_vuln_report_markdown_non_dict_severity_counts() -> None:
+    """Cover line 1226: non-dict severity_counts is replaced with empty dict."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": "not-a-dict",
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "- **Critical:** 0" in output
+    assert "- **High:** 0" in output
+    assert "- **Medium:** 0" in output
+    assert "- **Low:** 0" in output
+
+
+def test_format_vuln_report_markdown_non_iterable_findings() -> None:
+    """Cover line 1236: non-iterable findings is replaced with empty list."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "findings": "not-a-list",
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "*No known vulnerabilities matched.*" in output
+
+
+def test_format_vuln_report_markdown_skips_non_dict_finding() -> None:
+    """Cover line 1241: non-dict finding is skipped."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 1,
+        "severity_counts": {"critical": 0, "high": 1, "medium": 0, "low": 0},
+        "findings": [
+            {"id": "CVE-1", "kind": "service", "title": "Test", "severity": "high", "description": "desc"},
+            "not-a-dict",
+            123,
+        ],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "### CVE-1 (HIGH)" in output
+    # Should not crash on non-dict entries
+
+
+def test_format_vuln_report_markdown_non_iterable_notes() -> None:
+    """Cover line 1262: non-iterable notes is replaced with empty list."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "findings": [],
+        "notes": "not-a-list",
+    }
+    output = format_vuln_report_markdown(data)
+    # Should not have Notes section since notes is treated as empty
+    assert "## Notes" not in output or output.count("## Notes") == 0
+
+
+def test_format_vuln_report_markdown_recursive_non_iterable_hosts() -> None:
+    """Cover line 1273: non-iterable recursive_hosts is replaced with empty list."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": "not-a-list",
+        "recursive_findings": [],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "**Recursive Hosts Scanned:** 0" in output
+
+
+def test_format_vuln_report_markdown_recursive_non_iterable_findings() -> None:
+    """Cover line 1275: non-iterable recursive_findings is replaced with empty list."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": [],
+        "recursive_findings": "not-a-list",
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    # Should not have Recursive Scan Results since recursive_findings is empty
+    assert "## Recursive Scan Results" not in output
+
+
+def test_format_vuln_report_markdown_recursive_skips_non_dict_rf() -> None:
+    """Cover line 1284: non-dict recursive finding is skipped."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": ["host1"],
+        "recursive_findings": [
+            {"host": "host1", "depth": 1, "finding_count": 0, "services_checked": 0, "severity_counts": {}, "findings": []},
+            "not-a-dict",
+        ],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "host1" in output
+    # Should not crash on non-dict entry
+
+
+def test_format_vuln_report_markdown_recursive_skips_non_dict_rf2() -> None:
+    """Cover line 1293: non-dict recursive finding in findings list is skipped."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": ["host1"],
+        "recursive_findings": [
+            {
+                "host": "host1",
+                "depth": 1,
+                "finding_count": 1,
+                "services_checked": 1,
+                "severity_counts": {"critical": 0, "high": 1, "medium": 0, "low": 0},
+                "findings": [
+                    {"id": "CVE-1", "kind": "service", "title": "Test", "severity": "high", "description": "desc", "product": "Test", "version": "1.0", "port": 22},
+                    "not-a-dict",
+                ],
+            }
+        ],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "CVE-1" in output
+    # Should not crash on non-dict entry
+
+
+def test_format_vuln_report_markdown_recursive_non_dict_severity() -> None:
+    """Cover line 1299: non-dict severity_counts in recursive finding is replaced."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": ["host1"],
+        "recursive_findings": [
+            {
+                "host": "host1",
+                "depth": 1,
+                "finding_count": 0,
+                "services_checked": 0,
+                "severity_counts": "not-a-dict",
+                "findings": [],
+            }
+        ],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "**Critical:** 0" in output
+    assert "**High:** 0" in output
+
+
+def test_format_vuln_report_markdown_recursive_non_iterable_rf_findings() -> None:
+    """Cover line 1304: non-iterable findings in recursive finding is replaced."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": ["host1"],
+        "recursive_findings": [
+            {
+                "host": "host1",
+                "depth": 1,
+                "finding_count": 0,
+                "services_checked": 0,
+                "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+                "findings": "not-a-list",
+            }
+        ],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "*No vulnerabilities found.*" in output
+
+
+def test_format_vuln_report_markdown_recursive_skips_non_dict_finding() -> None:
+    """Cover line 1308: non-dict finding in recursive finding is skipped."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "services_checked": 0,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "finding_count": 0,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0},
+        "recursive": True,
+        "max_depth": 1,
+        "recursive_hosts_scanned": ["host1"],
+        "recursive_findings": [
+            {
+                "host": "host1",
+                "depth": 1,
+                "finding_count": 1,
+                "services_checked": 1,
+                "severity_counts": {"critical": 0, "high": 1, "medium": 0, "low": 0},
+                "findings": [
+                    {"id": "CVE-1", "kind": "service", "title": "Test", "severity": "high", "description": "desc", "product": "Test", "version": "1.0", "port": 22},
+                    "not-a-dict",
+                ],
+            }
+        ],
+        "findings": [],
+        "notes": [],
+    }
+    output = format_vuln_report_markdown(data)
+    assert "CVE-1" in output
+    # Should not crash on non-dict entry
+
+
+# ---------------------------------------------------------------------------
 # The documents the command reads from a file are foreign data: a document
 # that does not hold the expected shape is reported in the notes of the
 # report, never raised.

@@ -3,6 +3,7 @@
 import csv
 import io
 import threading
+import pytest
 from unittest.mock import patch
 
 from typing import cast
@@ -446,3 +447,135 @@ def test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings(
     assert by_path["/limited"] == "false"
     assert by_path["/missing"] == "false"
     assert by_path["/err"] == "false"
+
+
+# ---------------------------------------------------------------------------
+# Coverage for defensive code paths in formatters and helpers
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_base_url_host_guard() -> None:
+    """Cover line 68: defensive guard when parsed hostname is empty."""
+    from ethscan.target import TargetSpecError
+    from ethscan.fuzz import _normalize_base_url
+
+    # "https://" passes check_target_host (empty host is allowed)
+    # but parse_url returns hostname=None, netloc='' which triggers the guard
+    with pytest.raises(TargetSpecError, match="Could not parse host from target"):
+        _normalize_base_url("https://")
+    with pytest.raises(TargetSpecError, match="Could not parse host from target"):
+        _normalize_base_url("http://")
+
+
+def test_run_fuzz_default_wordlist() -> None:
+    """Cover line 151: default wordlist is used when wordlist is None."""
+    results = run_fuzz("http://nonexistent.invalid.domain.tld", wordlist=None, timeout=1.0)
+    assert results["paths_tested"] == len(DEFAULT_WORDLIST)
+    paths = [cast("str", r["path"]) for r in cast("list[dict[str, object]]", results["all_results"])]
+    assert paths == DEFAULT_WORDLIST
+
+
+def test_format_fuzz_report_markdown_non_dict_data() -> None:
+    """Cover lines 201-202: non-dict data returns minimal report."""
+    output = format_fuzz_report_markdown("not-a-dict")
+    assert "# ethscan HTTP Fuzz Report" in output
+    assert "*No structured report data.*" in output
+
+
+def test_format_fuzz_report_markdown_non_list_findings() -> None:
+    """Cover line 208: non-list findings is replaced with empty list."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": "not-a-list",
+        "all_results": [{"path": "/admin", "status_code": 404, "error": None}],
+    }
+    output = format_fuzz_report_markdown(data)
+    assert "# ethscan HTTP Fuzz Report" in output
+    assert "Findings:** 0" in output
+
+
+def test_format_fuzz_report_markdown_skips_non_dict_finding() -> None:
+    """Cover line 218: non-dict finding is skipped."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": [
+            {"path": "/admin", "status_code": 200, "error": None},
+            "not-a-dict",
+            123,
+        ],
+        "all_results": [],
+    }
+    output = format_fuzz_report_markdown(data)
+    assert "/admin" in output
+    assert "200" in output
+
+
+def test_format_fuzz_report_markdown_skips_non_dict_all_result() -> None:
+    """Cover line 231: non-dict all_result is skipped."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": [],
+        "all_results": [
+            {"path": "/admin", "status_code": 404, "error": None},
+            "not-a-dict",
+            123,
+        ],
+    }
+    output = format_fuzz_report_markdown(data)
+    assert "/admin" in output
+
+
+def test_format_fuzz_report_csv_non_list_findings() -> None:
+    """Cover line 247: non-list findings is replaced with empty list."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": "not-a-list",
+        "all_results": [{"path": "/admin", "status_code": 404, "error": None}],
+    }
+    output = format_fuzz_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header + 1 data row (no findings section)
+    assert reader[0] == ["target", "base_url", "path", "status_code", "error", "is_finding"]
+
+
+def test_format_fuzz_report_csv_non_list_all_results() -> None:
+    """Cover line 251: non-list all_results is replaced with empty list."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": [],
+        "all_results": "not-a-list",
+    }
+    output = format_fuzz_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header only
+    assert reader == [["target", "base_url", "path", "status_code", "error", "is_finding"]]
+
+
+def test_format_fuzz_report_csv_skips_non_dict_all_result() -> None:
+    """Cover line 254: non-dict all_result is skipped."""
+    data = {
+        "target": "https://example.com",
+        "base_url": "https://example.com",
+        "paths_tested": 1,
+        "findings": [],
+        "all_results": [
+            {"path": "/admin", "status_code": 404, "error": None},
+            "not-a-dict",
+            123,
+        ],
+    }
+    output = format_fuzz_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    # Should have header + 1 data row
+    assert len(reader) == 2
+    assert reader[1][2] == "/admin"

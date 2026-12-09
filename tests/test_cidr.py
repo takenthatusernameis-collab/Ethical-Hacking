@@ -887,6 +887,26 @@ def test_format_cidr_report_csv_malformed_network() -> None:
     assert reader[1][1] == ""
 
 
+def test_format_cidr_report_markdown_non_dict_data() -> None:
+    """Cover line 275: non-dict data is replaced with an empty dict."""
+    output = format_cidr_report_markdown("not-a-dict")
+    assert "# ethscan CIDR Network Calculator Report" in output
+    assert "**CIDR:** " in output
+    assert "**IP Version:** " in output
+    assert "## Network Information" in output
+
+
+def test_format_cidr_report_csv_non_dict_data() -> None:
+    """Cover line 336: non-dict data is replaced with an empty dict."""
+    import csv
+    import io
+
+    output = format_cidr_report_csv("not-a-dict")
+    reader = list(csv.reader(io.StringIO(output)))
+    assert reader[0][0] == "cidr"
+    assert reader[1][0] == ""
+
+
 # ---------------------------------------------------------------------------
 # Property checks: pure helpers vs ipaddress-derived oracle
 # ---------------------------------------------------------------------------

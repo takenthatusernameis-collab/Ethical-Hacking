@@ -1201,3 +1201,109 @@ def test_run_ssh_flags_old_banner(monkeypatch) -> None:
     assert result["banner"] == "SSH-2.0-OpenSSH_7.4p1"
     types = [f["type"] for f in result["findings"]]
     assert "old_ssh_version" in types
+
+
+# ---------------------------------------------------------------------------
+# Coverage for defensive code paths in formatters and helpers
+# ---------------------------------------------------------------------------
+
+
+def test_ssh_connect_uses_connector() -> None:
+    """Cover line 483: _ssh_connect uses provided connector."""
+    from ethscan.ssh import _ssh_connect
+
+    def fake_connector(host, port, timeout):
+        class FakeSock:
+            def close(self):
+                pass
+
+        return FakeSock()
+
+    sock = _ssh_connect("example.com", 22, 1.0, connector=fake_connector)
+    assert sock is not None
+    sock.close()
+
+
+def test_normalize_algo_list_non_iterable() -> None:
+    """Cover line 629: non-list/tuple value returns empty list."""
+    from ethscan.ssh import _normalize_algo_list
+
+    assert _normalize_algo_list("not-a-list") == []
+    assert _normalize_algo_list(123) == []
+    assert _normalize_algo_list(None) == []
+    assert _normalize_algo_list({"key": "value"}) == []
+
+
+def test_format_ssh_report_json_non_mapping() -> None:
+    """Cover line 636: non-Mapping data returns empty JSON object."""
+    output = format_ssh_report_json("not-a-dict")
+    assert output == "{}"
+    output = format_ssh_report_json(123)
+    assert output == "{}"
+    output = format_ssh_report_json(None)
+    assert output == "{}"
+
+
+def test_format_ssh_report_markdown_non_mapping() -> None:
+    """Cover line 643: non-Mapping data is replaced with empty dict."""
+    output = format_ssh_report_markdown("not-a-dict")
+    assert "# ethscan SSH Security Assessment Report" in output
+    assert "**Target:** " in output
+
+
+def test_format_ssh_report_markdown_non_dict_algo_data() -> None:
+    """Cover line 664: non-dict algo_data is replaced with empty dict."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "port": 22,
+        "timeout": 10.0,
+        "banner": "SSH-2.0-test",
+        "paramiko_available": False,
+        "kex_algorithms": "not-a-dict",
+        "host_key_algorithms": {"supported": [], "weak": [], "strong": []},
+        "encryption_algorithms": {"supported": [], "weak": [], "strong": []},
+        "mac_algorithms": {"supported": [], "weak": [], "strong": []},
+        "host_key": None,
+        "findings": [],
+        "error": None,
+    }
+    output = format_ssh_report_markdown(data)
+    assert "## Key Exchange Algorithms" in output
+    assert "*No algorithms reported*" in output
+
+
+def test_format_ssh_report_markdown_skips_non_dict_finding() -> None:
+    """Cover line 701: non-dict finding is skipped."""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "port": 22,
+        "timeout": 10.0,
+        "banner": "SSH-2.0-test",
+        "paramiko_available": False,
+        "kex_algorithms": {"supported": [], "weak": [], "strong": []},
+        "host_key_algorithms": {"supported": [], "weak": [], "strong": []},
+        "encryption_algorithms": {"supported": [], "weak": [], "strong": []},
+        "mac_algorithms": {"supported": [], "weak": [], "strong": []},
+        "host_key": None,
+        "findings": [
+            {"type": "weak_kex", "algorithm": "test", "severity": "high", "description": "desc"},
+            "not-a-dict",
+            123,
+            None,
+        ],
+        "error": None,
+    }
+    output = format_ssh_report_markdown(data)
+    assert "## Security Findings" in output
+    assert "🔴" in output or "🟡" in output
+    assert "desc" in output
+
+
+def test_format_ssh_report_csv_non_mapping() -> None:
+    """Cover line 716: non-Mapping data is replaced with empty dict."""
+    output = format_ssh_report_csv("not-a-dict")
+    lines = [line.rstrip("\r") for line in output.strip().split("\n")]
+    assert lines[0] == "type,algorithm,severity,description"
+    assert len(lines) == 1
