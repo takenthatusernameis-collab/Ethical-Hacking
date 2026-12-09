@@ -458,7 +458,7 @@ def test_extract_subdomains_skips_empty_name() -> None:
 
 def test_extract_subdomains_non_list_entries_returns_empty() -> None:
     # Non-list entries should return empty list (lines 165-177 branch)
-    cert_data = {"entries": "not a list"}
+    cert_data: dict[str, Any] = {"entries": "not a list"}
     result = _extract_subdomains(cert_data)
     assert result == []
 

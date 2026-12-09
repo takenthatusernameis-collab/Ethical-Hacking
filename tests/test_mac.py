@@ -5,6 +5,7 @@ import io
 import json
 import time
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1103,11 +1104,11 @@ def test_resolver_failure_of_an_unnamed_type_is_reported(monkeypatch) -> None:
 
 def test_format_mac_report_json_non_dict() -> None:
     # Non-dict input should return empty JSON object (line 357)
-    output = format_mac_report_json("not a dict")
+    output = format_mac_report_json(cast(Any, "not a dict"))
     assert output == "{}"
 
-    output = format_mac_report_json(None)
+    output = format_mac_report_json(cast(Any, None))
     assert output == "{}"
 
-    output = format_mac_report_json(123)
+    output = format_mac_report_json(cast(Any, 123))
     assert output == "{}"

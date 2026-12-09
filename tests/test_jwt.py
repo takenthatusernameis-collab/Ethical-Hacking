@@ -3,7 +3,7 @@
 import base64
 import json
 import time
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -599,7 +599,7 @@ def test_format_jwt_report_csv_sanitizes_formula_claim_value() -> None:
 
 def test_format_jwt_report_markdown_non_dict() -> None:
     # Non-dict input should be normalized to empty dict (line 262)
-    output = format_jwt_report_markdown("not a dict")
+    output = format_jwt_report_markdown(cast(Any, "not a dict"))
     assert "JWT Inspection Report" in output
 
 
@@ -655,7 +655,7 @@ def test_format_jwt_report_markdown_valid_findings_bad_items() -> None:
 
 def test_format_jwt_report_csv_non_dict() -> None:
     # Non-dict input should return only header (line 355)
-    output = format_jwt_report_csv("not a dict")
+    output = format_jwt_report_csv(cast(Any, "not a dict"))
     lines = output.splitlines()
     assert lines[0] == "field,value"
     assert len(lines) == 1
@@ -676,7 +676,6 @@ def test_format_jwt_report_csv_findings_bad_items() -> None:
         "findings": ["valid", {"dict": "bad"}, ["list", "bad"], 42],
     }
     output = format_jwt_report_csv(data)
-    lines = output.splitlines()
     # Only scalar items should be written
     assert "valid" in output
     assert "bad" not in output  # non-scalar items skipped

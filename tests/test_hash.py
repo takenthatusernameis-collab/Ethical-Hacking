@@ -105,10 +105,10 @@ def test_normalize_passwords_drops_empty() -> None:
 
 def test_normalize_passwords_non_list_returns_empty() -> None:
     # Non-list/tuple input should return empty list (line 382 branch)
-    assert _normalize_passwords("not a list") == []
-    assert _normalize_passwords({"a": 1}) == []
-    assert _normalize_passwords(None) == []
-    assert _normalize_passwords(123) == []
+    assert _normalize_passwords(cast(Any, "not a list")) == []
+    assert _normalize_passwords(cast(Any, {"a": 1})) == []
+    assert _normalize_passwords(cast(Any, None)) == []
+    assert _normalize_passwords(cast(Any, 123)) == []
 
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 """Tests for the ethscan headers module."""
 
 import json
+from typing import Any, cast
 
 from ethscan.headers import (
     format_headers_report_csv,
@@ -537,7 +538,7 @@ def test_format_headers_report_csv_omits_status_when_none() -> None:
 
 def test_format_headers_report_markdown_non_dict() -> None:
     # Non-dict input should be normalized to empty dict (line 73)
-    output = format_headers_report_markdown("not a dict")
+    output = format_headers_report_markdown(cast(Any, "not a dict"))
     assert "ethscan Security Headers Report" in output
 
 
@@ -554,7 +555,7 @@ def test_format_headers_report_markdown_security_headers_not_dict() -> None:
 
 def test_format_headers_report_csv_non_dict() -> None:
     # Non-dict input should be normalized to empty dict (line 115)
-    output = format_headers_report_csv("not a dict")
+    output = format_headers_report_csv(cast(Any, "not a dict"))
     lines = output.splitlines()
     assert lines[0] == "field,value"
     assert "target," in lines

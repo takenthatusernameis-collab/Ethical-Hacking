@@ -281,7 +281,7 @@ def test_run_brute_invalid_max_workers_fallbacks(monkeypatch) -> None:
         usernames=["admin"],
         passwords=["password", "wrong"],
         timeout=1.0,
-        max_workers="not-an-int",
+        max_workers="not-an-int",  # type: ignore[arg-type]
     )
     # Should not crash, should fall back to DEFAULT_WORKERS (10)
     assert result["attempts"] == 2
