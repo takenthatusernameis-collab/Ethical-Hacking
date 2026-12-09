@@ -2542,3 +2542,26 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - None.
 ## Next task
 - None pending. Repo fully green. Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+# Session (Wed Dec 09 2026, fixed test-isolation regression in tests/test_brute_run_property.py)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green" at HEAD 5f0c0a9, but that claim was stale: the previous session's commit added `tests/test_brute_run_property.py`, which fails when run in the same pytest invocation as `tests/test_brute.py`). Per the task rules I did NOT repeat a verification-only session; I independently re-verified the gates, reproduced a concrete regression, fixed it, and re-verified.
+- Baseline re-verified first-hand: `python -m mypy ethscan/ tests/` → Success (373 files); `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift; `git status` clean.
+## The regression (reproduced)
+- `tests/test_brute.py::test_paramiko_import_error/success` reload `ethscan.brute` (tests/test_brute.py:519, :544), creating a new module object. `tests/test_brute_run_property.py` binds `run_brute` from the object present at collection, so `mock.patch("ethscan.brute.ThreadPoolExecutor", ...)` / `mock.patch("ethscan.brute._attempt_ftp", ...)` patched the *reloaded* module object, not the one `run_brute.__globals__` reads. After the paramiko tests ran, `run_brute` used the real executor, `_RecorderExecutor.__init__` never ran, and `last_max_workers` stayed `None`.
+- Reproduction: `tests/test_brute.py tests/test_brute_run_property.py` → 16 failed, 71 passed (`assert None == 3` / `TypeError: '<=' not supported between instances of 'int' and 'NoneType'`); each file alone passes, confirming order/cumulative isolation failure.
+## What changed
+- `tests/test_brute_run_property.py` (`_run`): patch `run_brute.__globals__` (`ThreadPoolExecutor` + `_attempt_ftp`) instead of `ethscan.brute` module attributes, so the patch is immune to `test_brute.py`'s module reload. No source (`ethscan/`) changes; the `ethscan/brute.py` `max_workers` int-coercion + clamp fix (HEAD 0f3c5d6) is correct and untouched, verified standalone and via the property tests. Test-only, fully reversible.
+## What was actually verified (evidence)
+- After the fix: `tests/test_brute.py tests/test_brute_default_port_property.py tests/test_brute_run_property.py` → **87 passed**, hermetic and fast (0.19s; previously 22.92s because the real `_attempt_ftp` was being called by luck).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
+- `git status --short` → only `tests/test_brute_run_property.py` modified; working tree otherwise clean.
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Reverting to `mock.patch("ethscan.brute.ThreadPoolExecutor", ...)` / `mock.patch("ethscan.brute._attempt_ftp", ...)` — broken by `test_brute.py`'s `ethscan.brute` reload; do not use.
+- Running full `python -m pytest -q` — stalls on network-timeout tests (environmental slowness, not a defect; confirmed in prior sessions; do not retry unchanged).
+## Next task
+- None pending. Repository is green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the focused brute suite passes (87, hermetic). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.

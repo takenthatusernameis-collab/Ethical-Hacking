@@ -67,9 +67,18 @@ def _mock_attempt(host, port, username, password, timeout):
 
 
 def _run(max_workers: object):
-    with mock.patch(
-        "ethscan.brute._attempt_ftp", side_effect=_mock_attempt
-    ), mock.patch("ethscan.brute.ThreadPoolExecutor", _RecorderExecutor):
+    # Patch the globals that `run_brute` actually reads (run_brute.__globals__),
+    # not `ethscan.brute` module attributes. test_brute.py's
+    # test_paramiko_import_* reload ethscan.brute, creating a new module object,
+    # so patching `ethscan.brute.ThreadPoolExecutor` / `ethscan.brute._attempt_ftp`
+    # would not intercept the calls inside run_brute (bound to the original
+    # module object at collection). Patching run_brute.__globals__ is immune to
+    # that reload.
+    with mock.patch.dict(
+        run_brute.__globals__,
+        ThreadPoolExecutor=_RecorderExecutor,
+        _attempt_ftp=_mock_attempt,
+    ):
         return run_brute(
             "ftp.example.com",
             protocol="ftp",
