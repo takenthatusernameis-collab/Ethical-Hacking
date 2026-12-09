@@ -861,6 +861,34 @@ def test_format_validate_report_csv_cidr_valid_network_not_dict() -> None:
     assert "true" in lines[1]
 
 
+def test_format_validate_report_csv_ports_non_list() -> None:
+    # Line 393: ports that is not a list skips the port table entirely
+    data = {
+        "ports": "80,443",
+        "cidrs": [],
+        "summary": {"ports_specified": 0, "ports_valid": 0, "ports_total": 0, "cidrs_specified": 0, "cidrs_valid": 0, "all_valid": True},
+        "notes": [],
+    }
+    output = format_validate_report_csv(data)
+    lines = output.splitlines()
+    assert lines[0] == "type,spec,valid,detail"
+    assert len(lines) == 1
+
+
+def test_format_validate_report_csv_cidrs_non_list() -> None:
+    # Line 410: cidrs that is not a list skips the cidr table entirely
+    data = {
+        "ports": [],
+        "cidrs": "192.168.1.0/24",
+        "summary": {"ports_specified": 0, "ports_valid": 0, "ports_total": 0, "cidrs_specified": 0, "cidrs_valid": 0, "all_valid": True},
+        "notes": [],
+    }
+    output = format_validate_report_csv(data)
+    lines = output.splitlines()
+    assert lines[0] == "type,spec,valid,detail"
+    assert len(lines) == 1
+
+
 def test_format_validate_report_markdown_summary_not_dict() -> None:
     # Lines 358-359: summary is not a dict -> fallback empty Summary section
     data = {
