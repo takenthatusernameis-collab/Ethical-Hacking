@@ -182,6 +182,29 @@ def test_fetch_cve_data_body_that_nests_too_deeply() -> None:
     assert data is None
 
 
+def test_fetch_cve_data_recursion_error_in_json_loads(monkeypatch) -> None:
+    # Directly test the RecursionError branch (lines 112-113) by mocking json.loads
+    class FakeResponse:
+        def read(self) -> bytes:
+            return b'{"vulnerabilities": []}'
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "ethscan.cve.urllib.request.urlopen",
+        lambda req, timeout=None: FakeResponse(),
+    )
+    monkeypatch.setattr(
+        "ethscan.cve.json.loads",
+        lambda s: (_ for _ in ()).throw(RecursionError("too deep")),
+    )
+    assert _fetch_cve_data("CVE-X") is None
+
+
 def test_cache_load_missing(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", tmp_path / "missing.json")
     assert _load_cache() == {}
@@ -440,6 +463,18 @@ def test_format_cve_report_json_basic() -> None:
     assert "cve_entries" in parsed
 
 
+def test_format_cve_report_json_non_dict() -> None:
+    # Non-dict input should return empty JSON object (line 513)
+    output = format_cve_report_json(cast(Any, "not a dict"))
+    assert output == "{}"
+
+    output = format_cve_report_json(cast(Any, None))
+    assert output == "{}"
+
+    output = format_cve_report_json(cast(Any, 123))
+    assert output == "{}"
+
+
 def test_format_cve_report_json_empty_entries() -> None:
     data = {
         "target": "example.com",
@@ -597,6 +632,313 @@ def test_format_cve_report_markdown_nvd_entry() -> None:
     assert "CVE-2016-6210" in output
     assert "CVSS Score" in output
     assert "http://example.com" in output
+
+
+def test_format_cve_report_markdown_nvd_entry_missing_optional_fields() -> None:
+    # Test NVD entry with missing optional fields (lines 658-673 branches)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "description": "Test description",
+                    "severity": "MEDIUM",
+                    # score, published, last_modified, references missing
+                },
+                "cached": False,
+                "offline_fallback": False,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "NVD API" in output
+    assert "CVE-2016-6210" in output
+    assert "Test description" in output
+    assert "CVSS Score" not in output
+    assert "Published" not in output
+    assert "Last Modified" not in output
+    assert "References" not in output
+
+
+def test_format_cve_report_markdown_nvd_entry_empty_references() -> None:
+    # Test NVD entry with empty references list (line 675-678)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "description": "Test description",
+                    "severity": "MEDIUM",
+                    "score": 5.9,
+                    "references": [],  # empty list
+                },
+                "cached": False,
+                "offline_fallback": False,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "NVD API" in output
+    assert "CVE-2016-6210" in output
+    assert "References" not in output  # empty refs should not render
+
+
+def test_format_cve_report_markdown_nvd_entry_cached_offline() -> None:
+    # Test cached and offline_fallback flags (lines 679-682)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "description": "Test description",
+                    "severity": "MEDIUM",
+                    "score": 5.9,
+                },
+                "cached": True,
+                "offline_fallback": True,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "- **Cached:** Yes" in output
+    assert "- **Offline Fallback:** Yes" in output
+
+
+def test_format_cve_report_markdown_builtin_entry_missing_optional() -> None:
+    # Test builtin entry with missing optional fields (line 642->644 False)
+    # No "kind" in finding -> _finding_detail returns ""
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "builtin",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "finding": {
+                    "id": "CVE-2016-6210",
+                    # no "kind" field -> detail will be empty
+                },
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "Built-in database" in output
+    assert "CVE-2016-6210" in output
+    # Details line should not appear when detail is empty
+    assert "Details:" not in output
+
+
+def test_format_cve_report_markdown_builtin_entry_with_details() -> None:
+    # Test builtin entry with product/version to cover detail branch (line 642->644 True)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "builtin",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "finding": {
+                    "id": "CVE-2016-6210",
+                    "kind": "service",
+                    "title": "Test title",
+                    "severity": "medium",
+                    "description": "Test description",
+                    "product": "OpenSSH",
+                    "version": "7.2p2",
+                    "port": 22,
+                },
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "Built-in database" in output
+    assert "CVE-2016-6210" in output
+    assert "Details:" in output
+    assert "OpenSSH 7.2p2" in output
+
+
+def test_format_cve_report_markdown_nvd_entry_no_product_version() -> None:
+    # Test NVD entry without product/version (line 658->660 False)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": 22,
+                "product": "",
+                "version": "",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "description": "Test description",
+                    "severity": "MEDIUM",
+                    "score": 5.9,
+                },
+                "cached": False,
+                "offline_fallback": False,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "NVD API" in output
+    assert "CVE-2016-6210" in output
+    assert "Product:" not in output  # no product/version line
+
+
+def test_format_cve_report_markdown_nvd_entry_no_port() -> None:
+    # Test NVD entry without port (line 661->663 False)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": None,  # no port
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "description": "Test description",
+                    "severity": "MEDIUM",
+                    "score": 5.9,
+                },
+                "cached": False,
+                "offline_fallback": False,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "NVD API" in output
+    assert "CVE-2016-6210" in output
+    assert "Port:" not in output  # no port line
+
+
+def test_format_cve_report_markdown_nvd_entry_no_description() -> None:
+    # Test NVD entry without description (line 669->673 False)
+    data = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": True,
+        "offline_fallback": True,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "nvd",
+                "port": 22,
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "cve_id": "CVE-2016-6210",
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    # no description
+                    "severity": "MEDIUM",
+                    "score": 5.9,
+                },
+                "cached": False,
+                "offline_fallback": False,
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    output = format_cve_report_markdown(data)
+    assert "NVD API" in output
+    assert "CVE-2016-6210" in output
+    assert "Description:" not in output  # no description line
 
 
 def test_run_cve_with_ports_parameter(monkeypatch) -> None:

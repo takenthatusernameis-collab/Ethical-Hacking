@@ -595,3 +595,88 @@ def test_format_jwt_report_csv_sanitizes_formula_claim_value() -> None:
     rows = {r[0]: r[1] for r in reader if len(r) >= 2}
     assert rows["evil"] == "'=cmd|' /C calc'!A0"
     assert rows["sum"] == "'@SUM(A1:A2)"
+
+
+def test_format_jwt_report_markdown_non_dict() -> None:
+    # Non-dict input should be normalized to empty dict (line 262)
+    output = format_jwt_report_markdown("not a dict")
+    assert "JWT Inspection Report" in output
+
+
+def test_format_jwt_report_markdown_invalid_findings_non_list() -> None:
+    # Invalid structure with non-list findings (lines 275->279, 277->276)
+    data = {
+        "valid_structure": False,
+        "error": "bad token",
+        "findings": "not a list",
+    }
+    output = format_jwt_report_markdown(data)
+    assert "JWT Inspection Report" in output
+
+
+def test_format_jwt_report_markdown_invalid_findings_bad_items() -> None:
+    # Invalid structure with list containing non-scalar items (line 277->276)
+    data = {
+        "valid_structure": False,
+        "error": "bad token",
+        "findings": ["valid", {"dict": "bad"}, ["list", "bad"], 42],
+    }
+    output = format_jwt_report_markdown(data)
+    assert "JWT Inspection Report" in output
+    assert "- valid" in output
+    # non-scalar items should be skipped
+
+
+def test_format_jwt_report_markdown_valid_findings_bad_items() -> None:
+    # Valid structure with list containing non-scalar items (line 339->338)
+    data = {
+        "valid_structure": True,
+        "segment_count": 3,
+        "has_signature": True,
+        "token_length": 100,
+        "algorithm": "HS256",
+        "algorithm_type": "symmetric",
+        "token_type": "JWT",
+        "header": {"alg": "HS256"},
+        "claims": {"sub": "user1", "exp": 1000000000},
+        "standard_claims": {},
+        "other_claims": {},
+        "exp_status": "valid",
+        "nbf_status": None,
+        "iat_status": None,
+        "findings": ["valid", {"dict": "bad"}, ["list", "bad"], 42],
+        "finding_count": 1,
+        "notes": [],
+    }
+    output = format_jwt_report_markdown(data)
+    assert "JWT Inspection Report" in output
+    assert "- valid" in output
+
+
+def test_format_jwt_report_csv_non_dict() -> None:
+    # Non-dict input should return only header (line 355)
+    output = format_jwt_report_csv("not a dict")
+    lines = output.splitlines()
+    assert lines[0] == "field,value"
+    assert len(lines) == 1
+
+
+def test_format_jwt_report_csv_findings_bad_items() -> None:
+    # CSV with findings containing non-scalar items (line 388->387)
+    data = {
+        "valid_structure": True,
+        "segment_count": 3,
+        "has_signature": True,
+        "token_length": 100,
+        "algorithm": "HS256",
+        "algorithm_type": "symmetric",
+        "token_type": "JWT",
+        "standard_claims": {},
+        "other_claims": {},
+        "findings": ["valid", {"dict": "bad"}, ["list", "bad"], 42],
+    }
+    output = format_jwt_report_csv(data)
+    lines = output.splitlines()
+    # Only scalar items should be written
+    assert "valid" in output
+    assert "bad" not in output  # non-scalar items skipped

@@ -343,6 +343,33 @@ def test_atomic_write_cleanup_swallows_unlink_error(tmp_path, monkeypatch) -> No
     assert path.read_text() == "original\n"
 
 
+def test_sanitizing_csv_writer_init_and_writerow(tmp_path) -> None:
+    # Test SanitizingCSVWriter.__init__ (line 277) and writerow (line 280)
+    import io
+    from ethscan.fileio import SanitizingCSVWriter
+
+    output = io.StringIO()
+    writer = SanitizingCSVWriter(output)
+    writer.writerow(["normal", "=formula", 42])
+    result = output.getvalue()
+    assert "normal" in result
+    assert "'=formula" in result  # should be quoted with leading quote
+    assert "42" in result
+
+
+def test_csv_writer_function(tmp_path) -> None:
+    # Test csv_writer function (line 289)
+    import io
+    from ethscan.fileio import csv_writer
+
+    output = io.StringIO()
+    writer = csv_writer(output)
+    writer.writerow(["normal", "=formula"])
+    result = output.getvalue()
+    assert "normal" in result
+    assert "'=formula" in result
+
+
 def test_sanitize_csv_cell_prefixes_formula_triggers() -> None:
     from ethscan.fileio import sanitize_csv_cell
 

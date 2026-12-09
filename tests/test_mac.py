@@ -1099,3 +1099,15 @@ def test_resolver_failure_of_an_unnamed_type_is_reported(monkeypatch) -> None:
 
     assert result["mac"] is None
     assert any("Could not resolve host" in note for note in result["notes"])
+
+
+def test_format_mac_report_json_non_dict() -> None:
+    # Non-dict input should return empty JSON object (line 357)
+    output = format_mac_report_json("not a dict")
+    assert output == "{}"
+
+    output = format_mac_report_json(None)
+    assert output == "{}"
+
+    output = format_mac_report_json(123)
+    assert output == "{}"

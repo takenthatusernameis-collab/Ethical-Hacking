@@ -533,3 +533,28 @@ def test_format_headers_report_csv_omits_status_when_none() -> None:
     }
     lines = format_headers_report_csv(data).splitlines()
     assert not any(line.startswith("status,") for line in lines)
+
+
+def test_format_headers_report_markdown_non_dict() -> None:
+    # Non-dict input should be normalized to empty dict (line 73)
+    output = format_headers_report_markdown("not a dict")
+    assert "ethscan Security Headers Report" in output
+
+
+def test_format_headers_report_markdown_security_headers_not_dict() -> None:
+    # Non-dict security_headers should be treated as empty, skipping the section (line 87)
+    data = {
+        "target": "example.com",
+        "security_headers": "not a dict",
+    }
+    output = format_headers_report_markdown(data)
+    assert "## Security Headers" not in output
+    assert "Present:" not in output
+
+
+def test_format_headers_report_csv_non_dict() -> None:
+    # Non-dict input should be normalized to empty dict (line 115)
+    output = format_headers_report_csv("not a dict")
+    lines = output.splitlines()
+    assert lines[0] == "field,value"
+    assert "target," in lines

@@ -263,6 +263,52 @@ def test_run_brute_custom_port(monkeypatch) -> None:
     assert result["port"] == 2121
 
 
+def test_run_brute_invalid_max_workers_fallbacks(monkeypatch) -> None:
+    def mock_attempt(host, port, username, password, timeout):
+        return {
+            "username": username,
+            "password": password,
+            "success": False,
+            "error": None,
+        }
+
+    monkeypatch.setattr("ethscan.brute._attempt_ftp", mock_attempt)
+
+    # Non-integer max_workers should fall back to DEFAULT_WORKERS
+    result = run_brute(
+        "ftp.example.com",
+        protocol="ftp",
+        usernames=["admin"],
+        passwords=["password", "wrong"],
+        timeout=1.0,
+        max_workers="not-an-int",
+    )
+    # Should not crash, should fall back to DEFAULT_WORKERS (10)
+    assert result["attempts"] == 2
+
+    # None max_workers should fall back
+    result = run_brute(
+        "ftp.example.com",
+        protocol="ftp",
+        usernames=["admin"],
+        passwords=["password", "wrong"],
+        timeout=1.0,
+        max_workers=None,  # type: ignore[arg-type]
+    )
+    assert result["attempts"] == 2
+
+    # Float that overflows int
+    result = run_brute(
+        "ftp.example.com",
+        protocol="ftp",
+        usernames=["admin"],
+        passwords=["password", "wrong"],
+        timeout=1.0,
+        max_workers=1e100,  # type: ignore[arg-type]
+    )
+    assert result["attempts"] == 2
+
+
 def test_run_brute_unknown_protocol() -> None:
     with pytest.raises(ValueError):
         run_brute("example.com", protocol="smtp")

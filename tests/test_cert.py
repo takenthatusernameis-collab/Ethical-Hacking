@@ -127,6 +127,25 @@ def test_load_cache_valid(tmp_path) -> None:
         assert result["example.com"]["count"] == 5
 
 
+def test_load_cache_non_dict_top_level(tmp_path) -> None:
+    # Non-dict top-level JSON should return empty cache (line 68)
+    cache_file = tmp_path / "cert_cache.json"
+    cache_file.write_text('["not", "a", "dict"]')
+    with patch("ethscan.cert.CACHE_FILE", cache_file):
+        result = _load_cache()
+        assert result == {}
+
+
+def test_load_cache_non_dict_entry_filtered(tmp_path) -> None:
+    # Dict with non-dict entries should filter them out (line 69)
+    cache_file = tmp_path / "cert_cache.json"
+    cache_file.write_text('{"example.com": {"count": 5}, "bad": "not a dict"}')
+    with patch("ethscan.cert.CACHE_FILE", cache_file):
+        result = _load_cache()
+        assert "example.com" in result
+        assert "bad" not in result
+
+
 def test_save_cache(tmp_path) -> None:
     cache_file = tmp_path / "cert_cache.json"
     with patch("ethscan.cert.CACHE_DIR", tmp_path), patch("ethscan.cert.CACHE_FILE", cache_file):
@@ -149,6 +168,25 @@ def test_is_cache_valid_expired() -> None:
 def test_is_cache_valid_missing_timestamp() -> None:
     entry = {"count": 5}
     assert _is_cache_valid(entry, ttl=60) is False
+
+
+def test_is_cache_valid_invalid_timestamp_type() -> None:
+    # Non-numeric timestamp should return False (lines 93-94)
+    entry = {"timestamp": "not a number"}
+    assert _is_cache_valid(entry, ttl=60) is False
+
+
+def test_is_cache_valid_invalid_timestamp_value_error() -> None:
+    # ValueError on float conversion should return False (lines 93-94)
+    entry = {"timestamp": float("nan")}
+    assert _is_cache_valid(entry, ttl=60) is False
+
+
+def test_is_cache_valid_non_finite_timestamp() -> None:
+    # Infinite/NaN timestamps should return False (line 96)
+    for bad_ts in (float("inf"), float("-inf"), float("nan")):
+        entry = {"timestamp": bad_ts}
+        assert _is_cache_valid(entry, ttl=60) is False
 
 
 # ---------------------------------------------------------------------------
@@ -418,6 +456,21 @@ def test_extract_subdomains_skips_empty_name() -> None:
     assert result == ["www.example.com"]
 
 
+def test_extract_subdomains_non_list_entries_returns_empty() -> None:
+    # Non-list entries should return empty list (lines 165-177 branch)
+    cert_data = {"entries": "not a list"}
+    result = _extract_subdomains(cert_data)
+    assert result == []
+
+    cert_data = {"entries": None}
+    result = _extract_subdomains(cert_data)
+    assert result == []
+
+    cert_data = {"entries": 123}
+    result = _extract_subdomains(cert_data)
+    assert result == []
+
+
 # ---------------------------------------------------------------------------
 # run_cert
 # ---------------------------------------------------------------------------
@@ -574,6 +627,18 @@ def test_format_cert_report_json() -> None:
     assert parsed["target"] == "example.com"
     assert parsed["cert_data"]["count"] == 1
     assert parsed["subdomains"] == ["www.example.com"]
+
+
+def test_format_cert_report_json_non_dict() -> None:
+    # Non-dict input should return empty JSON object (line 251)
+    output = format_cert_report_json(cast(Any, "not a dict"))
+    assert output == "{}"
+
+    output = format_cert_report_json(cast(Any, None))
+    assert output == "{}"
+
+    output = format_cert_report_json(cast(Any, 123))
+    assert output == "{}"
 
 
 def test_format_cert_report_markdown_success() -> None:
