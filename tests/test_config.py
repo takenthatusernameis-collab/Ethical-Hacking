@@ -1095,3 +1095,29 @@ def test_format_config_report_csv_defaults_not_dict() -> None:
 def test_format_config_report_csv_commands_not_dict() -> None:
     cfg = {"defaults": {}, "commands": "x"}
     assert "section,option,value" in format_config_report_csv(cfg)
+
+
+def test_format_config_report_csv_command_opts_not_dict() -> None:
+    """Non-dict command options are skipped in CSV output."""
+    config = {
+        "defaults": {},
+        "commands": {"scan": "not-a-dict", "subdomains": {"workers": 100}},
+    }
+    output = format_config_report_csv(config)
+    lines = output.splitlines()
+    assert lines[0] == "section,option,value"
+    assert "commands.subdomains,workers,100" in lines
+    assert not any(line.startswith("commands.scan,") for line in lines)
+
+
+def test_validate_config_command_not_in_known_options() -> None:
+    """A command in config that is not in known_options is skipped for option validation."""
+    warnings = validate_config(
+        {"defaults": {}, "commands": {"unknowncmd": {"someopt": "value"}}},
+        known_commands=["scan"],
+        known_options={"scan": {"ports"}},
+    )
+    # No warning about "someopt" because unknowncmd is not in known_options
+    assert not any("someopt" in w for w in warnings)
+    # But unknowncmd itself is flagged as an unknown command
+    assert any("unknowncmd" in w for w in warnings)
