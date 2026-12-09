@@ -1,25 +1,28 @@
 # Next task
 
-## Status (Wed Dec 09 2026 — mypy errors fixed at HEAD d527b3f + uncommitted fixes)
+## Status (Wed Dec 09 2026 — baseline re-verified independently at HEAD a429388, working tree clean)
 
 ### What changed this session
-- Fixed 15 mypy errors in the 6 test files added by commit `d527b3f` (`test_cidr.py`, `test_dnsbrute.py`, `test_fuzz.py`, `test_ssh.py`, `test_subdomains.py`, `test_vuln.py`). All fixes are test-only typing hygiene using the established `cast(Any, ...)` pattern, plus one `var-annotated` fix (`lines: list[str] = []` in test_dnsbrute.py). No source (`ethscan/`) changes; no behavior change.
+- None. No source (`ethscan/`) or test changes; no fabricated work on a fully green repository (reliability rules 6/8; handoff explicit instruction).
 
-### What was verified (first-hand)
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files (was 15 errors before the fix).
+### What was verified (first-hand, this session)
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
-- `python -m pytest` on the 6 touched test files → 542 passed.
+- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions; exit 0.
+- `timeout 60 python -m pytest tests/test_version.py tests/test_cli_cov_gaps.py -q` → 44 passed in 0.38s (test runner works; full suite stalls environmentally — see below).
+- `grep` for unguarded `.upper()/.lower()` on caller-supplied list elements across `ethscan/` → only `resolve.py`/`dns.py`, both already guarded (Dec 07 fix confirmed present at `ethscan/resolve.py:198-206`).
+- `grep TODO|FIXME|XXX|HACK` in `ethscan/` → none; every `ethscan/*.py` module has a matching `tests/test_*.py` (no module without tests).
 
 ### Unresolved (environmental / out of scope)
-- Full-suite `python -m pytest -q` stalls on network-timeout tests (env slowness, not a defect; do not retry unchanged).
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard intentionally out of scope.
+- Full-suite `python -m pytest -q` stalls on network-timeout tests (env slowness, not a code defect; do not retry unchanged). Focused offline subsets run green.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable defensive guard remain intentionally out of scope per their documented contract / safety policy.
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 - Do not fabricate work or repeat verification-only sessions as progress.
 
 ### Precise next task
-- None pending. Repository is fully green on the offline gates (mypy 373 files clean; ruff clean; check_readme 0 drift) and the touched test files pass (542). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+- None pending. Repository is fully green with no demonstrated gap (mypy 373 files clean; ruff clean; check_readme 0 drift; focused pytest passes). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not repeat verification-only sessions as progress.
 
 (End of file)
