@@ -1,6 +1,7 @@
 """Command-line interface for ethscan."""
 from __future__ import annotations
 
+import math
 import os
 from typing import Any, cast
 from urllib.parse import urlparse
@@ -388,6 +389,30 @@ def run_brute(*args, **kwargs):
     import importlib
 
     return importlib.import_module("ethscan.brute").run_brute(*args, **kwargs)
+
+
+class _FiniteFloatRange(click.FloatRange):
+    """A float range that also refuses non-finite values.
+
+    Click's range check compares with ``<``/``>``, and every comparison
+    with NaN is false while ``+inf`` satisfies any lower bound, so
+    ``--timeout nan`` and ``--timeout inf`` slipped past the documented
+    ``x>=0.001`` bound on every timeout option. They reached the socket
+    layer, which reported platform errors such as ``Invalid value NaN
+    (not a number)``, and were echoed into JSON reports as the bare
+    literals ``NaN``/``Infinity``, which are not valid JSON. Refusing
+    non-finite values here makes the command line and config-file values
+    (checked through the same converter) a usage error, like any other
+    out-of-range timeout.
+    """
+
+    def convert(
+        self, value: Any, param: click.Parameter | None, ctx: click.Context | None
+    ) -> Any:
+        converted = super().convert(value, param, ctx)
+        if isinstance(converted, float) and not math.isfinite(converted):
+            self.fail(f"{converted} is not a finite number.", param, ctx)
+        return converted
 
 
 class _TargetCommand(click.Command):
@@ -949,7 +974,7 @@ def _check_config_path(path: str) -> None:
     type=click.Choice(["fast", "normal", "full"]),
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
-@click.option("--timeout", default=1.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=1.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=100, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
 @click.option(
     "--service-detect/--no-service-detect",
@@ -1193,7 +1218,7 @@ def audit(
     type=click.Choice(["fast", "normal", "full"]),
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
-@click.option("--timeout", default=1.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=1.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=100, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
 @click.option(
     "--audit-file",
@@ -1335,7 +1360,7 @@ def report(
     default="headers,info_disclosure,ssl",
     help="Comma-separated list of checks: headers, info_disclosure, ssl",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Request timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Request timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -1398,7 +1423,7 @@ def web(target: str, checks: str, timeout: float, fmt: str, output_fmt: str | No
     type=click.Path(exists=True, readable=True, dir_okay=False),
     help="Path to wordlist file (one path per line). Uses built-in default if omitted.",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Request timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Request timeout in seconds")
 @click.option(
     "--workers",
     default=1,
@@ -1484,7 +1509,7 @@ def fuzz(
     type=click.IntRange(min=1),
     help="Maximum recursion depth for recursive enumeration (default: 2).",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="DNS resolution timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="DNS resolution timeout in seconds")
 @click.option(
     "--workers",
     default=50,
@@ -1573,14 +1598,14 @@ def subdomains(
     "--resolver",
     help="Custom DNS resolver IP address (requires dnspython)",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="DNS resolution timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="DNS resolution timeout in seconds")
 @click.option(
     "--workers",
     default=50,
     type=click.IntRange(min=1),
     help="Maximum concurrent DNS resolution workers",
 )
-@click.option("--http-timeout", default=5.0, type=click.FloatRange(min=0.001), help="HTTP request timeout for fingerprinting in seconds")
+@click.option("--http-timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="HTTP request timeout for fingerprinting in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -1652,7 +1677,7 @@ def subtake(
     help="WHOIS server to query (default: whois.iana.org)",
 )
 @click.option("--port", default=43, type=click.IntRange(0, 65535), help="WHOIS server port (default: 43)")
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--recursive/--no-recursive",
     default=False,
@@ -1726,7 +1751,7 @@ def whois(
 
 @cli.command()
 @click.option("--target", required=True, help="Target URL (e.g. https://example.com)")
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Request timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Request timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -1780,7 +1805,7 @@ def headers(target: str, timeout: float, fmt: str, output_fmt: str | None, out_p
     "--server",
     help="Custom DNS resolver IP address (requires dnspython)",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="Resolution timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="Resolution timeout in seconds")
 @click.option(
     "--workers",
     default=1,
@@ -1862,7 +1887,7 @@ def dns(
     "--server",
     help="Custom DNS resolver IP address (requires dnspython)",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="Resolution timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="Resolution timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -1957,7 +1982,7 @@ def resolve(
     type=click.IntRange(min=1),
     help="Maximum recursion depth for recursive AXFR (default: 2).",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="DNS timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="DNS timeout in seconds")
 @click.option(
     "--workers",
     default=50,
@@ -2038,7 +2063,7 @@ def dnsbrute(
 @cli.command()
 @click.option("--target", required=True, help="Target host or URL (e.g. example.com or https://example.com)")
 @click.option("--port", default=443, type=click.IntRange(0, 65535), help="TLS port (default: 443)")
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2093,7 +2118,7 @@ def ssl(target: str, port: int, timeout: float, fmt: str, output_fmt: str | None
     "cipher_option",
     help="Comma-separated list of cipher suites to test. Defaults to a built-in common list.",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent probe workers")
 @click.option(
     "--output-format",
@@ -2181,7 +2206,7 @@ def tls(
     type=click.Choice(["fast", "normal", "full"]),
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=50, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
@@ -2309,7 +2334,7 @@ def service(ctx: click.Context, target: str, ports: str | None, profile: str | N
     default="sha256",
     help="Hash algorithm for salted/peppered banner matching (default: sha256).",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=50, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
@@ -2420,7 +2445,7 @@ def vuln(
     help="Enable/disable HTTP path fuzzing (default: enabled)",
 )
 @click.option("--port", default=443, type=click.IntRange(0, 65535), help="TLS port for SSL certificate inspection (default: 443)")
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Request timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Request timeout in seconds")
 @click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent workers for fuzzing")
 @click.option(
     "--output-format",
@@ -2528,7 +2553,7 @@ def urlcheck(
     type=click.Path(exists=True, readable=True, dir_okay=False),
     help="Path to passwords wordlist (one per line). Uses built-in default if omitted.",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
@@ -2614,7 +2639,7 @@ def brute(
     type=click.Path(exists=True, readable=True, dir_okay=False),
     help="JSON file with 'service' command output (port -> banner mapping) to cross-reference OS signatures.",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent probe workers")
 @click.option(
     "--output-format",
@@ -2743,7 +2768,7 @@ def osdetect(
     type=click.IntRange(min=1),
     help="Number of probes per hop for RTT averaging (default: 3)",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Per-probe timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-probe timeout in seconds")
 @click.option(
     "--recursive/--no-recursive",
     default=False,
@@ -2830,7 +2855,7 @@ def trace(
 @click.option(
     "--timeout",
     default=2.0,
-    type=click.FloatRange(min=0.001),
+    type=_FiniteFloatRange(min=0.001),
     help="Per-probe timeout in seconds (default: 2.0)",
 )
 @click.option(
@@ -2953,7 +2978,7 @@ def wifi(interface: str | None, fmt: str, output_fmt: str | None, out_path: str 
     required=True,
     help="Target IP address, hostname, or URL (e.g., 8.8.8.8, example.com, https://example.com)",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="API request timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="API request timeout in seconds")
 @click.option(
     "--no-cache",
     is_flag=True,
@@ -3100,7 +3125,7 @@ def geo(
     type=click.IntRange(min=1),
     help="Number of probes per hop for RTT averaging (default: 3)",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Network timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Network timeout in seconds")
 @click.option(
     "--workers",
     default=50,
@@ -3231,7 +3256,7 @@ def recon(
     required=True,
     help="Target domain or URL (e.g. example.com or https://example.com)",
 )
-@click.option("--timeout", default=10.0, type=click.FloatRange(min=0.001), help="API request timeout in seconds")
+@click.option("--timeout", default=10.0, type=_FiniteFloatRange(min=0.001), help="API request timeout in seconds")
 @click.option(
     "--no-cache",
     is_flag=True,
@@ -3327,12 +3352,12 @@ def cert(
     "normal (common ports), full (1-1024 + common). Overrides --ports, "
     "--service-timeout, --workers unless explicitly set.",
 )
-@click.option("--timeout", default=10.0, type=click.FloatRange(min=0.001), help="API request timeout in seconds")
+@click.option("--timeout", default=10.0, type=_FiniteFloatRange(min=0.001), help="API request timeout in seconds")
 @click.option(
     "--service-timeout",
     "service_timeout",
     default=3.0,
-    type=click.FloatRange(min=0.001),
+    type=_FiniteFloatRange(min=0.001),
     help="Connection timeout in seconds for live service detection (default: 3.0)",
 )
 @click.option(
@@ -3789,7 +3814,7 @@ def radix(
     "--server",
     help="Custom DNS resolver IP address (requires dnspython)",
 )
-@click.option("--timeout", default=5.0, type=click.FloatRange(min=0.001), help="Query timeout in seconds")
+@click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Query timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -3852,7 +3877,7 @@ def dnssec(
 @click.option(
     "--timeout",
     default=5.0,
-    type=click.FloatRange(min=0.001),
+    type=_FiniteFloatRange(min=0.001),
     help="API request timeout in seconds (default: 5.0)",
 )
 @click.option(
@@ -4353,7 +4378,7 @@ def completion(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or memcached:// URL (e.g. memcached://localhost:11211)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="Memcached port (overrides parsed port; default 11211)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="version,stats",
@@ -4428,7 +4453,7 @@ def memcached(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or mysql:// URL (e.g. mysql://localhost:3306)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="MySQL port (overrides parsed port; default 3306)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="handshake",
@@ -4501,7 +4526,7 @@ def mysql(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or mongodb:// URL (e.g. mongodb://localhost:27017)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="MongoDB port (overrides parsed port; default 27017)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="buildInfo",
@@ -4574,7 +4599,7 @@ def mongodb(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or postgresql:// URL (e.g. postgresql://localhost:5432)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="PostgreSQL port (overrides parsed port; default 5432)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="startup",
@@ -4783,7 +4808,7 @@ def nmap(
 @click.option(
     "--timeout",
     default=DEFAULT_TIMEOUT,
-    type=click.FloatRange(min=0.001),
+    type=_FiniteFloatRange(min=0.001),
     help="DNS resolution and TCP connect timeout in seconds.",
 )
 @click.option(
@@ -4875,7 +4900,7 @@ def stale(
     type=click.IntRange(0, 65535),
     help="Target SSH port (default: 22, or extracted from target)",
 )
-@click.option("--timeout", default=10.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=10.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -4938,7 +4963,7 @@ def ssh(target: str, port: int | None, timeout: float, fmt: str, output_fmt: str
 @click.option(
     "--timeout",
     default=5.0,
-    type=click.FloatRange(min=0.001),
+    type=_FiniteFloatRange(min=0.001),
     help="HTTP request timeout in seconds (default: 5.0)",
 )
 @click.option(
@@ -5035,7 +5060,7 @@ def s3(
     default=True,
     help="Skip the open-relay probe.",
 )
-@click.option("--timeout", default=2.0, type=click.FloatRange(min=0.001), help="Per-read timeout in seconds")
+@click.option("--timeout", default=2.0, type=_FiniteFloatRange(min=0.001), help="Per-read timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5113,7 +5138,7 @@ def smtp(
     default=True,
     help="Skip the anonymous-login probe.",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Per-read timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-read timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5186,7 +5211,7 @@ def ftp(
     default=True,
     help="Skip the monlist amplification check.",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Per-request timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-request timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5257,7 +5282,7 @@ def ntp(
     default=None,
     help="Comma-separated community strings to probe (default: public,private,default,'').",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Per-request timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-request timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5338,7 +5363,7 @@ def snmp(
     type=click.IntRange(min=0, max=255),
     help="Service suffix byte (hex or decimal) for the queried name (default 0).",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Per-request timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-request timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5398,7 +5423,7 @@ def netbios(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or smb:// URL (e.g. smb://localhost:445)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="SMB port (overrides parsed port; default 445)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--smb2/--no-smb2",
     "smb2",
@@ -5461,7 +5486,7 @@ def smb(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or redis:// URL (e.g. redis://localhost:6379)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="Redis port (overrides parsed port; default 6379)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default=",".join(DEFAULT_PROBES),
@@ -5542,7 +5567,7 @@ def redis(
     show_default=True,
     help="LDAP protocol version used for the anonymous bind probe.",
 )
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -5599,7 +5624,7 @@ def ldap(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or mssql:// URL (e.g. mssql://localhost:1433)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="MSSQL port (overrides parsed port; default 1433)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="prelogin",
@@ -5672,7 +5697,7 @@ def mssql(
 @cli.command()
 @click.option("--target", required=True, help="Target host, host:port, or oracle:// URL (e.g. oracle://localhost:1521)")
 @click.option("--port", default=None, type=click.IntRange(0, 65535), help="Oracle port (overrides parsed port; default 1521)")
-@click.option("--timeout", default=3.0, type=click.FloatRange(min=0.001), help="Connection timeout in seconds")
+@click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
 @click.option(
     "--probes",
     default="version",

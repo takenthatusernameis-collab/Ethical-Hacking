@@ -52,6 +52,7 @@ HOSTILE_SCALARS = {
     "IntRange": "many",
     "IntParamType": "many",
     "FloatRange": "abc",
+    "_FiniteFloatRange": "abc",
     "FloatParamType": "abc",
     "Choice": "bogus",
     "BoolParamType": "maybe",
