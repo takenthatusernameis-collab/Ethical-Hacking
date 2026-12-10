@@ -15,7 +15,7 @@
 ### Unresolved (environmental / out of scope)
 - Full-suite `python -m pytest -q` stalls on network-timeout tests at ~65% after several minutes (env slowness, not a code defect; reproduced first-hand this session; do not retry unchanged). Focused offline subsets run green.
 - `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope per their documented contract / safety policy.
-- `tests/test_subdomains_branch_gaps.py:20` mypy note about untyped function bodies (not an error).
+- `tests/test_subdomains_branch_gaps.py:20` and `tests/test_brute_run_property.py:46` mypy notes about untyped function bodies (not errors).
 
 ### Constraints
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
@@ -24,3 +24,5 @@
 ### Precise next task
 - None pending. Repository is fully green (mypy 373 files clean; ruff clean; check_readme 0 drift; focused pytest passes). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 - If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not repeat verification-only sessions as progress.
+
+(End of file)
