@@ -15262,6 +15262,75 @@ def test_cve_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
     assert report["cve_entries"][0]["port"] == "NaN"
 
 
+def test_geo_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
+    """A non-finite lat/lon in a --api-url response (bare Infinity token or
+    1e999 overflow) must not leak into the geo JSON report."""
+    import urllib.request
+    from unittest.mock import MagicMock
+
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = (
+        b'{"status": "success", "query": "127.0.0.1", "country": "Nowhere",'
+        b' "lat": Infinity, "lon": 1e999}'
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: mock_urlopen)
+    monkeypatch.setattr("ethscan.geo._resolve_host", lambda host: "127.0.0.1")
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "geo",
+            "--target",
+            "127.0.0.1",
+            "--api-url",
+            "http://127.0.0.1/json/",
+            "--no-cache",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    assert report["geolocation"]["lat"] == "Infinity"
+    assert report["geolocation"]["lon"] == "Infinity"
+
+
+def test_recon_json_nonfinite_geo_is_strict_json(monkeypatch) -> None:
+    """A non-finite float in the nested geo result must not leak into the
+    recon JSON report (recon embeds the geo result verbatim)."""
+
+    def mock_run_recon(*args, **kwargs):
+        return {
+            "target": "example.com",
+            "domain": "example.com",
+            "modules_run": ["geo"],
+            "subdomains": None,
+            "dns": None,
+            "whois": None,
+            "geo": {"geolocation": {"status": "success", "lat": float("inf")}},
+            "trace": None,
+            "notes": [],
+        }
+
+    monkeypatch.setattr("ethscan.cli.run_recon", mock_run_recon)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["recon", "--target", "example.com", "--modules", "geo", "--format", "json"],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    assert report["geo"]["geolocation"]["lat"] == "Infinity"
+
+
 def test_jwt_no_token_empty_stdin() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["jwt"], input="")

@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, cast
 
-from ethscan.fileio import load_json, csv_writer
+from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
 from ethscan.target import normalize_host
 
 DEFAULT_API_URL = "http://ip-api.com/json/"
@@ -284,7 +284,7 @@ def run_geo(
 
 def format_geo_report_json(data: dict[str, object]) -> str:
     """Format geolocation results as JSON."""
-    return json.dumps(data, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(data), indent=2, default=str)
 
 
 def _markdown_escape(text: object) -> str:

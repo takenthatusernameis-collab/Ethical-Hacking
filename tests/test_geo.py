@@ -40,6 +40,15 @@ _GEO_CSV_HEADER = [
 ]
 
 
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens."""
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
 # ---------------------------------------------------------------------------
 # Host normalization
 # ---------------------------------------------------------------------------
@@ -478,6 +487,27 @@ def test_format_geo_report_json() -> None:
     parsed = json.loads(output)
     assert parsed["target"] == "8.8.8.8"
     assert parsed["geolocation"]["country"] == "United States"
+
+
+def test_format_geo_report_json_nonfinite_values_are_strict_json() -> None:
+    """Non-finite floats (e.g. lat/lon from a hostile --api-url response or a
+    poisoned cache) must not leak bare Infinity/NaN into the JSON report;
+    finite values stay numeric and the input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "8.8.8.8",
+        "timeout": 5.0,
+        "geolocation": {"status": "success", "lat": float("inf"), "lon": float("nan")},
+        "hops": [{"hop": 1, "geolocation": {"lat": float("-inf")}}],
+        "notes": [],
+    }
+    output = format_geo_report_json(data)
+    parsed = _strict_json_loads(output)
+    assert parsed["geolocation"]["lat"] == "Infinity"
+    assert parsed["geolocation"]["lon"] == "NaN"
+    assert parsed["hops"][0]["geolocation"]["lat"] == "-Infinity"
+    assert parsed["timeout"] == 5.0
+    assert data["geolocation"]["lat"] == float("inf")
 
 
 def test_format_geo_report_markdown_success() -> None:

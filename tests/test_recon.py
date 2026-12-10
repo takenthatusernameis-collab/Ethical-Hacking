@@ -3,7 +3,7 @@
 import csv
 import io
 import json
-from typing import cast
+from typing import Any, cast
 
 from unittest.mock import patch
 
@@ -15,6 +15,15 @@ from ethscan.recon import (
     format_recon_report_markdown,
     run_recon,
 )
+
+
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens."""
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
 
 # ---------------------------------------------------------------------------
 # Domain normalization
@@ -312,6 +321,31 @@ def test_format_recon_report_json_empty() -> None:
     output = format_recon_report_json(data)
     parsed = json.loads(output)
     assert parsed["modules_run"] == []
+
+
+def test_format_recon_report_json_nonfinite_geo_values_are_strict_json() -> None:
+    """A non-finite float inside the nested geo result (e.g. lat/lon from a
+    hostile --geo-api-url response) must not leak bare Infinity/NaN into the
+    recon JSON report; finite values stay numeric and input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "example.com",
+        "domain": "example.com",
+        "modules_run": ["geo"],
+        "geo": {
+            "geolocation": {"status": "success", "lat": float("inf"), "lon": float("nan")},
+            "timeout": 5.0,
+        },
+        "notes": [],
+    }
+    output = format_recon_report_json(data)
+    parsed = _strict_json_loads(output)
+    assert parsed["geo"]["geolocation"]["lat"] == "Infinity"
+    assert parsed["geo"]["geolocation"]["lon"] == "NaN"
+    assert parsed["geo"]["timeout"] == 5.0
+    geo = cast(dict[str, Any], data["geo"])
+    geolocation = cast(dict[str, Any], geo["geolocation"])
+    assert geolocation["lat"] == float("inf")
 
 
 # ---------------------------------------------------------------------------

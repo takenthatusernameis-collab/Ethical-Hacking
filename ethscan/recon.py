@@ -5,7 +5,7 @@ in sequence and produces a consolidated report.
 """
 from __future__ import annotations
 
-from ethscan.fileio import csv_writer
+from ethscan.fileio import csv_writer, _sanitize_nonfinite
 import io
 import json
 from typing import cast
@@ -159,7 +159,7 @@ def run_recon(
 
 def format_recon_report_json(data: Mapping[str, object]) -> str:
     """Format recon results as JSON."""
-    return json.dumps(data, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(data), indent=2, default=str)
 
 
 def _markdown_escape(text: object) -> str:
