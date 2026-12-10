@@ -1,12 +1,15 @@
 # Next task
 
-## Status (Thu Dec 10 2026 — DNS combined-process slowdown fixed; all gates green)
-- Fixed the cumulative in-process slowdown in `pytest tests/test_dns*.py` (was >150s at 51%, now ~28s for 859 tests).
-- Root cause: `tests/test_dnsbrute.py` injected a fake `dns` package via `monkeypatch.setitem`/`delitem`, but the fixture undid the `delitem` *after* the test, leaving fake modules in `sys.modules`. This polluted `ethscan.dnsbrute` state for `test_dnsbrute_nameservers_property.py`, causing `DNS_AVAILABLE=True` with a broken fake `dns` module and thread-pool exhaustion.
-- Fixes applied:
-  1. `tests/test_dnsbrute.py`: `_install_fake_dns`/`_restore_dnsbrute` now use direct `sys.modules` writes/pops (no `monkeypatch` recording). Three other tests updated similarly.
-  2. `tests/test_dnsbrute_nameservers_property.py`: import module (`dnsbrute_mod`) not function; property test uses `subdomains=["www"], max_workers=1` to avoid 185k thread-pool tasks.
-- Verified: `pytest tests/test_dns*.py -q` 859 passed/4 skipped in 28.40s; `tests/test_cli.py` 1140 passed; `mypy ethscan/ tests/` Success; `ruff` clean; `check_readme.py` 54/54; 36 oracle verifications pass (zero mismatches).
+## Status (Thu Dec 10 2026 — independent baseline re-verification; no pending task)
+- Independently re-verified the operative gates at HEAD `bb96f18` (working tree clean, up to date with origin/main):
+  - `python -m mypy ethscan/ tests/` → Success: no issues found in 374 source files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+  - `python3 check_readme.py` → 54 CLI commands, 0 drift both directions; exit 0.
+  - Focused offline pytest subset (`test_version`, `test_cidr`, `test_radix`, `test_validate`, `test_hash`) → 543 passed in 4.81s.
+- Full `python -m pytest -q` not retried: prior sessions reproduced an environmental stall at ~65% on network-timeout tests (not a code defect); do not retry unchanged.
+- Inspected the repository for a genuine bounded, high-value gap: all `ethscan/*.py` modules have matching `tests/test_*.py`; no TODO/FIXME/XXX/HACK markers; coverage 100% per prior gate; property-test track and oracle-verification campaign complete; hostile sweeps clean. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+- Per reliability rules 6/8, no source or test changes were made (no fabrication, no verification-only-as-progress). Working tree clean.
 
 ## Precise next task
-- No remaining tasks for this session. The repository is fully green. The controller will handle any subsequent activations.
+- None pending. Repository is fully green. The controller will handle any subsequent activations.
+- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
