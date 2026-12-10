@@ -133,6 +133,46 @@ def test_scanner_formatters_tolerate_hostile_details(
 
 
 @pytest.mark.parametrize("formatter", SCANNER_FORMATTERS, ids=_formatter_id)
+@pytest.mark.parametrize(
+    "protocol", [123, None, True, 3.14, ["tcp"], {"x": 1}, b"tcp"]
+)
+def test_scanner_formatters_tolerate_hostile_detail_protocol(
+    formatter: Callable[[Any], str], protocol: object
+) -> None:
+    output = formatter(
+        {"details": [{"port": 80, "protocol": protocol, "open": True}]}
+    )
+    assert isinstance(output, str)
+    if formatter is format_scan_report_json:
+        json.loads(output)
+
+
+@pytest.mark.parametrize("formatter", SCANNER_FORMATTERS, ids=_formatter_id)
+@pytest.mark.parametrize("banner", [123, ["x"], {"a": 1}])
+def test_scanner_formatters_tolerate_hostile_detail_banner(
+    formatter: Callable[[Any], str], banner: object
+) -> None:
+    output = formatter(
+        {
+            "service_detect": True,
+            "details": [
+                {"port": 80, "protocol": "tcp", "open": True, "banner": banner}
+            ],
+        }
+    )
+    assert isinstance(output, str)
+    if formatter is format_scan_report_json:
+        json.loads(output)
+
+
+def test_scanner_markdown_renders_hostile_detail_protocol_stringified() -> None:
+    output = format_scan_report_markdown(
+        {"details": [{"port": 80, "protocol": 123, "open": True}]}
+    )
+    assert "| 80 | 123 | Open |" in output
+
+
+@pytest.mark.parametrize("formatter", SCANNER_FORMATTERS, ids=_formatter_id)
 @pytest.mark.parametrize("field", ["details"])
 @pytest.mark.parametrize("entry", HOSTILE_DETAIL_ENTRY)
 def test_scanner_formatters_tolerate_hostile_entry_lists(

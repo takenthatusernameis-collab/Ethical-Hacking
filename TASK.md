@@ -2592,3 +2592,20 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Gap-probing (module/test enumeration, hostile sweeps, property-test track, oracle campaign): all confirmed complete; no gap found.
 ## Next task
 - None pending. Repository is fully green: mypy 373 files clean; ruff clean; check_readme 0 drift; focused pytest passes; 100% coverage per prior gate; oracle verification complete for offline-verifiable pure helpers. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
+
+# Session (Thu Dec 10 2026, scanner Markdown nested-protocol crash fix)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green"). Per the rules I did NOT repeat a verification-only session; I re-verified baseline gates first-hand (mypy 373 clean, ruff clean, check_readme 0 drift), probed fresh angles (mixed-key `sorted()` sites, timestamp overflow, hostile `probes=` list args, `.get(...).upper/lower()` grep) — all guarded except one — and reproduced a concrete crash.
+## The defect (reproduced)
+- `ethscan/scanner.py:425` (`format_scan_report_markdown`): `detail.get("protocol", "tcp").upper()` raised `AttributeError` for a detail entry with non-string `protocol` (`123`, `None`, `True`, `["tcp"]`, `{"x":1}`); the CSV sibling tolerated it and the top-level protocol at line 402 was already `str(...)`-guarded. The existing sweep never put `protocol`/`banner` keys inside detail entries.
+## What changed
+- `ethscan/scanner.py` (1 line): `proto = str(detail.get("protocol", "tcp")).upper()`.
+- `tests/test_scanner_formatter_hostile_sweep.py`: +31 tests — hostile detail `protocol`/`banner` values (properly wrapped in a `details` list) across all three formatters, plus a `| 80 | 123 | Open |` rendering assertion.
+## Verification
+- Mutation: fix stashed -> new tests 7 failed with the original `AttributeError`; restored -> 31 passed.
+- `pytest tests/test_scanner_formatter_hostile_sweep.py tests/test_scanner.py tests/test_scanner_branch_gaps.py tests/test_scanner_hostile_sweep.py tests/test_scanner_service_detect.py tests/test_scanner_port_range_property.py -q` -> 327 passed, 1 skipped.
+- `pytest tests/test_all_formatters_hostile_contract.py tests/test_all_formatters_toplevel_field_sweep.py tests/test_cli.py -q -k "scan or formatter"` -> 42613 passed, 1101 deselected.
+- `mypy ethscan/ tests/` clean (373 files); `ruff` clean; `check_readme.py` 0 drift; `git diff --check` clean; scanner-focused branch coverage 100% (210 stmts, 80 branches).
+- Full `pytest -q` not retried unchanged (documented ~65% environmental stall in prior sessions).
+## Blockers / next task
+- None pending. Evidence-based lead only with a new repro: nested list-entry subfields in other modules' formatters (the scanner `protocol`/`banner` omission class), one module at a time. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

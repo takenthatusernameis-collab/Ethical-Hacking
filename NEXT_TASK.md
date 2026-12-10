@@ -1,31 +1,16 @@
 # Next task
 
-## Status (Thu Dec 10 2026 — baseline re-verification; no pending task)
+## Status (Thu Dec 10 2026 — scanner Markdown nested-protocol crash fix)
+- Fixed a reproduced crash: `format_scan_report_markdown` raised `AttributeError` on a port-detail entry with a non-string `protocol` (`ethscan/scanner.py:425`). One-line fix mirroring the top-level guard at scanner.py:402 (`str(...)`), plus 31 new hostile detail-entry tests in `tests/test_scanner_formatter_hostile_sweep.py`. Details and evidence: HANDOFF_NEXT.md / TASK.md (latest session).
 
-### What changed this session
-- No source (`ethscan/`) or test changes made. Working tree clean. Verification-only session; no work fabricated per reliability rules 6/8.
+### Verified first-hand this session
+- Mutation: fix stashed → new tests 7 failed with the original `AttributeError`; restored → 31 passed.
+- Scanner test files → 327 passed, 1 skipped; all-formatters sweeps + CLI scan/formatter subset → 42613 passed.
+- `mypy ethscan/ tests/` clean (373 files); `ruff` clean; `check_readme.py` 0 drift; `git diff --check` clean; scanner branch coverage 100% on focused run.
 
-### What was verified (first-hand, this session)
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 373 source files.
-- `python -m mypy --check-untyped-defs ethscan/ tests/` → Success: no issues found in 313 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions; exit 0.
-- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py -q` → 391 passed (focused offline subset).
-- `python -m pytest tests/test_ping.py -q` → 86 passed (previously blocked by Python 3.14 `socket.timeout` read-only descriptor; now clean on Python 3.14.4).
-- `git status` → clean working tree.
-- Module-vs-test-file gap scan: only `__init__`/`__main__`/`py.typed` lack test files (not testable modules); no missing-test gap found.
-
-### Unresolved (environmental / out of scope)
-- Full-suite `python -m pytest -q` stalls on network-timeout tests at ~65% after several minutes (env slowness, not a code defect; reproduced first-hand this session; do not retry unchanged). Focused offline subsets run green.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope per their documented contract / safety policy.
-- `tests/test_subdomains_branch_gaps.py:20` and `tests/test_brute_run_property.py:46` mypy notes about untyped function bodies (not errors; `--check-untyped-defs` now clean).
-
-### Constraints
-- Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
-- Do not fabricate work or repeat verification-only sessions as progress.
+### Unresolved / out of scope
+- Full `python -m pytest -q` not retried unchanged (documented ~65% environmental stall on network-timeout tests in prior sessions).
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ### Precise next task
-- None pending. Repository is fully green (mypy 373 files clean including `--check-untyped-defs`; ruff clean; check_readme 0 drift; focused pytest passes). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
-- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not repeat verification-only sessions as progress. Do not fabricate work.
-
-(End of file)
+- None pending. If future work is needed, reproduce a concrete gap first. Evidence-based lead: probe nested list-entry subfields (the scanner detail `protocol`/`banner` class) in other modules' formatters one at a time; only fix on a reproduced crash, minimally. Do not fabricate work or repeat verification-only sessions as progress.

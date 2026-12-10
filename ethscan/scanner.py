@@ -422,7 +422,7 @@ def format_scan_report_markdown(data: dict[str, object]) -> str:
             if not isinstance(detail, dict):
                 continue
             status = "Open" if detail.get("open") else "Closed"
-            proto = detail.get("protocol", "tcp").upper()
+            proto = str(detail.get("protocol", "tcp")).upper()
             if service_detect and detail.get("banner"):
                 banner = str(detail.get("banner")).replace("|", "\\|")
                 if len(banner) > 80:
