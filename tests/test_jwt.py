@@ -523,6 +523,96 @@ def test_run_jwt_non_finite_time_claim_is_not_a_timestamp(timestamp: float) -> N
     assert "<out-of-range" not in md
 
 
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens.
+
+    Python's default parser accepts those bare literals, which no strict
+    JSON reader (``JSON.parse``, jq, ...) accepts, so the default parser
+    cannot tell a valid JSON report from an invalid one.
+    """
+
+    def _reject(constant: str) -> Any:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
+@pytest.mark.parametrize(
+    "timestamp,expected",
+    [
+        (float("inf"), "Infinity"),
+        (float("-inf"), "-Infinity"),
+        (float("nan"), "NaN"),
+    ],
+)
+def test_format_jwt_report_json_nonfinite_claims_are_valid_json(
+    timestamp: float, expected: str
+) -> None:
+    """The JSON report must be strict JSON even for non-finite claims.
+
+    Python's ``json`` accepts ``Infinity``/``NaN`` tokens (and overflows
+    ``1e999`` to infinity), but emitting them verbatim makes the report
+    unparsable by strict JSON readers. Non-finite floats are emitted as
+    strings instead; finite claims stay numeric.
+    """
+    token = _make_token(
+        {"alg": "HS256"},
+        {
+            "exp": timestamp,
+            "sub": "user1",
+            "ratio": 1.5,
+            "custom": [timestamp, {"nested": timestamp}],
+        },
+    )
+    report = _strict_json_loads(format_jwt_report_json(run_jwt(token, now=NOW)))
+    assert report["claims"]["exp"] == expected
+    assert report["standard_claims"]["exp"] == expected
+    assert report["other_claims"]["custom"] == [expected, {"nested": expected}]
+    assert report["claims"]["sub"] == "user1"
+    assert report["claims"]["ratio"] == 1.5
+    assert report["exp_status"] is None
+    assert any(
+        "expiration (exp) claim is not a number" in f.lower()
+        for f in report["findings"]
+    )
+
+
+def test_format_jwt_report_json_overflowing_number_claim_is_valid_json() -> None:
+    """A raw ``1e999`` number claim overflows to infinity; keep JSON valid."""
+    token = (
+        _b64url(json.dumps({"alg": "HS256"}).encode())
+        + "."
+        + _b64url(b'{"exp":1e999,"sub":"user1"}')
+        + "."
+        + _b64url(b"fake-signature-bytes")
+    )
+    report = _strict_json_loads(format_jwt_report_json(run_jwt(token, now=NOW)))
+    assert report["claims"]["exp"] == "Infinity"
+    assert report["claims"]["sub"] == "user1"
+
+
+def test_format_jwt_report_json_sanitizes_direct_data_without_mutating() -> None:
+    """Direct formatter calls sanitize nested non-finite values in place."""
+    data: dict[str, Any] = {
+        "claims": {
+            "exp": float("inf"),
+            "tags": [float("nan"), {"score": float("-inf")}],
+            "ratio": 2.5,
+        },
+        "pair": (float("inf"), 1),
+    }
+    report = _strict_json_loads(format_jwt_report_json(data))
+    assert report["claims"]["exp"] == "Infinity"
+    assert report["claims"]["tags"] == ["NaN", {"score": "-Infinity"}]
+    assert report["claims"]["ratio"] == 2.5
+    assert report["pair"] == ["Infinity", 1]
+    # Sanitizing must not mutate the caller's data.
+    assert isinstance(data["claims"]["exp"], float)
+    assert isinstance(data["pair"][0], float)
+    # A bare non-finite top-level value is valid JSON too.
+    assert _strict_json_loads(format_jwt_report_json(cast(Any, float("inf")))) == "Infinity"
+
+
 def test_format_jwt_report_markdown_finite_timestamp_still_iso() -> None:
     token = _make_token({"alg": "HS256"}, {"exp": NOW})
     md = format_jwt_report_markdown(run_jwt(token, now=NOW))

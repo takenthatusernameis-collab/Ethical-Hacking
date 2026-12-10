@@ -15171,6 +15171,21 @@ def test_jwt_markdown_out_of_range_timestamp_does_not_crash() -> None:
     assert "<out-of-range" in result.output
 
 
+def test_jwt_json_nonfinite_claim_is_strict_json() -> None:
+    """A non-finite claim must not leak bare Infinity/NaN into JSON output."""
+    token = _make_jwt({"alg": "HS256"}, {"exp": float("inf"), "iat": float("nan")})
+    runner = CliRunner()
+    result = runner.invoke(cli, ["jwt", "--token", token, "--format", "json"])
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    assert report["claims"]["exp"] == "Infinity"
+    assert report["claims"]["iat"] == "NaN"
+
+
 def test_jwt_no_token_empty_stdin() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["jwt"], input="")

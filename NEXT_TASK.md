@@ -1,28 +1,28 @@
 # Handoff
 
-## This session (Thu Dec 10 2026 — independent baseline re-verification; no pending task)
-- Independently re-verified the operative gates at HEAD `b217ff7` (working tree clean, up to date with origin/main) this session:
-  - `python -m mypy ethscan/ tests/` → Success: no issues found in 374 source files.
-  - `python -m mypy --check-untyped-defs ethscan/ tests/` → Success: no issues found.
-  - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-  - `python3 check_readme.py` → 54 CLI commands found, 0 drift both directions; exit 0.
-  - `timeout 120 python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_hash.py -q` → 543 passed in 4.84s (focused offline subset).
-- Full `python -m pytest -q` was NOT retried unchanged: prior sessions reproduced that it stalls at ~65% after several minutes on network-timeout tests (environmental slowness, not a code defect). Per reliability rule 4, do not retry an unchanged operation whose prerequisites (a non-stalling network environment) are known to be missing.
-- Inspected the repository for a genuine bounded, high-value gap: every `ethscan/*.py` module has a matching `tests/test_*.py`; no TODO/FIXME/XXX/HACK markers in `ethscan/`; coverage 100% per prior gate; property-test track exhausted; oracle-verification campaign complete for offline-verifiable pure-helper modules; hostile formatter/assessor/CLI sweeps all clean. No reproducible defect, no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap was found.
-- Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made. Working tree clean; `git status` empty.
+## This session (Thu Dec 10 2026 — JWT JSON strict-validity fix; no prior pending task)
+- No prior assignment existed (board empty; NEXT_TASK/HANDOFF said "none pending"). Selected one bounded, reproduced defect instead of repeating verification-only sessions.
+- Reproduced: a crafted JWT whose claims are non-finite (`{"exp": Infinity, "iat": NaN}`, also raw `1e999` which Python `json` overflows to `inf`) made `ethscan jwt` (JSON) emit bare `Infinity`/`NaN` literals — invalid strict JSON that `JSON.parse`/jq reject (verified with a `parse_constant`-raising parser). The repo's own finite-timeout precedent (`tests/test_finite_timeout_options.py`) already treats bare `NaN`/`Infinity` in JSON reports as a defect. Prior jwt work (session 114) fixed the Markdown crash for these values but left JSON invalid; CSV/Markdown text output was and is unaffected.
+- Root cause: `ethscan/jwt.py:format_jwt_report_json` dumped claims verbatim, and Python's `json` accepts/emits those non-standard tokens.
+- Fix (`ethscan/jwt.py` only): added `_sanitize_nonfinite` (recursive copy; `NaN→"NaN"`, `±inf→"Infinity"/"-Infinity"` as JSON strings, mappings/lists/tuples rebuilt, input never mutated) and used it in `format_jwt_report_json` and in `_format_value` (Markdown nested-claim rendering). `parse_jwt`/`run_jwt` data is unchanged (claims still float `inf`/`nan`), so findings/statuses/Markdown/CSV behavior is preserved; finite claims stay numeric.
+- Tests: `tests/test_jwt.py` (+strict-JSON helper, parametrized `inf`/`-inf`/`nan` incl. nested claims, raw `1e999` token, direct-formatter sanitization + non-mutation + bare top-level float) and `tests/test_cli.py::test_jwt_json_nonfinite_claim_is_strict_json`.
 
 ## What was actually verified (evidence)
-- All gates above green first-hand this session. `git diff --stat` empty. The handoff's green claim is accurate, not stale.
+- Repro before: `jwt --token <exp=Infinity,iat=NaN>` → JSON containing `"exp": Infinity`, strict parse raised. After: `"exp": "Infinity"`, `"iat": "NaN"`, strict parse OK; Markdown/CSV output unchanged.
+- `pytest tests/test_jwt.py tests/test_jwt_property.py tests/test_jwt_formatter_hostile_sweep.py tests/test_jwt_hostile_sweep.py tests/test_readme_sync.py tests/test_finite_timeout_options.py -q` → 484 passed; `tests/test_cli.py -k jwt` → 16 passed; `tests/test_all_formatters_hostile_contract.py` → 35373 passed.
+- `mypy ethscan/ tests/` → Success (374 files); `mypy --check-untyped-defs ethscan/jwt.py tests/test_jwt.py` clean; `ruff check ethscan/ tests/ check_readme.py` clean; `check_readme.py` → 54 commands, 0 drift.
+- Coverage (via `coverage` module; pytest-cov not installed here): `ethscan/jwt.py` 253 stmts, 0 miss, 100% over the jwt test files.
+- Full `pytest -q` NOT retried: prior sessions reproduced it stalls on network-timeout tests in this environment; do not retry unchanged (rule 4). Change is scoped to jwt + its tests.
 
 ## What remains unresolved
-- None. No demonstrated gap.
+- Other modules' JSON formatters share the same `json.dumps(..., default=str)` pattern (no `allow_nan`/sanitization), so a non-finite float reaching any of them would likewise emit strict-invalid JSON. Only jwt has a demonstrated CLI-reachable source so far (attacker-controlled token input is its core use case). No other module was changed speculatively.
 
 ## Approaches already tried / ruled out (this session)
-- Full `pytest -q` retry: stalls on network-timeout tests; environmental, not fixable by a code change. Do not retry unchanged.
-- Verification-only repetition on a green repo: avoided per reliability rules 6/8.
-- Gap-probing (module/test enumeration, hostile sweeps, property-test track, oracle campaign): all confirmed complete; no gap found.
-- Adding another `oracle_verify_*.py` or duplicate `*_property.py`: track exhausted; would be redundant. Do not.
+- Numeric CLI options audit: timeouts already finite-guarded; `--workers` caps are inconsistent (scan/report capped at 512, others uncapped) but library entry points clamp, so no crash — not a defect worth changing.
+- README option-vs-`--help` audit for all 54 commands: clean (apparent `hash` gap is its options being documented in the two following bullets).
+- Nmap XML: encoding declaration parses; expat rejects billion-laughs via amplification limit (ParseError, already handled). `--out` to unwritable path: already exit 2.
+- Sanitizing at parse time (`_decode_json_segment`) was rejected: it would change `parse_jwt`/`run_jwt` data and break property-test oracles for no benefit — formatter-boundary sanitization fixes the emitted JSON while preserving library data.
+- Blanket-editing all ~54 JSON formatters in one session: rejected as speculative without per-module CLI-reachable reproduction.
 
 ## Next task
-- None pending. Repository is fully green: mypy 374 files clean; ruff clean; check_readme 0 drift; focused pytest passes; 100% coverage per prior gate; oracle verification complete for offline-verifiable pure helpers. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
-- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety." filePath="/home/runner/work/Ethical-Hacking/Ethical-Hacking/HANDOFF_NEXT.md
+- Extend strict-JSON validity beyond jwt, one module at a time: find a CLI-reachable source of a non-finite float (candidates: `vuln`/`cve` `--services-file` JSON, which Python `json.load` accepts `Infinity`/`1e999` in; `geo`/`cert`/`mac`/`cve` `--api-url` responses and on-disk caches in `~/.cache/ethscan`), reproduce by strict-parsing (`parse_constant`-raising) the actual CLI JSON output, and only fix modules where reproduction succeeds — reuse/generalize `_sanitize_nonfinite` (move to `ethscan/fileio.py` if a second module needs it), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage (fail_under=100) green. Do not modify `.github/workflows/**`; `oracle`/`postgresql` empty-target handling remains intentionally out of scope.
