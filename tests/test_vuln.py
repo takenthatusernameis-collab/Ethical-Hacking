@@ -33,6 +33,20 @@ from ethscan.vuln import (
 )
 
 
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens.
+
+    Python's default parser accepts those bare literals, which no strict
+    JSON reader (``JSON.parse``, jq, ...) accepts, so the default parser
+    cannot tell a valid JSON report from an invalid one.
+    """
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
 def test_defaults() -> None:
     assert DEFAULT_TIMEOUT == 3.0
     assert DEFAULT_WORKERS == 50
@@ -540,6 +554,60 @@ def test_format_vuln_report_json() -> None:
     assert parsed["finding_count"] == 1
     assert parsed["findings"][0]["id"] == "CVE-2018-15473"
     assert parsed["severity_counts"]["medium"] == 1
+
+
+def test_format_vuln_report_json_nonfinite_values_are_strict_json() -> None:
+    """Non-finite floats (e.g. from a hostile --services-file) must not leak
+    bare Infinity/NaN into the JSON report; finite values stay numeric and
+    the input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 3.0,
+        "ports": None,
+        "services_checked": 1,
+        "tls_checked": False,
+        "certificate_checked": False,
+        "severity_filter": None,
+        "findings": [
+            {
+                "id": "CVE-2018-15473",
+                "kind": "service",
+                "title": "OpenSSH user enumeration",
+                "severity": "medium",
+                "description": "OpenSSH before 7.7 allows user enumeration.",
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "port": float("inf"),
+            },
+            {
+                "id": "CVE-2016-6210",
+                "kind": "service",
+                "title": "OpenSSH roaming",
+                "severity": "medium",
+                "description": "roaming",
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "port": float("nan"),
+                "tags": [float("-inf"), {"nested": float("inf")}],
+            },
+        ],
+        "finding_count": 2,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 2, "low": 0},
+        "notes": [],
+        "ratio": 1.5,
+    }
+    snapshot = cast(dict[str, Any], data)
+    output = format_vuln_report_json(data)
+    parsed = _strict_json_loads(output)
+    assert parsed["findings"][0]["port"] == "Infinity"
+    assert parsed["findings"][1]["port"] == "NaN"
+    assert parsed["findings"][1]["tags"] == ["-Infinity", {"nested": "Infinity"}]
+    assert parsed["ratio"] == 1.5
+    # Input is not mutated and finite values stay numeric.
+    assert snapshot["findings"][0]["port"] == float("inf")
+    assert isinstance(snapshot["ratio"], float)
 
 
 def test_format_vuln_report_markdown() -> None:

@@ -33,6 +33,20 @@ from ethscan.cve import (
 from ethscan.target import TargetSpecError
 
 
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens.
+
+    Python's default parser accepts those bare literals, which no strict
+    JSON reader (``JSON.parse``, jq, ...) accepts, so the default parser
+    cannot tell a valid JSON report from an invalid one.
+    """
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
 def test_normalize_host_bare() -> None:
     assert _normalize_host("example.com") == "example.com"
 
@@ -461,6 +475,52 @@ def test_format_cve_report_json_basic() -> None:
     parsed = json.loads(output)
     assert parsed["target"] == "example.com"
     assert "cve_entries" in parsed
+
+
+def test_format_cve_report_json_nonfinite_values_are_strict_json() -> None:
+    """Non-finite floats (e.g. from a hostile --services-file) must not leak
+    bare Infinity/NaN into the JSON report; finite values stay numeric and
+    the input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "example.com",
+        "host": "example.com",
+        "timeout": 0.5,
+        "use_cache": False,
+        "offline_fallback": False,
+        "api_url": None,
+        "severity_filter": None,
+        "services_checked": 1,
+        "cve_entries": [
+            {
+                "source": "builtin",
+                "port": float("inf"),
+                "product": "OpenSSH",
+                "version": "7.2p2",
+                "finding": {
+                    "id": "CVE-2018-15473",
+                    "kind": "service",
+                    "title": "OpenSSH user enumeration",
+                    "severity": "medium",
+                    "description": "OpenSSH before 7.7 allows user enumeration.",
+                    "product": "OpenSSH",
+                    "version": "7.2p2",
+                    "port": float("nan"),
+                },
+            }
+        ],
+        "cve_count": 1,
+        "severity_counts": {"critical": 0, "high": 0, "medium": 1, "low": 0},
+        "notes": [],
+    }
+    snapshot = cast(dict[str, Any], data)
+    output = format_cve_report_json(data)
+    parsed = _strict_json_loads(output)
+    assert parsed["cve_entries"][0]["port"] == "Infinity"
+    assert parsed["cve_entries"][0]["finding"]["port"] == "NaN"
+    # Input is not mutated and finite values stay numeric.
+    assert snapshot["cve_entries"][0]["port"] == float("inf")
+    assert isinstance(snapshot["timeout"], float)
 
 
 def test_format_cve_report_json_non_dict() -> None:

@@ -1,28 +1,26 @@
 # Handoff
 
-## This session (Thu Dec 10 2026 — JWT JSON strict-validity fix; no prior pending task)
-- No prior assignment existed (board empty; NEXT_TASK/HANDOFF said "none pending"). Selected one bounded, reproduced defect instead of repeating verification-only sessions.
-- Reproduced: a crafted JWT whose claims are non-finite (`{"exp": Infinity, "iat": NaN}`, also raw `1e999` which Python `json` overflows to `inf`) made `ethscan jwt` (JSON) emit bare `Infinity`/`NaN` literals — invalid strict JSON that `JSON.parse`/jq reject (verified with a `parse_constant`-raising parser). The repo's own finite-timeout precedent (`tests/test_finite_timeout_options.py`) already treats bare `NaN`/`Infinity` in JSON reports as a defect. Prior jwt work (session 114) fixed the Markdown crash for these values but left JSON invalid; CSV/Markdown text output was and is unaffected.
-- Root cause: `ethscan/jwt.py:format_jwt_report_json` dumped claims verbatim, and Python's `json` accepts/emits those non-standard tokens.
-- Fix (`ethscan/jwt.py` only): added `_sanitize_nonfinite` (recursive copy; `NaN→"NaN"`, `±inf→"Infinity"/"-Infinity"` as JSON strings, mappings/lists/tuples rebuilt, input never mutated) and used it in `format_jwt_report_json` and in `_format_value` (Markdown nested-claim rendering). `parse_jwt`/`run_jwt` data is unchanged (claims still float `inf`/`nan`), so findings/statuses/Markdown/CSV behavior is preserved; finite claims stay numeric.
-- Tests: `tests/test_jwt.py` (+strict-JSON helper, parametrized `inf`/`-inf`/`nan` incl. nested claims, raw `1e999` token, direct-formatter sanitization + non-mutation + bare top-level float) and `tests/test_cli.py::test_jwt_json_nonfinite_claim_is_strict_json`.
+## This session (Thu Dec 10 2026 — strict-JSON validity extended to vuln and cve)
+- Prior assignment (from HANDOFF_NEXT/NEXT_TASK): extend strict-JSON validity beyond jwt, one module at a time, reproducing a CLI-reachable non-finite float source before fixing any module.
+- Reproduced: `ethscan vuln --services-file` and `ethscan cve --services-file` accept JSON carrying `Infinity`/`1e999` (Python `json.load` default `parse_constant`), and `format_vuln_report_json`/`format_cve_report_json` dumped non-finite floats verbatim (`"port": Infinity`), producing strict-invalid JSON rejected by a `parse_constant`-raising parser (`json.loads(..., parse_constant=_reject)`). Same root cause as the earlier jwt fix.
+- Root cause: `json.dumps(data, indent=2, default=str)` with default `allow_nan=True` emits bare `Infinity`/`NaN`/`-Infinity` tokens.
+- Fix: moved `_sanitize_nonfinite` from `ethscan/jwt.py` to `ethscan/fileio.py` (recursive copy; `NaN→"NaN"`, `±inf→"Infinity"/"-Infinity"` as JSON strings; mappings/lists/tuples rebuilt; input never mutated) and applied it in `format_vuln_report_json` (ethscan/vuln.py:1112) and `format_cve_report_json` (ethscan/cve.py:514); `ethscan/jwt.py` now imports it from fileio (its local definition removed). Finite values stay numeric; no behavior change for valid input.
+- Tests: `tests/test_vuln.py` (`_strict_json_loads` helper + nonfinite formatter test incl. nested values and non-mutation), `tests/test_cve.py` (same), `tests/test_cli.py` (`test_vuln_json_nonfinite_services_file_is_strict_json`, `test_cve_json_nonfinite_services_file_is_strict_json`).
+- Verified: repro before → strict-parse fails on `"port": Infinity`; after → `"port": "Infinity"`, strict-parse OK; Markdown/CSV output unchanged.
 
 ## What was actually verified (evidence)
-- Repro before: `jwt --token <exp=Infinity,iat=NaN>` → JSON containing `"exp": Infinity`, strict parse raised. After: `"exp": "Infinity"`, `"iat": "NaN"`, strict parse OK; Markdown/CSV output unchanged.
-- `pytest tests/test_jwt.py tests/test_jwt_property.py tests/test_jwt_formatter_hostile_sweep.py tests/test_jwt_hostile_sweep.py tests/test_readme_sync.py tests/test_finite_timeout_options.py -q` → 484 passed; `tests/test_cli.py -k jwt` → 16 passed; `tests/test_all_formatters_hostile_contract.py` → 35373 passed.
-- `mypy ethscan/ tests/` → Success (374 files); `mypy --check-untyped-defs ethscan/jwt.py tests/test_jwt.py` clean; `ruff check ethscan/ tests/ check_readme.py` clean; `check_readme.py` → 54 commands, 0 drift.
-- Coverage (via `coverage` module; pytest-cov not installed here): `ethscan/jwt.py` 253 stmts, 0 miss, 100% over the jwt test files.
-- Full `pytest -q` NOT retried: prior sessions reproduced it stalls on network-timeout tests in this environment; do not retry unchanged (rule 4). Change is scoped to jwt + its tests.
+- `python -m pytest tests/test_vuln.py tests/test_cve.py tests/test_jwt.py tests/test_fileio.py tests/test_fileio_hostile_sweep.py -q` → 366 passed; new nonfinite CLI/formatter tests pass.
+- Combined vuln/cve/jwt/fileio + cli + formatter contract run → 44279 passed, 0 failed.
+- `python -m mypy ethscan/ tests/` → Success (374 source files); `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions.
+- Coverage over the combined run: `ethscan/vuln.py`, `ethscan/cve.py`, `ethscan/fileio.py`, `ethscan/jwt.py` all 100% (0 missing statements/branches). Full `pytest -q` NOT retried: prior sessions reproduced it stalls on network-timeout tests in this environment (rule 4); change is scoped to jwt/fileio/vuln/cve + their tests.
 
 ## What remains unresolved
-- Other modules' JSON formatters share the same `json.dumps(..., default=str)` pattern (no `allow_nan`/sanitization), so a non-finite float reaching any of them would likewise emit strict-invalid JSON. Only jwt has a demonstrated CLI-reachable source so far (attacker-controlled token input is its core use case). No other module was changed speculatively.
+- Other modules share `json.dumps(..., default=str)` without `allow_nan`/sanitization. The cited candidates (`geo`/`cert`/`mac`/`cve` `--api-url` responses and on-disk caches) have no demonstrated CLI-reachable non-finite float source, so none was changed speculatively per the one-module-at-a-time/reproduce-first rule.
+- `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract).
 
 ## Approaches already tried / ruled out (this session)
-- Numeric CLI options audit: timeouts already finite-guarded; `--workers` caps are inconsistent (scan/report capped at 512, others uncapped) but library entry points clamp, so no crash — not a defect worth changing.
-- README option-vs-`--help` audit for all 54 commands: clean (apparent `hash` gap is its options being documented in the two following bullets).
-- Nmap XML: encoding declaration parses; expat rejects billion-laughs via amplification limit (ParseError, already handled). `--out` to unwritable path: already exit 2.
-- Sanitizing at parse time (`_decode_json_segment`) was rejected: it would change `parse_jwt`/`run_jwt` data and break property-test oracles for no benefit — formatter-boundary sanitization fixes the emitted JSON while preserving library data.
-- Blanket-editing all ~54 JSON formatters in one session: rejected as speculative without per-module CLI-reachable reproduction.
+- Sanitizing at parse time (`load_json`): rejected — would change loaded data and break other consumers; formatter-boundary sanitization (the jwt precedent) preserves library data while fixing the emitted JSON.
+- Blanket-editing all JSON formatters in one session: rejected — only vuln and cve were reproduced; no speculative changes to unreproduced modules.
 
 ## Next task
-- Extend strict-JSON validity beyond jwt, one module at a time: find a CLI-reachable source of a non-finite float (candidates: `vuln`/`cve` `--services-file` JSON, which Python `json.load` accepts `Infinity`/`1e999` in; `geo`/`cert`/`mac`/`cve` `--api-url` responses and on-disk caches in `~/.cache/ethscan`), reproduce by strict-parsing (`parse_constant`-raising) the actual CLI JSON output, and only fix modules where reproduction succeeds — reuse/generalize `_sanitize_nonfinite` (move to `ethscan/fileio.py` if a second module needs it), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage (fail_under=100) green. Do not modify `.github/workflows/**`; `oracle`/`postgresql` empty-target handling remains intentionally out of scope.
+- None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, and keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.

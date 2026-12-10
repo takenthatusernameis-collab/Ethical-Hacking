@@ -2609,3 +2609,30 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Full `pytest -q` not retried unchanged (documented ~65% environmental stall in prior sessions).
 ## Blockers / next task
 - None pending. Evidence-based lead only with a new repro: nested list-entry subfields in other modules' formatters (the scanner `protocol`/`banner` omission class), one module at a time. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Thu Dec 10 2026, strict-JSON validity extended to vuln and cve)
+## This session
+- Executed the prior agent's assigned next task (from HANDOFF_NEXT.md/NEXT_TASK.md): extend strict-JSON validity beyond jwt, one module at a time, reproducing a CLI-reachable non-finite float source before fixing any module. Independently re-verified the baseline gates first-hand (mypy clean, ruff clean, check_readme 0 drift).
+- Reproduced: `ethscan vuln --services-file` and `ethscan cve --services-file` accept JSON carrying `Infinity`/`1e999` (Python `json.load` default `parse_constant`), and `format_vuln_report_json`/`format_cve_report_json` dumped non-finite floats verbatim (`"port": Infinity`), producing strict-invalid JSON rejected by a `parse_constant`-raising parser. Same root cause as the earlier jwt fix. Repro CLI: `python -m ethscan vuln --target example.com --services-file <Infinity-port file> --format json` → `"port": Infinity`; strict parse failed. Same for cve (`"cve_entries[0].port": Infinity`).
+## What changed
+- `ethscan/fileio.py`: added `import math` + `from collections.abc import Mapping`; added `_sanitize_nonfinite(value)` (recursive copy; `NaN→"NaN"`, `±inf→"Infinity"/"-Infinity"` as JSON strings; mappings/lists/tuples rebuilt; input never mutated).
+- `ethscan/jwt.py`: removed the local `_sanitize_nonfinite` definition; imports it from `ethscan.fileio` (`from ethscan.fileio import csv_writer, _sanitize_nonfinite`). No behavior change.
+- `ethscan/vuln.py`: `format_vuln_report_json` now returns `json.dumps(_sanitize_nonfinite(data), indent=2, default=str)`; imports `_sanitize_nonfinite` from fileio.
+- `ethscan/cve.py`: `format_cve_report_json` now returns `json.dumps(_sanitize_nonfinite(data), indent=2, default=str)`; imports `_sanitize_nonfinite` from fileio.
+- `tests/test_vuln.py`: added `_strict_json_loads` helper + `test_format_vuln_report_json_nonfinite_values_are_strict_json` (inf/nan/-inf, nested, non-mutation, finite stays numeric).
+- `tests/test_cve.py`: added `_strict_json_loads` helper + `test_format_cve_report_json_nonfinite_values_are_strict_json` (same shapes).
+- `tests/test_cli.py`: added `test_vuln_json_nonfinite_services_file_is_strict_json` and `test_cve_json_nonfinite_services_file_is_strict_json` (hostile `--services-file` → strict-parse OK, value rendered as string).
+## What was actually verified (evidence)
+- Repro before fix: strict-parse fails on bare `Infinity`; after fix → `"port": "Infinity"` (string), strict-parse OK; Markdown/CSV unchanged.
+- `python -m pytest tests/test_vuln.py tests/test_cve.py tests/test_jwt.py tests/test_fileio.py tests/test_fileio_hostile_sweep.py -q` → 366 passed; new nonfinite formatter + CLI tests pass.
+- Combined vuln/cve/jwt/fileio + test_cli.py + formatter contract run → 44279 passed, 0 failed.
+- `python -m mypy ethscan/ tests/` → Success: no issues in 374 source files; `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions; `git diff --check` clean.
+- Coverage (combined run): `ethscan/vuln.py`, `ethscan/cve.py`, `ethscan/fileio.py`, `ethscan/jwt.py` all 100% (0 missing statements/branches). Full `pytest -q` not retried unchanged (documented environmental stall on network-timeout tests).
+- `git status` → only ethscan/fileio.py, ethscan/jwt.py, ethscan/vuln.py, ethscan/cve.py, tests/test_vuln.py, tests/test_cve.py, tests/test_cli.py, HANDOFF_NEXT.md, NEXT_TASK.md, TASK.md modified. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out (this session)
+- Sanitizing at parse time (`load_json`): rejected — would change loaded data and break other consumers; formatter-boundary sanitization (jwt precedent) preserves library data while fixing emitted JSON.
+- Blanket-editing all JSON formatters: rejected — only vuln and cve were reproduced; no speculative changes to unreproduced modules.
+## Next task
+- None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from ethscan.fileio import load_json, csv_writer
+from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
 from ethscan.target import normalize_host
 
 DEFAULT_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
@@ -511,7 +511,7 @@ def format_cve_report_json(data: dict[str, object]) -> str:
     """Format CVE lookup results as JSON."""
     if not isinstance(data, dict):
         return "{}"
-    return json.dumps(data, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(data), indent=2, default=str)
 
 
 def format_cve_report_csv(data: dict[str, object]) -> str:

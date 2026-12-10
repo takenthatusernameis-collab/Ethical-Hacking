@@ -6,7 +6,7 @@ Stdlib only; fully offline.
 from __future__ import annotations
 
 import base64
-from ethscan.fileio import csv_writer
+from ethscan.fileio import csv_writer, _sanitize_nonfinite
 import io
 import json
 import math
@@ -127,30 +127,6 @@ def _format_timestamp(timestamp: float) -> str:
 def _escape(value: str) -> str:
     """Escape pipe characters for Markdown tables."""
     return value.replace("|", "\\|")
-
-
-def _sanitize_nonfinite(value: object) -> object:
-    """Return a copy of ``value`` with non-finite floats replaced by strings.
-
-    Python's ``json`` module accepts (and emits) the non-standard tokens
-    ``NaN`` and ``Infinity``, which strict JSON parsers reject. A crafted
-    token can carry such values (directly, or as an overflowing number such
-    as ``1e999``), so dumping claims verbatim would produce a JSON report
-    that is not valid JSON. Non-finite floats therefore become their token
-    spelling as a JSON string (``"NaN"``, ``"Infinity"``, ``"-Infinity"``),
-    which keeps the value visible while making the output parseable by any
-    JSON reader. Finite values are returned unchanged; the input is never
-    mutated.
-    """
-    if isinstance(value, float) and not math.isfinite(value):
-        if math.isnan(value):
-            return "NaN"
-        return "Infinity" if value > 0 else "-Infinity"
-    if isinstance(value, Mapping):
-        return {key: _sanitize_nonfinite(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_sanitize_nonfinite(item) for item in value]
-    return value
 
 
 def _format_value(value: object) -> str:

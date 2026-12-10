@@ -6,7 +6,7 @@ CVE/weakness database and reports matches.
 """
 from __future__ import annotations
 
-from ethscan.fileio import csv_writer
+from ethscan.fileio import csv_writer, _sanitize_nonfinite
 import hashlib
 import hmac
 import io
@@ -1109,7 +1109,7 @@ def run_vuln(
 def format_vuln_report_json(data: Mapping[str, object]) -> str:
     data = cast(dict[str, Any], data)
     """Format vulnerability check results as JSON."""
-    return json.dumps(data, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(data), indent=2, default=str)
 
 
 def format_vuln_report_csv(data: Mapping[str, object]) -> str:

@@ -11,8 +11,10 @@ from __future__ import annotations
 import codecs
 import csv
 import json
+import math
 import os
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable
 
@@ -113,6 +115,30 @@ def load_json(path: str | Path) -> Any:
         raise ValueError(
             "the file nests too deeply to be parsed as JSON"
         ) from exc
+
+
+def _sanitize_nonfinite(value: object) -> object:
+    """Return a copy of ``value`` with non-finite floats replaced by strings.
+
+    Python's ``json`` module accepts (and emits) the non-standard tokens
+    ``NaN`` and ``Infinity``, which strict JSON parsers reject. A crafted
+    input (e.g. a ``--services-file`` whose JSON overflows ``1e999`` to
+    infinity) can carry such values, so dumping them verbatim would produce a
+    JSON report that is not valid JSON. Non-finite floats therefore become
+    their token spelling as a JSON string (``"NaN"``, ``"Infinity"``,
+    ``"-Infinity"``), which keeps the value visible while making the output
+    parseable by any JSON reader. Finite values are returned unchanged; the
+    input is never mutated.
+    """
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, Mapping):
+        return {key: _sanitize_nonfinite(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_nonfinite(item) for item in value]
+    return value
 
 
 def is_utf8(path: str | Path) -> bool:

@@ -15186,6 +15186,82 @@ def test_jwt_json_nonfinite_claim_is_strict_json() -> None:
     assert report["claims"]["iat"] == "NaN"
 
 
+def test_vuln_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
+    """A non-finite value loaded from --services-file must not leak bare
+    Infinity/NaN into the vuln JSON report."""
+    services_file = tmp_path / "service_report.json"
+    services_file.write_text(
+        json.dumps(
+            {
+                "results": [
+                    {
+                        "port": float("inf"),
+                        "banner": "SSH-2.0-OpenSSH_7.2p2",
+                    }
+                ],
+            }
+        )
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "vuln",
+            "--target",
+            "example.com",
+            "--services-file",
+            str(services_file),
+            "--format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    assert report["findings"][0]["port"] == "Infinity"
+
+
+def test_cve_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
+    """A non-finite value loaded from --services-file must not leak bare
+    Infinity/NaN into the cve JSON report."""
+    services_file = tmp_path / "service_report.json"
+    services_file.write_text(
+        json.dumps(
+            {
+                "results": [
+                    {
+                        "port": float("nan"),
+                        "banner": "SSH-2.0-OpenSSH_7.2p2",
+                    }
+                ],
+            }
+        )
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "cve",
+            "--target",
+            "example.com",
+            "--services-file",
+            str(services_file),
+            "--format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    assert report["cve_entries"][0]["port"] == "NaN"
+
+
 def test_jwt_no_token_empty_stdin() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["jwt"], input="")
