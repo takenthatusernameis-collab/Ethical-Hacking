@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from ethscan.fileio import load_json, csv_writer
+from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
 from ethscan.target import TargetSpecError, parse_url
 
 DEFAULT_API_URL = "https://api.macvendors.com/"
@@ -355,7 +355,7 @@ def format_mac_report_json(data: dict[str, Any]) -> str:
     """Format MAC vendor results as JSON."""
     if not isinstance(data, dict):
         return "{}"
-    return json.dumps(data, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(data), indent=2, default=str)
 
 
 def format_mac_report_markdown(data: dict[str, Any]) -> str:

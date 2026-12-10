@@ -3,6 +3,7 @@
 import csv
 import io
 import json
+import math
 import time
 from pathlib import Path
 from typing import Any, cast
@@ -26,6 +27,16 @@ from ethscan.mac import (
     format_mac_report_markdown,
     run_mac,
 )
+
+
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens."""
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
 
 # ---------------------------------------------------------------------------
 # Target normalization
@@ -1112,3 +1123,39 @@ def test_format_mac_report_json_non_dict() -> None:
 
     output = format_mac_report_json(cast(Any, 123))
     assert output == "{}"
+
+
+def test_format_mac_report_json_nonfinite_values_are_strict_json() -> None:
+    """Non-finite floats (e.g. a planted cache entry carrying bare Infinity
+    tokens or 1e999 overflow) must not leak into the mac JSON report;
+    finite values stay numeric and the input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "00:1A:2B:3C:4D:5E",
+        "mac": "00:1a:2b:3c:4d:5e",
+        "oui": "001a2b",
+        "timeout": 5.0,
+        "use_cache": True,
+        "offline_fallback": True,
+        "mac_data": {
+            "mac": "00:1a:2b:3c:4d:5e",
+            "vendor": "Test Vendor",
+            "timestamp": time.time(),
+            "score": float("inf"),
+            "ratio": float("nan"),
+            "delta": float("-inf"),
+            "cached": True,
+        },
+        "notes": ["Result served from cache"],
+    }
+    output = format_mac_report_json(data)
+    parsed = _strict_json_loads(output)
+    mac_data = parsed["mac_data"]
+    assert mac_data["score"] == "Infinity"
+    assert mac_data["ratio"] == "NaN"
+    assert mac_data["delta"] == "-Infinity"
+    assert parsed["timeout"] == 5.0
+    # Input not mutated
+    assert data["mac_data"]["score"] == float("inf")
+    assert math.isnan(data["mac_data"]["ratio"])
+    assert data["mac_data"]["delta"] == float("-inf")

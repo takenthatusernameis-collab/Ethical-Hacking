@@ -15370,6 +15370,50 @@ def test_cert_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
     assert report["subdomains"] == ["a.example.com"]
 
 
+def test_mac_json_nonfinite_cache_is_strict_json(monkeypatch, tmp_path) -> None:
+    """A non-finite float in a planted MAC cache entry must not leak into
+    the mac JSON report."""
+    import json
+    import time
+
+    cache_file = tmp_path / "mac_cache.json"
+    cache_data = {
+        "00:1a:2b:3c:4d:5e": {
+            "mac": "00:1a:2b:3c:4d:5e",
+            "vendor": "Test Vendor",
+            "timestamp": time.time(),
+            "score": float("inf"),
+            "ratio": float("nan"),
+            "delta": float("-inf"),
+        }
+    }
+    cache_file.write_text(json.dumps(cache_data))
+
+    monkeypatch.setattr("ethscan.mac.CACHE_FILE", cache_file)
+    monkeypatch.setattr("ethscan.mac._resolve_host", lambda host: "00:1a:2b:3c:4d:5e")
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "mac",
+            "--target",
+            "00:1A:2B:3C:4D:5E",
+            "--no-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    mac_data = report["mac_data"]
+    assert mac_data["score"] == "Infinity"
+    assert mac_data["ratio"] == "NaN"
+    assert mac_data["delta"] == "-Infinity"
+
+
 def test_jwt_no_token_empty_stdin() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["jwt"], input="")
