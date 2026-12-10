@@ -1774,11 +1774,13 @@ def _install_fake_dns(monkeypatch):
     dns_pkg.query = dns_query
     dns_pkg.zone = dns_zone
 
-    monkeypatch.setitem(sys.modules, "dns", dns_pkg)
-    monkeypatch.setitem(sys.modules, "dns.resolver", dns_resolver)
-    monkeypatch.setitem(sys.modules, "dns.exception", dns_exception)
-    monkeypatch.setitem(sys.modules, "dns.query", dns_query)
-    monkeypatch.setitem(sys.modules, "dns.zone", dns_zone)
+    sys.modules["dns"] = dns_pkg
+    sys.modules["dns.resolver"] = dns_resolver
+    sys.modules["dns.exception"] = dns_exception
+    sys.modules["dns.query"] = dns_query
+    sys.modules["dns.zone"] = dns_zone
+    sys.modules["dns.message"] = types.ModuleType("dns.message")
+    sys.modules["dns.enum"] = types.ModuleType("dns.enum")
     return dns_pkg, dns_resolver, dns_exception, dns_query, dns_zone
 
 
@@ -1800,12 +1802,15 @@ def _restore_dnsbrute(monkeypatch):
 
     import ethscan.dnsbrute as dnsbrute_mod
 
-    monkeypatch.delitem(sys.modules, "dns", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.resolver", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.message", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.exception", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.query", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.zone", raising=False)
+    for mod_name in (
+        "dns",
+        "dns.resolver",
+        "dns.message",
+        "dns.exception",
+        "dns.query",
+        "dns.zone",
+    ):
+        sys.modules.pop(mod_name, None)
     reload(dnsbrute_mod)
 
 
@@ -2184,7 +2189,7 @@ def test_dnsbrute_dns_availability_flag_false(monkeypatch) -> None:
     try:
         assert dnsbrute_mod.DNS_AVAILABLE is False
     finally:
-        monkeypatch.delitem(sys.modules, "dns", raising=False)
+        sys.modules.pop("dns", None)
         reload(dnsbrute_mod)
 
 
@@ -2216,7 +2221,7 @@ def test_dnsbrute_inner_dns_import_failure(monkeypatch) -> None:
         # Cleanup
         for k in list(sys.modules):
             if k.startswith("dns"):
-                monkeypatch.delitem(sys.modules, k, raising=False)
+                sys.modules.pop(k, None)
         reload(dnsbrute_mod)
 
 
@@ -2247,5 +2252,5 @@ def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch) -> None:
     finally:
         for k in list(sys.modules):
             if k.startswith("dns"):
-                monkeypatch.delitem(sys.modules, k, raising=False)
+                sys.modules.pop(k, None)
         reload(dnsbrute_mod)

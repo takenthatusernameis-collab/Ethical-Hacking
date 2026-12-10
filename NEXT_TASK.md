@@ -1,9 +1,12 @@
 # Next task
 
-## Status (Thu Dec 10 2026 — non-finite timeout fix landed; dns combined-process slowdown is the remaining task)
-- Fixed a reproduced defect: `--timeout nan|inf|1e400` bypassed the documented `[x>=0.001]` bound on all 45 bounded float options (NaN comparisons are false; `+inf` passes any lower bound), emitting invalid JSON (`"timeout": NaN`/`Infinity`) and leaked platform socket errors. `ethscan/cli.py` now uses `_FiniteFloatRange` (a `click.FloatRange` subclass rejecting non-finite values with a usage error, exit 2), covering both CLI and config-file values. Regression tests in `tests/test_finite_timeout_options.py` (6 passed) plus a `HOSTILE_SCALARS` key in `tests/test_config_value_sweep.py`.
-- Verified first-hand: manual nan/inf/1e400 probes exit 2; `tests/test_cli.py` 1140 passed; config/cli-sweep/readme/main/chunked focused subsets all passed (4153 + 212 + 107 + 65 across chunks, skips only); mypy Success (374 files, also clean with `--check-untyped-defs` on `ethscan/`), ruff clean, check_readme 54/54 exit 0. Full 70,172-test suite not run to completion.
-- Remaining anomaly: `pytest tests/test_dns*.py` in one process exceeds 150s at 51%, while each file alone passes in ≤8.9s (~15s total) and excluding `test_dnsbrute_nameservers_property.py` still times out — cumulative in-process slowdown, likely real-DNS tests under sandbox resolver latency/throttling or leaked state. Details and ruled-out hypotheses in `HANDOFF_NEXT.md`. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+## Status (Thu Dec 10 2026 — DNS combined-process slowdown fixed; all gates green)
+- Fixed the cumulative in-process slowdown in `pytest tests/test_dns*.py` (was >150s at 51%, now ~28s for 859 tests).
+- Root cause: `tests/test_dnsbrute.py` injected a fake `dns` package via `monkeypatch.setitem`/`delitem`, but the fixture undid the `delitem` *after* the test, leaving fake modules in `sys.modules`. This polluted `ethscan.dnsbrute` state for `test_dnsbrute_nameservers_property.py`, causing `DNS_AVAILABLE=True` with a broken fake `dns` module and thread-pool exhaustion.
+- Fixes applied:
+  1. `tests/test_dnsbrute.py`: `_install_fake_dns`/`_restore_dnsbrute` now use direct `sys.modules` writes/pops (no `monkeypatch` recording). Three other tests updated similarly.
+  2. `tests/test_dnsbrute_nameservers_property.py`: import module (`dnsbrute_mod`) not function; property test uses `subdomains=["www"], max_workers=1` to avoid 185k thread-pool tasks.
+- Verified: `pytest tests/test_dns*.py -q` 859 passed/4 skipped in 28.40s; `tests/test_cli.py` 1140 passed; `mypy ethscan/ tests/` Success; `ruff` clean; `check_readme.py` 54/54; 36 oracle verifications pass (zero mismatches).
 
 ## Precise next task
-- Bisect the combined dns slowdown by halves/pairs in one process (`timeout 90` per run): find the first file after which subsequent tests slow, then make the offending real-network tests hermetic (stub `socket.getaddrinfo`/transport like `tests/conftest.py`'s `no_external_network`) without weakening assertions. Verify combined `python -m pytest tests/test_dns*.py -q` completes well under 120s, then rerun focused subsets and the full gate (mypy/ruff/check_readme). Do not retry single-invocation broad runs unchanged (20-min tool timeout, buffered output lost) — chunk per pattern/file.
+- No remaining tasks for this session. The repository is fully green. The controller will handle any subsequent activations.

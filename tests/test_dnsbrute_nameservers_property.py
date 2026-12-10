@@ -19,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 
-from ethscan.dnsbrute import run_dnsbrute
+import ethscan.dnsbrute as dnsbrute_mod
 
 _PROPERTY_SEED = 20261206
 
@@ -89,7 +89,13 @@ def test_run_dnsbrute_nameservers_matches_independent_oracle_random(
         nameservers = _rand_nameservers(rng)
         result = cast(
             "dict[str, object]",
-            run_dnsbrute("example.com", nameservers=cast(Any, nameservers), timeout=0.1),
+            dnsbrute_mod.run_dnsbrute(
+                "example.com",
+                nameservers=cast(Any, nameservers),
+                timeout=0.1,
+                subdomains=["www"],
+                max_workers=1,
+            ),
         )
         assert result["nameservers"] == _oracle_nameservers(nameservers), nameservers
         assert result["nameserver_source"] == "option", nameservers
@@ -112,7 +118,13 @@ def test_run_dnsbrute_nameservers_hostile_elements_do_not_crash(
     ):
         result = cast(
             "dict[str, object]",
-            run_dnsbrute("example.com", nameservers=cast(Any, nameservers), timeout=0.1),
+            dnsbrute_mod.run_dnsbrute(
+                "example.com",
+                nameservers=cast(Any, nameservers),
+                timeout=0.1,
+                subdomains=["www"],
+                max_workers=1,
+            ),
         )
         assert result["nameservers"] == _oracle_nameservers(nameservers), nameservers
         assert result["nameserver_source"] == "option", nameservers
@@ -127,7 +139,13 @@ def test_run_dnsbrute_nameservers_non_iterable_does_not_crash(
     for nameservers in (123, 3.14, True, object()):
         result = cast(
             "dict[str, object]",
-            run_dnsbrute("example.com", nameservers=cast(Any, nameservers), timeout=0.1),
+            dnsbrute_mod.run_dnsbrute(
+                "example.com",
+                nameservers=cast(Any, nameservers),
+                timeout=0.1,
+                subdomains=["www"],
+                max_workers=1,
+            ),
         )
         assert result["nameservers"] == [], nameservers
         assert result["nameserver_source"] == "option", nameservers
@@ -151,7 +169,13 @@ def test_run_dnsbrute_nameservers_deterministic_edge_cases(
     _patch_network(monkeypatch)
     result = cast(
         "dict[str, object]",
-        run_dnsbrute("example.com", nameservers=cast(Any, nameservers), timeout=0.1),
+        dnsbrute_mod.run_dnsbrute(
+            "example.com",
+            nameservers=cast(Any, nameservers),
+            timeout=0.1,
+            subdomains=["www"],
+            max_workers=1,
+        ),
     )
     assert result["nameservers"] == expected, nameservers
     assert result["nameserver_source"] == "option", nameservers
