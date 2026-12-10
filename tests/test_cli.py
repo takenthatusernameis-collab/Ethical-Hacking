@@ -15331,6 +15331,45 @@ def test_recon_json_nonfinite_geo_is_strict_json(monkeypatch) -> None:
     assert report["geo"]["geolocation"]["lat"] == "Infinity"
 
 
+def test_cert_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
+    """A non-finite float in a --api-url CT response (bare Infinity token or
+    1e999 overflow) must not leak into the cert JSON report."""
+    import urllib.request
+    from unittest.mock import MagicMock
+
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = (
+        b'[{"name_value": "a.example.com", "score": Infinity,'
+        b' "big": 1e999, "bad": NaN}]'
+    )
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: mock_urlopen)
+    monkeypatch.setattr("ethscan.cert._resolve_host", lambda host: "127.0.0.1")
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "cert",
+            "--target",
+            "127.0.0.1",
+            "--api-url",
+            "http://127.0.0.1/",
+            "--no-cache",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    report = json.loads(result.output, parse_constant=_reject)
+    entry = report["cert_data"]["entries"][0]
+    assert entry["score"] == "Infinity"
+    assert entry["big"] == "Infinity"
+    assert entry["bad"] == "NaN"
+    assert report["subdomains"] == ["a.example.com"]
+
+
 def test_jwt_no_token_empty_stdin() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["jwt"], input="")

@@ -27,6 +27,16 @@ from ethscan.cert import (
     run_cert,
 )
 
+
+def _strict_json_loads(text: str) -> Any:
+    """Parse JSON rejecting the non-standard ``NaN``/``Infinity`` tokens."""
+
+    def _reject(constant: str) -> object:
+        raise AssertionError(f"non-standard JSON constant: {constant}")
+
+    return json.loads(text, parse_constant=_reject)
+
+
 # ---------------------------------------------------------------------------
 # Target normalization
 # ---------------------------------------------------------------------------
@@ -639,6 +649,41 @@ def test_format_cert_report_json_non_dict() -> None:
 
     output = format_cert_report_json(cast(Any, 123))
     assert output == "{}"
+
+
+def test_format_cert_report_json_nonfinite_values_are_strict_json() -> None:
+    """Non-finite floats (e.g. a score field from a hostile --api-url CT
+    response supplied as a bare Infinity token or 1e999 overflow, or a
+    poisoned cache entry) must not leak bare Infinity/NaN into the JSON
+    report; finite values stay numeric and the input is not mutated.
+    """
+    data: dict[str, Any] = {
+        "target": "example.com",
+        "timeout": 10.0,
+        "cert_data": {
+            "domain": "example.com",
+            "entries": [
+                {
+                    "name_value": "a.example.com",
+                    "score": float("inf"),
+                    "ratio": float("nan"),
+                    "delta": float("-inf"),
+                }
+            ],
+            "count": 1,
+            "cached": False,
+        },
+        "subdomains": ["a.example.com"],
+        "notes": [],
+    }
+    output = format_cert_report_json(data)
+    parsed = _strict_json_loads(output)
+    entry = parsed["cert_data"]["entries"][0]
+    assert entry["score"] == "Infinity"
+    assert entry["ratio"] == "NaN"
+    assert entry["delta"] == "-Infinity"
+    assert parsed["timeout"] == 10.0
+    assert data["cert_data"]["entries"][0]["score"] == float("inf")
 
 
 def test_format_cert_report_markdown_success() -> None:
