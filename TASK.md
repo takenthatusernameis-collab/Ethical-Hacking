@@ -2636,3 +2636,26 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Blanket-editing all JSON formatters: rejected — only vuln and cve were reproduced; no speculative changes to unreproduced modules.
 ## Next task
 - None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Fri Dec 11 2026, strict-JSON cross-module audit)
+## This session
+- No prior agent assignment existed (NEXT_TASK.md/HANDOFF_NEXT.md were stale relative to TASK.md, which records the Dec 10 strict-JSON vuln/cve work as committed at HEAD; `git status` was clean). Independently re-verified the baseline gates first-hand, then ran a targeted reproduction audit to determine whether any strict-JSON gap remains beyond vuln/cve.
+- Baseline: `python -m mypy ethscan/ tests/` → Success, no issues in 374 source files; `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions; `git status` → clean.
+- Audit: enumerated all 55 `format_*_report_json` definitions and every CLI `load_json`/`_load_json_file` caller (vuln `--services-file/--tls-file/--ssl-file`, cve `--services-file`, cert/geo/mac caches). All flow through sanitized formatters (`format_vuln_report_json`, `format_cve_report_json`, `format_jwt_report_json`, `format_cert_report_json`, `format_geo_report_json`, `format_mac_report_json`, `format_recon_report_json` wrap data with `ethscan.fileio._sanitize_nonfinite` before `json.dumps`).
+- Direct formatter probe with `float("inf")` using a strict (RFC 8259) parser (`parse_constant` that raises): `format_cve_report_json` (sanitized) → strict-JSON OK (`"Infinity"` string); `format_osdetect_report_json` (unsanitized) → emits bare `Infinity` token (non-strict), but osdetect's `--banners-file` banner values are strings used only for OS matching and never reach the report dict, so there is no CLI-reachable non-finite source for it.
+- Conclusion: no module beyond vuln/cve has a demonstrated CLI-reachable non-finite float source reaching an unsanitized formatter. Per precedent, no speculative mass-edit of the ~47 remaining unsanitized formatters.
+- Updated `NEXT_TASK.md` and `HANDOFF_NEXT.md` (they were stale, still listing strict-JSON as pending) to reflect completion and the repro-first constraint. No source or test changes; audit was read-only / no-op.
+
+## What was actually verified (evidence)
+- mypy clean (374 files); ruff clean; check_readme 54/54, 0 drift; git status clean.
+- Strict-JSON probe: sanitized cve formatter strict-parse OK; unsanitized osdetect formatter emits non-strict `Infinity` only under direct `inf` injection with no CLI-reachable float source.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out (this session)
+- Sanitizing at parse time (`load_json`): rejected — would change loaded data and break other consumers; formatter-boundary sanitization preserves library data while fixing emitted JSON.
+- Blanket-editing all JSON formatters: rejected — no module beyond vuln/cve was reproduced; no speculative changes to unreproduced modules.
+
+## Next task
+- None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

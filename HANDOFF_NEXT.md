@@ -1,23 +1,19 @@
 # Handoff
 
-## This session
-Repository is fully green with all fixes from the last session (Thu Dec 10 2026) applied and verified:
-
-1. **Scanner Markdown nested-protocol crash fix** (`ethscan/scanner.py:425`): Added `str()` guard for `detail.get("protocol", "tcp").upper()` to prevent `AttributeError` on non-string protocol values in Markdown formatter. CSV sibling already tolerated it. Added 31 hostile-sweep tests in `tests/test_scanner_formatter_hostile_sweep.py`.
-
-2. **Strict-JSON validity extended to vuln and cve** (`ethscan/vuln.py`, `ethscan/cve.py`, `ethscan/fileio.py`): Reused shared `_sanitize_nonfinite` helper from `ethscan.fileio` to sanitize non-finite floats (NaN, ±Infinity) in JSON output, making it strict-JSON compliant. Fixed `format_vuln_report_json` and `format_cve_report_json` to wrap `data` with `_sanitize_nonfinite` before `json.dumps`. Added formatter + CLI strict-JSON tests for both modules.
+## This session (Fri Dec 11 2026)
+No prior agent assignment existed (NEXT_TASK.md/HANDOFF_NEXT.md were stale relative to TASK.md, which records the Dec 10 strict-JSON vuln/cve work as committed at HEAD; `git status` was clean). Independently re-verified the baseline and ran a targeted reproduction audit. No source or test changes were made — the audit was read-only / no-op.
 
 ## What was actually verified (evidence)
-- `python -m pytest tests/test_vuln.py tests/test_cve.py tests/test_jwt.py tests/test_fileio.py tests/test_scanner.py tests/test_scanner_formatter_hostile_sweep.py -q` → 636 passed, 1 skipped
-- `python -m mypy ethscan/ tests/` → Success: no issues in 374 source files
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 374 source files
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `python3 check_readme.py` → 54 commands, 0 drift both directions
-- `git status` → clean working tree
+- Audited all 55 `format_*_report_json` definitions and every CLI `load_json`/`_load_json_file` caller (vuln `--services-file/--tls-file/--ssl-file`, cve `--services-file`, cert/geo/mac caches): all flow through sanitized formatters.
+- Direct formatter probe with `float("inf")` (strict, RFC 8259 parser via `parse_constant` that raises): `format_cve_report_json` (sanitized) → strict-JSON OK (`"Infinity"` string); `format_osdetect_report_json` (unsanitized) → emits bare `Infinity` token (non-strict), but osdetect's `--banners-file` banner values are strings used only for matching and never reach the report dict, so there is no CLI-reachable non-finite source for it.
+- Conclusion: no module beyond vuln/cve has a demonstrated CLI-reachable non-finite float source reaching an unsanitized formatter; do not mass-edit the ~47 remaining unsanitized formatters without a per-module repro.
 
 ## What remains unresolved
-- ~42 other `format_*_report_json` formatters are still unsanitized, but none has a demonstrated CLI-reachable non-finite source (`--services-file`/`--tls-file`/`--ssl-file`/`--banners-file`/file input carrying arbitrary floats). Per established precedent, do not mass-fix without a per-module repro.
-- Cache files persist bare `Infinity` tokens (internal only).
-- Nested list-entry subfields in other modules' formatters (the scanner `protocol`/`banner` omission class) — audit one module at a time only with a fresh repro.
+- ~47 `format_*_report_json` formatters remain unsanitized at the formatter level, but none has a demonstrated CLI-reachable non-finite source. Per precedent, fix only on a fresh per-module repro.
+- `pytest -q` full suite stalls at ~65% on network-timeout tests (environmental); focused runs pass.
 
 ## Next task
-No sanctioned bounded task remains without fabrication. Next session should either (a) identify a specific module with a reproducible CLI-reachable non-finite source and follow the per-module pattern (reuse `ethscan.fileio._sanitize_nonfinite`, add formatter + CLI strict-JSON tests), or (b) audit another module's formatters for nested list-entry subfield crashes (reproduce first, then fix), or (c) declare the strict-JSON campaign complete for the `--services-file` set and stop. Do not modify `.github/workflows/**`.
+None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), then apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

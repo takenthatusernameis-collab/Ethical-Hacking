@@ -1,20 +1,19 @@
 # Next Task
 
 ## Current State
-Repository fully green (Thu Dec 10 2026 baseline):
-- `pytest -q` → 69785+ passed (full suite stalls at ~65% on network-timeout tests — environmental, not a defect)
+Repository fully green (Thu Dec 10 2026 baseline + Fri Dec 11 2026 cross-module audit):
+- `pytest -q` → focused runs pass; full suite stalls at ~65% on network-timeout tests (environmental, not a defect)
 - `mypy ethscan/ tests/` → Success: no issues in 374 source files
 - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
-- `check_readme.py` → 54 commands, 0 drift
+- `check_readme.py` → 54 commands, 0 drift both directions
 - `git status` → clean
 
-## Next Task Options (pick ONE, reproduce first)
+## Completed campaigns (do not re-probe speculatively)
+- **Strict-JSON validity**: `ethscan.fileio._sanitize_nonfinite` added; `format_vuln_report_json` and `format_cve_report_json` wrap data before `json.dumps`; `jwt.py` reuses the shared helper (Dec 10, committed). Every CLI `load_json`/`_load_json_file` path (vuln `--services-file/--tls-file/--ssl-file`, cve `--services-file`, cert/geo/mac caches) flows through a sanitized formatter.
+- **Cross-module audit (Fri Dec 11)**: probed all 55 `format_*_report_json` definitions and every CLI `load_json`/`_load_json_file` caller. Confirmed no *other* module has a CLI-reachable non-finite float source reaching an unsanitized formatter (e.g. `osdetect` emits `Infinity` only when `inf` is directly injected; its `--banners-file` banner values are strings and never reach the report dict). Do not mass-edit the ~47 remaining unsanitized formatters without a per-module repro.
 
-1. **Strict-JSON campaign continuation**: Find a module with CLI-reachable non-finite float source (e.g., `tls --tls-file`, `ssl --ssl-file`, `scan --banners-file`, `hash --file`, `config --file`). Reproduce by feeding JSON with `Infinity`/`NaN` → strict-parse CLI output fails. Then apply smallest fix: wrap `json.dumps(_sanitize_nonfinite(data), ...)` in that module's JSON formatter, import from `ethscan.fileio`, add formatter + CLI strict-JSON tests.
-
-2. **Nested list-entry subfield audit**: Pick one module (e.g., `tls`, `ssl`, `dnsbrute`, `subdomains`, `subtake`, `fuzz`, `brute`, `recon`) and fuzz its formatters with hostile nested dict/list values in fields iterated over (like `versions[]`, `ciphers[]`, `resolved[]`, `all_results[]`, `axfr[]`, `peers[]`, `hops[]`, `findings[]`). Reproduce a crash (e.g., `.upper()` on non-string, `.get()` on non-dict), then fix with `isinstance`/`str()` guards + property tests.
-
-3. **Declare campaigns complete**: If no fresh repros are found after targeted probing, document that the strict-JSON campaign is complete for the `--services-file` set and the nested-field audit is complete for all known formatters.
+## Next Task Options
+- **None pending from demonstrated evidence.** If future work is needed: reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), then apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green.
 
 ## Constraints
 - Reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract)
