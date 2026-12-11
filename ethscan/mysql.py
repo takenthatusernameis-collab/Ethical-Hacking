@@ -312,19 +312,20 @@ def _assess_handshake(handshake: dict[str, Any]) -> list[str]:
         v_lower = version.lower()
         if "mariadb" in v_lower:
             findings.append("MariaDB server detected")
-        # Try to parse major version for more precise flagging
+        # Parse the leading major/minor numerically. Substring matching
+        # anywhere in the banner would false-positive on modern servers
+        # whose version merely contains those digit pairs: MariaDB's
+        # standard "5.5.5-" MySQL-compat prefix (e.g.
+        # "5.5.5-10.4.6-MariaDB") must be judged by its leading 5.5, not
+        # by the "4." inside the real MariaDB version suffix.
         try:
             # Strip common suffixes
             ver_clean = version.split("-", 1)[0]
-            major = int(ver_clean.split(".")[0])
-            if major < 5:
+            parts = ver_clean.split(".")
+            major = int(parts[0])
+            minor = int(parts[1]) if len(parts) > 1 else 0
+            if major < 5 or (major == 5 and minor <= 1):
                 findings.append("Old MySQL version detected (potentially unsupported)")
-            elif major == 5 and any(x in v_lower for x in ("5.0.", "5.1.", "4.")):
-                findings.append("Old MySQL version detected (potentially unsupported)")
-            elif major == 5 and ("5.0" in ver_clean or "5.1" in ver_clean):
-                findings.append("Old MySQL version detected (potentially unsupported)")
-            elif major == 4:
-                findings.append("Old MySQL version detected (potentially unsupported)")  # pragma: no cover - defensive
         except (ValueError, TypeError):
             if any(x in v_lower for x in ("5.0.", "5.1.", "4.")):
                 findings.append("Old MySQL version detected (potentially unsupported)")

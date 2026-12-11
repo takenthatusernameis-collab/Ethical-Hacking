@@ -152,6 +152,71 @@ def test_assess_handshake_mariadb() -> None:
 
 
 @pytest.mark.parametrize(
+    "version",
+    ["4.0.27", "4.1.22", "5.0.96", "5.1.73", "5.0", "5.1", "5", "4"],
+)
+def test_assess_handshake_old_versions_flagged(version: str) -> None:
+    findings = _assess_handshake({"server_version": version})
+    assert any("Old MySQL version detected" in f for f in findings)
+
+
+@pytest.mark.parametrize(
+    "version",
+    [
+        "5.5.44",
+        "5.6.51",
+        "5.7.44",
+        "5.7.4.1-log",
+        "8.0.36",
+        "8",
+        "5.5.5-10.4.6-MariaDB",
+        "5.5.5-10.11.2-MariaDB",
+        "10.4.6-MariaDB",
+        "10.11.2-MariaDB",
+    ],
+    ids=[
+        "5.5",
+        "5.6",
+        "5.7",
+        "5.7.4.1-log",
+        "8.0",
+        "8",
+        "mariadb-compat-10.4",
+        "mariadb-compat-10.11",
+        "10.4-mariadb",
+        "10.11-mariadb",
+    ],
+)
+def test_assess_handshake_modern_versions_not_flagged_despite_substring(version: str) -> None:
+    # Regression: oldness must be judged by the leading major/minor, not
+    # by substring anywhere in the banner. MariaDB servers carry a
+    # "5.5.5-" MySQL-compat prefix whose real version may contain "4.".
+    findings = _assess_handshake({"server_version": version})
+    assert any(f"MySQL/MariaDB server version: {version}" in f for f in findings)
+    assert not any("Old MySQL version detected" in f for f in findings)
+
+
+def test_assess_handshake_unparseable_version_without_marker_not_flagged() -> None:
+    findings = _assess_handshake({"server_version": "unknown-build"})
+    assert any("MySQL/MariaDB server version: unknown-build" in f for f in findings)
+    assert not any("Old MySQL version detected" in f for f in findings)
+
+
+def test_run_mysql_mariadb_compat_prefix_no_old_finding() -> None:
+    def connector(host, port, request, timeout):
+        payload = b"\x0a" + b"5.5.5-10.4.6-MariaDB\x00"
+        payload += b"\x01\x02\x03\x04"  # thread id
+        payload += b"\x73\x61\x6c\x74\x31\x00"  # salt1
+        header = bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
+        return header + payload, None
+
+    result = run_mysql("localhost", connector=connector)
+    assert result["version"] == "5.5.5-10.4.6-MariaDB"
+    assert any("MariaDB server detected" in f for f in result["findings"])
+    assert not any("Old MySQL version detected" in f for f in result["findings"])
+
+
+@pytest.mark.parametrize(
     "hostile",
     [123, 1.5, True, b"bytes", ["x"], {"k": "v"}],
     ids=["int", "float", "bool", "bytes", "list", "dict"],

@@ -2,23 +2,23 @@
 
 ## Current State
 Repository fully green (Fri Dec 11 2026):
-- `pytest -q` → 70097 passed, 147 skipped, 0 failed
+- `pytest -q` → 70117 passed, 147 skipped, 0 failed
 - `mypy ethscan/ tests/` → Success: no issues in 374 source files
 - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `check_readme.py` → 54 commands, 0 drift both directions
-- `git diff --check` clean; changed files: `ethscan/mongodb.py`, `tests/test_mongodb.py`, handoff docs
-- Branch coverage: full run NOT repeated this session; subset run shows no missing lines in the changed block (missing lines are pre-existing, covered by other test files in a full run)
+- `git diff --check` clean; changed files: `ethscan/mysql.py`, `tests/test_mysql.py`, `README.md`, handoff docs
+- Coverage: branch-coverage subset run shows `ethscan/mysql.py` at 100% (only module changed); full-repo coverage run NOT repeated this session
 
 ## Completed this session (do not re-probe speculatively)
-- **MongoDB old-version false-positive fix** (`ethscan/mongodb.py:_assess_buildinfo`): oldness was a substring test (`'2.0'/'2.2'/'2.4'/'2.6' in v_lower`), flagging modern `4.2.6`, `7.2.0`, `8.2.0`, `5.2.2`, `12.6.0` as old and missing odd 2.x minors. Now parses major/minor numerically and flags `major < 2 or (major == 2 and minor <= 6)`; finding text unchanged. 16 new tests in `tests/test_mongodb.py` (mutation-verified: 9 fail pre-fix).
-- **Assessor-vs-caller audit**: every other `_assess_*` helper receives the input shape it expects (banner assessors get full banners; memcached/redis/mssql/postgresql/ntp parse numerically; oracle is report-only by design). Only mysql remains on substring matching — see next task.
+- **MySQL old-version false-positive fix** (`ethscan/mysql.py:_assess_handshake`): oldness for major==5 was a substring test (`"5.0."/"5.1."/"4." in v_lower`), flagging modern `5.5.5-10.4.6-MariaDB` (MariaDB `5.5.5-` compat prefix; `"4."` matched inside the `10.4.` suffix) and `5.7.4.1-log` as old, and missing bare `"5"`. Now parses leading major/minor numerically (pre-`-` portion) and flags `major < 5 or (major == 5 and minor <= 1)`; MariaDB detection, finding text, `str()` hostile coercion, and the unparseable-leading substring fallback (`foo-5.0.bar`) preserved. 20 new tests in `tests/test_mysql.py` (mutation-verified: 4 fail pre-fix).
+- **Oracle README drift fix** (`README.md:63`, doc-only): removed false "flags old versions (major < 12 / Oracle 11g)" claim; sentence now matches `ethscan/oracle.py:_assess_version` (Accept version is the TNS protocol version integer, reported as-is, no old-version assessment). README old-version thresholds for redis/mssql/postgresql/memcached/ntp/mysql/mongodb cross-checked against code — all match; oracle was the only drift.
 
 ## Next Task
-1. **Fix the MySQL assessor substring false positive** (`ethscan/mysql.py:_assess_handshake`, ~line 301). Reproduced evidence: `_assess_handshake({"server_version": "5.5.5-10.4.6-MariaDB"})` → "Old MySQL version detected (potentially unsupported)" because major parses as 5 and `"4."` substring-matches inside the `10.4.` suffix; the `5.5.5-` prefix is MariaDB's standard MySQL-compat prefix, so modern MariaDB servers are flagged old (contrived `"5.7.4.1-log"` also flags). Fix like the mongodb fix: numeric leading major/minor, flag `major < 5 or (major == 5 and minor <= 1)`, keep MariaDB detection and hostile-shape coercion. Tests: `4.x`/`5.0.x`/`5.1.x` flagged; `5.5.44`, `5.7.44`, `8.0.36`, `5.5.5-10.4.6-MariaDB`, `10.4.6-MariaDB` not flagged; plus one end-to-end `run_mysql` test. Mutation-check, then focused + full gates.
-2. **Oracle README drift (after MySQL)** — `README.md:63` claims `oracle` flags old versions (major < 12 / Oracle 11g), but `ethscan/oracle.py:_assess_version` never assesses (Accept version is the integer TNS protocol version, e.g. 317/1007; `tests/test_oracle.py:1624` asserts no "Old Oracle" finding). Correct the README sentence to match the code. README-only change.
+1. **Memcached single-component version miss (reproduced, small)** — `ethscan/memcached.py:_assess_version` (~line 220): `_assess_version("1")` emits no old finding because `split(".")[1]` raises `IndexError`, swallowed by the except-pass, even though bare `1` (minor absent ⇒ 0) is `< 1.5` and `1.4.0` is flagged. Siblings handle bare majors (`redis "6"`, `postgresql "9"`, `mongodb "2"`, mysql `"5"`). Fix: default missing minor to 0, flag `major < 1 or (major == 1 and minor < 5)`, preserve never-raise hostile behaviour. Tests: `"1"`/`"1.4"`/`"0.9"` flagged; `"1.5"`/`"1.6.0"`/`"2"` not flagged; mutation-check, then focused + full gates. Real banners are always dotted, so keep it small — or record a decision that it is not worth changing.
+2. Otherwise: README-vs-code drift audit of non-threshold descriptive claims (per-command "detects/flags" clauses), verifying each against assessor code/tests before editing. Do not fabricate findings.
 
 ## Constraints
-- Reproduce a concrete gap first (done for both items above — evidence in HANDOFF_NEXT.md)
+- Reproduce a concrete gap first (done for item 1 — evidence in HANDOFF_NEXT.md)
 - Apply the smallest safe fix; one module at a time
 - Rerun focused then broader gates (pytest/mypy/ruff/check_readme)
 - Preserve safety controls
