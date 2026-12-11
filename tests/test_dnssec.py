@@ -2073,9 +2073,18 @@ def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
     cast(Any, fake_dns).message = None  # fail inner import
     cast(Any, fake_dns).query = types.ModuleType("dns.query")
     cast(Any, fake_dns).resolver = types.SimpleNamespace()
-    _original_dns_modules = {
-        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
-    }
+    _absent = object()
+    _dns_keys = (
+        "dns",
+        "dns.enum",
+        "dns.message",
+        "dns.dnssec",
+        "dns.exception",
+        "dns.flags",
+        "dns.query",
+        "dns.resolver",
+    )
+    _original: dict[str, Any] = {k: sys.modules.get(k, _absent) for k in _dns_keys}
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     monkeypatch.setitem(sys.modules, "dns.enum", types.ModuleType("dns.enum"))
     monkeypatch.setitem(sys.modules, "dns.message", None)
@@ -2089,10 +2098,11 @@ def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
     try:
         assert dnssec_mod.DNS_AVAILABLE is True
     finally:
-        for k in list(sys.modules):
-            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
+        for k in _dns_keys:
+            if _original[k] is _absent:
                 sys.modules.pop(k, None)
-        sys.modules.update(_original_dns_modules)
+            else:
+                sys.modules[k] = _original[k]
         reload(dnssec_mod)
 
 
@@ -2280,9 +2290,18 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
 
     import types
     fake_dns = types.ModuleType("dns")
-    _original_dns_modules = {
-        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
-    }
+    _absent = object()
+    _dns_keys = (
+        "dns",
+        "dns.enum",
+        "dns.message",
+        "dns.dnssec",
+        "dns.exception",
+        "dns.flags",
+        "dns.query",
+        "dns.resolver",
+    )
+    _original: dict[str, Any] = {k: sys.modules.get(k, _absent) for k in _dns_keys}
     # inner imports succeed
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     monkeypatch.setitem(sys.modules, "dns.enum", types.ModuleType("dns.enum"))
@@ -2298,10 +2317,11 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
     try:
         assert dnssec_mod.DNS_AVAILABLE is False
     finally:
-        for k in list(sys.modules):
-            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
+        for k in _dns_keys:
+            if _original[k] is _absent:
                 sys.modules.pop(k, None)
-        sys.modules.update(_original_dns_modules)
+            else:
+                sys.modules[k] = _original[k]
         reload(dnssec_mod)
 
 
