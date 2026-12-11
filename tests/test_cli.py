@@ -9758,6 +9758,67 @@ def test_osdetect_banners_file_results_not_list_entries_skipped(tmp_path) -> Non
     assert parsed["inferred_os"] == ["Linux"]
 
 
+def test_osdetect_banners_file_non_int_port_entries_skipped(
+    tmp_path, monkeypatch
+) -> None:
+    """Entries whose 'port' is not an int are skipped, never used as dict keys."""
+    called_args = {}
+
+    def mock_run_osdetect(
+        target,
+        ports=None,
+        timeout=5.0,
+        max_workers=10,
+        banners=None,
+    ):
+        called_args["banners"] = banners
+        return {
+            "target": target,
+            "host": "example.com",
+            "timeout": timeout,
+            "ports_probed": len(ports or [22, 80, 443]),
+            "probes": [],
+            "inferred_os": ["Linux"],
+            "inferred_os_count": 1,
+            "banners_provided": bool(banners),
+            "notes": [],
+        }
+
+    monkeypatch.setattr("ethscan.cli.run_osdetect", mock_run_osdetect)
+
+    services_file = tmp_path / "service_report.json"
+    services_file.write_text(
+        json.dumps(
+            {
+                "results": [
+                    {"port": [22], "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                    {"port": {"p": 22}, "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                    {"port": "22", "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                    {"port": True, "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                    {"port": 22.0, "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                    {"port": 22, "banner": "SSH-2.0-OpenSSH_8.9 Linux"},
+                ]
+            }
+        )
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "osdetect",
+            "--target",
+            "example.com",
+            "--banners-file",
+            str(services_file),
+            "--timeout",
+            "1.0",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert called_args["banners"] == {22: "SSH-2.0-OpenSSH_8.9 Linux"}
+
+
 def test_osdetect_timeout_workers_option(monkeypatch) -> None:
     called_args = {}
 

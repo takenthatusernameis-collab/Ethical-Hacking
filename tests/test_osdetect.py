@@ -266,6 +266,33 @@ def test_run_osdetect_with_banners() -> None:
     assert "Linux" in result["inferred_os"]
 
 
+def test_run_osdetect_hostile_banners_do_not_crash() -> None:
+    # Non-string banner values are skipped; the valid string banner still matches.
+    hostile_banners = cast(
+        dict[int, str],
+        {80: 123, 443: None, 22: "SSH-2.0-OpenSSH_7.9 Linux", 53: ["x"]},
+    )
+    result = run_osdetect(
+        "nonexistent.invalid.domain.tld",
+        ports=[22],
+        timeout=1.0,
+        max_workers=1,
+        banners=hostile_banners,
+    )
+    assert result["banners_provided"] is True
+    assert "Linux" in result["inferred_os"]
+
+    # A non-mapping banners argument is ignored instead of raising.
+    result = run_osdetect(
+        "nonexistent.invalid.domain.tld",
+        ports=[22],
+        timeout=1.0,
+        max_workers=1,
+        banners=cast(dict[int, str], "not-a-dict"),
+    )
+    assert result["ports_probed"] == 1
+
+
 def test_run_osdetect_banners_file(tmp_path) -> None:
     services_file = tmp_path / "service_report.json"
     services_file.write_text(

@@ -2720,7 +2720,12 @@ def osdetect(
                 continue
             port = entry.get("port")
             banner = entry.get("banner")
-            if port is not None and isinstance(banner, str) and banner:
+            if (
+                isinstance(port, int)
+                and not isinstance(port, bool)
+                and isinstance(banner, str)
+                and banner
+            ):
                 banners[port] = banner
 
     results = run_osdetect(

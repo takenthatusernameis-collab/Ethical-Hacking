@@ -1738,10 +1738,32 @@ def test_parse_dns_response_truncated_answer_record() -> None:
 # ---------------------------------------------------------------------------
 
 
+# Original sys.modules entries displaced by _install_fake_dns, restored by
+# _restore_dnsbrute. Restoring the original module objects (rather than
+# popping the keys) preserves the real dnspython package identity — popping
+# "dns" and reimporting creates a fresh package that lacks submodule
+# attributes (dns.enum, dns.transaction, ...) while the cached submodules
+# stay behind, which breaks later tests that touch real dnspython.
+_DNS_ABSENT = object()
+_SAVED_DNS_MODULES: dict[str, Any] = {}
+_FAKE_DNS_KEYS = (
+    "dns",
+    "dns.resolver",
+    "dns.exception",
+    "dns.query",
+    "dns.zone",
+    "dns.message",
+    "dns.enum",
+)
+
+
 def _install_fake_dns(monkeypatch):
     """Inject a fake dns package so dnsbrute's dnspython import path is exercised."""
     import sys
     import types
+
+    for mod_name in _FAKE_DNS_KEYS:
+        _SAVED_DNS_MODULES[mod_name] = sys.modules.get(mod_name, _DNS_ABSENT)
 
     dns_pkg = cast(Any, types.ModuleType("dns"))
     dns_pkg.__path__ = []
@@ -1802,15 +1824,12 @@ def _restore_dnsbrute(monkeypatch):
 
     import ethscan.dnsbrute as dnsbrute_mod
 
-    for mod_name in (
-        "dns",
-        "dns.resolver",
-        "dns.message",
-        "dns.exception",
-        "dns.query",
-        "dns.zone",
-    ):
-        sys.modules.pop(mod_name, None)
+    for mod_name, original in _SAVED_DNS_MODULES.items():
+        if original is _DNS_ABSENT:
+            sys.modules.pop(mod_name, None)
+        else:
+            sys.modules[mod_name] = original
+    _SAVED_DNS_MODULES.clear()
     reload(dnsbrute_mod)
 
 

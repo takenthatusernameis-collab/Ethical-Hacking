@@ -2659,3 +2659,32 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 
 ## Next task
 - None pending from demonstrated evidence. If future work is needed, reproduce a concrete gap first (a CLI-reachable non-finite float reaching another JSON formatter, confirmed by strict-parsing the actual CLI JSON output), apply the smallest safe fix (reuse `ethscan.fileio._sanitize_nonfinite`), add formatter + CLI strict-JSON tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Fri Dec 11 2026, osdetect banners-file crash fix + dns test-isolation fix)
+## This session
+- No prior agent assignment existed (HANDOFF_NEXT/NEXT_TASK said "none pending"; the Dec 11 strict-JSON audit was the last completed session). Per the rules I did not repeat a verification-only session; I probed fresh angles (formatter nested-subfield string methods, timestamp overflow, hostile CLI file inputs for vuln/cve/osdetect) and reproduced two concrete defects, both fixed with regression tests.
+## Defects reproduced and fixed
+- **osdetect `--banners-file` CLI crash**: an entry with a list/dict `port` (`{"results": [{"port": [80], "banner": "SSH-2.0-OpenSSH_8.9"}]}`) exited 1 with `TypeError: cannot use 'list' as a dict key` because `ethscan/cli.py` used the JSON port value directly as a dict key. Fixed: the banners loop now requires `isinstance(port, int) and not isinstance(port, bool)` plus a non-empty `str` banner; other entries are skipped (same pattern as the existing non-dict-entry skip). Behavior change: string/float ports, previously accepted as keys, are now skipped — scanner JSON ports are ints and `run_osdetect` banners is typed `dict[int, str]`.
+- **`run_osdetect` hostile `banners`**: non-string banner values (`{80: 123}`, `{80: None}`, `{80: ["x"]}`) raised `TypeError` from the banner regex; a non-mapping `banners` raised `AttributeError` on `.values()`. Same defect class as the Dec 6 `run_dns`/`run_resolve` `record_types` fixes. Fixed in `ethscan/osdetect.py`: guard `isinstance(banners, Mapping)`, skip non-`str` values; `banners_provided` semantics unchanged.
+- **Full-suite dns test-isolation pollution**: the first full run this session failed 8 tests (`module 'dns' has no attribute 'enum'`/`'transaction'`) in `test_dnsbrute_nameservers_property.py`/`test_dnssec_response_property.py`, which pass standalone. Reproduced minimally by ordering `tests/test_dnsbrute.py` before them. Root cause: `_install_fake_dns` raw-assigns `sys.modules["dns"]`/`dns.*` (including a fake `dns.enum`), but `_restore_dnsbrute` only popped some keys — the fake `dns.enum` stayed cached and the real `dns` package was reimported fresh without submodule attributes. Fixed (test-only): `_install_fake_dns` saves the original `sys.modules` entries for all seven dns keys; `_restore_dnsbrute` restores those exact objects (popping keys that were absent) before reloading `ethscan.dnsbrute`.
+## What changed
+- `ethscan/cli.py` (osdetect banners loop), `ethscan/osdetect.py` (`run_osdetect` banner guard).
+- `tests/test_cli.py`: `test_osdetect_banners_file_non_int_port_entries_skipped`.
+- `tests/test_osdetect.py`: `test_run_osdetect_hostile_banners_do_not_crash`.
+- `tests/test_dnsbrute.py`: save/restore-originals in `_install_fake_dns`/`_restore_dnsbrute`.
+## What was actually verified (evidence)
+- Repro after fix: CLI `--banners-file` with list/dict/str/int ports all → exit 0; library hostile banners return cleanly.
+- Mutation (source reverted via patch, then restored): both new tests fail on old code with the original `TypeError`s; green after restore.
+- DNS pair: `test_dnsbrute.py` + nameservers/dnssec property files → 8 failed before, 179 passed after.
+- `python -m pytest tests/test_osdetect* -q` subsets → 145 + 7 passed; `tests/test_cli.py` → 1148 passed.
+- `python -m pytest -q` → 70068 passed, 147 skipped, 0 failed (5m10s; no stall in this environment this session).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → 70068 passed; TOTAL 100% (16429 stmts, 6238 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` → Success (374 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; `git diff --check` clean.
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Popping `sys.modules` keys on restore (the old `_restore_dnsbrute` approach): root cause of the dns pollution; do not repeat — restore original module objects (cf. Dec 9 brute `__globals__` isolation fix).
+- CLI-only guard leaving library `run_osdetect` crashing: rejected, same class as Dec 6 fixes.
+- Probed, no defect: cve/vuln hostile file-input shapes (exit 0), ntp timestamp guard (present), formatter `.upper()/.lower()` nested sites (str-guarded or constant keys).
+## Next task
+- None pending. Repository fully green (70068 passed, 100% branch coverage). Do NOT fabricate work or repeat verification-only sessions. If future work is needed, reproduce a concrete gap first, apply the smallest safe fix, add regression tests, rerun focused then the full gate. Candidate lead only with a NEW repro: other raw `sys.modules` stubbing helpers (e.g. `tests/test_resolve.py` dns stub at ~line 1176) — confirm pollution with an ordered multi-file run before changing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
