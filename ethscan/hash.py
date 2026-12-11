@@ -24,15 +24,31 @@ from ethscan.fileio import read_lines, csv_writer
 _HASHLIB_ALGORITHMS = {
     "md5": "md5",
     "sha1": "sha1",
+    "sha224": "sha224",
     "sha256": "sha256",
+    "sha384": "sha384",
     "sha512": "sha512",
+    "sha3_224": "sha3_224",
+    "sha3_256": "sha3_256",
+    "sha3_384": "sha3_384",
+    "sha3_512": "sha3_512",
+    "blake2s": "blake2s",
+    "blake2b": "blake2b",
 }
 
 # Alias map: input key -> canonical key.
 _ALIASES = {
     "sha-1": "sha1",
+    "sha-224": "sha224",
     "sha-256": "sha256",
+    "sha-384": "sha384",
     "sha-512": "sha512",
+    "sha3-224": "sha3_224",
+    "sha3-256": "sha3_256",
+    "sha3-384": "sha3_384",
+    "sha3-512": "sha3_512",
+    "blake2-s": "blake2s",
+    "blake2-b": "blake2b",
 }
 
 # MD4 is only available natively when OpenSSL exposes it (some builds
@@ -202,16 +218,64 @@ def _compute_ntlm(password: str) -> str:
     return _md4_digest(password.encode("utf-16-le")).hex()
 
 
+def _compute_sha224(password: str) -> str:
+    return hashlib.sha224(password.encode("utf-8")).hexdigest()
+
+
+def _compute_sha384(password: str) -> str:
+    return hashlib.sha384(password.encode("utf-8")).hexdigest()
+
+
+def _compute_sha3_224(password: str) -> str:
+    return hashlib.sha3_224(password.encode("utf-8")).hexdigest()
+
+
+def _compute_sha3_256(password: str) -> str:
+    return hashlib.sha3_256(password.encode("utf-8")).hexdigest()
+
+
+def _compute_sha3_384(password: str) -> str:
+    return hashlib.sha3_384(password.encode("utf-8")).hexdigest()
+
+
+def _compute_sha3_512(password: str) -> str:
+    return hashlib.sha3_512(password.encode("utf-8")).hexdigest()
+
+
+def _compute_blake2s(password: str) -> str:
+    return hashlib.blake2s(password.encode("utf-8")).hexdigest()
+
+
+def _compute_blake2b(password: str) -> str:
+    return hashlib.blake2b(password.encode("utf-8")).hexdigest()
+
+
 def _compute_hash(password: str, algorithm: str) -> str:
     """Compute the hash for a password using the given canonical algorithm key."""
     if algorithm == "md5":
         return _compute_md5(password)
     if algorithm in ("sha1", "sha-1"):
         return _compute_sha1(password)
+    if algorithm in ("sha224", "sha-224"):
+        return _compute_sha224(password)
     if algorithm in ("sha256", "sha-256"):
         return _compute_sha256(password)
+    if algorithm in ("sha384", "sha-384"):
+        return _compute_sha384(password)
     if algorithm in ("sha512", "sha-512"):
         return _compute_sha512(password)
+    if algorithm in ("sha3_224", "sha3-224"):
+        return _compute_sha3_224(password)
+    if algorithm in ("sha3_256", "sha3-256"):
+        return _compute_sha3_256(password)
+    if algorithm in ("sha3_384", "sha3-384"):
+        return _compute_sha3_384(password)
+    if algorithm in ("sha3_512", "sha3-512"):
+        return _compute_sha3_512(password)
+    if algorithm in ("blake2s", "blake2-s"):
+        return _compute_blake2s(password)
+    if algorithm in ("blake2b", "blake2-b"):
+        return _compute_blake2b(password)
     if algorithm == "md4":
         return _compute_md4(password)
     if algorithm == "ntlm":
@@ -443,8 +507,16 @@ class CheckResult(TypedDict):
 _DIGEST_LENGTHS: dict[str, int] = {
     "md5": 32,
     "sha1": 40,
+    "sha224": 56,
     "sha256": 64,
+    "sha384": 96,
     "sha512": 128,
+    "sha3_224": 56,
+    "sha3_256": 64,
+    "sha3_384": 96,
+    "sha3_512": 128,
+    "blake2s": 64,
+    "blake2b": 128,
     "ntlm": 32,
     "md4": 32,
 }

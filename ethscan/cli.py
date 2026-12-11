@@ -3559,7 +3559,7 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
 @click.option(
     "--algorithm",
     default=None,
-    type=click.Choice(["md5", "sha1", "sha256", "sha512", "ntlm", "md4"]),
+    type=click.Choice(["md5", "sha1", "sha224", "sha256", "sha384", "sha512", "sha3_224", "sha3_256", "sha3_384", "sha3_512", "blake2s", "blake2b", "ntlm", "md4"]),
     help="Hash algorithm (default: md5). In --check mode, infers from digest length when omitted.",
 )
 @click.option(
@@ -3575,7 +3575,7 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     default=None,
     help="Optional pepper used as the HMAC key (salt+password is the HMAC "
     "message when --salt is also supplied). Only valid for hashlib-backed "
-    "algorithms (md5, sha1, sha256, sha512, md4).",
+    "algorithms (md5, sha1, sha224, sha256, sha384, sha512, sha3_224, sha3_256, sha3_384, sha3_512, blake2s, blake2b, md4).",
 )
 @click.option(
     "--iterations",
@@ -3614,7 +3614,7 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     help="Output file path (default: stdout)",
 )
 def hash_cmd(passwords, password_file, algorithm, salt, pepper, iterations, check_digest, fmt, output_fmt, out_path) -> None:
-    """Generate cryptographic hashes for passwords (MD5, SHA-1, SHA-256, SHA-512, NTLM, MD4)."""
+    """Generate cryptographic hashes for passwords (MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384, SHA3-512, BLAKE2s, BLAKE2b, NTLM, MD4)."""
     if iterations is not None and not salt:
         raise click.UsageError("--iterations requires --salt to be supplied.")
 

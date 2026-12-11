@@ -7,6 +7,8 @@ from typing import Any, cast
 
 from ethscan.hash import (
     MD4_AVAILABLE,
+    _compute_blake2b,
+    _compute_blake2s,
     _compute_hash,
     _compute_md4,
     _compute_md5,
@@ -15,7 +17,13 @@ from ethscan.hash import (
     _compute_pbkdf2_hash,
     _compute_peppered_hash,
     _compute_sha1,
+    _compute_sha224,
     _compute_sha256,
+    _compute_sha384,
+    _compute_sha3_224,
+    _compute_sha3_256,
+    _compute_sha3_384,
+    _compute_sha3_512,
     _compute_sha512,
     _hashlib_name,
     _infer_algorithm,
@@ -214,6 +222,95 @@ def test_compute_md4_known_vectors() -> None:
         assert _compute_md4(message) == digest
 
 
+def test_compute_sha224_known_value() -> None:
+    assert _compute_sha224("password") == "d63dc919e201d7bc4c825630d2cf25fdc93d4b2f0d46706d29038d01"
+
+
+def test_compute_sha384_known_value() -> None:
+    assert _compute_sha384("password") == (
+        "a8b64babd0aca91a59bdbb7761b421d4f2bb38280d3a75ba0f21f2bebc45583d"
+        "446c598660c94ce680c47d19c30783a7"
+    )
+
+
+def test_compute_sha3_224_known_value() -> None:
+    assert _compute_sha3_224("password") == "c3f847612c3780385a859a1993dfd9fe7c4e6d7f477148e527e9374c"
+
+
+def test_compute_sha3_256_known_value() -> None:
+    assert _compute_sha3_256("password") == (
+        "c0067d4af4e87f00dbac63b6156828237059172d1bbeac67427345d6a9fda484"
+    )
+
+
+def test_compute_sha3_384_known_value() -> None:
+    assert _compute_sha3_384("password") == (
+        "9c1565e99afa2ce7800e96a73c125363c06697c5674d59f227b3368fd00b85ea"
+        "d506eefa90702673d873cb2c9357eafc"
+    )
+
+
+def test_compute_sha3_512_known_value() -> None:
+    assert _compute_sha3_512("password") == (
+        "e9a75486736a550af4fea861e2378305c4a555a05094dee1dca2f68afea49cc3"
+        "a50e8de6ea131ea521311f4d6fb054a146e8282f8e35ff2e6368c1a62e909716"
+    )
+
+
+def test_compute_blake2s_known_value() -> None:
+    assert _compute_blake2s("password") == "4c81099df884bd6e14a639d648bccd808512e48af211ae4f44d545ea6d5e5f2b"
+
+
+def test_compute_blake2b_known_value() -> None:
+    assert _compute_blake2b("password") == (
+        "7c863950ac93c93692995e4732ce1e1466ad74a775352ffbaaf2a4a4ce9b549d"
+        "0b414a1f3150452be6c7c72c694a7cb46f76452917298d33e67611f0a42addb8"
+    )
+
+
+def test_compute_hash_dispatch_sha224() -> None:
+    assert _compute_hash("password", "sha224") == _compute_sha224("password")
+
+
+def test_compute_hash_dispatch_sha384() -> None:
+    assert _compute_hash("password", "sha384") == _compute_sha384("password")
+
+
+def test_compute_hash_dispatch_sha3_224() -> None:
+    assert _compute_hash("password", "sha3_224") == _compute_sha3_224("password")
+
+
+def test_compute_hash_dispatch_sha3_256() -> None:
+    assert _compute_hash("password", "sha3_256") == _compute_sha3_256("password")
+
+
+def test_compute_hash_dispatch_sha3_384() -> None:
+    assert _compute_hash("password", "sha3_384") == _compute_sha3_384("password")
+
+
+def test_compute_hash_dispatch_sha3_512() -> None:
+    assert _compute_hash("password", "sha3_512") == _compute_sha3_512("password")
+
+
+def test_compute_hash_dispatch_blake2s() -> None:
+    assert _compute_hash("password", "blake2s") == _compute_blake2s("password")
+
+
+def test_compute_hash_dispatch_blake2b() -> None:
+    assert _compute_hash("password", "blake2b") == _compute_blake2b("password")
+
+
+def test_compute_hash_dispatch_aliases() -> None:
+    assert _compute_hash("password", "sha-224") == _compute_sha224("password")
+    assert _compute_hash("password", "sha-384") == _compute_sha384("password")
+    assert _compute_hash("password", "sha3-224") == _compute_sha3_224("password")
+    assert _compute_hash("password", "sha3-256") == _compute_sha3_256("password")
+    assert _compute_hash("password", "sha3-384") == _compute_sha3_384("password")
+    assert _compute_hash("password", "sha3-512") == _compute_sha3_512("password")
+    assert _compute_hash("password", "blake2-s") == _compute_blake2s("password")
+    assert _compute_hash("password", "blake2-b") == _compute_blake2b("password")
+
+
 def test_md4_available_everywhere() -> None:
     assert MD4_AVAILABLE is True
     assert "md4" in _supported_algorithms()
@@ -288,7 +385,22 @@ def test_run_hash_empty_passwords() -> None:
 
 
 def test_run_hash_all_algorithms() -> None:
-    for algo in ("md5", "sha1", "sha256", "sha512"):
+    for algo in (
+        "md5",
+        "sha1",
+        "sha224",
+        "sha256",
+        "sha384",
+        "sha512",
+        "sha3_224",
+        "sha3_256",
+        "sha3_384",
+        "sha3_512",
+        "blake2s",
+        "blake2b",
+        "ntlm",
+        "md4",
+    ):
         result = run_hash(["password"], algo)
         assert result["algorithm"] == algo
         assert result["results"][0]["hash"] is not None
