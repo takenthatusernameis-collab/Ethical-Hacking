@@ -515,25 +515,25 @@ def _assess_ldap_version(vendor_versions: list[str] | None) -> list[str]:
         return findings
     for value in vendor_versions:
         if not value:
-            continue  # pragma: no cover - defensive
+            continue
         text = str(value)
         if "openldap" not in text.lower():
             continue
         # OpenLDAP banners look like "OpenLDAP: 2.4.49" or "OpenLDAP 2.6.3".
-        import re  # pragma: no cover - defensive
+        import re
 
-        match = re.search(r"(\d+)\.(\d+)", text)  # pragma: no cover - defensive
-        if not match:  # pragma: no cover - defensive
+        match = re.search(r"(\d+)\.(\d+)", text)
+        if not match:
+            continue
+        try:
+            major, minor = int(match.group(1)), int(match.group(2))
+        except ValueError:  # pragma: no cover - defensive (\d+ regex groups always parse)
             continue  # pragma: no cover - defensive
-        try:  # pragma: no cover - defensive
-            major, minor = int(match.group(1)), int(match.group(2))  # pragma: no cover - defensive
-        except ValueError:  # pragma: no cover - defensive
-            continue  # pragma: no cover - defensive
-        if (major, minor) < (2, 5):  # pragma: no cover - defensive
-            findings.append(  # pragma: no cover - defensive
+        if (major, minor) < (2, 5):
+            findings.append(
                 f"Old OpenLDAP server version detected ({major}.{minor}; "
                 "out of support, may lack security features)"
-            )  # pragma: no cover - defensive
+            )
     return findings
 
 
@@ -640,6 +640,8 @@ def run_ldap(
         search_request = _build_root_dse_search()
         search_data, search_err = _send_recv(host, server_port, search_request, timeout,
                                              connector=connector, use_tls=use_tls)
+        merged: dict[str, list[str]] = {}
+        parsed_search: dict[str, Any] = {}
         if search_err:
             results["root_dse_error"] = f"root DSE search failed: {search_err}"
         elif not search_data:
@@ -649,19 +651,25 @@ def run_ldap(
             if parsed_search.get("error"):
                 results["root_dse_error"] = parsed_search["error"]
             else:
-                merged: dict[str, list[str]] = {}
                 for entry in parsed_search.get("entries") or []:
-                    for attr, values in (entry.get("attributes") or {}).items():  # pragma: no cover - defensive
-                        merged.setdefault(attr, []).extend(values)  # pragma: no cover - defensive
+                    for attr, values in (entry.get("attributes") or {}).items():
+                        merged.setdefault(attr, []).extend(values)
         results["root_dse"] = merged
-        for note in _assess_ldap_version(merged.get("vendorVersion")):  # pragma: no cover - defensive
-            results["notes"].append(note)  # pragma: no cover - defensive
+        vendor_versions = merged.get("vendorVersion") or []
+        vendor_names = merged.get("vendorName") or []
+        if any("openldap" in str(name).lower() for name in vendor_names):
+            # RootDSE reports the vendor name and version as separate
+            # attributes; recombine them into the banner form the
+            # assessor expects (e.g. "OpenLDAP 2.4.49").
+            vendor_versions = [f"OpenLDAP {version}" for version in vendor_versions]
+        for note in _assess_ldap_version(vendor_versions):
+            results["notes"].append(note)
         done_code = parsed_search.get("result_code")
-        if done_code is not None and done_code != 0 and not merged:  # pragma: no cover - defensive
-            results["root_dse_error"] = (  # pragma: no cover - defensive
+        if done_code is not None and done_code != 0 and not merged:
+            results["root_dse_error"] = (
                 f"root DSE search returned "
                 f"{parsed_search.get('result_code_name') or done_code}"
-            )  # pragma: no cover - defensive
+            )
     # A hostile server must never crash the command: whatever it sends is
     # reported through the module's own failure field.
     except Exception as exc:  # noqa: BLE001 - a remote answer must not raise

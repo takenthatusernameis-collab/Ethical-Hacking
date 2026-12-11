@@ -23,6 +23,7 @@ from ethscan.ldap import (
     TAG_OCTET_STRING,
     TAG_SEQUENCE,
     TAG_SET,
+    _assess_ldap_version,
     _ber_length,
     _ber_tlv,
     _build_banner,
@@ -551,6 +552,41 @@ def test_send_recv_real_socket_refused() -> None:
 
 
 # ---------------------------------------------------------------------------
+# _assess_ldap_version
+# ---------------------------------------------------------------------------
+
+
+def test_assess_ldap_version_none_and_empty() -> None:
+    assert _assess_ldap_version(None) == []
+    assert _assess_ldap_version([]) == []
+    assert _assess_ldap_version([""]) == []
+
+
+def test_assess_ldap_version_old_openldap_flagged() -> None:
+    findings = _assess_ldap_version(["OpenLDAP: 2.4.49"])
+    assert len(findings) == 1
+    assert "Old OpenLDAP server version detected (2.4;" in findings[0]
+
+
+def test_assess_ldap_version_modern_openldap_not_flagged() -> None:
+    assert _assess_ldap_version(["OpenLDAP 2.6.3"]) == []
+    assert _assess_ldap_version(["OpenLDAP: 2.5.0"]) == []
+
+
+def test_assess_ldap_version_no_version_or_other_vendor() -> None:
+    assert _assess_ldap_version(["OpenLDAP"]) == []
+    assert _assess_ldap_version(["389 Directory 1.0.0"]) == []
+    # A bare version carries no vendor name, so it is not attributed.
+    assert _assess_ldap_version(["2.4.49"]) == []
+
+
+def test_assess_ldap_version_mixed_entries() -> None:
+    findings = _assess_ldap_version(["openldap 2.4.1", "OpenLDAP 2.6.3", ""])
+    assert len(findings) == 1
+    assert "2.4" in findings[0]
+
+
+# ---------------------------------------------------------------------------
 # run_ldap
 # ---------------------------------------------------------------------------
 
@@ -714,6 +750,8 @@ def test_run_ldap_root_dse_search_error() -> None:
     results = run_ldap("192.168.1.100", connector=connector)
     assert results["accessible"] is True
     assert results["anonymous_bind"] is True
+    # A failed RootDSE probe is reported in-band, not as a probe failure.
+    assert results["error"] is None
     assert results["root_dse"] == {}
     assert results["root_dse_error"] == "root DSE search failed: timeout"
 
@@ -725,6 +763,7 @@ def test_run_ldap_root_dse_no_response() -> None:
         return None, None
 
     results = run_ldap("192.168.1.100", connector=connector)
+    assert results["error"] is None
     assert results["root_dse_error"] == "root DSE search failed: no response"
 
 
@@ -735,6 +774,7 @@ def test_run_ldap_root_dse_access_denied() -> None:
         return _build_search_result_done(result_code=50), None
 
     results = run_ldap("192.168.1.100", connector=connector)
+    assert results["error"] is None
     assert results["root_dse"] == {}
     assert results["root_dse_error"] == "root DSE search returned insufficientAccessRights"
 
@@ -746,8 +786,29 @@ def test_run_ldap_root_dse_malformed() -> None:
         return b"not-ldap", None
 
     results = run_ldap("192.168.1.100", connector=connector)
+    assert results["error"] is None
     assert results["root_dse"] == {}
     assert results["root_dse_error"] is not None
+
+
+def test_run_ldap_old_openldap_version_noted() -> None:
+    entry = _build_search_result_entry(
+        dn=b"",
+        attributes=[
+            ("vendorName", ["OpenLDAP Project"]),
+            ("vendorVersion", ["2.4.49"]),
+        ],
+    )
+    response = entry + _build_search_result_done(result_code=0)
+
+    def connector(host, port, request, timeout):
+        if request[5] == LDAP_TAG_BIND_REQUEST:
+            return _build_bind_response(result_code=0), None
+        return response, None
+
+    results = run_ldap("192.168.1.100", connector=connector)
+    assert results["error"] is None
+    assert any("Old OpenLDAP server version detected (2.4;" in n for n in results["notes"])
 
 
 def test_run_ldap_unresolvable_host() -> None:
