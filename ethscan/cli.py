@@ -88,10 +88,8 @@ from ethscan.fuzz import (
     format_fuzz_report_json,
     format_fuzz_report_markdown,
     load_wordlist,
-    run_fuzz,
-)
-from ethscan.fuzz import (
     load_wordlist as load_fuzz_wordlist,
+    run_fuzz,
 )
 from ethscan.geo import (
     format_geo_report_csv,

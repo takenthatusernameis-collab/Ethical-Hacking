@@ -24,4 +24,16 @@ Executed the pending candidate lead from the previous handoff (`tests/test_resol
 - Sibling reload tests in `test_dns.py`/`test_dnsbrute.py`/`test_dnssec.py`: probed with an ordered attribute probe — no demonstrated failure (a fresh `dns` package has no submodule attrs until submodules are imported, so that probe expectation was wrong; ordered full dns files pass, 304 passed). No change made there without a failing repro.
 
 ## Next task
-None pending from demonstrated evidence. Repository fully green (70069 passed, 100% branch coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), then apply the smallest safe fix, add regression tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+None pending from demonstrated evidence. Repository fully green (70069 passed, 147 skipped, 0 failed). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), then apply the smallest safe fix, add regression tests, keep mypy/ruff/coverage green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+## This session (Fri Dec 11 2026, follow-up)
+Inspected the repository (no prior pending assignment; baseline fully green per prior handoff). Found one bounded redundancy: `ethscan/fuzz` imported twice under two names in `ethscan/cli.py` (`load_wordlist` + `load_wordlist as load_fuzz_wordlist` in separate `from ethscan.fuzz import` blocks). Merged into a single import block; both names remain used (`load_wordlist` at cli.py:1463, `load_fuzz_wordlist` at cli.py:2496). No production behavior change.
+
+## Changes this session
+- `ethscan/cli.py`: merged the duplicate `from ethscan.fuzz import` block into one block importing `format_fuzz_report_csv/json/markdown`, `load_wordlist`, `load_wordlist as load_fuzz_wordlist`, `run_fuzz`.
+
+## What was actually verified (evidence)
+- `python -m ruff check ethscan/cli.py` → All checks passed
+- `python -m mypy ethscan/cli.py` → Success: no issues found in 1 source file
+- `python -m pytest tests/test_fuzz.py tests/test_fuzz_hostile_sweep.py tests/test_cli.py -q -k fuzz` → 88 passed
+- `git diff --check` clean; `git status` → only `ethscan/cli.py` (+ this handoff doc)
