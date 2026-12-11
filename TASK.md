@@ -2688,3 +2688,19 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Probed, no defect: cve/vuln hostile file-input shapes (exit 0), ntp timestamp guard (present), formatter `.upper()/.lower()` nested sites (str-guarded or constant keys).
 ## Next task
 - None pending. Repository fully green (70068 passed, 100% branch coverage). Do NOT fabricate work or repeat verification-only sessions. If future work is needed, reproduce a concrete gap first, apply the smallest safe fix, add regression tests, rerun focused then the full gate. Candidate lead only with a NEW repro: other raw `sys.modules` stubbing helpers (e.g. `tests/test_resolve.py` dns stub at ~line 1176) — confirm pollution with an ordered multi-file run before changing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Fri Dec 11 2026, resolve reload-pollution test-isolation fix)
+## This session
+- Executed the previous handoff's candidate lead (`tests/test_resolve.py` dns stubbing) and reproduced a concrete test-isolation defect. Test-only fix; no `ethscan/` source changes.
+## Defect reproduced and fixed
+- `test_resolve_dnspython_available` injected a dummy `dns` via `monkeypatch.setitem(sys.modules, ...)` and `importlib.reload(resolve)` with no reload-back. Monkeypatch restored `sys.modules` at teardown, but the in-place-reloaded `ethscan.resolve` stayed bound to the dummy (`resolve.dns` was a plain `M` instance, not the real package). Masked in full-file runs by `test_resolve_dnspython_import_failure_degrades_gracefully`, which reloads back later in the same file; a broad ordered multi-file run (320 passed) does not expose it — only a narrow ordered pair does.
+- Fix in `tests/test_resolve.py`: save original `sys.modules` entries (sentinel for absent, mirroring the Dec 11 `test_dnsbrute.py` pattern), assert `DNS_AVAILABLE is True`/`resolve.dns is dummy_dns` under `try`, restore exact originals + reload `ethscan.resolve` in `finally`. Added adjacent regression test `test_resolve_dnspython_available_does_not_pollute_module`.
+## Verification
+- Ordered pair before fix → 1 failed (dummy identity); mutation (reload-back removed) → regression test fails; restored → passes.
+- `tests/test_resolve.py` → 83 passed; ordered dns files → 321 passed.
+- `python -m pytest -q` → 70069 passed, 147 skipped, 0 failed (baseline 70068; +1).
+- Coverage (branch, `--source=ethscan`) → TOTAL 100% (16429 stmts, 6238 branches); `mypy ethscan/ tests/` clean (374 files); `ruff` clean; `check_readme.py` 54/54; `git diff --check` clean.
+## Blockers
+- None.
+## Next task
+- None pending from demonstrated evidence. Repository fully green (70069 passed, 100% branch coverage). Reproduce a concrete gap first before any future change. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

@@ -960,13 +960,46 @@ def test_resolve_dnspython_available(monkeypatch) -> None:
     dummy_dns.resolver = type('R', (), {'Resolver': DummyResolver, 'query': lambda *a, **k: []})()
     dummy_dns.exception = type('E', (), {})()
     dummy_dns.reversename = type('Rev', (), {})()
-    monkeypatch.setitem(sys.modules, 'dns', dummy_dns)
-    monkeypatch.setitem(sys.modules, 'dns.resolver', dummy_dns.resolver)
-    monkeypatch.setitem(sys.modules, 'dns.exception', dummy_dns.exception)
-    monkeypatch.setitem(sys.modules, 'dns.reversename', dummy_dns.reversename)
-    # reload module
-    import importlib
-    importlib.reload(resolve)
+    # Save the original sys.modules entries so they can be restored exactly
+    # (popping the keys and reimporting would create a fresh dns package that
+    # lacks submodule attributes; see tests/test_dnsbrute.py _DNS_ABSENT).
+    # The reload below mutates ethscan.resolve in place, so it must also be
+    # reloaded back against the real dns package in the finally block —
+    # otherwise resolve.dns stays bound to the dummy and pollutes later tests.
+    _absent = object()
+    _names = ('dns', 'dns.resolver', 'dns.exception', 'dns.reversename')
+    _original: dict[str, Any] = {name: sys.modules.get(name, _absent) for name in _names}
+    try:
+        monkeypatch.setitem(sys.modules, 'dns', dummy_dns)
+        monkeypatch.setitem(sys.modules, 'dns.resolver', dummy_dns.resolver)
+        monkeypatch.setitem(sys.modules, 'dns.exception', dummy_dns.exception)
+        monkeypatch.setitem(sys.modules, 'dns.reversename', dummy_dns.reversename)
+        # reload module
+        import importlib
+        importlib.reload(resolve)
+        assert resolve.DNS_AVAILABLE is True
+        assert resolve.dns is dummy_dns
+    finally:
+        for name, value in _original.items():
+            if value is _absent:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = value
+        import importlib
+        importlib.reload(resolve)
+
+
+def test_resolve_dnspython_available_does_not_pollute_module() -> None:
+    """Regression: the reload test above must leave ethscan.resolve bound to
+    the real dns package (identity), not to its dummy. Run after it."""
+    import dns
+
+    from ethscan import resolve
+
+    assert resolve.DNS_AVAILABLE is True
+    assert resolve.dns is sys.modules["dns"]
+    assert resolve.dns is dns
+    assert hasattr(resolve.dns, "resolver")
 
 
 ESCAPE_TYPES = [
