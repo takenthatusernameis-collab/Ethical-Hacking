@@ -1006,7 +1006,7 @@ def test_paramiko_import_success(monkeypatch) -> None:
         if _original_paramiko is _absent:
             sys.modules.pop('paramiko', None)
         else:
-            sys.modules['paramiko'] = _original_paramiko
+            sys.modules['paramiko'] = cast(Any, _original_paramiko)
         reload(ethscan.ssh)
         if _original_attr is _absent:
             ethscan.ssh.__dict__.pop('paramiko', None)

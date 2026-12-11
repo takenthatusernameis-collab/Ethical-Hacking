@@ -2213,7 +2213,7 @@ def test_dnsbrute_dns_availability_flag_false(monkeypatch) -> None:
         if _original_dns is _absent:
             sys.modules.pop("dns", None)
         else:
-            sys.modules["dns"] = _original_dns
+            sys.modules["dns"] = cast(Any, _original_dns)
         reload(dnsbrute_mod)
 
 
