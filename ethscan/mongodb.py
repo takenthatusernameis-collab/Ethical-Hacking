@@ -229,9 +229,14 @@ def _assess_buildinfo(buildinfo: dict[str, Any]) -> list[str]:
         # hostile non-string buildInfo value (e.g. a numeric version) is still
         # rendered rather than raising AttributeError, matching the defensive
         # coercion used by the sibling assessors.
-        v_lower = str(version).lower()
-        if any(x in v_lower for x in ('2.0', '2.2', '2.4', '2.6')):
-            findings.append("Old MongoDB version detected (may lack security features)")
+        try:
+            parts = str(version).split(".")
+            major = int(parts[0])
+            minor = int(parts[1]) if len(parts) > 1 else 0
+            if major < 2 or (major == 2 and minor <= 6):
+                findings.append("Old MongoDB version detected (may lack security features)")
+        except (ValueError, AttributeError, IndexError):
+            pass
 
     sys_info = buildinfo.get('sysInfo', '')
     if sys_info:

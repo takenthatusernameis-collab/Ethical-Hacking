@@ -255,6 +255,26 @@ def test_assess_buildinfo_old_version() -> None:
 
 
 @pytest.mark.parametrize(
+    "version",
+    ["2.0.0", "2.1.0", "2.2.9", "2.3.5", "2.4.1", "2.5.7", "2.6.12"],
+)
+def test_assess_buildinfo_old_2x_versions_flagged(version: str) -> None:
+    findings = _assess_buildinfo({"version": version})
+    assert any("Old MongoDB version detected" in f for f in findings)
+
+
+@pytest.mark.parametrize(
+    "version",
+    ["2.8.0", "3.6.23", "4.2.6", "5.2.2", "6.0.14", "7.2.0", "8.2.0", "12.6.0"],
+    ids=["2.8", "3.6", "4.2.6", "5.2.2", "6.0", "7.2.0", "8.2.0", "12.6"],
+)
+def test_assess_buildinfo_modern_versions_not_flagged_despite_substring(version: str) -> None:
+    findings = _assess_buildinfo({"version": version})
+    assert any(f"MongoDB server version: {version}" in f for f in findings)
+    assert not any("Old MongoDB version detected" in f for f in findings)
+
+
+@pytest.mark.parametrize(
     "hostile",
     [123, 1.5, True, b"bytes", ["x"], {"k": "v"}],
     ids=["int", "float", "bool", "bytes", "list", "dict"],
@@ -348,6 +368,15 @@ def test_run_mongodb_old_version_finding() -> None:
     )
     assert result["version"] == "2.6.9"
     assert any("Old MongoDB version detected" in f for f in result["findings"])
+
+
+def test_run_mongodb_modern_version_no_old_finding() -> None:
+    result = run_mongodb(
+        "mongodb://localhost:27017",
+        connector=lambda h, p, r, t: (_buildinfo_payload(version="7.2.0"), None),
+    )
+    assert result["version"] == "7.2.0"
+    assert not any("Old MongoDB version detected" in f for f in result["findings"])
 
 
 def test_run_mongodb_port_override() -> None:
