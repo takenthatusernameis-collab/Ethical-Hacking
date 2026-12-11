@@ -1084,10 +1084,18 @@ def test_run_subtake_unknown_cname_takeover_branch(monkeypatch) -> None:
     assert "http_confirmed" not in takeover
 
 
+_DNS_ABSENT = object()
+_SAVED_DNS_MODULES: dict[str, Any] = {}
+_FAKE_DNS_KEYS = ("dns", "dns.resolver", "dns.exception", "dns.message", "dns.enum")
+
+
 def _install_fake_dns(monkeypatch):
     """Inject a fake dns package so ethscan.subtake's dnspython import path is exercised."""
     import sys
     import types
+
+    for mod_name in _FAKE_DNS_KEYS:
+        _SAVED_DNS_MODULES[mod_name] = sys.modules.get(mod_name, _DNS_ABSENT)
 
     dns_pkg = types.ModuleType("dns")
     dns_pkg.__path__ = []
@@ -1134,10 +1142,12 @@ def _restore_subtake(monkeypatch):
     from importlib import reload
 
     import ethscan.subtake as subtake_mod
-    monkeypatch.delitem(sys.modules, "dns", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.resolver", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.message", raising=False)
-    monkeypatch.delitem(sys.modules, "dns.exception", raising=False)
+    for mod_name, original in _SAVED_DNS_MODULES.items():
+        if original is _DNS_ABSENT:
+            sys.modules.pop(mod_name, None)
+        else:
+            sys.modules[mod_name] = original
+    _SAVED_DNS_MODULES.clear()
     reload(subtake_mod)
 
 
@@ -1176,13 +1186,29 @@ def test_dns_unavailable_import_error(monkeypatch) -> None:
     from importlib import reload
 
     import ethscan.subtake as subtake_mod
+    _absent = object()
+    _original_dns = sys.modules.get("dns", _absent)
     monkeypatch.setitem(sys.modules, "dns", None)
     reload(subtake_mod)
     try:
         assert subtake_mod.DNS_AVAILABLE is False
     finally:
-        monkeypatch.delitem(sys.modules, "dns", raising=False)
+        if _original_dns is _absent:
+            sys.modules.pop("dns", None)
+        else:
+            sys.modules["dns"] = _original_dns
         reload(subtake_mod)
+
+
+def test_dns_reload_tests_do_not_pollute_module() -> None:
+    """Regression: the reload tests above must leave ethscan.subtake bound
+    to the real dns package (identity), not a fresh reimport. Run after them."""
+    import sys
+
+    import ethscan.subtake as subtake_mod
+
+    assert subtake_mod.DNS_AVAILABLE is True
+    assert subtake_mod.dns is sys.modules["dns"]
 
 
 def test_resolve_cname_dnspython_success(monkeypatch) -> None:

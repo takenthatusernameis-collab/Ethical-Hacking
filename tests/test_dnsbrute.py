@@ -2202,13 +2202,18 @@ def test_dnsbrute_dns_availability_flag_false(monkeypatch) -> None:
     import sys
     from importlib import reload
 
+    _absent = object()
+    _original_dns = sys.modules.get("dns", _absent)
     monkeypatch.setitem(sys.modules, "dns", None)
     import ethscan.dnsbrute as dnsbrute_mod
     reload(dnsbrute_mod)
     try:
         assert dnsbrute_mod.DNS_AVAILABLE is False
     finally:
-        sys.modules.pop("dns", None)
+        if _original_dns is _absent:
+            sys.modules.pop("dns", None)
+        else:
+            sys.modules["dns"] = _original_dns
         reload(dnsbrute_mod)
 
 
@@ -2227,6 +2232,9 @@ def test_dnsbrute_inner_dns_import_failure(monkeypatch) -> None:
     fake_dns.enum = types.ModuleType("dns.enum")
     # But we want the inner try to hit except - simulate by making importing fail
     # Easier: remove enum and make it raise on attribute access? Or just reload in controlled way
+    _original_dns_modules = {
+        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
+    }
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     monkeypatch.setitem(sys.modules, "dns.enum", None)  # will raise
     monkeypatch.setitem(sys.modules, "dns.message", types.ModuleType("dns.message"))
@@ -2237,10 +2245,10 @@ def test_dnsbrute_inner_dns_import_failure(monkeypatch) -> None:
     try:
         assert dnsbrute_mod.DNS_AVAILABLE is True
     finally:
-        # Cleanup
         for k in list(sys.modules):
-            if k.startswith("dns"):
+            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
                 sys.modules.pop(k, None)
+        sys.modules.update(_original_dns_modules)
         reload(dnsbrute_mod)
 
 
@@ -2257,6 +2265,9 @@ def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch) -> None:
     fake_dns: Any = types.ModuleType("dns")
     fake_dns.exception = Exception
     fake_dns.resolver = types.SimpleNamespace()
+    _original_dns_modules = {
+        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
+    }
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     # dns.enum import succeeds
     monkeypatch.setitem(sys.modules, "dns.enum", types.ModuleType("dns.enum"))
@@ -2270,6 +2281,18 @@ def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch) -> None:
         assert dnsbrute_mod.DNS_AVAILABLE is True
     finally:
         for k in list(sys.modules):
-            if k.startswith("dns"):
+            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
                 sys.modules.pop(k, None)
+        sys.modules.update(_original_dns_modules)
         reload(dnsbrute_mod)
+
+
+def test_dns_reload_tests_do_not_pollute_module() -> None:
+    """Regression: the reload tests above must leave ethscan.dnsbrute bound
+    to the real dns package (identity), not a fresh reimport. Run after them."""
+    import sys
+
+    import ethscan.dnsbrute as dnsbrute_mod
+
+    assert dnsbrute_mod.DNS_AVAILABLE is True
+    assert dnsbrute_mod.dns is sys.modules["dns"]

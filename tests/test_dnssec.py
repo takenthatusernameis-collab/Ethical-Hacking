@@ -2041,13 +2041,18 @@ def test_dnssec_dns_availability_flag_false(monkeypatch) -> None:
     import sys
     from importlib import reload
 
+    _absent = object()
+    _original_dns = sys.modules.get("dns", _absent)
     monkeypatch.setitem(sys.modules, "dns", None)
     import ethscan.dnssec as dnssec_mod
     reload(dnssec_mod)
     try:
         assert dnssec_mod.DNS_AVAILABLE is False
     finally:
-        monkeypatch.delitem(sys.modules, "dns", raising=False)
+        if _original_dns is _absent:
+            sys.modules.pop("dns", None)
+        else:
+            sys.modules["dns"] = _original_dns
         reload(dnssec_mod)
 
 
@@ -2068,6 +2073,9 @@ def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
     cast(Any, fake_dns).message = None  # fail inner import
     cast(Any, fake_dns).query = types.ModuleType("dns.query")
     cast(Any, fake_dns).resolver = types.SimpleNamespace()
+    _original_dns_modules = {
+        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
+    }
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     monkeypatch.setitem(sys.modules, "dns.enum", types.ModuleType("dns.enum"))
     monkeypatch.setitem(sys.modules, "dns.message", None)
@@ -2082,8 +2090,9 @@ def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
         assert dnssec_mod.DNS_AVAILABLE is True
     finally:
         for k in list(sys.modules):
-            if k.startswith("dns"):
-                monkeypatch.delitem(sys.modules, k, raising=False)
+            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
+                sys.modules.pop(k, None)
+        sys.modules.update(_original_dns_modules)
         reload(dnssec_mod)
 
 
@@ -2271,6 +2280,9 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
 
     import types
     fake_dns = types.ModuleType("dns")
+    _original_dns_modules = {
+        k: v for k, v in sys.modules.items() if k == "dns" or k.startswith("dns.")
+    }
     # inner imports succeed
     monkeypatch.setitem(sys.modules, "dns", fake_dns)
     monkeypatch.setitem(sys.modules, "dns.enum", types.ModuleType("dns.enum"))
@@ -2287,9 +2299,21 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
         assert dnssec_mod.DNS_AVAILABLE is False
     finally:
         for k in list(sys.modules):
-            if k.startswith("dns"):
-                monkeypatch.delitem(sys.modules, k, raising=False)
+            if (k == "dns" or k.startswith("dns.")) and k not in _original_dns_modules:
+                sys.modules.pop(k, None)
+        sys.modules.update(_original_dns_modules)
         reload(dnssec_mod)
+
+
+def test_dns_reload_tests_do_not_pollute_module() -> None:
+    """Regression: the reload tests above must leave ethscan.dnssec bound
+    to the real dns package (identity), not a fresh reimport. Run after them."""
+    import sys
+
+    import ethscan.dnssec as dnssec_mod
+
+    assert dnssec_mod.DNS_AVAILABLE is True
+    assert dnssec_mod.dns is sys.modules["dns"]
 
 
 def test_format_dnssec_report_markdown_ds_records_skip_non_dict() -> None:

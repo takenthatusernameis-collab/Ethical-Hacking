@@ -985,18 +985,47 @@ def test_paramiko_import_success(monkeypatch) -> None:
     import sys
     from importlib import reload
 
+    import ethscan.ssh
+
     # Create a mock paramiko module
     mock_paramiko = types.ModuleType('paramiko')
+    _absent = object()
+    _original_paramiko = sys.modules.get('paramiko', _absent)
+    _original_attr = ethscan.ssh.__dict__.get('paramiko', _absent)
     monkeypatch.setitem(sys.modules, 'paramiko', mock_paramiko)
 
-    # Reload the ssh module to trigger the import
-    import ethscan.ssh
-    reload(ethscan.ssh)
-    assert ethscan.ssh.PARAMIKO_AVAILABLE is True
+    try:
+        # Reload the ssh module to trigger the import
+        reload(ethscan.ssh)
+        assert ethscan.ssh.PARAMIKO_AVAILABLE is True
+    finally:
+        # Restore the original sys.modules entry exactly, then reload back.
+        # ethscan.ssh's except branch does not clear ``paramiko``, so a reload
+        # against an absent paramiko would leave the mock bound in the module
+        # dict; restore the original attribute state explicitly.
+        if _original_paramiko is _absent:
+            sys.modules.pop('paramiko', None)
+        else:
+            sys.modules['paramiko'] = _original_paramiko
+        reload(ethscan.ssh)
+        if _original_attr is _absent:
+            ethscan.ssh.__dict__.pop('paramiko', None)
+        else:
+            ethscan.ssh.__dict__['paramiko'] = _original_attr
 
-    # Clean up
-    monkeypatch.delitem(sys.modules, 'paramiko', raising=False)
-    reload(ethscan.ssh)
+
+def test_paramiko_reload_does_not_pollute_module() -> None:
+    """Regression: the reload test above must not leave the mock paramiko
+    bound in ethscan.ssh. Run after it."""
+    import sys
+
+    import ethscan.ssh as ssh_mod
+
+    assert ssh_mod.PARAMIKO_AVAILABLE is ("paramiko" in sys.modules)
+    if "paramiko" in sys.modules:
+        assert ssh_mod.paramiko is sys.modules["paramiko"]
+    else:
+        assert "paramiko" not in ssh_mod.__dict__
 
 
 def test_get_host_key_info_paramiko_ssh_exception(monkeypatch) -> None:

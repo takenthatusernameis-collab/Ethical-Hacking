@@ -588,6 +588,9 @@ def test_dns_availability_flag_true(monkeypatch) -> None:
     dns_pkg.enum = dns_enum  # type: ignore[attr-defined]
     dns_pkg.message = dns_message  # type: ignore[attr-defined]
 
+    _absent = object()
+    _names = ("dns", "dns.resolver", "dns.exception", "dns.enum", "dns.message")
+    _original: dict[str, Any] = {name: sys.modules.get(name, _absent) for name in _names}
     monkeypatch.setitem(sys.modules, "dns", dns_pkg)
     monkeypatch.setitem(sys.modules, "dns.resolver", dns_resolver)
     monkeypatch.setitem(sys.modules, "dns.exception", dns_exception)
@@ -599,11 +602,11 @@ def test_dns_availability_flag_true(monkeypatch) -> None:
     try:
         assert dns_mod.DNS_AVAILABLE is True
     finally:
-        monkeypatch.delitem(sys.modules, "dns", raising=False)
-        monkeypatch.delitem(sys.modules, "dns.resolver", raising=False)
-        monkeypatch.delitem(sys.modules, "dns.message", raising=False)
-        monkeypatch.delitem(sys.modules, "dns.exception", raising=False)
-        monkeypatch.delitem(sys.modules, "dns.enum", raising=False)
+        for name, value in _original.items():
+            if value is _absent:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = value
         reload(dns_mod)
 
 
@@ -657,14 +660,30 @@ def test_dns_availability_flag_false(monkeypatch) -> None:
     import sys
     from importlib import reload
 
+    _absent = object()
+    _original_dns = sys.modules.get("dns", _absent)
     monkeypatch.setitem(sys.modules, "dns", None)  # forces ImportError on import dns
     import ethscan.dns as dns_mod
     reload(dns_mod)
     try:
         assert dns_mod.DNS_AVAILABLE is False
     finally:
-        monkeypatch.delitem(sys.modules, "dns", raising=False)
+        if _original_dns is _absent:
+            sys.modules.pop("dns", None)
+        else:
+            sys.modules["dns"] = _original_dns
         reload(dns_mod)
+
+
+def test_dns_reload_tests_do_not_pollute_module() -> None:
+    """Regression: the reload tests above must leave ethscan.dns bound
+    to the real dns package (identity), not a fresh reimport. Run after them."""
+    import sys
+
+    import ethscan.dns as dns_mod
+
+    assert dns_mod.DNS_AVAILABLE is True
+    assert dns_mod.dns is sys.modules["dns"]
 
 
 def test_dns_transport_failure_is_reported_not_raised(monkeypatch) -> None:
