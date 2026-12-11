@@ -215,9 +215,11 @@ def _assess_version(version: str | None) -> list[str]:
         return findings
     findings.append(f"Memcached server version: {version}")
     try:
-        major = int(str(version).split(".")[0])
+        parts = str(version).split(".")
+        major = int(parts[0])
         # Memcached 1.6.x is current; versions < 1.5 are quite old/out of support
-        if major < 1 or (major == 1 and int(str(version).split(".")[1]) < 5):
+        minor = int(parts[1]) if len(parts) > 1 else 0
+        if major < 1 or (major == 1 and minor < 5):
             findings.append(
                 f"Old Memcached server version detected (major {major}; "
                 "out of support, may lack security features)"
