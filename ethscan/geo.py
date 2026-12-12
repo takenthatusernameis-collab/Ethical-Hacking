@@ -149,7 +149,7 @@ def _fetch_geo_data(ip: str, timeout: float = DEFAULT_TIMEOUT) -> dict | None:
         with urllib.request.urlopen(req, timeout=timeout) as response:
             try:
                 data = json.loads(response.read().decode("utf-8", errors="replace"))
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, RecursionError):
                 return None
         if _exceeds_max_fetch_depth(data):
             return None

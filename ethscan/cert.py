@@ -135,7 +135,7 @@ def _fetch_cert_data(
             raw = response.read().decode("utf-8", errors="replace")
         try:
             data = json.loads(raw)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, RecursionError):
             return None
         if not isinstance(data, list):
             return None
