@@ -586,6 +586,40 @@ def test_assess_ldap_version_mixed_entries() -> None:
     assert "2.4" in findings[0]
 
 
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("OpenLDAP 2", "(2.0;"),
+        ("OpenLDAP 1", "(1.0;"),
+        ("OpenLDAP 0", "(0.0;"),
+        ("OpenLDAP 2.4", "(2.4;"),
+        ("OpenLDAP: 2.4.49", "(2.4;"),
+    ],
+)
+def test_assess_ldap_version_single_component_flagged(value: str, expected: str) -> None:
+    findings = _assess_ldap_version([value])
+    assert len(findings) == 1
+    assert expected in findings[0]
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["OpenLDAP 3", "OpenLDAP 2.5", "OpenLDAP 2.6.3", "OpenLDAP: 2.5.0", "OpenLDAP", "2.4.49"],
+)
+def test_assess_ldap_version_single_component_not_flagged(value: str) -> None:
+    assert _assess_ldap_version([value]) == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [None, "", "unknown", True, 1.4, ["OpenLDAP 2.4"], {"v": "OpenLDAP 2.4"}],
+)
+def test_assess_ldap_version_hostile_shapes_never_raise(value) -> None:
+    findings = _assess_ldap_version([value])
+    assert isinstance(findings, list)
+    assert all(isinstance(item, str) for item in findings)
+
+
 # ---------------------------------------------------------------------------
 # run_ldap
 # ---------------------------------------------------------------------------

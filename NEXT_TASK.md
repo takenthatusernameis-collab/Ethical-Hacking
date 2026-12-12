@@ -1,21 +1,22 @@
 # Next Task
 
 ## Current State
-Repository fully green (Fri Dec 11 2026, late):
-- `pytest -q` → 70133 passed, 147 skipped, 0 failed
+Repository fully green (Sat Dec 12 2026):
+- `pytest -q` → 70151 passed, 147 skipped, 0 failed
 - `mypy ethscan/ tests/` → Success: no issues in 374 source files
 - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `check_readme.py` → 54 commands, 0 drift both directions
-- `git diff --check` clean; changed files this session: `tests/test_memcached.py`, handoff docs
-- Coverage: branch-coverage subset shows `ethscan/memcached.py` at 100% (273 stmts, 134 branches); full-repo coverage run NOT repeated (tests-only change this session)
+- `git diff --check` clean; changed files this session: `ethscan/ldap.py`, `tests/test_ldap.py`, handoff docs
+- Coverage: branch-coverage subset (8 LDAP test files) shows `ethscan/ldap.py` at 100% (419 stmts, 178 branches). Note: `pytest-cov` is not installed in this environment — use `python3 -m coverage run --branch --source=ethscan.ldap -m pytest ...` + `coverage report`.
 
 ## Completed this session (do not re-probe speculatively)
-- **Memcached bare-major regression tests** (`tests/test_memcached.py`, +16 tests): the source fix was already at HEAD (`fcce8e6`: `_assess_version` defaults missing minor to 0, flags `major < 1 or (major == 1 and minor < 5)`); this session pinned it — flagged `"1"`/`"1.4"`/`"1.4.0"`/`"0.9"`/`"0"`, not flagged `"1.5"`/`"1.6.0"`/`"2"`/`"2.0"`, hostile shapes never raise. Mutation-verified: unguarding the minor line fails exactly the bare `"1"`/`"0"` cases.
-- Sibling assessors re-probed with correct shapes (redis/postgresql/mongodb/mssql/ntp/ssh/mysql bare majors all correct) — closed, do not re-probe.
+- **LDAP bare-major fix** (`ethscan/ldap.py:525-529`): `_assess_ldap_version` regex `(\d+)\.(\d+)` → `(\d+)(?:\.(\d+))?`, missing minor defaults to 0, still requires the `openldap` marker and ≥1 digit. `"OpenLDAP 2"`/`"1"`/`"0"` now flagged as `(2.0)`/`(1.0)`/`(0.0)`; `"2.5"`/`"3"`/`"OpenLDAP"`/markerless `"2.4.49"` stay unflagged. +18 tests in `tests/test_ldap.py`; mutation-verified (dotted-only regex fails exactly the 3 bare cases).
+- **Banner-assessor bare-major probes** (correct shapes, evidence recorded in HANDOFF_NEXT.md): `web` already handles bare majors (`{0,2}`) — closed. `ftp`/`smtp`/`snmp` miss bare majors entirely — see next task.
 
 ## Next Task
-1. **LDAP single-component OpenLDAP miss (reproduced, small)** — `ethscan/ldap.py:511 _assess_ldap_version`: regex `(\d+)\.(\d+)` requires a minor, so `_assess_ldap_version(["OpenLDAP 2"])` → `[]` even though bare `2` (minor 0) is `< (2,5)` and `["OpenLDAP 2.4.1"]` is flagged. Fix: optional minor group defaulting to 0, keep the `openldap` marker + at-least-one-digit requirements (`"OpenLDAP"` alone / other vendors / markerless `"2.4.49"` stay unflagged). Tests: `"OpenLDAP 2"`/`"OpenLDAP 1"`/`"OpenLDAP 2.4"` flagged; `"OpenLDAP 2.5"`/`"OpenLDAP 2.6.3"` not; mutation-check, then focused + full gates. Real banners are dotted — keep it small, or record a not-worth-it decision.
-2. Otherwise: README-vs-code drift audit of non-threshold descriptive claims (per-command "detects/flags" clauses), verifying each against assessor code/tests before editing. Do not fabricate findings.
+1. **FTP single-component version miss (reproduced, small)** — `ethscan/ftp.py` `_assess_ftp_version`: `(\d+(?:\.\d+){1,2})` requires a dot, so `"220 (vsFTPd 2)"` → `[]` while `"220 (vsFTPd 2.0.0)"` is reported + flagged (`major < 3`). Fix: `{1,2}` → `{0,2}` (mirrors `web`). Must also extend the property oracle in `tests/test_ftp_target_version_property.py` (`_rand_version` never emits bare majors though its docstring at line 147 already says `major[.minor[.patch]]`), keep curated no-version/IPv4/no-boundary cases at `[]`, add regression tests (`vsFTPd 2`/`ProFTPD 1` flagged, `vsFTPd 3` reported-only), mutation-check, then focused + full gates. Judge and record the bare-number-in-30-char-gap false-positive tradeoff.
+2. **Only after FTP**: same pattern in `smtp` (`ethscan/smtp.py:212`, `"Postfix 2"` missed) and `snmp` (`ethscan/snmp.py:548`, `"Linux vsftpd 2"` missed; wider 80-char gap = higher false-positive risk). One module at a time, separately justified; do not batch.
+3. Otherwise: README-vs-code drift audit of non-threshold descriptive claims, verifying each against assessor code/tests before editing. Do not fabricate findings.
 
 ## Constraints
 - Reproduce a concrete gap first (done for item 1 — evidence in HANDOFF_NEXT.md)

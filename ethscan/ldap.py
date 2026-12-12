@@ -522,11 +522,12 @@ def _assess_ldap_version(vendor_versions: list[str] | None) -> list[str]:
         # OpenLDAP banners look like "OpenLDAP: 2.4.49" or "OpenLDAP 2.6.3".
         import re
 
-        match = re.search(r"(\d+)\.(\d+)", text)
+        match = re.search(r"(\d+)(?:\.(\d+))?", text)
         if not match:
             continue
         try:
-            major, minor = int(match.group(1)), int(match.group(2))
+            major = int(match.group(1))
+            minor = int(match.group(2)) if match.group(2) is not None else 0
         except ValueError:  # pragma: no cover - defensive (\d+ regex groups always parse)
             continue  # pragma: no cover - defensive
         if (major, minor) < (2, 5):
