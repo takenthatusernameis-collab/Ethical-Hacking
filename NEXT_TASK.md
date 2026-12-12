@@ -2,25 +2,26 @@
 
 ## Current State
 Repository fully green (Sat Dec 12 2026):
-- `pytest -q` → 70158 passed, 147 skipped, 0 failed
+- `pytest -q` → 70161 passed, 147 skipped, 0 failed
 - `mypy ethscan/ tests/` → Success: no issues in 374 source files
 - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `check_readme.py` → 54 commands, 0 drift both directions
-- `git diff --check` clean; changed files this session: `ethscan/ftp.py`, `tests/test_ftp.py`, `tests/test_ftp_target_version_property.py`, handoff docs
-- Coverage: branch-coverage subset (5 FTP test files) shows `ethscan/ftp.py` at 100% (181 stmts, 62 branches). Note: `pytest-cov` is not installed — use `python3 -m coverage run --branch --source=ethscan.ftp -m pytest ...` + `coverage report`.
+- `git diff --check` clean; changed files this session: `ethscan/smtp.py`, `tests/test_smtp.py`, `tests/test_smtp_response_property.py`, handoff docs
+- Coverage: branch-coverage subset (5 smtp test files) shows `ethscan/smtp.py` at 100% (305 stmts, 130 branches). Note: `pytest-cov` is not installed — use `python3 -m coverage run --branch --source=ethscan.smtp -m pytest ...` + `coverage report`.
 
 ## Completed this session (do not re-probe speculatively)
-- **FTP bare-major fix** (`ethscan/ftp.py:105`): `_assess_ftp_version` regex `{1,2}` → `{0,2}` (mirrors `web`). `"220 (vsFTPd 2)"`/`"ProFTPD 1 Server"` now reported + flagged; `"vsFTPd 3"`/`"Microsoft FTP 7"` reported only; no-name/IPv4/no-boundary/no-version/`None` stay `[]`. Accepted tradeoff (recorded in HANDOFF_NEXT.md): a bare number within the 30-char gap after a known server name is taken as the version. Property oracle `_rand_version` extended to emit bare majors; +3 standalone tests in `tests/test_ftp.py`, +4 curated in the property file; mutation-verified (dotted-only regex fails exactly the 7 bare-major tests).
-- **SMTP/SNMP probes** (evidence in HANDOFF_NEXT.md): `smtp` misses bare majors with no dotted-requirement contract (next task). `snmp` bare rejection is intentional (`tests/test_snmp.py:1593 test_assess_snmp_version_requires_dotted_version`) with an 80-char lazy gap — closed, do not relax by analogy.
+- **SMTP bare-major fix** (`ethscan/smtp.py:212`): `_SMTP_VERSION_RE` `{1,2}` → `{0,2}` (mirrors ftp). `"Postfix 2"`/`"Sendmail 8"` now reported + flagged; `"Postfix 3"`/`"Exim 4"` reported only (strict `major < min_major`); no-version/IPv4/unknown-server/`None` stay `[]`. Accepted tradeoff (recorded in HANDOFF_NEXT.md): a bare number within the 30-char gap after a known server name is taken as the version. +2 standalone tests in `tests/test_smtp.py`; property oracle in `tests/test_smtp_response_property.py` updated in 3 places (oracle regex, `Postfix 3` vector → reported-only, +`Sendmail 8` flagged vector, generated shape now emits bare 1/3 of the time) — **correction: this oracle file exists** (prior handoff said it did not); mutation-verified (revert to `{1,2}` fails exactly 5 bare tests).
+- **Remaining dotted-required sweep**: only `snmp` (`ethscan/snmp.py:548`, 80-char lazy gap) still requires a dotted version — explicit contract test, closed; do not relax by analogy (see HANDOFF_NEXT.md).
+- **README spot-check**: smtp (line 49) and ftp (line 50) descriptive claims verified against code this session; no drift, no edit.
 
 ## Next Task
-1. **SMTP single-component version miss (reproduced, small; the one precise next task)** — `ethscan/smtp.py:210-214` `_SMTP_VERSION_RE`: `{1,2}` → `{0,2}` (mirrors ftp). Evidence: `"Postfix 2"` → `[]` vs `"Postfix 2.3.2"` flagged; `"Postfix 3"`, `"Sendmail 8"` also missed. Thresholds are per-server (`major < min_major`, strict), so cover below/at-or-above bare cases for ≥2 servers with different thresholds (e.g. `Postfix 2` flagged / `Postfix 3` reported-only; `Sendmail 8` flagged / `Exim 4` reported-only). No smtp version property-oracle file exists — add regression tests in `tests/test_smtp.py` near the existing `_assess_smtp_version` tests (lines 212-273), check hostile/branch-gap suites for dotted-only assumptions, keep no-version/IPv4/unknown-server cases at `[]`, mutation-check, record the 30-char-gap tradeoff, then focused + full gates.
+1. **README-vs-code descriptive-claim drift audit (the one precise next task)** — audit the per-command "detects X / parses Y / flags Z" descriptive clauses in `README.md` for the commands other than smtp/ftp (already verified above) and other than machine-checked command/flag presence (`check_readme.py` covers that). For each clause verify against assessor/formatter code + tests before editing; fix only verified drift (wrong server list, wrong threshold, claimed-but-absent or absent-but-present flagging), one command section at a time, then focused + full gates. Do not fabricate findings; record sections that check out.
 2. **Do not batch snmp** — explicit `requires_dotted_version` contract + 80-char gap; only revisit with evidence-based redesign justification, never a bare quantifier change.
-3. Otherwise: README-vs-code drift audit of non-threshold descriptive claims, verifying each against assessor code/tests before editing. Do not fabricate findings.
+3. Otherwise: only start a new assessor-semantics change with a reproduced concrete gap first (see closed list in HANDOFF_NEXT.md); do not re-probe closed assessors speculatively.
 
 ## Constraints
-- Reproduce a concrete gap first (done for item 1 — evidence in HANDOFF_NEXT.md)
-- Apply the smallest safe fix; one module at a time
+- Reproduce a concrete gap first for any code-semantics change; README audit claims must be verified against code before editing
+- Apply the smallest safe fix; one module/section at a time
 - Rerun focused then broader gates (pytest/mypy/ruff/check_readme)
 - Preserve safety controls
 - Do not modify `.github/workflows/**`

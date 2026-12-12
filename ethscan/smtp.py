@@ -209,7 +209,7 @@ _SMTP_SERVER_VERSIONS: list[tuple[str, int]] = [
 
 _SMTP_VERSION_RE = re.compile(
     r"\b(" + "|".join(name for name, _ in _SMTP_SERVER_VERSIONS) + r")"
-    r"[^\d]{0,30}(\d+(?:\.\d+){1,2})",
+    r"[^\d]{0,30}(\d+(?:\.\d+){0,2})",
     re.IGNORECASE,
 )
 

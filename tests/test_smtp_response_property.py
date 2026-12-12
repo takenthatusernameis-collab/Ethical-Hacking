@@ -61,7 +61,7 @@ _SERVER_TABLE: list[tuple[str, int]] = [
 
 _VERSION_RE = re.compile(
     r"\b(" + "|".join(name for name, _ in _SERVER_TABLE) + r")"
-    r"[^\d]{0,30}(\d+(?:\.\d+){1,2})",
+    r"[^\d]{0,30}(\d+(?:\.\d+){0,2})",
     re.IGNORECASE,
 )
 
@@ -264,7 +264,12 @@ _VERSION_VECTORS: list[tuple[str | None, list[str]]] = [
     ]),
     ("220 192.168.1.1 ESMTP", []),
     ("220 mail ESMTP FooMail 2.0", []),
-    ("220 mail ESMTP Postfix 3", []),
+    ("220 mail ESMTP Postfix 3", ["SMTP server version: 3"]),
+    ("220 mail ESMTP Sendmail 8", [
+        "SMTP server version: 8",
+        "Old SMTP server version detected (version 8; "
+        "out of support, may lack security updates)",
+    ]),
     ("220 mail ESMTP Zimbra 8.0.0", ["SMTP server version: 8.0.0"]),
     ("220 mail ESMTP Zimbra 7.2.0", [
         "SMTP server version: 7.2.0",
@@ -291,7 +296,10 @@ def test_assess_smtp_version_generated_matches_manual_oracle() -> None:
         name, min_major = rng.choice(_SERVER_TABLE)
         major = rng.randint(0, 12)
         minor = rng.randint(0, 20)
-        if rng.random() < 0.5:
+        shape = rng.random()
+        if shape < 1 / 3:
+            version = f"{major}"
+        elif shape < 2 / 3:
             version = f"{major}.{minor}"
         else:
             version = f"{major}.{minor}.{rng.randint(0, 9)}"

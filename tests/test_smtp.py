@@ -270,6 +270,33 @@ def test_assess_smtp_version_case_insensitive() -> None:
     assert any("out of support" in f for f in findings)
 
 
+def test_assess_smtp_version_bare_major_old() -> None:
+    # A bare single-component major below the minimum is reported and flagged.
+    findings = _assess_smtp_version("220 mail.example.com ESMTP Postfix 2")
+    assert findings == [
+        "SMTP server version: 2",
+        "Old SMTP server version detected (version 2; "
+        "out of support, may lack security updates)",
+    ]
+    findings = _assess_smtp_version("220 mail.example.com ESMTP Sendmail 8")
+    assert findings == [
+        "SMTP server version: 8",
+        "Old SMTP server version detected (version 8; "
+        "out of support, may lack security updates)",
+    ]
+
+
+def test_assess_smtp_version_bare_major_modern() -> None:
+    # A bare major at/above the per-server minimum is reported only
+    # (the comparison is strict: major < min_major).
+    assert _assess_smtp_version("220 mail.example.com ESMTP Postfix 3") == [
+        "SMTP server version: 3"
+    ]
+    assert _assess_smtp_version("220 mail.example.com ESMTP Exim 4") == [
+        "SMTP server version: 4"
+    ]
+
+
 def test_assess_smtp_version_unknown_server_ignored() -> None:
     # A version token attached to an unknown server name is not assessed.
     assert _assess_smtp_version("220 mail.example.com ESMTP FooMail 2.0") == []
