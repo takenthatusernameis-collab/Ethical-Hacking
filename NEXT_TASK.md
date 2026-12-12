@@ -2,20 +2,20 @@
 
 ## Current State
 Repository fully green (Sat Dec 12 2026):
-- `pytest -q` → 70151 passed, 147 skipped, 0 failed
+- `pytest -q` → 70158 passed, 147 skipped, 0 failed
 - `mypy ethscan/ tests/` → Success: no issues in 374 source files
 - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
 - `check_readme.py` → 54 commands, 0 drift both directions
-- `git diff --check` clean; changed files this session: `ethscan/ldap.py`, `tests/test_ldap.py`, handoff docs
-- Coverage: branch-coverage subset (8 LDAP test files) shows `ethscan/ldap.py` at 100% (419 stmts, 178 branches). Note: `pytest-cov` is not installed in this environment — use `python3 -m coverage run --branch --source=ethscan.ldap -m pytest ...` + `coverage report`.
+- `git diff --check` clean; changed files this session: `ethscan/ftp.py`, `tests/test_ftp.py`, `tests/test_ftp_target_version_property.py`, handoff docs
+- Coverage: branch-coverage subset (5 FTP test files) shows `ethscan/ftp.py` at 100% (181 stmts, 62 branches). Note: `pytest-cov` is not installed — use `python3 -m coverage run --branch --source=ethscan.ftp -m pytest ...` + `coverage report`.
 
 ## Completed this session (do not re-probe speculatively)
-- **LDAP bare-major fix** (`ethscan/ldap.py:525-529`): `_assess_ldap_version` regex `(\d+)\.(\d+)` → `(\d+)(?:\.(\d+))?`, missing minor defaults to 0, still requires the `openldap` marker and ≥1 digit. `"OpenLDAP 2"`/`"1"`/`"0"` now flagged as `(2.0)`/`(1.0)`/`(0.0)`; `"2.5"`/`"3"`/`"OpenLDAP"`/markerless `"2.4.49"` stay unflagged. +18 tests in `tests/test_ldap.py`; mutation-verified (dotted-only regex fails exactly the 3 bare cases).
-- **Banner-assessor bare-major probes** (correct shapes, evidence recorded in HANDOFF_NEXT.md): `web` already handles bare majors (`{0,2}`) — closed. `ftp`/`smtp`/`snmp` miss bare majors entirely — see next task.
+- **FTP bare-major fix** (`ethscan/ftp.py:105`): `_assess_ftp_version` regex `{1,2}` → `{0,2}` (mirrors `web`). `"220 (vsFTPd 2)"`/`"ProFTPD 1 Server"` now reported + flagged; `"vsFTPd 3"`/`"Microsoft FTP 7"` reported only; no-name/IPv4/no-boundary/no-version/`None` stay `[]`. Accepted tradeoff (recorded in HANDOFF_NEXT.md): a bare number within the 30-char gap after a known server name is taken as the version. Property oracle `_rand_version` extended to emit bare majors; +3 standalone tests in `tests/test_ftp.py`, +4 curated in the property file; mutation-verified (dotted-only regex fails exactly the 7 bare-major tests).
+- **SMTP/SNMP probes** (evidence in HANDOFF_NEXT.md): `smtp` misses bare majors with no dotted-requirement contract (next task). `snmp` bare rejection is intentional (`tests/test_snmp.py:1593 test_assess_snmp_version_requires_dotted_version`) with an 80-char lazy gap — closed, do not relax by analogy.
 
 ## Next Task
-1. **FTP single-component version miss (reproduced, small)** — `ethscan/ftp.py` `_assess_ftp_version`: `(\d+(?:\.\d+){1,2})` requires a dot, so `"220 (vsFTPd 2)"` → `[]` while `"220 (vsFTPd 2.0.0)"` is reported + flagged (`major < 3`). Fix: `{1,2}` → `{0,2}` (mirrors `web`). Must also extend the property oracle in `tests/test_ftp_target_version_property.py` (`_rand_version` never emits bare majors though its docstring at line 147 already says `major[.minor[.patch]]`), keep curated no-version/IPv4/no-boundary cases at `[]`, add regression tests (`vsFTPd 2`/`ProFTPD 1` flagged, `vsFTPd 3` reported-only), mutation-check, then focused + full gates. Judge and record the bare-number-in-30-char-gap false-positive tradeoff.
-2. **Only after FTP**: same pattern in `smtp` (`ethscan/smtp.py:212`, `"Postfix 2"` missed) and `snmp` (`ethscan/snmp.py:548`, `"Linux vsftpd 2"` missed; wider 80-char gap = higher false-positive risk). One module at a time, separately justified; do not batch.
+1. **SMTP single-component version miss (reproduced, small; the one precise next task)** — `ethscan/smtp.py:210-214` `_SMTP_VERSION_RE`: `{1,2}` → `{0,2}` (mirrors ftp). Evidence: `"Postfix 2"` → `[]` vs `"Postfix 2.3.2"` flagged; `"Postfix 3"`, `"Sendmail 8"` also missed. Thresholds are per-server (`major < min_major`, strict), so cover below/at-or-above bare cases for ≥2 servers with different thresholds (e.g. `Postfix 2` flagged / `Postfix 3` reported-only; `Sendmail 8` flagged / `Exim 4` reported-only). No smtp version property-oracle file exists — add regression tests in `tests/test_smtp.py` near the existing `_assess_smtp_version` tests (lines 212-273), check hostile/branch-gap suites for dotted-only assumptions, keep no-version/IPv4/unknown-server cases at `[]`, mutation-check, record the 30-char-gap tradeoff, then focused + full gates.
+2. **Do not batch snmp** — explicit `requires_dotted_version` contract + 80-char gap; only revisit with evidence-based redesign justification, never a bare quantifier change.
 3. Otherwise: README-vs-code drift audit of non-threshold descriptive claims, verifying each against assessor code/tests before editing. Do not fabricate findings.
 
 ## Constraints

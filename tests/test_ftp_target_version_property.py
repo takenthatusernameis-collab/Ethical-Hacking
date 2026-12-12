@@ -163,10 +163,12 @@ def _model_version_findings(name: str | None, version: str | None, gap_len: int)
 
 def _rand_version(rng: random.Random) -> str:
     major = rng.randint(0, 6)
-    minor = rng.randint(0, 9)
-    if rng.random() < 0.5:
-        return f"{major}.{minor}"
-    return f"{major}.{minor}.{rng.randint(0, 9)}"
+    form = rng.choice(["bare", "minor", "patch"])
+    if form == "bare":
+        return f"{major}"
+    if form == "minor":
+        return f"{major}.{rng.randint(0, 9)}"
+    return f"{major}.{rng.randint(0, 9)}.{rng.randint(0, 9)}"
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +293,25 @@ def test_assess_ftp_version_generated_against_model() -> None:
             "out of support, may lack security updates)",
         ]),
         ("220 Microsoft FTP 7.5", ["FTP server version: 7.5"]),
+        # Bare single-component majors are reported (and flagged if < 3).
+        (
+            "220 (vsFTPd 2)",
+            [
+                "FTP server version: 2",
+                "Old FTP server version detected (version 2; "
+                "out of support, may lack security updates)",
+            ],
+        ),
+        (
+            "220 ProFTPD 1 Server",
+            [
+                "FTP server version: 1",
+                "Old FTP server version detected (version 1; "
+                "out of support, may lack security updates)",
+            ],
+        ),
+        ("220 vsFTPd 3", ["FTP server version: 3"]),
+        ("220 Microsoft FTP 7", ["FTP server version: 7"]),
         # Case-insensitive server name.
         (
             "220 (VsFtPd 2.3.4)",

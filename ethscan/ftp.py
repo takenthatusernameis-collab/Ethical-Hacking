@@ -102,7 +102,7 @@ def _assess_ftp_version(banner: str | None) -> list[str]:
     if not banner:
         return findings
     match = re.search(
-        r"\b(?:vsFTPd|ProFTPD|FileZilla|Pure-FTPd|Microsoft FTP)\b[^\d]{0,30}(\d+(?:\.\d+){1,2})",
+        r"\b(?:vsFTPd|ProFTPD|FileZilla|Pure-FTPd|Microsoft FTP)\b[^\d]{0,30}(\d+(?:\.\d+){0,2})",
         banner,
         re.IGNORECASE,
     )

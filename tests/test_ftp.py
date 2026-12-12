@@ -308,6 +308,30 @@ def test_assess_ftp_version_case_insensitive() -> None:
     assert any("out of support" in f for f in findings)
 
 
+def test_assess_ftp_version_bare_major_old() -> None:
+    # A bare single-component major below 3 is reported and flagged.
+    findings = _assess_ftp_version("220 (vsFTPd 2)")
+    assert findings == [
+        "FTP server version: 2",
+        "Old FTP server version detected (version 2; "
+        "out of support, may lack security updates)",
+    ]
+    findings = _assess_ftp_version("220 ProFTPD 1 Server")
+    assert "FTP server version: 1" in findings
+    assert any("out of support" in f for f in findings)
+
+
+def test_assess_ftp_version_bare_major_modern() -> None:
+    # A bare major >= 3 is reported but not flagged.
+    findings = _assess_ftp_version("220 vsFTPd 3")
+    assert findings == ["FTP server version: 3"]
+
+
+def test_assess_ftp_version_bare_major_no_boundary() -> None:
+    # No word boundary between name and a bare major -> no match, like dotted.
+    assert _assess_ftp_version("vsFTPd2") == []
+
+
 # ---------------------------------------------------------------------------
 # run_ftp – against local fake FTP client
 # ---------------------------------------------------------------------------
