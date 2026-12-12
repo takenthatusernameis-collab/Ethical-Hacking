@@ -653,6 +653,16 @@ def _normalize_names(names: Any) -> list[dict[str, Any]]:
     return [item for item in names if isinstance(item, dict)]
 
 
+def _normalize_flags(flags: Any) -> dict[str, Any]:
+    """Coerce a hostile per-name ``flags`` value into a dict.
+
+    A well-formed value is a dict of decoded flag attributes. Anything
+    else (including ``None`` from a missing key) becomes an empty dict,
+    so the formatters never call ``.get`` on a non-dict.
+    """
+    return flags if isinstance(flags, dict) else {}
+
+
 def format_netbios_report_markdown(data: dict[str, Any]) -> str:
     """Format NetBIOS reconnaissance results as Markdown."""
     if not isinstance(data, dict):
@@ -677,7 +687,7 @@ def format_netbios_report_markdown(data: dict[str, Any]) -> str:
             name = _escape_markdown(entry.get("name", ""))
             if not name:
                 name = "(empty)"
-            flags = entry.get("flags", {})
+            flags = _normalize_flags(entry.get("flags", {}))
             rtype = "group" if flags.get("group") else "unique"
             flag_str = ", ".join(
                 f"{k}={v}"
@@ -760,7 +770,7 @@ def format_netbios_report_csv(data: dict[str, Any]) -> str:
     num_names = data.get("num_names", len(names))
 
     def _name_fields(entry: dict[str, Any]) -> list[Any]:
-        flags = entry.get("flags") or {}
+        flags = _normalize_flags(entry.get("flags"))
         return [
             entry.get("name", ""),
             entry.get("suffix", ""),

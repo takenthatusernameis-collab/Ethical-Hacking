@@ -916,7 +916,10 @@ def format_smb_report_markdown(results: Mapping[str, Any]) -> str:
             lines.append(f"- **Capabilities:** {', '.join(str(c) for c in caps) if caps else 'none'}")
             if smb2_results.get("negotiate_context_count"):
                 lines.append(f"- **Negotiate Contexts:** {smb2_results.get('negotiate_context_count')}")
-                for ctx in smb2_results.get("negotiate_contexts") or []:
+                contexts = smb2_results.get("negotiate_contexts") or []
+                if not isinstance(contexts, (list, tuple)):
+                    contexts = []
+                for ctx in contexts:
                     if isinstance(ctx, dict):
                         name = ctx.get("type_name") or (
                             f"0x{_normalize_security_mode(ctx.get('type', 0)):04x}"

@@ -155,6 +155,46 @@ def test_smb2_scalar_capabilities_and_notes_do_not_raise() -> None:
     assert isinstance(csv_out, str)
 
 
+@pytest.mark.parametrize(
+    "contexts",
+    (None, 123, 3.14, True, "not-a-list", {"type_name": "SPNEGO"}),
+)
+def test_smb2_non_list_negotiate_contexts_do_not_raise(contexts: object) -> None:
+    """Non-list ``negotiate_contexts`` normalize to an empty list.
+
+    The iteration is gated on a truthy ``negotiate_context_count``; a
+    scalar contexts value previously raised ``TypeError: ... not
+    iterable`` in the Markdown formatter.
+    """
+    smb2 = {
+        "accessible": True,
+        "dialect": "SMB 3.1.1",
+        "negotiate_context_count": 2,
+        "negotiate_contexts": contexts,
+    }
+    payload = {"accessible": True, "smb2": smb2}
+    md_out = format_smb_report_markdown(payload)
+    csv_out = format_smb_report_csv(payload)
+    assert isinstance(md_out, str)
+    assert isinstance(csv_out, str)
+    assert "- **Negotiate Contexts:** 2" in md_out
+    # No context detail lines are rendered for a normalized-empty list.
+    assert "SPNEGO" not in md_out
+
+
+def test_smb2_negotiate_contexts_list_rendered() -> None:
+    """A well-formed ``negotiate_contexts`` list still renders per-context lines."""
+    smb2 = {
+        "accessible": True,
+        "dialect": "SMB 3.1.1",
+        "negotiate_context_count": 1,
+        "negotiate_contexts": [{"type_name": "SPNEGO", "detail": "krb5"}],
+    }
+    md_out = format_smb_report_markdown({"accessible": True, "smb2": smb2})
+    assert "- **Negotiate Contexts:** 1" in md_out
+    assert "**SPNEGO:** krb5" in md_out
+
+
 # ---------------------------------------------------------------------------
 # Hostile ``security_mode`` shapes in the report formatters
 # ---------------------------------------------------------------------------

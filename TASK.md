@@ -2704,3 +2704,29 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - None.
 ## Next task
 - None pending from demonstrated evidence. Repository fully green (70069 passed, 100% branch coverage). Reproduce a concrete gap first before any future change. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Sat Dec 12 2026, netbios flags + smb negotiate_contexts nested-container crash fix)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "none pending"; board empty). Per the rules I did NOT repeat a verification-only session; I re-verified baseline gates first-hand (mypy clean 375 files, ruff clean, check_readme 54/54, git clean), then ran a fresh generalized nested-subfield formatter sweep: for every single-arg `format_*_report_{markdown,csv}` across all modules, injected hostile values (None/int/str/float/inf/10**30/bool/bytes/list/dict) into derived subfields inside list entries and nested dicts — 55,980 calls.
+## Defects reproduced and fixed
+- 22 crashes, all in two modules (the Dec 10 scanner lead, generalized):
+  - `ethscan/netbios.py`: per-name `flags` sub-dict was used unguarded — Markdown `entry.get("flags", {})` (line 680) and CSV `entry.get("flags") or {}` (line 763) called `.get()` on non-dict flags. Minimized repro: `{"names":[{"name":"HOST","flags":123}]}` → `AttributeError` in both formatters (Markdown also for `None`).
+  - `ethscan/smb.py` Markdown: `for ctx in smb2_results.get("negotiate_contexts") or []` (line 919) raised `TypeError: 'int' object is not iterable` for scalar contexts when `negotiate_context_count` was truthy. Minimized repro: `{"smb2":{"accessible":True,"negotiate_context_count":1,"negotiate_contexts":123}}`. The sibling `capability_flags`/`notes` handling already normalized non-list values; contexts was missed. The existing smb hostile test carried a contexts list but no count, so the loop never ran.
+- Fix (mirrors the already-guarded siblings; valid input byte-identical):
+  - `ethscan/netbios.py`: added `_normalize_flags()` (non-dict → `{}`) beside `_normalize_names`; both formatters use it.
+  - `ethscan/smb.py`: contexts coerced with the same `or []` + `isinstance((list, tuple))` pattern as `capability_flags`/`notes`.
+- Tests: `tests/test_netbios_formatter_hostile_sweep.py` +15 (parametrized hostile flags × Markdown/CSV with rendering assertions, direct `_normalize_flags` test, missing-flags regression); `tests/test_smb_hostile_sweep.py` +7 (parametrized non-list contexts with count line asserted, well-formed contexts rendering regression).
+## What was actually verified (evidence)
+- Generic sweep re-run post-fix: 55,980 calls, **0 crashes** (was 22).
+- Mutation (behavioral, reverted and restored): `_normalize_flags` → identity + contexts guard removed → 18 of the new tests fail with the original `AttributeError`/`TypeError`; restored → 78 passed in the two sweep files.
+- Focused: `pytest tests/test_netbios_formatter_hostile_sweep.py tests/test_netbios.py tests/test_smb_hostile_sweep.py tests/test_smb.py -q` → 295 passed; mypy/ruff clean on the 4 changed files.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` → **70227 passed, 147 skipped, 0 failed** (baseline 70205; +22); TOTAL 100% (16458 stmts, 6254 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` → Success (375 files); `ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift; `git diff --check` clean.
+- `git status` → only `ethscan/netbios.py`, `ethscan/smb.py`, `tests/test_netbios_formatter_hostile_sweep.py`, `tests/test_smb_hostile_sweep.py` modified (+ handoff docs). Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Numeric format-spec / timestamp-overflow sites (`wifi` freq `:.3f`, `trace._fmt_rtt`, `ntp._format_timestamp`, `jwt`) probed with hostile numerics incl. inf/NaN/10**30 — all already guarded; 0 crashes. Do not re-probe unchanged.
+- The generic nested-subfield formatter sweep is now exhausted at 55,980 calls / 0 crashes; do not repeat unchanged. `_derive_assessment` (netbios.py:523) reads `flags` unguarded but is private and fed only by the parser (always dict flags) — left unchanged.
+## Next task
+- None pending from demonstrated evidence. Repository fully green (70227 passed, 100% branch coverage). Reproduce a concrete gap first (new angle, focused failing check) before any future change; apply the smallest safe fix and rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

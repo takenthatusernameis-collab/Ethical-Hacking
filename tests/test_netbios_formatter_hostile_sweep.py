@@ -12,6 +12,7 @@ import io
 import pytest
 
 from ethscan.netbios import (
+    _normalize_flags,
     _normalize_names,
     format_netbios_report_csv,
     format_netbios_report_markdown,
@@ -55,6 +56,52 @@ def test_normalize_names_hostile_shapes() -> None:
     assert _normalize_names({"a": 1}) == []
     assert _normalize_names([{"name": "test"}]) == [{"name": "test"}]
     assert _normalize_names([{"name": "test"}, "not a dict"]) == [{"name": "test"}]
+
+
+HOSTILE_FLAGS_SHAPES: tuple[object, ...] = (
+    None,
+    123,
+    "group",
+    3.14,
+    True,
+    b"x",
+    ["group"],
+)
+
+
+@pytest.mark.parametrize("flags", HOSTILE_FLAGS_SHAPES)
+def test_format_netbios_report_markdown_hostile_flags(flags: object) -> None:
+    results = {"names": [{"name": "HOST", "flags": flags}], "target": "test", "host": "test"}
+    report = format_netbios_report_markdown(results)
+    assert isinstance(report, str)
+    assert "HOST" in report
+    # A non-dict flags value normalizes to {}: not a group name, no flags shown.
+    assert "| unique | none |" in report
+
+
+@pytest.mark.parametrize("flags", HOSTILE_FLAGS_SHAPES)
+def test_format_netbios_report_csv_hostile_flags(flags: object) -> None:
+    results = {"names": [{"name": "HOST", "flags": flags}], "target": "test", "host": "test"}
+    report = format_netbios_report_csv(results)
+    assert isinstance(report, str)
+    reader = list(csv.reader(io.StringIO(report)))
+    assert reader[0][0] == "target"
+    assert len(reader) >= 2  # header + summary row
+    name_rows = [row for row in reader if len(row) > 8 and row[8] == "HOST"]
+    assert len(name_rows) == 1
+    # group column (index 12) is "false" for a normalized-empty flags dict.
+    assert name_rows[0][12] == "false"
+
+
+def test_normalize_flags_hostile_shapes() -> None:
+    """Direct unit test for the flags normalization helper."""
+    assert _normalize_flags(None) == {}
+    assert _normalize_flags(123) == {}
+    assert _normalize_flags("group") == {}
+    assert _normalize_flags({"group": True}) == {"group": True}
+    # A missing flags key renders like an empty flags dict.
+    report = format_netbios_report_markdown({"names": [{"name": "HOST"}]})
+    assert "| unique | none |" in report
 
 
 def test_format_netbios_report_markdown_well_formed_preserved() -> None:
