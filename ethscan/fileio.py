@@ -18,6 +18,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import IO, Any, Callable, Iterable
 
+MAX_JSON_DEPTH = 500
+
 
 def read_text(path: str | Path) -> str:
     """Read a text file leniently.
@@ -78,8 +80,15 @@ def load_json(path: str | Path) -> Any:
     """
     with open(path, encoding="utf-8", errors="replace") as handle:
         text = handle.read()
-    # Guard against inputs that nest deeper than the parser can safely handle
-    # (Python's json parser may not raise RecursionError on every version).
+    # Guard against inputs that nest deeper than the report formatters can
+    # safely render (Python's json parser may not raise RecursionError on
+    # every version, and even when it parses, the formatters recurse per
+    # level via _sanitize_nonfinite and json.dumps and raise RecursionError
+    # once the total approaches the interpreter limit — a cache entry or
+    # services file nested ~1000 deep parses fine here but crashes the
+    # formatter that echoes it). The limit is kept well below the default
+    # recursion limit, matching the fetcher/JWT depth guards, so accepted
+    # files always render.
     # Brackets that appear inside a JSON string literal do not contribute to
     # nesting depth, so the scan tracks whether it is inside a string (honouring
     # backslash escapes); without this a valid file whose string merely contains
@@ -107,7 +116,7 @@ def load_json(path: str | Path) -> Any:
         elif ch in "]}":
             if depth > 0:
                 depth -= 1
-    if max_depth > 1000:
+    if max_depth > MAX_JSON_DEPTH:
         raise ValueError("the file nests too deeply to be parsed as JSON")
     try:
         return json.loads(text)

@@ -11458,6 +11458,8 @@ def test_geo_success_markdown(monkeypatch) -> None:
 
 def test_geo_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
     """A hostile 2000-deep geo API body is rejected by the fetcher; CLI exits 0."""
+    from unittest.mock import MagicMock
+
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
@@ -12605,6 +12607,8 @@ def test_cert_success_markdown(monkeypatch) -> None:
 
 def test_cert_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
     """A hostile 2000-deep CT API body is rejected by the fetcher; CLI exits 0."""
+    from unittest.mock import MagicMock
+
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
@@ -12931,8 +12935,14 @@ def test_cve_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
             {"services": [{"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"}]}
         )
     )
+    from unittest.mock import MagicMock
+
     mock_urlopen = MagicMock()
-    mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
+    # Dict-wrapped deep nesting: a bare list would be rejected by the
+    # fetcher's top-level type check before the depth guard runs.
+    mock_urlopen.__enter__.return_value.read.return_value = (
+        b'{"deep": ' + b"[" * 2000 + b"]" * 2000 + b"}"
+    )
     monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
     monkeypatch.setattr("ethscan.cve._resolve_host", lambda h: "127.0.0.1")
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", tmp_path / "cve_cache.json")

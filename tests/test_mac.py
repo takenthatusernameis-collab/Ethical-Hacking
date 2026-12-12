@@ -221,6 +221,27 @@ def test_load_cache_non_dict(tmp_path) -> None:
         assert result == {}
 
 
+def test_load_cache_deep_entry_is_unusable(tmp_path) -> None:
+    """A cache entry nested ~995 deep is an empty cache, not a formatter crash.
+
+    Such an entry parses under a bare JSON parser but recurses past the
+    interpreter limit in the report formatters; the load_json depth guard
+    rejects the whole file, so the lookup simply misses the cache.
+    """
+    deep = "[" * 995 + "]" * 995
+    cache_file = tmp_path / "mac_cache.json"
+    cache_file.write_text(
+        '{"00:1a:2b:3c:4d:5e": {"mac": "00:1a:2b:3c:4d:5e", "vendor": '
+        + deep
+        + ', "timestamp": '
+        + repr(time.time())
+        + "}}"
+    )
+    with patch("ethscan.mac.CACHE_FILE", cache_file):
+        result = _load_cache()
+        assert result == {}
+
+
 def test_save_cache(tmp_path) -> None:
     cache_file = tmp_path / "mac_cache.json"
     with patch("ethscan.mac.CACHE_DIR", tmp_path), patch("ethscan.mac.CACHE_FILE", cache_file):

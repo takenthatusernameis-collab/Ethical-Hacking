@@ -334,6 +334,37 @@ def test_fetch_cert_data_brackets_in_string_not_rejected() -> None:
     assert result["count"] == 1
 
 
+def test_run_cert_deep_cache_entry_is_unusable_not_a_crash(monkeypatch, tmp_path) -> None:
+    """A cache entry nested ~995 deep is an empty cache, not a formatter crash.
+
+    The entry parses under a bare JSON parser, but echoing it through the
+    report formatters recurses past the interpreter limit. The cache load
+    now rejects it (load_json depth guard), so the lookup simply fails and
+    every formatter renders the failure.
+    """
+    deep = "[" * 995 + "]" * 995
+    cache_file = tmp_path / "cert_cache.json"
+    cache_file.write_text(
+        '{"example.com": {"domain": "example.com", "entries": ['
+        + deep
+        + '], "count": 1, "timestamp": '
+        + repr(time.time())
+        + "}}"
+    )
+
+    monkeypatch.setattr("ethscan.cert._resolve_host", lambda h: "93.184.216.34")
+    monkeypatch.setattr("ethscan.cert.CACHE_FILE", cache_file)
+
+    with patch("urllib.request.urlopen", side_effect=Exception("Network error")):
+        result = run_cert("example.com", timeout=1.0, use_cache=True, offline_fallback=False)
+
+    assert result["cert_data"]["error"] == "Failed to fetch certificate transparency data"
+    assert result["cert_data"]["cached"] is False
+    assert format_cert_report_json(result)
+    assert format_cert_report_markdown(result)
+    assert format_cert_report_csv(result)
+
+
 # ---------------------------------------------------------------------------
 # _get_cached_or_fetch
 # ---------------------------------------------------------------------------

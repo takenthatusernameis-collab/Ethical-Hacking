@@ -442,13 +442,13 @@ def main() -> int:
 
     # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
     def deep_lists(n: int) -> list:
-        root: object = []
-        cur = root
+        root: list = []
+        cur: list = root
         for _ in range(n - 1):
             nxt: list = []
             cur.append(nxt)
             cur = nxt
-        return root  # type: ignore[return-value]
+        return root
 
     depth_cases: list[object] = [
         {},

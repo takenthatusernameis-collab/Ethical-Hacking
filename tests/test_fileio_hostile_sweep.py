@@ -95,6 +95,43 @@ def test_load_json_rejects_too_deep_nesting(tmp_path) -> None:
         load_json(path)
 
 
+def test_load_json_accepts_nesting_at_limit(tmp_path) -> None:
+    """A file nested exactly at MAX_JSON_DEPTH (500) still loads."""
+    path = tmp_path / "at_limit.json"
+    text = "[" * 500 + "]" * 500
+    _write(path, text.encode())
+    assert load_json(path) == json.loads(text)
+
+
+def test_load_json_rejects_nesting_past_limit(tmp_path) -> None:
+    """One level past the limit is reported like broken JSON, not parsed."""
+    path = tmp_path / "past_limit.json"
+    _write(path, b"[" * 501 + b"]" * 501)
+    with pytest.raises(ValueError, match="nests too deeply"):
+        load_json(path)
+
+
+def test_load_json_rejects_nesting_in_formatter_crash_window(tmp_path) -> None:
+    """~995-deep text parses but crashes the JSON report formatters.
+
+    A cache entry (or services file) nested this deep used to load fine
+    under the old 1000 guard and then raise RecursionError when echoed
+    through a formatter; it must now be rejected at load time.
+    """
+    path = tmp_path / "crash_window.json"
+    _write(path, b"[" * 995 + b"]" * 995)
+    with pytest.raises(ValueError, match="nests too deeply"):
+        load_json(path)
+
+
+def test_load_json_brackets_in_string_do_not_count_toward_depth(tmp_path) -> None:
+    """Brackets inside a string literal are not nesting, however many."""
+    path = tmp_path / "brackets.json"
+    expected = {"pattern": "[" * 600 + "]" * 600}
+    _write(path, json.dumps(expected).encode())
+    assert load_json(path) == expected
+
+
 def test_load_json_on_an_unreadable_file_raises_oserror(tmp_path) -> None:
     path = tmp_path / "unreadable.json"
     _write(path, b"{}\n")

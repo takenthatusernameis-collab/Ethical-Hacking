@@ -1512,11 +1512,15 @@ def _deep_list_json(n: int) -> bytes:
 
 
 def test_fetch_cve_data_deep_body_returns_none(monkeypatch) -> None:
-    """A 2000-deep CVE body is unreadable: fetcher returns None, not a crash."""
+    """A 2000-deep CVE body is unreadable: fetcher returns None, not a crash.
+
+    The body must be a JSON object wrapping the deep nesting: a bare list
+    is rejected by the top-level type check before the depth guard runs.
+    """
 
     class FakeResponse:
         def read(self) -> bytes:
-            return _deep_list_json(2000)
+            return b'{"deep": ' + _deep_list_json(2000) + b"}"
 
         def __enter__(self):
             return self
@@ -1536,7 +1540,9 @@ def test_fetch_cve_data_499_deep_body_accepted(monkeypatch) -> None:
 
     class FakeResponse:
         def read(self) -> bytes:
-            return json.dumps({"vulnerabilities": [], "deep": _deep_list_json(499).decode()}).encode("utf-8")
+            # Real nesting (not brackets in a string): object + 499 lists
+            # is depth 500, exactly at the limit.
+            return b'{"deep": ' + _deep_list_json(499) + b"}"
 
         def __enter__(self):
             return self

@@ -112,7 +112,7 @@ def oracle_load_json(path: str | Path) -> Any:
         elif ch in "]}":
             if depth > 0:
                 depth -= 1
-    if max_depth > 1000:
+    if max_depth > 500:
         raise ValueError("the file nests too deeply to be parsed as JSON")
     try:
         return json.loads(text)
@@ -214,6 +214,9 @@ def generate_hostile_files() -> list[tuple[str, bytes]]:
         ("valid-json", b'{"port": 80, "host": "127.0.0.1"}\n'),
         ("broken-json", b"{ not json\n"),
         ("deep-nesting", b"[" * 20000 + b"]" * 20000),
+        ("nesting-at-limit", b"[" * 500 + b"]" * 500),
+        ("nesting-past-limit", b"[" * 501 + b"]" * 501),
+        ("nesting-formatter-crash-window", b"[" * 995 + b"]" * 995),
         ("bracket-heavy-string", json.dumps({"pattern": "[" * 1500 + "{" * 1500}).encode()),
         ("escaped-quotes", json.dumps({"pattern": '\\"' + "[" * 1500 + '\\"'}).encode()),
         ("json-with-unicode", json.dumps({"café": "é"}).encode()),
