@@ -768,6 +768,37 @@ def test_assess_version_invalid() -> None:
     assert findings == ["Memcached server version: unknown"]
 
 
+@pytest.mark.parametrize(
+    "version", ["1", "1.4", "1.4.0", "0.9", "0"]
+)
+def test_assess_version_old_including_bare_major(version: str) -> None:
+    findings = _assess_version(version)
+    assert any(
+        f"Memcached server version: {version}" in fr for fr in findings
+    )
+    assert any("Old Memcached server version detected" in fr for fr in findings)
+
+
+@pytest.mark.parametrize(
+    "version", ["1.5", "1.6.0", "2", "2.0"]
+)
+def test_assess_version_not_old(version: str) -> None:
+    findings = _assess_version(version)
+    assert any(
+        f"Memcached server version: {version}" in fr for fr in findings
+    )
+    assert not any("Old Memcached server version detected" in fr for fr in findings)
+
+
+@pytest.mark.parametrize(
+    "version", [None, "", "unknown", True, 1.4, ["1.4"], {"v": "1.4"}]
+)
+def test_assess_version_hostile_shapes_never_raise(version: object) -> None:
+    findings = _assess_version(cast(Any, version))
+    assert isinstance(findings, list)
+    assert all(isinstance(fr, str) for fr in findings)
+
+
 def test_format_memcached_report_markdown_non_dict() -> None:
     """A non-dict input to the markdown formatter is normalized to {} (line 322)."""
     output = format_memcached_report_markdown(cast(Any, "not a dict"))
