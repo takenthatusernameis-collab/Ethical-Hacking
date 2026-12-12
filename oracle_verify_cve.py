@@ -16,7 +16,11 @@ import time
 import sys
 from typing import Any
 
-from ethscan.cve import _extract_cve_summary, _is_cache_valid
+from ethscan.cve import (
+    _exceeds_max_fetch_depth,
+    _extract_cve_summary,
+    _is_cache_valid,
+)
 
 random.seed(20261205)
 
@@ -96,6 +100,24 @@ def oracle_extract_cve_summary(cve_data: object) -> dict[str, Any]:
     }
 
 
+def oracle_exceeds_max_fetch_depth(value: object) -> bool:
+    """Independent re-implementation of ethscan.cve._exceeds_max_fetch_depth.
+
+    Iterative over the parsed structure; top-level object is depth 1; True
+    when nesting strictly exceeds 500.
+    """
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > 500:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
+
+
 def gen_inputs():
     cases = []
     for _ in range(2000):
@@ -136,6 +158,38 @@ def main() -> int:
             mismatches += 1
             if mismatches <= 5:
                 print("MISMATCH cache:", repr(e), "ttl", ttl, "impl=", ra, "oracle=", rb)
+
+    # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
+    def deep_lists(n: int) -> list:
+        root: object = []
+        cur = root
+        for _ in range(n - 1):
+            nxt: list = []
+            cur.append(nxt)
+            cur = nxt
+        return root  # type: ignore[return-value]
+
+    depth_cases: list[object] = [
+        {},
+        {"vulnerabilities": []},
+        {"vulnerabilities": [{"cve": {"id": "CVE-X"}}]},
+        {"cve": deep_lists(499)},
+        deep_lists(499),
+        {"cve": deep_lists(500)},
+        deep_lists(500),
+        {"cve": deep_lists(2000)},
+        deep_lists(2000),
+        "string",
+        42,
+        None,
+    ]
+    for cd in depth_cases:
+        ra = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        rb = oracle_exceeds_max_fetch_depth(cd)
+        if ra != rb:
+            mismatches += 1
+            if mismatches <= 5:
+                print("MISMATCH fetch depth:", repr(cd)[:120], "impl=", ra, "oracle=", rb)
 
     if mismatches:
         print(f"FAIL: {mismatches} mismatches")

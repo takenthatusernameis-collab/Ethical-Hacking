@@ -25,6 +25,32 @@ CACHE_DIR = Path.home() / ".cache" / "ethscan"
 CACHE_FILE = CACHE_DIR / "cert_cache.json"
 CACHE_TTL = 3600  # 1 hour
 
+MAX_FETCH_DEPTH = 500
+
+
+def _exceeds_max_fetch_depth(value: object) -> bool:
+    """Return whether a parsed API body nests deeper than ``MAX_FETCH_DEPTH``.
+
+    The JSON parser accepts nesting far deeper than the report formatters can
+    render (they recurse per level via ``ethscan.fileio._sanitize_nonfinite``
+    and ``json.dumps`` and raise ``RecursionError`` once the total approaches
+    the interpreter limit). An over-deep body is therefore unreadable: reject
+    it here so it never reaches the formatter or the on-disk cache. The check
+    is iterative over the parsed structure, so it cannot recurse itself, and
+    the top-level object counts as depth 1. The limit is kept well below the
+    default recursion limit so accepted bodies always render.
+    """
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > MAX_FETCH_DEPTH:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
+
 
 def _normalize_target(target: str) -> str:
     """Extract a bare domain from a target that may be a URL."""
@@ -112,6 +138,8 @@ def _fetch_cert_data(
         except (ValueError, TypeError):
             return None
         if not isinstance(data, list):
+            return None
+        if _exceeds_max_fetch_depth(data):
             return None
         return {"domain": domain, "entries": data, "count": len(data)}
     except Exception:  # noqa: BLE001 - urlopen/JSON can raise any failure; swallow to None

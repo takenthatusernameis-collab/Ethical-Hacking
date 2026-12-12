@@ -239,6 +239,49 @@ def test_fetch_geo_data_invalid_json() -> None:
         assert result is None
 
 
+def _deep_list_json(n: int) -> bytes:
+    return (b"[" * n + b"]" * n)
+
+
+def test_fetch_geo_data_deep_body_returns_none() -> None:
+    """A 2000-deep geo body is unreadable: fetcher returns None, not a crash."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = _deep_list_json(2000)
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_geo_data("8.8.8.8", timeout=1.0)
+
+    assert result is None
+
+
+def test_fetch_geo_data_499_deep_body_accepted() -> None:
+    """A 499-deep geo body is under the limit: fetcher accepts it (status success)."""
+    body = {"status": "success", "query": "8.8.8.8", "nested": _deep_list_json(499).decode()}
+    mock_data = json.dumps(body).encode("utf-8")
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = mock_data
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_geo_data("8.8.8.8", timeout=1.0)
+
+    assert result is not None
+    assert result["status"] == "success"
+
+
+def test_fetch_geo_data_brackets_in_string_not_rejected() -> None:
+    """Brackets inside a string value do not count toward nesting depth."""
+    body = {"status": "success", "query": "8.8.8.8", "note": "a[" * 500 + "b" + "]*" * 500}
+    mock_data = json.dumps(body).encode("utf-8")
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = mock_data
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_geo_data("8.8.8.8", timeout=1.0)
+
+    assert result is not None
+    assert result["status"] == "success"
+
+
 # ---------------------------------------------------------------------------
 # _get_cached_or_fetch
 # ---------------------------------------------------------------------------

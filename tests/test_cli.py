@@ -11456,6 +11456,20 @@ def test_geo_success_markdown(monkeypatch) -> None:
     assert "Mountain View" in result.output
 
 
+def test_geo_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+    """A hostile 2000-deep geo API body is rejected by the fetcher; CLI exits 0."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
+    monkeypatch.setattr("ethscan.geo._resolve_host", lambda h: "8.8.8.8")
+    monkeypatch.setattr("ethscan.geo.CACHE_FILE", tmp_path / "geo_cache.json")
+
+    runner = CliRunner()
+    for fmt in ("json", "markdown", "csv"):
+        result = runner.invoke(cli, ["geo", "--target", "8.8.8.8", "--format", fmt])
+        assert result.exit_code == 0, f"geo {fmt}: {result.output}"
+
+
 def test_geo_out_option_json(tmp_path, monkeypatch) -> None:
     def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
         return {
@@ -12589,6 +12603,20 @@ def test_cert_success_markdown(monkeypatch) -> None:
     assert "1" in result.output
 
 
+def test_cert_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+    """A hostile 2000-deep CT API body is rejected by the fetcher; CLI exits 0."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
+    monkeypatch.setattr("ethscan.cert._resolve_host", lambda h: "93.184.216.34")
+    monkeypatch.setattr("ethscan.cert.CACHE_FILE", tmp_path / "cert_cache.json")
+
+    runner = CliRunner()
+    for fmt in ("json", "markdown", "csv"):
+        result = runner.invoke(cli, ["cert", "--target", "example.com", "--format", fmt])
+        assert result.exit_code == 0, f"cert {fmt}: {result.output}"
+
+
 def test_cert_no_cache_option(monkeypatch) -> None:
     called_args = {}
 
@@ -12893,6 +12921,37 @@ def test_cve_offline_target_markdown(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "ethscan CVE Report" in result.output
     assert "Severity Summary" in result.output
+
+
+def test_cve_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+    """A hostile 2000-deep CVE API body is rejected by the fetcher; CLI exits 0."""
+    services_file = tmp_path / "services.json"
+    services_file.write_text(
+        json.dumps(
+            {"services": [{"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"}]}
+        )
+    )
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = b"[" * 2000 + b"]" * 2000
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: mock_urlopen)
+    monkeypatch.setattr("ethscan.cve._resolve_host", lambda h: "127.0.0.1")
+    monkeypatch.setattr("ethscan.cve.CACHE_FILE", tmp_path / "cve_cache.json")
+
+    runner = CliRunner()
+    for fmt in ("json", "markdown"):
+        result = runner.invoke(
+            cli,
+            [
+                "cve",
+                "--target",
+                "127.0.0.1",
+                "--services-file",
+                str(services_file),
+                "--format",
+                fmt,
+            ],
+        )
+        assert result.exit_code == 0, f"cve {fmt}: {result.output}"
 
 
 def test_cve_services_file_option(tmp_path, monkeypatch) -> None:

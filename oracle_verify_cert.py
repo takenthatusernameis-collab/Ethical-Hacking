@@ -5,6 +5,7 @@ import time
 from urllib.parse import urlparse
 
 from ethscan.cert import (
+    _exceeds_max_fetch_depth,
     _normalize_target,
     _is_cache_valid,
     _extract_subdomains,
@@ -53,6 +54,24 @@ def o_extract_subdomains(cert_data):
                     seen.add(token)
                     names.append(token)
     return sorted(names)
+
+
+def oracle_exceeds_max_fetch_depth(value: object) -> bool:
+    """Independent re-implementation of ethscan.cert._exceeds_max_fetch_depth.
+
+    Iterative over the parsed structure; top-level object is depth 1; True
+    when nesting strictly exceeds 500.
+    """
+    stack: list = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > 500:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
 
 
 def main():
@@ -160,6 +179,40 @@ def main():
         if a != b:
             mism += 1
             print("MISMATCH extract rand", cd, a, b)
+            if mism > 20:
+                break
+
+    # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
+    def deep_lists(n: int) -> list:
+        root: object = []
+        cur = root
+        for _ in range(n - 1):
+            nxt: list = []
+            cur.append(nxt)
+            cur = nxt
+        return root  # type: ignore[return-value]
+
+    depth_cases = [
+        [],
+        {},
+        {"entries": [{"name_value": "a.com"}]},
+        deep_lists(499),
+        {"entries": deep_lists(499)},
+        deep_lists(500),
+        {"entries": deep_lists(500)},
+        deep_lists(2000),
+        {"entries": deep_lists(2000)},
+        "string",
+        42,
+        None,
+    ]
+    for cd in depth_cases:
+        cases += 1
+        a = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        b = oracle_exceeds_max_fetch_depth(cd)
+        if a != b:
+            mism += 1
+            print("MISMATCH fetch depth", repr(cd)[:120], a, b)
             if mism > 20:
                 break
 

@@ -1507,6 +1507,74 @@ def test_fetch_cve_data_network_error(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") is None
 
 
+def _deep_list_json(n: int) -> bytes:
+    return (b"[" * n + b"]" * n)
+
+
+def test_fetch_cve_data_deep_body_returns_none(monkeypatch) -> None:
+    """A 2000-deep CVE body is unreadable: fetcher returns None, not a crash."""
+
+    class FakeResponse:
+        def read(self) -> bytes:
+            return _deep_list_json(2000)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "ethscan.cve.urllib.request.urlopen",
+        lambda req, timeout=None: FakeResponse(),
+    )
+    assert _fetch_cve_data("CVE-X") is None
+
+
+def test_fetch_cve_data_499_deep_body_accepted(monkeypatch) -> None:
+    """A 499-deep CVE body is under the limit: fetcher accepts it."""
+
+    class FakeResponse:
+        def read(self) -> bytes:
+            return json.dumps({"vulnerabilities": [], "deep": _deep_list_json(499).decode()}).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "ethscan.cve.urllib.request.urlopen",
+        lambda req, timeout=None: FakeResponse(),
+    )
+    result = _fetch_cve_data("CVE-X")
+    assert result is not None
+
+
+def test_fetch_cve_data_brackets_in_string_not_rejected(monkeypatch) -> None:
+    """Brackets inside a string value do not count toward nesting depth."""
+    note = "a[" * 500 + "b" + "]*" * 500
+    body = json.dumps({"vulnerabilities": [{"cve": {"id": "CVE-X", "note": note}}]})
+
+    class FakeResponse:
+        def read(self) -> bytes:
+            return body.encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args) -> None:
+            return None
+
+    monkeypatch.setattr(
+        "ethscan.cve.urllib.request.urlopen",
+        lambda req, timeout=None: FakeResponse(),
+    )
+    result = _fetch_cve_data("CVE-X")
+    assert result is not None
+
+
 def test_fetch_cve_data_transport_failure(monkeypatch) -> None:
     # A transport failure of a type the guard does not name is a failed
     # lookup, not a crash.

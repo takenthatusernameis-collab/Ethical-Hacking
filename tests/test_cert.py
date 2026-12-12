@@ -291,6 +291,49 @@ def test_fetch_cert_data_custom_api_url() -> None:
     assert called_url[0].startswith("https://custom.example.com/")
 
 
+def _deep_list_json(n: int) -> bytes:
+    return (b"[" * n + b"]" * n)
+
+
+def test_fetch_cert_data_deep_body_returns_none() -> None:
+    """A 2000-deep CT entry list is unreadable: fetcher returns None, not a crash."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = _deep_list_json(2000)
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_cert_data("example.com", timeout=1.0)
+
+    assert result is None
+
+
+def test_fetch_cert_data_499_deep_body_accepted() -> None:
+    """A 499-deep CT entry list is under the limit: fetcher accepts it."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = _deep_list_json(499)
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_cert_data("example.com", timeout=1.0)
+
+    assert result is not None
+    assert result["count"] == 1
+    assert isinstance(result["entries"], list)
+    assert len(result["entries"]) == 1
+
+
+def test_fetch_cert_data_brackets_in_string_not_rejected() -> None:
+    """Brackets inside a string value do not count toward nesting depth."""
+    entry = {"name_value": "a[" * 500 + "b" + "]*" * 500}
+    mock_data = json.dumps([entry]).encode("utf-8")
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = mock_data
+
+    with patch("urllib.request.urlopen", return_value=mock_urlopen):
+        result = _fetch_cert_data("example.com", timeout=1.0)
+
+    assert result is not None
+    assert result["count"] == 1
+
+
 # ---------------------------------------------------------------------------
 # _get_cached_or_fetch
 # ---------------------------------------------------------------------------

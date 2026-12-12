@@ -20,6 +20,7 @@ from unittest import mock
 
 from ethscan import geo
 from ethscan.geo import (
+    _exceeds_max_fetch_depth,
     _geo_csv_header,
     _geo_csv_row,
     _is_cache_valid,
@@ -92,6 +93,24 @@ def oracle_normalize_hops(hops: object) -> list[dict[str, object]]:
 
 def oracle_normalize_geo(value: object) -> dict[str, object]:
     return value if isinstance(value, dict) else {}
+
+
+def oracle_exceeds_max_fetch_depth(value: object) -> bool:
+    """Independent re-implementation of ethscan.geo._exceeds_max_fetch_depth.
+
+    Iterative over the parsed structure; top-level object is depth 1; True
+    when nesting strictly exceeds 500.
+    """
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > 500:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
 
 
 def oracle_sanitize_cell(value: object) -> object:
@@ -420,6 +439,40 @@ def main() -> int:
         if got_row != exp_row:
             report("_geo_csv_row", got_row, exp_row, (target, ip, g, hop_arg))
     print(f"_geo_csv_row: {row_cases} cases")
+
+    # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
+    def deep_lists(n: int) -> list:
+        root: object = []
+        cur = root
+        for _ in range(n - 1):
+            nxt: list = []
+            cur.append(nxt)
+            cur = nxt
+        return root  # type: ignore[return-value]
+
+    depth_cases: list[object] = [
+        {},
+        {"status": "success"},
+        {"country": deep_lists(499)},
+        deep_lists(499),
+        {"country": deep_lists(500)},
+        deep_lists(500),
+        {"country": deep_lists(2000)},
+        deep_lists(2000),
+        "string",
+        42,
+        None,
+    ]
+    depth_mism = 0
+    for cd in depth_cases:
+        got = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        exp = oracle_exceeds_max_fetch_depth(cd)
+        if got != exp:
+            depth_mism += 1
+            if depth_mism <= 10:
+                print("MISMATCH fetch depth", repr(cd)[:120], got, exp)
+    print(f"_exceeds_max_fetch_depth: {len(depth_cases)} cases, {depth_mism} mismatches")
+    mismatches += depth_mism
 
     # Full formatter parity over a large randomized matrix.
     payload_rng = random.Random(2024)
