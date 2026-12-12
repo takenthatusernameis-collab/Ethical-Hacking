@@ -41,7 +41,7 @@ def oracle_decode_json_segment(segment: str) -> dict[str, object] | None:
         return None
     try:
         data = json.loads(raw.decode("utf-8", errors="replace"))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+    except (UnicodeDecodeError, ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) else None
 

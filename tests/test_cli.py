@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import sys
 import tempfile
 
 import pytest
@@ -13868,6 +13869,18 @@ def test_config_with_a_file_that_nests_too_deeply(tmp_path) -> None:
     assert "Failed to parse" in parsed["parse_error"]
 
 
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
+def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path) -> None:
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  timeout: " + "9" * 5000 + "\n")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config", "--config", str(cfg)])
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert "parse_error" in parsed
+    assert "Failed to parse" in parsed["parse_error"]
+
+
 def test_config_path_must_name_a_readable_file(tmp_path) -> None:
     """An explicit ``--config`` path must name a readable file.
 
@@ -15221,6 +15234,21 @@ def test_jwt_invalid_token() -> None:
     assert result.exit_code == 0
     assert "valid_structure" in result.output
     assert "false" in result.output
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
+def test_jwt_huge_int_claim_does_not_crash() -> None:
+    header = base64.urlsafe_b64encode(b'{"alg": "HS256"}').rstrip(b"=").decode()
+    payload = base64.urlsafe_b64encode(b'{"exp":' + b"9" * 5000 + b"}").rstrip(b"=").decode()
+    token = f"{header}.{payload}.sig"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["jwt", "--token", token, "--format", "json"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["claims"] is None
+    assert any(
+        "Could not decode payload segment" in finding for finding in report["findings"]
+    )
 
 
 def test_jwt_markdown_out_of_range_timestamp_does_not_crash() -> None:

@@ -3,6 +3,7 @@
 from typing import Any
 
 import json
+import sys
 
 import pytest
 import yaml
@@ -104,6 +105,17 @@ def test_load_config_yaml_that_nests_too_deeply(tmp_path) -> None:
     """
     path = tmp_path / "ethscan.yaml"
     path.write_text("{a: " * 5000 + "1" + "}" * 5000)
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "Failed to parse" in config["_parse_error"]
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
+def test_load_config_huge_int_value_is_parse_error(tmp_path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults:\n  timeout: " + "9" * 5000 + "\n")
     config = load_config(str(path))
     assert config["defaults"] == {}
     assert config["commands"] == {}
@@ -743,6 +755,11 @@ def test_parse_set_value_string_fallback() -> None:
     assert _parse_set_value("common") == "common"
     assert _parse_set_value("") == ""
     assert _parse_set_value("a=b") == "a=b"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
+def test_parse_set_value_huge_int_falls_back_to_string() -> None:
+    assert _parse_set_value("9" * 5000) == "9" * 5000
 
 
 def test_set_nested_defaults_scalar() -> None:

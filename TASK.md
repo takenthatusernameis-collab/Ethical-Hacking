@@ -2754,3 +2754,27 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - When a formatter's intended behavior changes, the matching `oracle_verify_*.py` mirror must be updated in the same change or `tests/test_oracle_verify_scripts.py` fails (differential oracle pins old behavior).
 ## Next task
 - None pending from demonstrated evidence. Repository fully green (70230 passed, 100% branch coverage). Reproduce a concrete gap first (new angle, focused failing check) before any future change; apply the smallest safe fix, mirror any `oracle_verify_*` oracle whose behavior changed, and rerun focused then the full gate. Closed angles not to repeat unchanged: formatter top-level/nested hostile sweeps, numeric format-spec/timestamp, strict-JSON for `json.load` sources (vuln/cve/jwt/cert/geo/mac/recon) and now the YAML config source, mixed-key `sorted()`. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Sat Dec 12 2026, huge-int digit-limit ValueError at config/JWT parsers)
+## This session
+- No prior concrete assignment (HANDOFF_NEXT/NEXT_TASK said "none pending"; board empty). Re-verified baseline gates first-hand, then probed a NEW angle missed by prior sweeps: Python's int-to-str digit limit (4300 digits, 3.11+). An integer with >4300 digits raises a plain `ValueError` (not `json.JSONDecodeError`/`yaml.YAMLError`) from `json.loads`/`yaml.safe_load`, and three call sites caught only the narrower types.
+## Defects reproduced and fixed
+- **Config YAML huge int crashed every command**: a discovered/`--config` file with a 5000-digit integer made `load_config` raise `ValueError` uncaught (CLI exit 1 traceback, even for `version`). Fix: `load_config` catches `ValueError` alongside `yaml.YAMLError`/`RecursionError`, returning the in-band `_parse_error` dict.
+- **`config --set` huge int crashed**: `_parse_set_value` caught only `json.JSONDecodeError`; a 5000-digit `--set` value leaked `ValueError` (exit 1). Fix: catch `ValueError` (superclass of `JSONDecodeError`), falling back to the raw string per the documented contract; the value is saved as a quoted YAML string.
+- **JWT huge-int claim crashed**: `_decode_json_segment` caught only `json.JSONDecodeError`; a segment with a 5000-digit `exp` leaked `ValueError` (CLI exit 1). Fix: catch `ValueError` → segment unreadable (`payload: None`, "Could not decode payload segment" finding). Mirrored in `oracle_verify_jwt.py:oracle_decode_json_segment`.
+- Ruled out with evidence (no change): `fileio.load_json` huge int → documented `ValueError` → CLI usage error exit 2 (verified via `vuln --services-file`); cert/geo/cve `json.loads` already catch `ValueError`; nmap `_parse_port` already catches `ValueError`.
+- Tests (+5, skip on Python <3.11 where no digit limit exists): `tests/test_config.py` load parse-error + `_parse_set_value` fallback; `tests/test_jwt.py` huge-int segment unreadable; `tests/test_cli.py` config CLI parse-error exit 0 + jwt CLI `claims: null` exit 0.
+## Verification
+- CLI repros after fix: config huge-int (explicit and discovered) exit 0; jwt huge-int exit 0; `--set` huge int exit 0 with string saved.
+- Mutation (patch reverted, then restored): all 5 new tests fail on old code with `ValueError: Exceeds the limit (4300 digits)...`; restored → pass.
+- `python3 oracle_verify_jwt.py` and `oracle_verify_config.py` → ALL VERIFICATIONS PASSED.
+- Full gate: `coverage run --branch --source=ethscan -m pytest -q` → 70235 passed, 147 skipped, 0 failed (baseline 70230; +5); TOTAL 100% (16458 stmts, 6254 branches). `mypy ethscan/ tests/` clean (375 files); `ruff` clean; `check_readme.py` 54/54; `git diff --check` clean.
+- `git status` → only `ethscan/config.py`, `ethscan/jwt.py`, `oracle_verify_jwt.py`, `tests/test_cli.py`, `tests/test_config.py`, `tests/test_jwt.py` modified (+ handoff docs). Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Sanitizing at parse time: rejected (precedent); widening caught `ValueError` at the three leaking sites is the smallest fix (`JSONDecodeError < ValueError`, so handled cases unchanged).
+- Closed angles not to repeat unchanged: formatter top-level/nested hostile sweeps, numeric format-spec/timestamp, strict-JSON sources, mixed-key `sorted()`, int-digit-limit at config/JWT parsers (this session).
+- Probed, already safe: `_parse_set_value` deep nesting → CLI `--set` exit 2 usage error, config file intact.
+## Next task
+- Fix the JWT deep-nesting formatter crash (reproduced, unfixed): a payload nesting ~2000 deep parses (C scanner accepts it, unlike the tested 20000-deep case), then `format_jwt_report_json`/`format_jwt_report_markdown` raise `RecursionError` (CLI exit 1; CSV exit 0). Reproduce (`python -m ethscan jwt --token <2000-deep payload> --format json` → exit 1), apply the smallest precedent-consistent fix (e.g. reject over-deep segments in `_decode_json_segment`, cf. `fileio.load_json`'s 1000-depth guard), mirror in `oracle_verify_jwt.py`, add unit + CLI tests, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain out of scope. Do not modify `.github/workflows/**`; do not commit manually.

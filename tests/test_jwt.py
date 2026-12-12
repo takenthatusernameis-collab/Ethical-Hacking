@@ -2,6 +2,7 @@
 
 import base64
 import json
+import sys
 import time
 from typing import Any, cast
 
@@ -128,6 +129,20 @@ def test_parse_jwt_segment_that_nests_too_deeply() -> None:
     segment is reported as a segment that cannot be read.
     """
     token = _b64url(b"{}") + "." + _b64url(b"[" * 20000 + b"]" * 20000) + "." + _b64url(b"")
+    parsed = parse_jwt(token)
+    assert parsed["valid_structure"] is True
+    assert parsed["payload"] is None
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
+def test_parse_jwt_segment_with_huge_int_claim() -> None:
+    token = (
+        _b64url(b"{}")
+        + "."
+        + _b64url(b'{"exp":' + b"9" * 5000 + b"}")
+        + "."
+        + _b64url(b"")
+    )
     parsed = parse_jwt(token)
     assert parsed["valid_structure"] is True
     assert parsed["payload"] is None

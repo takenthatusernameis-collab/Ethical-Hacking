@@ -148,7 +148,7 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
     # A file whose YAML nests deeper than the parser can read raises a
     # ``RecursionError``, which is not a ``yaml.YAMLError``: it is a file
     # that cannot be parsed, and it is reported like a file with broken YAML.
-    except (yaml.YAMLError, RecursionError) as exc:
+    except (yaml.YAMLError, RecursionError, ValueError) as exc:
         return {
             "defaults": {},
             "commands": {},
@@ -503,7 +503,7 @@ def _parse_set_value(value: str) -> Any:
     """
     try:
         return json.loads(value)
-    except json.JSONDecodeError:
+    except ValueError:
         return value
 
 
