@@ -27,9 +27,10 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import random
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from ethscan.config import (
@@ -154,6 +155,21 @@ def _oracle_option_is_known(key: str, options: set[str]) -> bool:
     return key in options or (key == "format" and "fmt" in options)
 
 
+def _oracle_sanitize_nonfinite(value: object) -> object:
+    """Oracle for ethscan.fileio._sanitize_nonfinite: non-finite floats
+    (e.g. YAML `.inf`/`.nan`) become their token spelling as strings so the
+    dumped JSON is strict; finite values and structure are unchanged."""
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+    if isinstance(value, Mapping):
+        return {key: _oracle_sanitize_nonfinite(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_oracle_sanitize_nonfinite(item) for item in value]
+    return value
+
+
 def oracle_format_config_report_json(
     config: object, warnings: list[str] | None = None
 ) -> str:
@@ -168,9 +184,9 @@ def oracle_format_config_report_json(
     parse_error = config.get("_parse_error")
     if isinstance(parse_error, str):
         payload["parse_error"] = parse_error
-    if warnings:
+    if isinstance(warnings, (list, tuple)) and warnings:
         payload["warnings"] = warnings
-    return json.dumps(payload, indent=2, default=str)
+    return json.dumps(_oracle_sanitize_nonfinite(payload), indent=2, default=str)
 
 
 def oracle_format_config_report_markdown(
@@ -191,7 +207,7 @@ def oracle_format_config_report_markdown(
         lines.append("## Parse Error")
         lines.append(f"```\n{parse_error}\n```")
         lines.append("")
-    if warnings:
+    if isinstance(warnings, (list, tuple)) and warnings:
         lines.append("## Warnings")
         for w in warnings:
             lines.append(f"- {w}")

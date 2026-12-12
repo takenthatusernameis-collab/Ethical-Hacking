@@ -38,7 +38,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from ethscan.fileio import read_text, write_text, csv_writer
+from ethscan.fileio import read_text, write_text, csv_writer, _sanitize_nonfinite
 
 try:
     import yaml
@@ -385,9 +385,9 @@ def format_config_report_json(config: dict[str, Any], warnings: list[str] | None
     parse_error = config.get("_parse_error")
     if isinstance(parse_error, str):
         payload["parse_error"] = parse_error
-    if warnings:
+    if isinstance(warnings, (list, tuple)) and warnings:
         payload["warnings"] = warnings
-    return json.dumps(payload, indent=2, default=str)
+    return json.dumps(_sanitize_nonfinite(payload), indent=2, default=str)
 
 
 def format_config_report_markdown(config: dict[str, Any], warnings: list[str] | None = None) -> str:
@@ -406,7 +406,7 @@ def format_config_report_markdown(config: dict[str, Any], warnings: list[str] | 
         lines.append("## Parse Error")
         lines.append(f"```\n{parse_error}\n```")
         lines.append("")
-    if warnings:
+    if isinstance(warnings, (list, tuple)) and warnings:
         lines.append("## Warnings")
         for w in warnings:
             lines.append(f"- {w}")

@@ -497,6 +497,27 @@ def test_config_csv_non_string_keys_cli(tmp_path) -> None:
     assert "defaults,1,a" in result.output
     assert "defaults,timeout,5" in result.output
 
+
+def test_config_json_nonfinite_yaml_values_are_strict_json_cli(tmp_path) -> None:
+    # YAML `.inf`/`.nan`/`-.inf` values reach the JSON report verbatim;
+    # they must be rendered as JSON strings so the output is strict JSON.
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text(
+        "defaults:\n  timeout: .inf\n  threshold: .nan\n"
+        "commands:\n  scan:\n    workers: -.inf\n"
+    )
+    runner = CliRunner()
+    result = runner.invoke(cli.cli, ["config", "--config", str(cfg), "--format", "json"])
+    assert result.exit_code == 0, result.output
+
+    def _reject(token: str) -> Any:
+        raise ValueError(f"non-strict JSON token: {token}")
+
+    parsed = json.loads(result.output, parse_constant=_reject)
+    assert parsed["defaults"]["timeout"] == "Infinity"
+    assert parsed["defaults"]["threshold"] == "NaN"
+    assert parsed["commands"]["scan"]["workers"] == "-Infinity"
+
 def test_format_config_report_json_basic() -> None:
     config = {
         "_path": "/etc/ethscan.yaml",
