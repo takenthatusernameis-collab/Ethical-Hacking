@@ -26,7 +26,7 @@ from ethscan.ftp import _assess_ftp_version, _normalize_findings
 # ──────────────────────────────────────────────────────────────────────────────
 
 _FTP_VERSION_RE = re.compile(
-    r"\b(?:vsFTPd|ProFTPD|FileZilla|Pure-FTPd|Microsoft FTP)\b[^\d]{0,30}(\d+(?:\.\d+){1,2})",
+    r"\b(?:vsFTPd|ProFTPD|FileZilla|Pure-FTPd|Microsoft FTP)\b[^\d]{0,30}(\d+(?:\.\d+){0,2})",
     re.IGNORECASE,
 )
 
@@ -94,6 +94,9 @@ def generate_assess_ftp_version_inputs() -> list[AssessVersionCase]:
         "220 Pure-FTPd 3.1.1",
         "220 Microsoft FTP 3.0",
         "220 Microsoft FTP 3.5",
+        # Bare single-component majors are reported (major >= 3: not flagged).
+        "220 (vsFTPd 3)",
+        "220 Microsoft FTP 7",
     ]
     for banner in modern_versions:
         # Extract server name for desc
@@ -109,6 +112,9 @@ def generate_assess_ftp_version_inputs() -> list[AssessVersionCase]:
         "220 FileZilla 2.0.0",
         "220 Pure-FTPd 1.0.0",
         "220 Microsoft FTP 2.0",
+        # Bare single-component majors below 3 are reported and flagged.
+        "220 (vsFTPd 2)",
+        "220 ProFTPD 1 Server",
     ]
     for banner in old_versions:
         server = banner.split()[1] if len(banner.split()) > 1 else "server"
@@ -163,7 +169,13 @@ def generate_assess_ftp_version_inputs() -> list[AssessVersionCase]:
         major = rng.randint(0, 5)
         minor = rng.randint(0, 9)
         patch = rng.randint(0, 9)
-        version = f"{major}.{minor}.{patch}" if rng.random() < 0.8 else f"{major}.{minor}"
+        shape = rng.random()
+        if shape < 1 / 3:
+            version = f"{major}"
+        elif shape < 2 / 3:
+            version = f"{major}.{minor}"
+        else:
+            version = f"{major}.{minor}.{patch}"
         template = rng.choice(templates)
         banner = template.format(server=server, version=version)
         if rng.random() < 0.1:

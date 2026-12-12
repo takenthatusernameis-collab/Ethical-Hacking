@@ -55,7 +55,7 @@ _SMTP_SERVER_VERSIONS: list[tuple[str, int]] = [
 
 _SMTP_VERSION_RE = re.compile(
     r"\b(" + "|".join(name for name, _ in _SMTP_SERVER_VERSIONS) + r")"
-    r"[^\d]{0,30}(\d+(?:\.\d+){1,2})",
+    r"[^\d]{0,30}(\d+(?:\.\d+){0,2})",
     re.IGNORECASE,
 )
 
@@ -353,6 +353,9 @@ def generate_assess_version_inputs() -> list[AssessVersionCase]:
         "220 mail.example.com ESMTP MailEnable 10.0.0",
         "220 mail.example.com ESMTP Coremail 1.0.0",
         "220 mail.example.com ESMTP Zimbra 8.0.0",
+        # Bare single-component majors at/above the minimum: reported only.
+        "220 mail.example.com ESMTP Postfix 3",
+        "220 mail.example.com ESMTP Exim 4",
     ]
     for banner in modern_versions:
         cases.append(AssessVersionCase(banner, f"modern_{banner.split()[-1].replace('.', '_')}"))
@@ -366,6 +369,9 @@ def generate_assess_version_inputs() -> list[AssessVersionCase]:
         "220 mail.example.com ESMTP James 2.3.2",
         "220 mail.example.com ESMTP MailEnable 9.0.0",
         "220 mail.example.com ESMTP Zimbra 7.0.0",
+        # Bare single-component majors below the minimum: reported and flagged.
+        "220 mail.example.com ESMTP Postfix 2",
+        "220 mail.example.com ESMTP Sendmail 8",
     ]
     for banner in old_versions:
         cases.append(AssessVersionCase(banner, f"old_{banner.split()[-1].replace('.', '_')}"))
@@ -424,6 +430,9 @@ def generate_assess_version_inputs() -> list[AssessVersionCase]:
             f"220 mail.example.com ESMTP {server} {major}.{minor}.{patch}",
             f"220 {server} {major}.{minor}.{patch} ESMTP",
             f"220 {server} SMTP Server {major}.{minor}.{patch}",
+            # Bare single-component majors are reported too.
+            f"220 mail.example.com ESMTP {server} {major}",
+            f"220 {server} {major} ESMTP",
         ])
         if rng.random() < 0.1:
             # Inject control char
