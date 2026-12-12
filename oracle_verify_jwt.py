@@ -35,6 +35,19 @@ def oracle_b64url_decode(segment: str) -> bytes | None:
         return None
 
 
+def oracle_exceeds_max_segment_depth(value: object) -> bool:
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > 500:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
+
+
 def oracle_decode_json_segment(segment: str) -> dict[str, object] | None:
     raw = oracle_b64url_decode(segment)
     if raw is None:
@@ -43,7 +56,9 @@ def oracle_decode_json_segment(segment: str) -> dict[str, object] | None:
         data = json.loads(raw.decode("utf-8", errors="replace"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict) or oracle_exceeds_max_segment_depth(data):
+        return None
+    return data
 
 
 def oracle_is_numeric_claim(value: object) -> bool:
@@ -100,6 +115,8 @@ def main() -> int:
         segs.append(base64.urlsafe_b64encode(js.encode()).rstrip(b"=").decode())
     segs.append("")
     segs.append("!!!!")
+    segs.append(base64.urlsafe_b64encode(b'{"x":' + b"[" * 10 + b"]" * 10 + b"}").rstrip(b"=").decode())
+    segs.append(base64.urlsafe_b64encode(b'{"x":' + b"[" * 2000 + b"]" * 2000 + b"}").rstrip(b"=").decode())
     for seg in segs:
         got = _decode_json_segment(seg)  # type: ignore[assignment]
         exp = oracle_decode_json_segment(seg)  # type: ignore[assignment]

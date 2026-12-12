@@ -15251,6 +15251,24 @@ def test_jwt_huge_int_claim_does_not_crash() -> None:
     )
 
 
+def test_jwt_deeply_nested_payload_does_not_crash() -> None:
+    """A ~2000-deep payload is unreadable (exit 0), not a RecursionError (exit 1)."""
+    header = base64.urlsafe_b64encode(b'{"alg": "HS256"}').rstrip(b"=").decode()
+    deep = b'{"x":' + b"[" * 2000 + b"]" * 2000 + b"}"
+    payload = base64.urlsafe_b64encode(deep).rstrip(b"=").decode()
+    token = f"{header}.{payload}.sig"
+    runner = CliRunner()
+    for fmt in ("json", "markdown", "csv"):
+        result = runner.invoke(cli, ["jwt", "--token", token, "--format", fmt])
+        assert result.exit_code == 0, result.output
+    result = runner.invoke(cli, ["jwt", "--token", token, "--format", "json"])
+    report = json.loads(result.output)
+    assert report["claims"] is None
+    assert any(
+        "Could not decode payload segment" in finding for finding in report["findings"]
+    )
+
+
 def test_jwt_markdown_out_of_range_timestamp_does_not_crash() -> None:
     token = _make_jwt({"alg": "HS256"}, {"exp": 10**30})
     runner = CliRunner()

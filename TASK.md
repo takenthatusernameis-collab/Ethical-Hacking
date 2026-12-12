@@ -2778,3 +2778,23 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 - Probed, already safe: `_parse_set_value` deep nesting → CLI `--set` exit 2 usage error, config file intact.
 ## Next task
 - Fix the JWT deep-nesting formatter crash (reproduced, unfixed): a payload nesting ~2000 deep parses (C scanner accepts it, unlike the tested 20000-deep case), then `format_jwt_report_json`/`format_jwt_report_markdown` raise `RecursionError` (CLI exit 1; CSV exit 0). Reproduce (`python -m ethscan jwt --token <2000-deep payload> --format json` → exit 1), apply the smallest precedent-consistent fix (e.g. reject over-deep segments in `_decode_json_segment`, cf. `fileio.load_json`'s 1000-depth guard), mirror in `oracle_verify_jwt.py`, add unit + CLI tests, rerun focused then the full gate. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Sat Dec 12 2026, JWT deep-nesting)
+## This session
+- Executed the pending next task: fixed the JWT deep-nesting formatter crash.
+- Reproduced first: payload `{"x": [[[...]]]}` nested 2000 deep parses (C scanner accepts up to ~100k), then `format_jwt_report_json`/`format_jwt_report_markdown` raise `RecursionError` in `ethscan/fileio.py:_sanitize_nonfinite` (CLI exit 1); CSV exits 0. Measured CLI crash threshold at ~990 lists (980 ok, 990 crashes) — so `fileio.load_json`'s 1000-depth guard alone would still admit crashing tokens.
+- Fix in `ethscan/jwt.py`: added `MAX_SEGMENT_DEPTH = 500` and iterative `_exceeds_max_segment_depth` (top-level object = depth 1; well below the recursion limit so accepted segments always render, with margin for caller stack depth). `_decode_json_segment` now returns `None` (unreadable, like invalid JSON — existing `RecursionError`/`ValueError` handling unchanged) for over-deep dict segments. Post-parse structural check: brackets inside strings never count (2000 `[` in a string value still decodes). Mirrored in `oracle_verify_jwt.py` (`oracle_exceeds_max_segment_depth`, deep + shallow cases added).
+- Tests (+5): `tests/test_jwt.py` 2000-deep payload unreadable + all formatters render, at-limit (499 lists) decodes/renders vs 500 rejected, brackets-in-string decodes, deep header unreadable with payload intact; `tests/test_cli.py` 2000-deep payload exit 0 for json/markdown/csv with `claims: null`.
+## Verification
+- CLI after fix: 2000-deep token → exit 0 all formats, `claims: null`, finding "Could not decode payload segment"; 499 lists accept, 500 reject; deep header → `header: null`, payload intact.
+- Mutation (guard disabled, then restored): 3 unit + CLI tests fail (CLI `RecursionError` exit 1); restored → pass.
+- Focused: `tests/test_jwt*.py` 478 passed; `test_cli.py -k jwt` 18 passed; `python3 oracle_verify_jwt.py` → ALL VERIFICATIONS PASSED.
+- Full gate: `python3 -m coverage run --branch --source=ethscan -m pytest -q` → 70240 passed, 147 skipped (baseline 70235; +5); TOTAL 100% (16472 stmts, 6264 branches). `mypy ethscan/ tests/` clean (375 files); `ruff check` clean; `check_readme.py` 54/54; `git diff --check` clean.
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Text-scan depth guard (fileio-style) rejected in favour of post-parse structural depth: simpler branches, no string-escape false positives; at 1000 it would also still admit CLI-crashing ~990-deep tokens, hence 500.
+- Formatter-layer `RecursionError` catches not added: parser now guarantees renderable structures from untrusted text; direct hand-built deep dicts to any module's JSON formatter (shared `_sanitize_nonfinite`) remain the previously-ruled-out direct-injection class.
+- Same-class risk remains in network fetchers and is the next task (below); `_parse_set_value` deep nesting already safe (exit 2).
+## Next task
+- Probe/fix the same deep-nesting class in the network JSON fetchers: `ethscan/cert.py:_fetch_cert_data` returns the parsed list verbatim as `entries` (reproduced this session with a fake `urlopen` returning a 2000-deep entry: fetch succeeds, then `format_cert_report_json` raises `RecursionError`; reachable via a hostile/custom CT API `--api-url`). Probe `ethscan/geo.py:_fetch_geo_data` and `ethscan/cve.py:_fetch_cve_data` the same way (fake `urlopen`, 2000-deep body — note their results/cache also carry the parsed body verbatim); for each fetcher that reproduces, apply the smallest iterative depth rejection at the fetcher (unreadable → existing `None` path), mirror in its `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then full gate. One module per change where practical; do not modify `.github/workflows/**`; do not commit manually.

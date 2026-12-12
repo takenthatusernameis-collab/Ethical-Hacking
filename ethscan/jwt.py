@@ -35,6 +35,8 @@ STANDARD_CLAIMS = ("iss", "sub", "aud", "exp", "iat", "nbf", "jti")
 
 LONG_LIVED_THRESHOLD_SECONDS = 365 * 24 * 3600  # 1 year
 
+MAX_SEGMENT_DEPTH = 500
+
 
 def _b64url_decode(segment: str) -> bytes | None:
     """Decode a base64url-encoded JWT segment."""
@@ -47,6 +49,30 @@ def _b64url_decode(segment: str) -> bytes | None:
         return None
 
 
+def _exceeds_max_segment_depth(value: object) -> bool:
+    """Return whether a decoded segment nests deeper than ``MAX_SEGMENT_DEPTH``.
+
+    The JSON parser accepts nesting far deeper than the report formatters
+    can render: they recurse per nesting level (via
+    ``ethscan.fileio._sanitize_nonfinite`` and ``json.dumps``) and raise
+    ``RecursionError`` once the total approaches the interpreter recursion
+    limit, which the CLI would surface as a traceback. Checking the depth
+    iteratively here keeps such a segment simply unreadable, like invalid
+    JSON. The top-level object counts as depth 1. The limit is kept well
+    below the default recursion limit so accepted segments always render.
+    """
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if depth > MAX_SEGMENT_DEPTH:
+            return True
+        if isinstance(item, dict):
+            stack.extend((child, depth + 1) for child in item.values())
+        elif isinstance(item, list):
+            stack.extend((child, depth + 1) for child in item)
+    return False
+
+
 def _decode_json_segment(segment: str) -> dict[str, object] | None:
     """Decode a base64url-encoded JSON object segment."""
     raw = _b64url_decode(segment)
@@ -56,7 +82,9 @@ def _decode_json_segment(segment: str) -> dict[str, object] | None:
         data = json.loads(raw.decode("utf-8", errors="replace"))
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict) or _exceeds_max_segment_depth(data):
+        return None
+    return data
 
 
 def parse_jwt(token: str) -> dict[str, object]:

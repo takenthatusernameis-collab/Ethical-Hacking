@@ -11,6 +11,7 @@ import pytest
 from ethscan.jwt import (
     KNOWN_ALGORITHMS,
     LONG_LIVED_THRESHOLD_SECONDS,
+    MAX_SEGMENT_DEPTH,
     STANDARD_CLAIMS,
     _decode_json_segment,
     _format_value,
@@ -146,6 +147,57 @@ def test_parse_jwt_segment_with_huge_int_claim() -> None:
     parsed = parse_jwt(token)
     assert parsed["valid_structure"] is True
     assert parsed["payload"] is None
+
+
+def _nested_payload_token(lists: int) -> str:
+    payload = b'{"x":' + b"[" * lists + b"]" * lists + b"}"
+    return _b64url(b'{"alg":"HS256"}') + "." + _b64url(payload) + "." + _b64url(b"sig")
+
+
+def test_parse_jwt_segment_nesting_past_max_depth_is_unreadable() -> None:
+    """A payload nesting ~2000 deep parses but cannot be rendered.
+
+    The C JSON scanner accepts it, then the recursive formatters raise
+    ``RecursionError`` (CLI exit 1). Over-deep segments are unreadable,
+    like invalid JSON, so every formatter renders the token normally.
+    """
+    token = _nested_payload_token(2000)
+    parsed = parse_jwt(token)
+    assert parsed["valid_structure"] is True
+    assert parsed["payload"] is None
+    data = run_jwt(token, now=NOW)
+    assert data["claims"] is None
+    findings = cast(list[str], data["findings"])
+    assert any("Could not decode payload segment" in f for f in findings)
+    report = json.loads(format_jwt_report_json(data))
+    assert report["claims"] is None
+    assert "JWT Inspection Report" in format_jwt_report_markdown(data)
+    assert "field,value" in format_jwt_report_csv(data)
+
+
+def test_parse_jwt_segment_nesting_at_max_depth_still_decodes() -> None:
+    """Nesting within ``MAX_SEGMENT_DEPTH`` (top object is depth 1) decodes."""
+    accepted = _nested_payload_token(MAX_SEGMENT_DEPTH - 1)
+    assert parse_jwt(accepted)["payload"] is not None
+    json.loads(format_jwt_report_json(run_jwt(accepted, now=NOW)))
+    rejected = _nested_payload_token(MAX_SEGMENT_DEPTH)
+    assert parse_jwt(rejected)["payload"] is None
+
+
+def test_parse_jwt_segment_brackets_inside_string_do_not_count_as_nesting() -> None:
+    payload = b'{"x":"' + b"[" * 2000 + b'"}'
+    token = _b64url(b'{"alg":"HS256"}') + "." + _b64url(payload) + "." + _b64url(b"sig")
+    parsed = parse_jwt(token)
+    assert parsed["payload"] == {"x": "[" * 2000}
+
+
+def test_parse_jwt_deeply_nested_header_is_unreadable() -> None:
+    header = b'{"alg":"HS256","x":' + b"[" * 2000 + b"]" * 2000 + b"}"
+    token = _b64url(header) + "." + _b64url(b'{"sub":"user1"}') + "." + _b64url(b"sig")
+    parsed = parse_jwt(token)
+    assert parsed["valid_structure"] is True
+    assert parsed["header"] is None
+    assert parsed["payload"] == {"sub": "user1"}
 
 
 def test_run_jwt_hs256_full_claims() -> None:
