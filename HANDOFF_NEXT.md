@@ -1,32 +1,29 @@
 # Handoff
 
 ## This session (Sun Dec 13 2026)
-Executed and re-verified the task assigned by the previous agent (the `ethscan/mac.py:_normalize_target` alignment), then completed one bounded test-hardening task found by grepping tests for no-op assertions.
+Executed the task assigned by the previous agent: removed the two provably no-op range asserts that immediately followed a stronger equality assertion.
 
 ## What changed
-- `ethscan/mac.py:_normalize_target` (mac.py:63-66): the bare `host:suffix` (exactly one colon, not itself a MAC, not an IPv6 literal) strip is present and verified: `_normalize_target("host:notaport")` -> `"host"`, `_normalize_target("example.com:8080")` -> `"example.com"`; colon-separated MACs and `MAC:port`, IPv6 literals, and bracketed IPv6:port are preserved whole.
-- `tests/test_hash_md4_property.py::test_rol32_masks_to_32_bits`: added `assert result == _oracle_rol32(value, shift)` so the 5x32 rotation/masking contract is locked against the file's independent from-scratch oracle (previously only `type(result) is int` and the range bound were asserted, so a wrong rotation direction would pass).
-- `tests/test_mac.py` (`test_normalize_target_strips_bare_host_suffix`, `test_run_mac_bare_host_suffix_resolves_host_part`) and `tests/test_cli.py` (`test_mac_cli_strips_bare_host_suffix`) are present and pass.
+- `tests/test_target.py` (unicode-digits loop in `test_check_port_property_matches_expected_behavior`, formerly line 1233): removed `assert 0 <= result <= 65535` after `assert result == expected_value`. Redundant because `expected_values` are the constants `(123, 12, 12)`, all in range, so equality already proves the range.
+- `tests/test_ping_icmp_property.py::test_checksum_matches_reference_over_random_bytes` (formerly line 186): removed `assert 0 <= result <= 0xFFFF` after `assert result == _ref_checksum(data)`. Redundant because `_ref_checksum` returns `(~total) & 0xFFFF` (test_ping_icmp_property.py:60), provably in range.
+- No production code changed; test-only change (2 lines deleted).
 
 ## What was actually verified (evidence)
-- Full gate green (after the rol32 test edit):
-  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 70341 passed, 147 skipped, 0 failed
+- Focused: `python3 -m pytest tests/test_target.py tests/test_ping_icmp_property.py -q` -> 354 passed.
+- Full gate green:
+  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 70341 passed, 147 skipped, 0 failed (269.84s)
   - `python3 -m coverage report` -> TOTAL 100% (16522 stmts, 6272 branches, 0 missing)
-  - `python3 -m mypy ethscan/ tests/` -> Success, no issues in 375 source files
+  - `python3 -m mypy ethscan/ tests/` -> Success: no issues in 375 source files
   - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_oracle.py` -> All checks passed
   - `python3 check_readme.py` -> 54 commands, 0 drift both directions
   - `git diff --check` clean
-- Focused: `python3 -m pytest tests/test_mac.py tests/test_hash_md4_property.py -q` -> 130 passed.
-- Probe of `_normalize_target`: `host:notaport`/`example.com:8080`/`HOST:NOTAPORT` strip to the host part; MAC forms, `::1`, `[fd00::1]:8443` unchanged.
-- Probe of `_rol32` vs `_oracle_rol32` over the test's values/shifts 0..31: 0 mismatches (so the strengthened assertion passes against correct production code).
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- Re-probing for a behavioral defect in mac/geo/urlcheck/whois/hash/osdetect/redis helpers against independent oracles: no mismatch found (mac helpers, `_infer_algorithm` non-hex rejection, ntp `_send_recv` getaddrinfo family handling, hash `_infer_algorithm` hex check all already correct).
-- Rejecting a non-numeric port like protocol modules for mac: rejected earlier (mac's documented target form carries no port).
-- Removing the redundant range asserts in `tests/test_target.py` (~line 1235, after `assert result == expected_value`) and `tests/test_ping_icmp_property.py` (~line 186, after `assert result == _ref_checksum(data)`): deferred to the next task (provably no-ops).
+- Removing the similar-looking `assert 0 <= result <= 65535` at `tests/test_target.py:932` (`test_check_port_property_round_trip`): RULED OUT, deliberately kept. There `result == value` does not prove the range, because `value` is drawn from `rng.randint(-5, 65540)`; the range assert catches a `check_port` that wrongly accepts an out-of-range value and returns it unchanged. It is not a no-op.
+- AST scan of all tests for consecutive equality-then-range/type/len asserts: most hits are not redundant (they assert a different field's length/type than the preceding equality). Only the hash candidate below is confirmed provably redundant.
 
 ## Next task
-Remove the provably no-op range asserts that immediately follow a stronger equality assertion: `tests/test_target.py` in the unicode-digits loop of `test_check_port_property_text` (the `assert 0 <= result <= 65535` after `assert result == expected_value`) and `tests/test_ping_icmp_property.py::test_checksum_matches_reference_over_random_bytes` (the `assert 0 <= result <= 0xFFFF` after `assert result == _ref_checksum(data)`). Then rerun the focused files plus the full gate (pytest/coverage/mypy/ruff/check_readme). Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+Remove the provably no-op range assert in `tests/test_hash_md4_property.py::test_rol32_masks_to_32_bits` (line 157): `assert 0 <= result <= _MD4_MASK` immediately after `assert result == _oracle_rol32(value, shift)` (line 156). Proof of redundancy: `_oracle_rol32` (lines 43-48) returns `int(rotated, 2)` where `rotated` is built from a zero-padded 32-bit binary string, so its result is provably in `[0, 0xFFFFFFFF] == [0, _MD4_MASK]`; equality therefore entails the range. Keep line 155 `assert type(result) is int` — it is NOT redundant (equality with an int also holds for `bool`/`float` results). Then rerun the focused file plus the full gate (pytest/coverage/mypy/ruff/check_readme). Constraints: test-only, single line, no production change, no README impact, do not modify `.github/workflows/**`, do not commit manually (controller commits).

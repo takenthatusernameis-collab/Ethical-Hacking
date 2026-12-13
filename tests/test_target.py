@@ -1230,7 +1230,6 @@ def test_check_port_property_matches_expected_behavior() -> None:
         try:
             result = check_port(s)
             assert result == expected_value
-            assert 0 <= result <= 65535
         except TargetSpecError as e:
             raise AssertionError(f"Unicode digits {s!r} should be accepted by int()") from e
 

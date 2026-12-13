@@ -183,7 +183,6 @@ def test_checksum_matches_reference_over_random_bytes() -> None:
         data = _random_bytes(rng, 64)
         result = _checksum(data)
         assert result == _ref_checksum(data)
-        assert 0 <= result <= 0xFFFF
 
 
 @pytest.mark.parametrize("data", [b"", b"a", b"ab", b"abc", b"hello", b"\xff" * 7])
