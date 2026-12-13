@@ -108,6 +108,13 @@ fallback, which says so in the output.
 pip install -r requirements.txt
 ```
 
+For development, install the package itself in editable mode (`pip install -e .`).
+If you type-check other code against `ethscan` with mypy from the same venv,
+use compatibility mode (`pip install -e . --config-settings editable_mode=compat`):
+mypy does not follow setuptools' default editable finder, so it would treat
+`ethscan` as untyped (`Any`); compat mode puts the source tree on `sys.path`,
+which mypy does follow. Runtime behavior is identical either way.
+
 ## Usage
 
 ```bash

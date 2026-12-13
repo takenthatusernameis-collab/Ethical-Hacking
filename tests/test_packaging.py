@@ -22,6 +22,20 @@ LICENSE, but omit ``tests/conftest.py`` (the default test glob only
 matches ``test_*.py``), ``requirements.txt``, and the root
 ``oracle_verify_*.py`` scripts -- all files the shipped tests read.
 ``MANIFEST.in`` now includes them, and the last test below guards it.
+
+An editable-install probe (``pip install -e .`` into a clean venv without the
+dev extras, run from outside the repo) confirmed the runtime surface: the
+installed script and ``python -m ethscan`` (``version``, ``--help``, ``cidr``)
+exit 0, imports resolve to the source tree through setuptools' editable
+finder, ``dns``/``pytest`` are absent, and ``py.typed`` is present at the
+editable-resolved package path. One nuance: mypy does not follow setuptools'
+default meta-path editable finder (it reveals ``ethscan`` members as ``Any``),
+while ``--config-settings editable_mode=compat`` -- which puts the source tree
+on ``sys.path`` via a ``.pth`` file -- is followed correctly, with identical
+runtime behavior. ``editable_mode`` is an installer-side setting (pip passes
+it to the backend), not a pyproject value this project can pin, and the
+README's Requirements section documents the compat-mode workaround; no
+packaging change or additional test belongs here.
 """
 from __future__ import annotations
 
