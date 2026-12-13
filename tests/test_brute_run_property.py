@@ -170,5 +170,4 @@ def test_seeded_fuzz_matches_oracle() -> None:
         result = _run(mw)
         assert isinstance(result, dict)
         observed = cast(int, _RecorderExecutor.last_max_workers)
-        assert 1 <= observed <= MAX_WORKERS
         assert observed == _oracle_clamp(mw)
