@@ -2913,3 +2913,23 @@ Self-selected one bounded task per the assignment (prior handoff said "none pend
 
 ## Next task
 Probe the `normalize_host`-based commands for the same bare-port inconsistency, evidence-first and scoped per command: commands that read a port from the target only via a separate option (`ssl`/`tls`/`brute`/`trace` have `--port`; `scan`/`service`/`report`/`vuln`/`osdetect` have `--ports`) currently strip/ignore a bare `host:notaport` suffix (e.g. `normalize_host("host:notaport") == "host"`). For each such command, determine from its documented contract whether a non-numeric target port must be a usage error (as now for the scheme form in `web`/`ssh`) or is legitimately ignored (as codified for `s3`, which never reads the port); fix only a command where a concrete misleading-probe reproduces, one module at a time, mirroring any `oracle_verify_*.py` model and adding unit + CLI tests, then rerun focused tests and the full gate. Do not change `s3`/`dns`-style port-ignoring behavior without contradicting evidence. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+
+# Session (Sun Dec 13 2026, normalize_host-based bare-port probe)
+## This session
+- Executed and verified the task assigned by the previous agent: the scoped probe of the `normalize_host`-based commands for the bare `host:port` non-numeric-port inconsistency, evidence-first and per command (all 43 target-taking commands invoked with `--target host:notaport`; per-module target-normalization functions called directly).
+- Result: no command outside the already-fixed set requires the rejection; the reject set matches the README scope exactly (URL-target commands `web`/`headers`/`urlcheck`/`ssh`/`fuzz` reject with `Port could not be cast to integer value as 'notaport'`; protocol commands `ftp`/`ldap`/`memcached`/`mongodb`/`mssql`/`mysql`/`netbios`/`ntp`/`redis`/`smb`/`smtp`/`snmp` reject with `Invalid port 'notaport'`; `oracle`/`postgresql` keep the in-band contract, exit 0). The remaining 24 commands (`ssl`, `tls`, `brute`, `trace`, `scan`, `service`, `report`, `vuln`, `osdetect`, `s3`, `dns`, `cert`, `geo`, `whois`, `dnssec`, `stale`, `subdomains`, `subtake`, `recon`, `resolve`, `mac`, `ping`, `cve`) ignore a bare `host:notaport` suffix (host/domain extracted) because their documented target forms carry no port; valid target ports are ignored by them too (codified for `ssl`: `tests/test_ssl.py:344`). `mac._normalize_target` is the sole outlier (keeps the raw target string). No code, test, oracle, or README change was required.
+
+## What was actually verified (evidence)
+- CLI probe: all 43 target-taking commands with `--target host:notaport`; 17 reject (exit 2, expected one-line usage error), 2 in-band (`oracle`/`postgresql`, exit 0 with `"error": "Invalid port 'notaport'"`), 24 ignore (exit 0; 23 extract the host/domain, `mac` keeps the raw string).
+- Library probe: per-module target-normalization results for `host:notaport` (all strip to the host except `mac`).
+- Control with `--target host:9999`: the same ignore behavior (port still from `--port`/`--ports`), ruling out a "silent strip of an invalid port only" explanation.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Extending the rejection to the ignore-set commands: rejected — their documented contracts (CLI `--target` help and README feature lines) never include a port in `--target`; valid target ports are ignored there too (codified for `ssl`).
+- Changing `normalize_host` globally to reject non-numeric ports for all commands: rejected earlier; the task required per-command scoping.
+
+## Next task
+`ethscan/mac.py:_normalize_target` is the sole outlier: `_normalize_target("host:notaport")` returns `'host:notaport'` unchanged, while every other `normalize_host`-based command strips the single-colon suffix to the host part. Decide and align mac's bare-target handling with the family (strip like the others, or reject a non-numeric port like the protocol modules), mirroring any `oracle_verify_*.py` model if applicable, with unit + CLI tests, then rerun focused tests and the full gate. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
