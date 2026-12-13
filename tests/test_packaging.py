@@ -14,6 +14,14 @@ deterministic tests so they fail loudly instead of silently regressing.
 The TOML is parsed with a real parser (``tomllib`` on Python 3.11+,
 ``tomli`` otherwise) rather than scraped with regexes, so only the values
 setuptools would actually read are asserted.
+
+A follow-up sdist probe (build ``ethscan-0.1.0.tar.gz``, extract it, run
+the suite's own tests from the extracted tree) found that setuptools'
+defaults ship every ``ethscan/*.py`` plus ``py.typed``, README, and
+LICENSE, but omit ``tests/conftest.py`` (the default test glob only
+matches ``test_*.py``), ``requirements.txt``, and the root
+``oracle_verify_*.py`` scripts -- all files the shipped tests read.
+``MANIFEST.in`` now includes them, and the last test below guards it.
 """
 from __future__ import annotations
 
@@ -31,6 +39,7 @@ from ethscan.cli import cli
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
 REQUIREMENTS_PATH = REPO_ROOT / "requirements.txt"
+MANIFEST_IN_PATH = REPO_ROOT / "MANIFEST.in"
 
 
 def _load_pyproject() -> dict[str, Any]:
@@ -181,3 +190,36 @@ def test_requirements_txt_is_runtime_plus_the_dns_extra() -> None:
         f"requirements.txt provides {sorted(requirements)}, expected runtime "
         f"{sorted(runtime)} plus dns extra {sorted(dns_extra)}"
     )
+
+
+def test_manifest_in_ships_the_root_files_the_tests_read() -> None:
+    """The sdist must carry the files the shipped tests read from the root.
+
+    Without MANIFEST.in, setuptools' default sdist file list includes the
+    ``ethscan`` package (+ ``py.typed``), README, LICENSE, pyproject.toml,
+    and the ``test_*.py`` files, but not ``tests/conftest.py``,
+    ``requirements.txt``, or the root ``oracle_verify_*.py`` scripts. An
+    extracted sdist therefore could not run its own tests: the
+    ``no_external_network`` fixture was missing, this module's
+    requirements test raised FileNotFoundError, and the oracle-discovery
+    guard found zero scripts. The wheel is unaffected (MANIFEST.in only
+    shapes the sdist), so no wheel assertion belongs here.
+    """
+    assert MANIFEST_IN_PATH.is_file(), (
+        "MANIFEST.in is missing; without it the sdist omits tests/conftest.py, "
+        "requirements.txt, and oracle_verify_*.py"
+    )
+    included: set[str] = set()
+    for line in MANIFEST_IN_PATH.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if parts and parts[0] == "include":
+            included.update(parts[1:])
+    assert "requirements.txt" in included, (
+        f"MANIFEST.in include patterns {sorted(included)} do not ship requirements.txt"
+    )
+    assert "tests/conftest.py" in included, (
+        f"MANIFEST.in include patterns {sorted(included)} do not ship tests/conftest.py"
+    )
+    assert any(
+        fnmatch.fnmatchcase("oracle_verify_ssh.py", pattern) for pattern in included
+    ), f"MANIFEST.in include patterns {sorted(included)} do not ship oracle_verify_*.py"
