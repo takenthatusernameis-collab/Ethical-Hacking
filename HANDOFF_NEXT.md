@@ -1,41 +1,36 @@
 # Handoff
 
 ## This session (Sun Dec 13 2026)
-Executed the propagation task with no concrete queued fix: prior HANDOFF_NEXT/NEXT_TASK said "none pending" (stale in one respect — TASK.md's tail mac task was already implemented), so I probed new angles and reproduced/fixed a real YAML alias-expansion ("billion laughs") hang in the config loader.
+Executed the fresh-install packaging probe queued by the prior session. No packaging defect reproduced in the wheel; encoded the verified invariants as a permanent deterministic guard test instead of a one-off probe.
 
 ## What changed
-- `ethscan/config.py`:
-  - Added `MAX_CONFIG_EXPANDED_NODES = 100_000` — an upper bound on the expanded node count of the retained config sections. Real configs hold scalar option values; the bound is generous for them and the enforcing walk stops the moment it is exceeded.
-  - `_has_circular_reference` now also counts expanded visits (each occurrence of a shared alias counts again, which is exactly the expanded size) and returns `True` past the bound, in addition to the existing ancestor-cycle detection. Docstring updated to state both shapes.
-  - `load_config` parse-error message extended to "...config contains a circular reference or aliases that expand excessively" (existing "circular reference" substring preserved, so prior tests pass unchanged).
-- Tests (+3): `tests/test_config.py::test_has_circular_reference_alias_expansion` (depth-10 shared DAG accepted, depth-30 rejected), `tests/test_config.py::test_load_config_alias_expansion_bomb_is_parse_error`, `tests/test_cli.py::test_config_with_alias_expansion_bomb_is_parse_error_not_hang`.
-- No oracle mirror needed: `oracle_verify_config.py` excludes `load_config` (file I/O/PyYAML) and the formatters are unchanged (verified still passing).
-- Probe artifacts were kept in /tmp and deleted; no stray repo files.
+- Tests (+9): new `tests/test_packaging.py` — parses `pyproject.toml` with a real TOML parser (`tomllib`/`tomli`, following the `test_coverage_config_gate.py` precedent) and asserts: parser is not vacuous (`[project] name == "ethscan"`); console script `ethscan = "ethscan.cli:cli"` resolves to the same `cli` group that `python -m ethscan` exposes; pyproject version matches `ethscan.__version__`; runtime dependencies are exactly `{click, pyyaml}`; dnspython is in the optional `dns` extra; `[tool.setuptools.packages.find]` (`where = ["."]`, include matches `ethscan`); `py.typed` is declared package-data and exists; build-system is `setuptools.build_meta` with setuptools required; `requirements.txt` equals runtime deps plus the `dns` extra (the documented full-install path).
+- No source (`ethscan/`), `pyproject.toml`, or README change — no defect reproduced, so no packaging fix was made.
+- Probe artifacts (wheel, clean venv) stayed in `/tmp/ethscan-packprobe` and were deleted; repo `build/` + `ethscan.egg-info/` from the wheel build were removed. Working tree diff is exactly `tests/test_packaging.py` (+ handoff docs). Not committed (controller commits).
 
-## Defect reproduced (pre-fix evidence)
-- YAML anchors nested as `&aN [*a(N-1), *a(N-1)]` under `defaults` (the retained section): level 16 rendered a 34 MB JSON report in 0.6 s; level 20 rendered 662 MB in 8.2 s; level 26 did not finish `load_config` alone within a 15 s timeout. Since `load_config` runs in the CLI group callback, every command invocation hung on such a file. The prior cyclic-YAML fix could not see this shape (a DAG, not a cycle).
-- Post-fix: level-26 file loads in ~0.09 s and all commands proceed with the in-band parse error (CLI `config` exit 0 with `parse_error`; `version` unaffected, exit 0).
+## Fresh-install probe (evidence)
+- `python3 -m build` unavailable in this env (`No module named build`), so built with the queued fallback: `python3 -m pip wheel . --no-deps` -> `ethscan-0.1.0-py3-none-any.whl` (347133 bytes). Wheel contents == source tree: every `ethscan/*.py` plus `py.typed`, `entry_points.txt` = `ethscan = ethscan.cli:cli`, METADATA `Requires-Dist` = click/pyyaml only (dnspython/mypy/pytest/ruff/coverage under extras).
+- Clean venv (`python3 -m venv`, NO dev extras, NO system site): `pip list` = click 8.5.1, ethscan 0.1.0, PyYAML 6.0.4 only; `find_spec("dns")` and `find_spec("pytest")` both `None`.
+- From `/tmp/ethscan-packprobe/outside` (outside the repo): installed `ethscan --help` exit 0 (54 commands listed); `ethscan version` exit 0 with `"dnspython": "not installed"`; `python -m ethscan --help`/`version` exit 0; imported module file resolves under the venv's site-packages (not the source tree).
+- Offline commands exit 0 without dnspython: `cidr --cidr 192.168.1.0/24`, `cidr --contains`, `validate`, `hash`, `config`. DNS-dependent commands degrade to stdlib fallback (`dnspython_available: false`): `resolve --target localhost` (A 127.0.0.1, AAAA ::1), `dns --target example.com`. All 54 subcommand `--help` outputs exit 0 without dnspython.
 
 ## What was actually verified (evidence)
-- Focused: `pytest tests/test_config.py tests/test_cli.py -q -k "circular or alias or expansion"` -> 55 passed; `tests/test_config.py tests/test_config_hostile_sweep.py` -> 129 passed; `python3 oracle_verify_config.py` -> ALL VERIFICATIONS PASSED (7355 checks).
-- Mutation: disabling the budget check (`if False and visits > ...`) -> the new helper test did not finish within a 20 s timeout (the original hang); restored -> the 3 new tests pass in 0.44 s.
+- Focused: `pytest tests/test_packaging.py -q` -> 9 passed; `tests/test_packaging.py tests/test_main.py tests/test_version.py tests/test_readme_sync.py tests/test_coverage_config_gate.py` -> 56 passed.
+- Mutation: pyproject entry point changed to `ethscan.cli:nope` and version to `9.9.9` -> the 2 corresponding guard tests fail (7 pass); `dnspython` added to core dependencies -> `test_runtime_dependencies_are_click_and_pyyaml_only` fails. Restored from backup each time -> 9 passed; `git diff pyproject.toml` empty.
 - Full gate green:
-  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 70344 passed, 147 skipped, 0 failed (274 s; baseline 70341, +3 new tests)
+  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 70353 passed, 147 skipped, 0 failed (baseline 70344; +9 new tests)
   - `python3 -m coverage report` -> TOTAL 100% (16527 stmts, 6274 branches, 0 missing)
-  - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 375 source files
+  - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 376 source files
   - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_oracle.py` -> All checks passed
   - `python3 check_readme.py` -> 54 commands, 0 drift both directions
-  - `git diff --check` clean; diff is exactly `ethscan/config.py`, `tests/test_config.py`, `tests/test_cli.py` (+ handoff docs). Not committed (controller commits).
+  - `git diff --check` clean (new test file also checked for trailing whitespace: none)
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- TASK.md tail's mac `_normalize_target` task: already implemented (single-colon suffix stripped, present in the imported tree). Verified live: `host:notaport -> host`, `MAC:port` preserved, `::1` preserved. Do not redo.
-- CLI numeric-option bounds: enumerated every Click numeric parameter across all 54 commands — all are `IntRange` with `min >= 1` (or valid port ranges) and timeouts are `_FiniteFloatRange`; config-file values pass through the same converters. No unbounded traceback path found. Do not re-probe unchanged.
-- Broken pipe: large output to a closed pipe exits 1 with no traceback (Click handles it). Not a defect on current evidence.
-- Nmap XML entity expansion (billion laughs via DTD): probed this session — expat's amplification limit rejects it (`invalid Nmap XML: limit on input amplification factor ... breached`) as a usage error, exit 2, in 0.14 s. Ruled out; do not re-probe unchanged.
-- All prior closed angles stand (formatter hostile sweeps, deep nesting at every parser, cyclic YAML, strict-JSON sources, int digit limit, bare-port handling, empty-target except the intentional `oracle`/`postgresql` contract).
+- Wheel fresh-install probe (this session): no defect — do not re-probe unchanged. `python -m build` equivalence is already covered by the same setuptools backend via `pip wheel`.
+- All prior closed angles stand (YAML alias-expansion fix, formatter hostile sweeps, deep nesting at every parser, cyclic YAML, CLI numeric bounds, broken pipe, Nmap XML entity expansion, README/coverage-config guards, empty-target except the intentional `oracle`/`postgresql` contract, mac bare-target task already implemented).
 
 ## Next task
-- Fresh-install packaging probe (not yet evidenced): build the project (`python3 -m build` or `pip wheel .`) and install the artifact into a clean venv WITHOUT the dev extras (no dnspython, no pytest), then smoke-test the installed console script and `python -m ethscan` (`version`, `--help`, one offline command such as `cidr`) from a directory outside the repo. The test suite always runs from the source tree (`pythonpath = ["."]`), so a packaging defect (missing module data, broken entry point, hard dnspython import) would be invisible to it. Fix only on reproduction, smallest packaging change, and re-run the full gate. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+- sdist fresh-install probe (distinct artifact surface, not yet evidenced): the wheel is verified, but sdist contents depend on setuptools' default file inclusion (there is no `MANIFEST.in`, `setup.py`, or `setup.cfg` in the repo root) — in particular whether `ethscan/py.typed` (declared via `[tool.setuptools.package-data]`), README, and LICENSE ship in the sdist. Build the sdist (install the `build` package into a throwaway `/tmp` venv if needed, or an equivalent setuptools invocation), verify its file listing against the wheel/source, then install FROM THE SDIST into a clean venv without dev extras and smoke-test the installed `ethscan` script and `python -m ethscan` (`version`, `--help`, `cidr`) from a directory outside the repo. Fix only on reproduction (smallest packaging change, e.g. `MANIFEST.in` if `py.typed` is missing), extend `tests/test_packaging.py` only if a deterministic offline invariant emerges, and re-run the full gate. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
