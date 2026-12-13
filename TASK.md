@@ -2841,3 +2841,27 @@ exceptions. Remaining candidates: `_common_prefix_length`, `_nth_bit`,
 
 ## Next task
 None pending. Repository is fully green with no demonstrated gap (70258 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Sun Dec 13 2026, cyclic YAML alias crash)
+## This session
+- No queued fix task existed (prior session ruled out the deep-nesting probes and left "none pending"), so per the standing rule I probed the next distinct recursion shape at an untrusted-text boundary: **cyclic** structures from YAML anchors/aliases, which deep-nesting probes cannot reach. Reproduced first: `defaults: &a` with `timeout: *a` parses (`defaults["timeout"] is defaults`), then `python -m ethscan config --config ethscan.yaml --format json` raised `RecursionError` in `ethscan/fileio.py:_sanitize_nonfinite` (exit 1, traceback). Markdown/CSV rendered the cycle via finite `repr`; `scan` auto-load already exited 2 via `_config_value_text`.
+- Root cause: `ethscan/config.py:load_config` accepted the self-referential structure `yaml.safe_load` builds from anchors/aliases. JSON cannot carry a cycle and `config.py` is the sole `yaml.safe_load` site, so YAML config is the only text source that can.
+- Fix (smallest, at the parse boundary — the `fileio.load_json` depth-guard precedent): added iterative `_has_circular_reference` in `ethscan/config.py`. It tracks only ancestor container ids, so a shared alias reused in sibling positions (a DAG, e.g. `commands.scan: *a`) is not a false positive — verified that shape still loads and renders unchanged. `load_config` checks the retained `defaults`/`commands` sections only (a cycle under a dropped top-level key renders nothing) and returns the existing in-band parse-error shape: `Failed to parse <path>: config contains a circular reference`, empty sections.
+- Tests (+5): `tests/test_config.py` — cyclic `defaults` mapping parse error, cyclic list under `commands.scan` parse error, shared-alias DAG loads, direct helper cases (scalar/empty/acyclic/DAG/cyclic dict/cyclic list); `tests/test_cli.py` — CLI `config` on a cyclic file exits 0 with JSON `parse_error`, no traceback.
+
+## What was actually verified (evidence)
+- Pre-fix repro above (exit 1, `RecursionError` repeated ~984 frames in `_sanitize_nonfinite`). Post-fix: `config --format json` exit 0 with `parse_error`; `--validate` exit 1 with the parse-error warning (same as broken YAML); `config --set` exit 2 ("cannot modify ... could not be parsed"), file byte-identical; shared-alias DAG config exit 0 unchanged.
+- Mutation (guard disabled via `if False and ...`, then restored): 3 new tests fail (CLI test sees `RecursionError` exit 1); restored → pass.
+- Focused: `tests/test_config.py tests/test_config_hostile_sweep.py` → 127 passed; `python3 oracle_verify_config.py` → ALL VERIFICATIONS PASSED (7355 checks). No oracle mirror needed: the oracle script explicitly excludes `load_config` (file I/O/PyYAML) and the formatters are unchanged.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` → **70263 passed, 147 skipped, 0 failed** (baseline 70258; +5); TOTAL 100% (16539 stmts, 6308 branches, 0 missing); `mypy ethscan/ tests/` → Success (375 files); `ruff check ethscan/ tests/ check_readme.py` → All checks passed; `check_readme.py` → 54/54; `git diff --check` clean.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Hardening `fileio._sanitize_nonfinite` against cycles instead: rejected. Hand-built cyclic/deep dicts passed directly to formatters are the previously ruled-out direct-injection class (no untrusted-text source); the guard belongs where the cycle enters — the YAML parse boundary.
+- Rejecting on any repeated container id (global visited set): rejected, it would false-positive on legitimate shared YAML aliases (DAGs), which render fine today.
+- The deep-nesting class (prior sessions) and now the cyclic class are both closed at every untrusted-text parser in `ethscan/`.
+
+## Next task
+None pending. Repository is fully green (70263 passed, 100% coverage) with no demonstrated gap. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.

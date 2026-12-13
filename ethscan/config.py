@@ -116,6 +116,42 @@ def find_config_file(explicit: str | None = None) -> Path | None:
     return None
 
 
+def _has_circular_reference(value: object) -> bool:
+    """Return True when ``value`` contains a container that holds itself.
+
+    YAML anchors and aliases can build a self-referential mapping or list
+    (``defaults: &a`` with ``timeout: *a`` inside it). Such a structure has
+    no finite rendering: the JSON report formatter recurses into it until
+    ``RecursionError``, so ``load_config`` treats it like unparsable YAML.
+    The walk is iterative (a parseable structure may still nest a few
+    hundred levels) and tracks only the containers on the current path, so
+    a shared alias reused in sibling positions -- a DAG, not a cycle -- is
+    not mistaken for one.
+    """
+    ancestors: set[int] = set()
+    stack: list[tuple[object, bool]] = [(value, False)]
+    while stack:
+        node, exiting = stack.pop()
+        if exiting:
+            ancestors.discard(id(node))
+            continue
+        if isinstance(node, dict):
+            children: list[object] = []
+            for key, item in node.items():
+                children.append(key)
+                children.append(item)
+        elif isinstance(node, list):
+            children = list(node)
+        else:
+            continue
+        if id(node) in ancestors:
+            return True
+        ancestors.add(id(node))
+        stack.append((node, True))
+        stack.extend((child, False) for child in children)
+    return False
+
+
 def load_config(explicit: str | None = None) -> dict[str, Any]:
     """Load and validate the ethscan configuration.
 
@@ -178,6 +214,21 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
         defaults = {}
     if not isinstance(commands, dict):
         commands = {}
+
+    # A self-referential structure from YAML anchors/aliases has no finite
+    # rendering (the JSON formatter recurses into it until RecursionError),
+    # so it is reported like a file that cannot be parsed. Only the retained
+    # sections are checked: a cycle under a dropped top-level key renders
+    # nothing and is harmless.
+    if _has_circular_reference(defaults) or _has_circular_reference(commands):
+        return {
+            "defaults": {},
+            "commands": {},
+            "_path": str(path),
+            "_parse_error": (
+                f"Failed to parse {path}: config contains a circular reference"
+            ),
+        }
 
     return {
         "defaults": defaults,

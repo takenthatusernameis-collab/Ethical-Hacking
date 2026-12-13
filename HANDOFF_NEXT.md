@@ -1,32 +1,27 @@
 # Handoff
 
-## This session (Sat Dec 12 2026)
-Executed the assigned next task from the prior (JWT deep-nesting) session: run the FULL gate first, then probe the last untrusted-text parsers for the same recursion class — evidence-first, fix only on reproduction.
+## This session (Sun Dec 13 2026)
+Executed the prior session's standing instruction (reproduce a concrete gap first; the deep-nesting probes were ruled out, so look for the next distinct recursion shape at an untrusted-text boundary). Found and fixed a real crash: **cyclic YAML aliases in the config file**.
 
 ## What changed
-Nothing. No source or test changes; working tree clean. This was a gate + probe session only.
+- `ethscan/config.py`: added `_has_circular_reference(value)` — an iterative DFS that tracks only ancestor container ids (so shared/DAG aliases reused in sibling positions are not false positives) — and a check in `load_config` over the retained `defaults`/`commands` sections. A self-referential config now returns the existing in-band parse-error shape (`Failed to parse <path>: config contains a circular reference`, empty sections) instead of reaching a formatter.
+- Tests (+5): `tests/test_config.py` — cyclic `defaults` mapping is a parse error, cyclic list under `commands.scan` is a parse error, shared-alias DAG loads normally, direct `_has_circular_reference` cases (scalar/empty/acyclic/DAG/cyclic dict/cyclic list); `tests/test_cli.py` — `config` command on a cyclic file exits 0 with JSON `parse_error`, no traceback.
+- No formatter, CLI, README, or oracle changes: `load_config` is explicitly out of scope in `oracle_verify_config.py` (file I/O/PyYAML), and `python3 oracle_verify_config.py` still passes (7355 checks).
 
-## What was actually verified (evidence)
-- Full gate first-hand: `python -m coverage run --branch --source=ethscan -m pytest -q` → **70258 passed, 147 skipped, 0 failed** (matches the prior session's claim exactly); `python -m coverage report` → TOTAL 100% (16515 stmts, 6294 branches, 0 missing); `python -m mypy ethscan/ tests/` → Success (375 files); `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions; `git status` clean.
-- Probe 1 — deeply nested YAML config under the *consumed* key `commands.scan` (flow-nested real containers, not a string):
-  - `python -m ethscan config --config deep_scan_{900,990,995,1000,2000}.yaml --format json` → exit 0 every depth; `yaml.safe_load` RecursionErrors at ≥~400 and is caught in-band in `ethscan/config.py:load_config` (config.py:151) as `"Failed to parse ...: maximum recursion depth exceeded"` → `parse_error`, never reaches a formatter.
-  - depth 300 (PyYAML succeeds) → renders the 300-deep `ports` array, exit 0 (`_sanitize_nonfinite` walks ~340 frames incl. stack, under the 1000 limit).
-  - `python -m ethscan scan --target example.com --ports 80 --format json` with auto-loaded `ethscan.yaml` (`commands.scan.timeout: <300-deep>`) → exit 2 usage error `Invalid value for '--timeout' in the config file ethscan.yaml: expected a text value, got [[[...]]]` — Click converts per-option, non-recursive; no traceback.
-  - `config --set defaults.x=<2000-deep>` → exit 2 `Failed to write config ...: maximum recursion depth exceeded` (`yaml.dump` in `save_config`), file intact.
-- Probe 2 — deeply nested Nmap XML via `nmap --input-file`:
-  - valid nmap-run doc, 2000-deep `<a>` chain inside `<service>` → `python -m ethscan nmap --input-file deep_nmap.xml --format json` → exit 0, valid JSON output.
-  - same doc at 10000-deep → exit 0. `ET.fromstring` is iterative in Python 3.14; parsed results are flat, so no formatter recurses with XML depth.
+## Reproduction (before fix) and verification (after)
+- Before: `defaults: &a` / `timeout: *a` in `ethscan.yaml` → `python -m ethscan config --config ethscan.yaml --format json` → `RecursionError` traceback in `ethscan/fileio.py:_sanitize_nonfinite`, exit 1. Markdown/CSV rendered (finite `repr`); `scan` auto-load already exited 2 (`expected a text value, got {'timeout': {...}}`).
+- After: same command → exit 0, JSON `parse_error` naming the circular reference (plus the usual `Warning:` line on stderr from the CLI group); `--validate` → exit 1 with the parse-error warning (same as broken YAML); `config --set` → exit 2, file intact (same refusal as any unparsable config); shared-alias DAG config → exit 0, unchanged output.
+- Mutation check: disabling the `load_config` guard made 3 of the new tests fail (CLI test: `RecursionError`, exit 1); restored → pass.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` → **70263 passed, 147 skipped, 0 failed** (baseline 70258; +5 new tests); coverage TOTAL 100% (16539 stmts, 6308 branches, 0 missing); `python -m mypy ethscan/ tests/` → Success (375 files); `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift; `git diff --check` clean.
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out (cumulative)
-- The deep-nesting recursion class is closed at every text/parser boundary in ethscan/: jwt segment (`MAX_SEGMENT_DEPTH = 500`, post-parse structural check), cert/geo/cve fetchers (`MAX_FETCH_DEPTH = 500`), `fileio.load_json` text guard (`MAX_JSON_DEPTH = 500`, string-aware), `config --set` (exit 2 at all probed depths, file intact), YAML config load (PyYAML RecursionError caught in-band ≥~400; <~400 renders safely), Nmap XML input-file (iterative parser, flat results, exit 0 at 2000 and 10000).
-- This session's two assigned probe angles BOTH reproduced nothing → recorded ruled out above with exact commands/outputs. Per the rule, do not manufacture a fix.
-- Direct hand-built deep dicts to formatters remain the ruled-out direct-injection class (no untrusted-text source).
-- `config --set` deep values 600/900/990/2000/20000 (scalar ints, prior session): exit 2, file intact.
-- `passwords.format_audit_report_json` non-finite under direct injection: no CLI-reachable float source (Dec 11 precedent) — left.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard: intentionally out of scope.
+- Deep-nesting recursion class remains closed at every text/parser boundary (jwt segment, cert/geo/cve fetchers, `fileio.load_json`, `config --set`, deep YAML load, Nmap XML — see TASK.md). This session added the missing sibling shape: **cyclic** structures, reachable only via YAML anchors/aliases (`ethscan/config.py` is the sole `yaml.safe_load` site), now rejected at load.
+- Fixing `_sanitize_nonfinite` instead was rejected: hand-built cyclic/deep dicts passed directly to formatters are the previously ruled-out direct-injection class (no untrusted-text source); the guard belongs at the parse boundary, matching the `load_json` depth-guard precedent.
+- A cycle under a dropped top-level key (not in `defaults`/`commands`) is intentionally accepted — `load_config` discards it, so it renders nothing.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
 
 ## Next task
-None pending. Repository is fully green with no demonstrated gap (70258 passed, 100% coverage). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually — the controller commits.
+None pending. Repository is fully green (70263 passed, 100% coverage) with no demonstrated gap. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`; do not commit manually — the controller commits.

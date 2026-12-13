@@ -13938,6 +13938,25 @@ def test_config_with_a_file_that_nests_too_deeply(tmp_path) -> None:
     assert "Failed to parse" in parsed["parse_error"]
 
 
+def test_config_with_circular_reference_is_parse_error_not_crash(tmp_path) -> None:
+    """A config built self-referential with YAML anchors must not crash.
+
+    ``defaults: &a`` with ``timeout: *a`` parses, then the JSON config
+    report recursed into the cycle until ``RecursionError`` (exit 1 with a
+    traceback). The file is now reported as a parse error, like broken YAML.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults: &a\n  timeout: *a\ncommands:\n  scan:\n    ports: common\n")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config", "--config", str(cfg)])
+    assert result.exit_code == 0, result.output
+    assert "Traceback (most recent call last)" not in result.output
+    parsed = json.loads(result.output)
+    assert "parse_error" in parsed
+    assert "Failed to parse" in parsed["parse_error"]
+    assert "circular reference" in parsed["parse_error"]
+
+
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
 def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path) -> None:
     cfg = tmp_path / "ethscan.yaml"

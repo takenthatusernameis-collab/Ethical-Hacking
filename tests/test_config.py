@@ -14,6 +14,7 @@ from ethscan.config import (
     CONFIG_CANDIDATES,
     DEFAULT_CONFIG,
     _candidate_paths,
+    _has_circular_reference,
     _merge,
     _parse_set_value,
     _set_nested,
@@ -110,6 +111,59 @@ def test_load_config_yaml_that_nests_too_deeply(tmp_path) -> None:
     assert config["commands"] == {}
     assert "_parse_error" in config
     assert "Failed to parse" in config["_parse_error"]
+
+
+def test_load_config_circular_reference_is_parse_error(tmp_path) -> None:
+    """A config whose YAML anchors build a self-referential mapping is unusable.
+
+    ``defaults: &a`` with ``timeout: *a`` inside it parses fine, but the
+    resulting structure has no finite rendering: the JSON config report
+    recurses into it until ``RecursionError``. The file is reported like a
+    file with broken YAML instead of crashing the formatter.
+    """
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults: &a\n  timeout: *a\ncommands:\n  scan:\n    ports: common\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "Failed to parse" in config["_parse_error"]
+    assert "circular reference" in config["_parse_error"]
+
+
+def test_load_config_circular_reference_in_commands_is_parse_error(tmp_path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults: {}\ncommands:\n  scan:\n    ports: &p [*p]\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "circular reference" in config["_parse_error"]
+
+
+def test_load_config_shared_alias_is_not_circular(tmp_path) -> None:
+    """A shared alias reused in sibling positions is a DAG, not a cycle."""
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults: &a\n  timeout: 5.0\ncommands:\n  scan: *a\n")
+    config = load_config(str(path))
+    assert "_parse_error" not in config
+    assert config["defaults"] == {"timeout": 5.0}
+    assert config["commands"] == {"scan": {"timeout": 5.0}}
+
+
+def test_has_circular_reference() -> None:
+    assert _has_circular_reference("scalar") is False
+    assert _has_circular_reference({}) is False
+    assert _has_circular_reference([]) is False
+    assert _has_circular_reference({"a": [1, {"b": 2}]}) is False
+    shared = {"x": 1}
+    assert _has_circular_reference({"a": shared, "b": [shared]}) is False
+    cyclic_dict: dict[str, object] = {}
+    cyclic_dict["self"] = cyclic_dict
+    assert _has_circular_reference(cyclic_dict) is True
+    cyclic_list: list[object] = []
+    cyclic_list.append(cyclic_list)
+    assert _has_circular_reference(cyclic_list) is True
 
 
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
