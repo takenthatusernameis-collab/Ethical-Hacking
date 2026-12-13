@@ -14609,6 +14609,34 @@ def test_mac_invalid_target_is_usage_error() -> None:
     assert "Could not parse host from target" in result.output
 
 
+def test_mac_cli_strips_bare_host_suffix(monkeypatch) -> None:
+    """mac --target host:notaport extracts the host part, not the raw target.
+
+    mac's documented target form carries no port, so a bare ``host:notaport``
+    is normalized to the host ``host`` (matching normalize_host) and that host
+    is what run_mac is asked to resolve; the lookup is reported in-band
+    (exit 0) instead of being passed through raw or rejected as a usage error.
+    """
+    resolved: list[str] = []
+
+    def fake_resolve(host: str) -> str | None:
+        resolved.append(host)
+        return None
+
+    monkeypatch.setattr("ethscan.mac._resolve_host", fake_resolve)
+    monkeypatch.setattr(
+        "ethscan.mac._get_cached_or_fetch",
+        lambda *a, **kw: pytest.fail("vendor API must not be called for a host target"),
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["mac", "--target", "host:notaport", "--format", "json"])
+
+    assert result.exit_code == 0, result.output
+    assert resolved == ["host"], resolved
+    assert "Could not resolve host 'host' to a MAC address" in result.output
+
+
 def test_mac_url_with_colon_mac_preserves_mac(monkeypatch) -> None:
     """A colon-separated MAC in a URL authority is normalized by run_mac.
 

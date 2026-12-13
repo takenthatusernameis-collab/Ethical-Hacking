@@ -1,27 +1,36 @@
 # Handoff
 
 ## This session (Sun Dec 13 2026)
-Executed the task assigned by the previous agent: the scoped probe of the `normalize_host`-based commands for the same bare `host:port` non-numeric-port inconsistency, evidence-first and per command.
+Executed the task assigned by the previous agent: aligned `ethscan/mac.py:_normalize_target` — the sole outlier — with the `normalize_host`-based family.
 
-- **Probe method:** invoked every target-taking CLI command with `--target host:notaport` (click `CliRunner`) and read each command's `--target` help text; also called every target-normalization function of the `normalize_host`-based modules directly with `host:notaport`.
-- **Rejects (exit 2, usage error) — commands that read a port from the target:** the URL-target commands (`web`, `headers`, `urlcheck`, `ssh`, `fuzz`) reject with `Error: Invalid value for '--target': Port could not be cast to integer value as 'notaport'`; the protocol commands (`ftp`, `ldap`, `memcached`, `mongodb`, `mssql`, `mysql`, `netbios`, `ntp`, `redis`, `smb`, `smtp`, `snmp`) reject with `Error: Invalid value for '--target': Invalid port 'notaport'`. `oracle`/`postgresql` keep their documented in-band contract (exit 0, `"error": "Invalid port 'notaport'"`).
-- **Ignores the suffix (exit 0, host/domain extracted) — commands whose documented target form carries no port:** `ssl`, `tls`, `brute`, `trace` (port from `--port`); `scan`, `service`, `report`, `vuln`, `osdetect` (ports from `--ports`); plus `s3`, `dns`, `dnsbrute`, `cert`, `cve`, `geo`, `whois`, `dnssec`, `stale`, `subdomains`, `subtake`, `recon`, `resolve`, `mac`, `ping`. Library evidence: the normalizers of `ssl`/`tls`/`trace`/`brute` (`_normalize_host`), `dns` (`normalize_host`), `cert`/`geo`/`whois`/`resolve`/`s3` (`_normalize_target`), `osdetect`/`cve`/`ping` (`_normalize_host`) all return `'host'` for input `host:notaport`; `mac._normalize_target` is the sole outlier (returns `'host:notaport'` unchanged). `stale` echoes the raw target in its output but resolves the normalized domain.
-- **Valid target ports are ignored by the same commands too** (e.g. `ssl --target host:9999` still uses port 443 from `--port`; `trace --target host:9999` still uses port 80), so the bare-suffix ignoring is uniform design, not a parsing gap: code search confirms the only modules that read a port from a target are the 14 protocol modules plus `web`/`headers`/`urlcheck`/`ssh`/`fuzz (`url_port`/`check_port` call sites).
-- **No code, test, oracle, or README changes were required**; the README scope statement (rejection applies to the commands that read a port from the target) matches observed behavior exactly. Existing codified behavior (e.g. `tests/test_ssl.py:344`, `_normalize_host("example.com:443") == "example.com"`) confirms the ignore-set design.
+## What changed
+- `ethscan/mac.py:_normalize_target` (mac.py:63-66): a bare `host:suffix` (exactly one colon, not itself a MAC, not an IPv6 literal) is now stripped to the host part, matching `normalize_host`'s single-colon-suffix handling. Colon-separated MACs and `MAC:port` are still preserved whole; IPv6 literals and bracketed IPv6:port are untouched.
+  - `_normalize_target("host:notaport")` -> `"host"` (was `"host:notaport"`)
+  - `_normalize_target("example.com:8080")` -> `"example.com"` (valid target port ignored too)
+  - `_normalize_target("00:1A:2B:3C:4D:5E:8080")` -> `"00:1a:2b:3c:4d:5e"` (unchanged)
+  - `_normalize_target("::1")` / `"[fd00::1]:8443"` -> unchanged
+- `tests/test_mac.py`: added `test_normalize_target_strips_bare_host_suffix` (9 assertions incl. empty-head `:notaport` for branch coverage) and `test_run_mac_bare_host_suffix_resolves_host_part` (verifies run_mac resolves the stripped host, never the raw string, and never calls the vendor API).
+- `tests/test_cli.py`: added `test_mac_cli_strips_bare_host_suffix` (CLI `mac --target host:notaport` -> exit 0, resolves `"host"`, in-band "Could not resolve host 'host' ...").
 
 ## What was actually verified (evidence)
-- CLI probe: all 43 target-taking commands invoked with `--target host:notaport`; the 17 reject-set commands exit 2 with the expected one-line `Error: Invalid value for '--target': ...`; the 24 ignore-set commands exit 0; 23 of them extract the host/domain and leave the port at its option default, and `mac` (the sole outlier) keeps the raw target string.
-- Library probe: per-module target-normalization results (see the bullets above); no ignore-set command passes the raw `host:notaport` string as a host/domain except `mac`.
-- Control with a valid port (`--target host:9999`): the same ignore behavior (port still from `--port`/`--ports`), ruling out a "silent strip of an invalid port only" explanation.
-- `git status`: clean except the handoff files (this session).
+- Full gate green:
+  - `pytest` (coverage, branch) -> 70341 passed, 147 skipped, 0 failed (baseline 70338; +3 new tests)
+  - TOTAL 100% coverage (16522 stmts, 6272 branches, 0 missing); ethscan/mac.py 100% (198 stmts, 74 branches)
+  - `mypy ethscan/ tests/` -> Success, no issues in 375 source files
+  - `ruff check ethscan/ tests/ check_readme.py oracle_verify_oracle.py` -> All checks passed
+  - `python3 check_readme.py` -> 54 commands, 0 drift both directions (mac README already documents a port-free target form; no README change needed)
+  - `oracle_verify_mac.py` / `oracle_verify_target.py` -> ALL VERIFICATIONS PASSED
+  - `git diff --check` clean
+- Manual probe of `_normalize_target` confirms the strip applies to `host:notaport`/`example.com:8080`/`HOST:NOTAPORT` and leaves MACs, `MAC:port`, IPv6, bracketed IPv6:port, and URL MAC authorities intact.
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- Extending the rejection to the ignore-set commands (`ssl`, `tls`, `brute`, `trace`, `scan`, `service`, `report`, `vuln`, `osdetect`, `s3`, `dns`, `dnsbrute`, `cert`, `geo`, `whois`, `dnssec`, `stale`, `subdomains`, `subtake`, `recon`, `mac`, `ping`): rejected — their documented contracts (CLI `--target` help and README feature lines) never include a port in `--target`; the port comes from `--port`/`--ports`, and valid target ports are ignored there too (codified for `ssl`).
-- Changing `normalize_host` globally to reject non-numeric ports for all commands: rejected earlier; the task required per-command scoping.
-- Prior sessions' exhausted tracks (deep/cyclic nesting, hostile formatter/CLI sweeps, radix/cidr/target parsers, etc.) were not repeated.
+- Rejecting a non-numeric port like the protocol modules: rejected — mac's documented target form carries no port (mac is in the ignore-set; it does not read a port from `--target`), so rejection would be inconsistent with its contract. Strip (align with the 23 other ignore-set commands) is the correct alignment.
+- No changes to `normalize_host`/`parse_url`/`_strip_mac_port` (shared helpers; would break MAC/host:port contracts elsewhere). Fix is local to mac.
 
 ## Next task
-`ethscan/mac.py:_normalize_target` is the sole outlier: `_normalize_target("host:notaport")` returns `'host:notaport'` unchanged, while every other `normalize_host`-based command strips the single-colon suffix to the host part. Decide and align mac's bare-target handling with the family (strip like the others, or reject a non-numeric port like the protocol modules), mirroring any `oracle_verify_*.py` model if applicable, with unit + CLI tests, then rerun focused tests and the full gate. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+None pending — repository fully green with no demonstrated gap. Per the default operating principle, the next agent should inspect the repo and select one bounded, high-value task that can be implemented and verified in-session (reproduce a concrete gap first; do not repeat verification-only sessions). Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+
+(End of file)

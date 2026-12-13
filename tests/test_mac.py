@@ -73,6 +73,29 @@ def test_normalize_target_ipv6_url() -> None:
     assert _normalize_target("http://[fd00::1]:8443/path") == "fd00::1"
 
 
+def test_normalize_target_strips_bare_host_suffix() -> None:
+    """mac's documented target form carries no port, so a bare ``host:suffix``
+    is normalized to the host part (matching ``normalize_host``'s
+    single-colon-suffix handling) rather than being passed through raw.
+
+    A valid target port is ignored the same way; only colon-separated MACs and
+    ``MAC:port`` are preserved whole. IPv6 literals (which contain colons) are
+    not stripped.
+    """
+    assert _normalize_target("host:notaport") == "host"
+    assert _normalize_target("example.com:8080") == "example.com"
+    assert _normalize_target("HOST:NOTAPORT") == "host"
+    # IPv6 literals and MACs are preserved whole.
+    assert _normalize_target("::1") == "::1"
+    assert _normalize_target("fd00::1") == "fd00::1"
+    assert _normalize_target("00:1A:2B:3C:4D:5E") == "00:1a:2b:3c:4d:5e"
+    assert _normalize_target("00:1A:2B:3C:4D:5E:8080") == "00:1a:2b:3c:4d:5e"
+    # A bracketed IPv6 with a port keeps its form (not a single-colon host).
+    assert _normalize_target("[fd00::1]:8443") == "[fd00::1]:8443"
+    # An empty head (``:suffix``) has no host to keep and is not stripped.
+    assert _normalize_target(":notaport") == ":notaport"
+
+
 def test_normalize_target_rejects_empty_target() -> None:
     with pytest.raises(Exception, match="Could not parse host from target"):
         _normalize_target("")
@@ -585,6 +608,37 @@ def test_run_mac_hostname_unresolvable(monkeypatch) -> None:
     assert result["oui"] is None
     assert result["mac_data"] is None
     assert any("Could not resolve" in note for note in result["notes"])
+
+
+def test_run_mac_bare_host_suffix_resolves_host_part(monkeypatch) -> None:
+    """run_mac normalizes ``host:notaport`` to the host ``host`` before resolving.
+
+    mac's target form carries no port, so the bare suffix is stripped and the
+    host part is resolved (and reported unusable when it cannot be resolved to
+    a MAC); the raw ``host:notaport`` is never sent to the vendor API.
+    """
+    resolved: list[str] = []
+
+    def fake_resolve(host: str) -> str | None:
+        resolved.append(host)
+        return None
+
+    monkeypatch.setattr("ethscan.mac._resolve_host", fake_resolve)
+    monkeypatch.setattr(
+        "ethscan.mac._get_cached_or_fetch",
+        lambda *a, **kw: pytest.fail("vendor API must not be called for a host target"),
+    )
+
+    result = run_mac("host:notaport", timeout=1.0, use_cache=False)
+
+    assert resolved == ["host"], resolved
+    assert result["target"] == "host:notaport"
+    assert result["mac"] is None
+    assert result["oui"] is None
+    assert result["mac_data"] is None
+    assert any(
+        "Could not resolve host 'host' to a MAC address" in note for note in result["notes"]
+    )
 
 
 def test_run_mac_ip_address_v4(monkeypatch) -> None:

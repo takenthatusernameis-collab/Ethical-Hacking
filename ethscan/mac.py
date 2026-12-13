@@ -54,6 +54,16 @@ def _normalize_target(target: str) -> str:
     # bare ``MAC:port`` target); drop the port so the MAC itself is preserved
     # instead of being truncated to its first octet.
     normalized = _strip_mac_port(normalized.strip())
+    # mac's documented target form carries no port, so a bare ``host:suffix``
+    # (exactly one colon: neither a colon-separated MAC nor an IPv6 literal)
+    # that is not itself a MAC is stripped to the host part, matching
+    # ``normalize_host``'s single-colon-suffix handling. A valid target port is
+    # ignored the same way; only colon-separated MACs and ``MAC:port`` are
+    # preserved whole.
+    if normalized.count(":") == 1 and not _is_mac_address(normalized):
+        head, _, _ = normalized.rpartition(":")
+        if head:
+            normalized = head
     if not normalized:
         raise TargetSpecError(f"Could not parse host from target {target!r}")
     return normalized
