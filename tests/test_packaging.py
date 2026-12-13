@@ -36,6 +36,23 @@ runtime behavior. ``editable_mode`` is an installer-side setting (pip passes
 it to the backend), not a pyproject value this project can pin, and the
 README's Requirements section documents the compat-mode workaround; no
 packaging change or additional test belongs here.
+
+An extras-present probe (clean venvs from a tree copy, run from outside
+the repo) then covered the two documented installs that carry dnspython:
+``pip install -r requirements.txt`` plus ``pip install -e .`` (the README
+dev flow) and ``pip install .[dns]``. In both, ``find_spec("dns")``
+resolves in the venv, ``ethscan version`` (script and ``python -m
+ethscan``) reports the installed dnspython version instead of "not
+installed", imports resolve to the editable source copy / site-packages
+respectively (with ``py.typed`` present), and the dnspython-backed DNS
+paths exit gracefully with no traceback: ``resolve --target localhost``
+(A/AAAA via stdlib, ``dnspython_available: true``), ``resolve --target
+127.0.0.1`` (PTR via dnspython -> ``localhost.``), and ``dns --target
+localhost --types MX`` (in-band empty result, including with an
+unreachable ``--server``). No packaging defect reproduced, and the
+``requirements.txt == runtime + dns extra`` invariant above already
+guards the metadata, so no packaging change or additional test belongs
+here either.
 """
 from __future__ import annotations
 
