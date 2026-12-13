@@ -153,6 +153,7 @@ def test_rol32_masks_to_32_bits() -> None:
         for shift in range(32):
             result = _rol32(value, shift)
             assert type(result) is int
+            assert result == _oracle_rol32(value, shift)
             assert 0 <= result <= _MD4_MASK
 
 
