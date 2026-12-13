@@ -351,9 +351,11 @@ def test_normalize_target_url_with_port_and_path() -> None:
 
 
 def test_normalize_target_non_digit_port_suffix() -> None:
-    """A non-digit port suffix keeps the host:port form intact for bare hosts; URLs raise."""
-    assert _normalize_target("example.com:abc") == ("example.com:abc", DEFAULT_PORT)
+    """A non-numeric port suffix is rejected for bare hosts and for URLs."""
     import pytest
+
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("example.com:abc")
     with pytest.raises(TargetSpecError, match="Port could not be cast to integer value as 'abc'"):
         _normalize_target("oracle://example.com:abc")
 

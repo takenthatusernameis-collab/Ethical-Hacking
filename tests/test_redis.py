@@ -201,9 +201,9 @@ def test_normalize_target_url_with_path() -> None:
 
 
 def test_normalize_target_bare_host_non_digit_port_suffix() -> None:
-    """A non-digit port suffix keeps the host:port form intact for bare hosts; URLs raise."""
-    assert _normalize_target("example.com:abc") == ("example.com:abc", DEFAULT_PORT)
-    import pytest
+    """A non-numeric port suffix is rejected for bare hosts and for URLs."""
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("example.com:abc")
     with pytest.raises(TargetSpecError, match="Port could not be cast to integer value as 'abc'"):
         _normalize_target("redis://example.com:abc")
 
@@ -1000,7 +1000,8 @@ def test_format_redis_csv_default_port_missing() -> None:
 
 
 def test_normalize_target_bracketed_ipv6_nondigit_port() -> None:
-    assert _normalize_target("[::1]:notaport") == ("[::1]:notaport", DEFAULT_PORT)
+    with pytest.raises(TargetSpecError, match="Invalid port 'notaport'"):
+        _normalize_target("[::1]:notaport")
 
 
 def test_parse_resp_bulk_string_bad_length() -> None:
@@ -1068,12 +1069,15 @@ def test_run_redis_ping_non_pong() -> None:
     assert res["accessible"] is True
 
 def test_normalize_target_ipv6_non_numeric_port_suffix() -> None:
-    # Exercise branch where [IPv6]:port has non-digit port part
-    assert _normalize_target("[::1]:abc") == ("[::1]:abc", DEFAULT_PORT)
+    # [IPv6]:port with a non-numeric port part is rejected.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("[::1]:abc")
 
 def test_normalize_target_ipv6_malformed_port_with_trailing_bracket() -> None:
-    # Malformed case that exercises the else branch with endswith(']')
-    assert _normalize_target("[::1]:abc]") == ("::1]:abc", DEFAULT_PORT)
+    # Malformed case: the text after "]:" is the port part, so a trailing
+    # bracket makes it a non-numeric port.
+    with pytest.raises(TargetSpecError, match="Invalid port"):
+        _normalize_target("[::1]:abc]")
 
 def test_normalize_target_ipv6_bracket_end_nonpositive_branch() -> None:
     # Try to hit elif when bracket_end > 0 is false but host ends with ]

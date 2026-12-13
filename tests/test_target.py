@@ -162,6 +162,45 @@ def test_a_non_numeric_port_raises_target_spec_error(module_name: str) -> None:
 
 
 @pytest.mark.parametrize("module_name", TARGET_MODULES)
+@pytest.mark.parametrize(
+    ("target", "message"),
+    [
+        ("host:notaport", "Invalid port 'notaport'"),
+        ("[::1]:notaport", "Invalid port 'notaport'"),
+        ("host:1.5", "Invalid port '1.5'"),
+        ("host:", "Invalid port ''"),
+        ("host:-1", "Port out of range 0-65535"),
+    ],
+)
+def test_a_bare_non_numeric_port_raises_target_spec_error(
+    module_name: str, target: str, message: str
+) -> None:
+    """Every protocol module rejects a bare ``host:port`` with a bad port.
+
+    The bare form is parsed by hand, so it must reject a non-numeric suffix
+    itself instead of probing the whole ``host:port`` text as the host name,
+    exactly like the scheme-qualified form rejects it through ``url_port``.
+    """
+    module = importlib.import_module(f"ethscan.{module_name}")
+    with pytest.raises(TargetSpecError) as excinfo:
+        module._normalize_target(target)
+    assert str(excinfo.value) == message
+
+
+@pytest.mark.parametrize("module_name", PROBE_FAILURE_MODULES)
+def test_probe_failure_modules_report_a_bare_non_numeric_port(
+    module_name: str,
+) -> None:
+    """A module that reports a failed probe keeps its wording for bare targets too."""
+    module = importlib.import_module(f"ethscan.{module_name}")
+    run = getattr(module, f"run_{module_name}")
+    for target in ("host:notaport", "[::1]:notaport"):
+        results = run(target)
+        assert results["accessible"] is False
+        assert results["error"] == "Invalid port 'notaport'"
+
+
+@pytest.mark.parametrize("module_name", TARGET_MODULES)
 def test_a_valid_port_is_still_parsed(module_name: str) -> None:
     """A URL with a real port keeps being parsed as before."""
     module = importlib.import_module(f"ethscan.{module_name}")

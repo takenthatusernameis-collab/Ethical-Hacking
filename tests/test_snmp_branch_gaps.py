@@ -3,8 +3,11 @@ from __future__ import annotations
 
 
 
+import pytest
+
+from ethscan.target import TargetSpecError
+
 from ethscan.snmp import (
-    DEFAULT_PORT,
     STANDARD_OIDS,
     TAG_GET_RESPONSE,
     TAG_OCTET_STRING,
@@ -73,17 +76,15 @@ def _system_varbinds(
 
 
 def test_normalize_target_bracketed_host_with_non_numeric_port_suffix() -> None:
-    """[::1]:abc -> port_part not digit; host/port parsing falls through (135->146)."""
-    host, port = _normalize_target("[::1]:abc")
-    assert host == "[::1]:abc"
-    assert port == DEFAULT_PORT
+    """[::1]:abc -> port_part is checked unconditionally."""
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("[::1]:abc")
 
 
 def test_normalize_target_host_with_non_numeric_port_suffix() -> None:
-    """host:abc -> rest not digit; host unchanged (140->146)."""
-    host, port = _normalize_target("snmp.example.com:abc")
-    assert host == "snmp.example.com:abc"
-    assert port == DEFAULT_PORT
+    """snmp.example.com:abc -> suffix is checked unconditionally."""
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("snmp.example.com:abc")
 
 
 # --- run_snmp loop branch 577->576 ---

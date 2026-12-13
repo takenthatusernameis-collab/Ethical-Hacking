@@ -2884,3 +2884,32 @@ None pending. Repository is fully green (70263 passed, 100% coverage) with no de
 
 ## Next task
 None pending. Repository is fully green (70263 passed, 100% coverage) with no demonstrated gap. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually.
+
+---
+
+# Session (Sun Dec 13 2026, bare non-numeric port rejection)
+
+## This session
+Self-selected one bounded task per the assignment (prior handoff said "none pending" and warned against verification-only sessions): reproduced and fixed a behavioral-vs-documented-contract gap in bare `host:port` targets.
+
+- **Reproduction (pre-fix):** README (Usage) states a `--target` whose port is not a number is rejected like other invalid values, and that the bare and scheme-qualified forms agree on bad ports. The scheme form did reject (`redis://host:notaport` → usage error via `url_port`), but the 14 protocol modules parsing bare targets by hand only called `check_port` when the suffix `isdigit()`. So `redis --target host:notaport` exited 0 and probed the literal string `host:notaport` as a hostname (misleading DNS failure), `[::1]:notaport` was kept whole (variant A modules) or silently dropped its bad port (variant B modules), and `host:-1`/`host:1.5`/`host:` behaved the same way.
+- **Fix:** in each `_normalize_target` in `ethscan/{ftp,ldap,memcached,mongodb,mssql,mysql,netbios,ntp,oracle,postgresql,redis,smb,smtp,snmp}.py`, the bare single-colon branch and the bracketed `[IPv6]:port` branch now call `check_port` unconditionally. Non-numeric suffixes raise `TargetSpecError("Invalid port '…'")`; `-1` raises out-of-range (same as `99999` before); unbracketed IPv6 literals (2+ colons) are unaffected. A short comment at each site records the invariant. Usage-error commands now exit 2; the documented probe-failure exceptions `oracle`/`postgresql` keep exit 0 with the precise message in-band.
+- **Tests/oracle/README:** updated 22 codified old-behavior tests across `test_ftp`, `test_ftp_target_version_property`, `test_smb`, `test_mssql`, `test_redis`, `test_ntp`, `test_mysql`, `test_oracle`, `test_postgresql` and the `ldap`/`mongodb`/`memcached`/`ntp`/`snmp`/`netbios`/`smtp` branch-gap files (two now-unused imports removed per ruff); added parametrized tests in `test_target.py` (14 modules × `host:notaport`, `[::1]:notaport`, `host:1.5`, `host:`, `host:-1` + probe-failure in-band) and `test_cli.py` (bare usage errors + probe-failure output); mirrored the model in `oracle_verify_oracle.py` (only oracle script embedding a protocol `_normalize_target`); clarified the README port paragraph to name the exact protocol/URL command sets and both forms.
+
+## What was actually verified
+- Post-fix probe of all 14 normalizers: bad bare/bracketed ports raise `TargetSpecError`; `host:6379`, `[::1]:6379`, `::1`, `2001:db8::1`, `[::1]`, `host:0` unchanged. CLI: `redis --target host:notaport` exit 2; `oracle --target host:notaport` exit 0 in-band; valid `127.0.0.1:6379` still accepted.
+- Mutation: temporarily restoring the `isdigit()` guard in redis only → new `test_target` bare-port cases (redis) and the new CLI test fail (`DID NOT RAISE`, exit 0 vs 2); restored → pass.
+- `oracle_verify_oracle.py` and `oracle_verify_target.py` → ALL VERIFICATIONS PASSED.
+- Full gate: **70338 passed, 147 skipped, 0 failed** (baseline 70263; +75), TOTAL **100%** (16518 stmts, 6268 branches); mypy clean (375 files); ruff clean; `check_readme.py` 54/54, 0 drift; `git diff --check` clean.
+- Also re-verified first-hand with no change needed: empty-target sweep matches README exactly; all README console examples reproduce verbatim given fixtures; core imports/commands work with dnspython absent (fallback).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- CLI-layer pre-validation: rejected (duplicates library hand-parsing incl. unbracketed IPv6; contradicts the target.py/cli.py architecture).
+- README-only fix: rejected (bare-vs-scheme inconsistency is the defect; scheme form already rejects precisely, and the preceding out-of-range fix set the precedent of aligning the bare form).
+- Changing `normalize_host` globally: rejected this change (would break codified port-ignoring commands such as `s3`; scoped probe recorded as the next task).
+
+## Next task
+Probe the `normalize_host`-based commands for the same bare-port inconsistency, evidence-first and scoped per command: commands that read a port from the target only via a separate option (`ssl`/`tls`/`brute`/`trace` have `--port`; `scan`/`service`/`report`/`vuln`/`osdetect` have `--ports`) currently strip/ignore a bare `host:notaport` suffix (e.g. `normalize_host("host:notaport") == "host"`). For each such command, determine from its documented contract whether a non-numeric target port must be a usage error (as now for the scheme form in `web`/`ssh`) or is legitimately ignored (as codified for `s3`, which never reads the port); fix only a command where a concrete misleading-probe reproduces, one module at a time, mirroring any `oracle_verify_*.py` model and adding unit + CLI tests, then rerun focused tests and the full gate. Do not change `s3`/`dns`-style port-ignoring behavior without contradicting evidence. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).

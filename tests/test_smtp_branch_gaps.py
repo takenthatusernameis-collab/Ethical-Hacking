@@ -7,6 +7,7 @@ import socket
 import pytest
 
 import ethscan.smtp as smtp_mod
+from ethscan.target import TargetSpecError
 
 
 class _SeqSock:
@@ -40,17 +41,15 @@ def test_normalize_target_bracket_without_port_sep_falls_through() -> None:
 
 
 def test_normalize_target_bracket_colon_non_numeric_port() -> None:
-    # bracket_end > 0 but port_part not digits -> 63->74 fallthrough
-    host, port = smtp_mod._normalize_target("[::1]:abc")
-    assert host == "[::1]:abc"
-    assert port == smtp_mod.DEFAULT_PORT
+    # bracket_end > 0 and port_part is checked unconditionally
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        smtp_mod._normalize_target("[::1]:abc")
 
 
 def test_normalize_target_bare_host_colon_non_numeric_port() -> None:
-    # base:rest with non-digit rest -> 68->74 fallthrough
-    host, port = smtp_mod._normalize_target("mail.example.com:smtp")
-    assert host == "mail.example.com:smtp"
-    assert port == smtp_mod.DEFAULT_PORT
+    # base:rest with a non-numeric rest is rejected, like the URL form.
+    with pytest.raises(TargetSpecError, match="Invalid port 'smtp'"):
+        smtp_mod._normalize_target("mail.example.com:smtp")
 
 
 def test_ehlo_capability_empty_keyword_continues(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -48,11 +48,11 @@ def test_normalize_target_edge_cases() -> None:
     assert _normalize_target("2001:db8::1") == ("2001:db8::1", DEFAULT_PORT)
     # Port zero -> default port
     assert _normalize_target("localhost:0") == ("localhost", DEFAULT_PORT)
-    # Port non-numeric -> port remains None -> default port, host includes the colon and non-numeric part
-    assert _normalize_target("localhost:abc") == ("localhost:abc", DEFAULT_PORT)
+    # Port non-numeric -> rejected, like the scheme-qualified form.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("localhost:abc")
     # Empty string after stripping -> ValueError (already tested)
     # Whitespace only -> ValueError
-    import pytest
     with pytest.raises(ValueError):
         _normalize_target("   ")
 

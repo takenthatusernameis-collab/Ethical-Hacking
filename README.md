@@ -175,9 +175,13 @@ Try 'python -m ethscan vuln --help' for help.
 Error: Invalid value for '--services-file': Expecting value: line 1 column 1 (char 0)
 ```
 
-A `--target` whose port is not a number is rejected the same way. This
-applies to the protocol commands above and to the commands that read the
-target as a URL (`web`, `headers`, `urlcheck`, `ssh`, `fuzz`):
+A `--target` whose port is not a number is rejected the same way, in both
+the bare `host:port` and the scheme-qualified forms. This applies to the
+commands that read a port from the target — the protocol commands (`ftp`,
+`ldap`, `memcached`, `mongodb`, `mssql`, `mysql`, `netbios`, `ntp`, `redis`,
+`smb`, `smtp`, `snmp`, plus `oracle` and `postgresql`, which report it
+in-band) and the commands that read the target as a URL (`web`, `headers`,
+`urlcheck`, `ssh`, `fuzz`):
 
 ```console
 $ python -m ethscan web --target "host:notaport"

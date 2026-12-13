@@ -48,6 +48,7 @@ from ethscan.smb import (
     run_smb,
     run_smb2,
 )
+from ethscan.target import TargetSpecError
 
 # ---------------------------------------------------------------------------
 # Helpers to build well-formed SMB1 negotiate responses
@@ -126,9 +127,8 @@ def test_normalize_target_bracket_without_close() -> None:
 
 
 def test_normalize_target_host_non_numeric_port() -> None:
-    host, port = _normalize_target("host:notaport")
-    assert host == "host:notaport"
-    assert port == DEFAULT_PORT
+    with pytest.raises(TargetSpecError, match="Invalid port 'notaport'"):
+        _normalize_target("host:notaport")
 
 
 # ---------------------------------------------------------------------------

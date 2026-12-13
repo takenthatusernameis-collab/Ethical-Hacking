@@ -24,6 +24,7 @@ from ethscan.ftp import (
     format_ftp_report_markdown,
     run_ftp,
 )
+from ethscan.target import TargetSpecError
 
 # ---------------------------------------------------------------------------
 # Fake FTP client (mirrors the ftplib.FTP interface) for deterministic tests
@@ -213,19 +214,18 @@ def test_normalize_target_ipv6_url() -> None:
 
 
 def test_normalize_target_bracket_host_nondigit_port_suffix() -> None:
-    # bracketed host:port form but port part not digits -> keep literal target
-    host, port = _normalize_target("[::1]:notaport")
-    assert host == "[::1]:notaport"
-    assert port == DEFAULT_PORT
+    # Bracketed host:port form with a non-numeric port is rejected, like
+    # the scheme-qualified form.
+    with pytest.raises(TargetSpecError, match="Invalid port 'notaport'"):
+        _normalize_target("[::1]:notaport")
     # bracket_end <= 0 path: empty host inside brackets remains unparsable
     with pytest.raises(ValueError):
         _normalize_target("[]:21")
 
 
 def test_normalize_target_host_nondigit_port_suffix() -> None:
-    host, port = _normalize_target("host:abc")
-    assert host == "host:abc"
-    assert port == DEFAULT_PORT
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("host:abc")
 
 
 # ---------------------------------------------------------------------------

@@ -5,7 +5,8 @@ ethscan/memcached.py.
 
 Covered in this file (reachable):
 - 53->64: bracketed host with no closing "]" (e.g. "[incomplete")
-- 60->64: unbracketed host:port with non-digit rest (e.g. "host:abc")
+- unbracketed host:port with non-digit rest (e.g. "host:abc") is a
+  TargetSpecError
 - 357->365: primary stats present but empty (no key in primary_keys),
   while other (non-primary) stats are present.
 
@@ -16,6 +17,10 @@ Unreachable (defensive) branches - static invariants prevent coverage:
 - 151->133: STAT line (tab) with no value parts. Same invariant as above;
   `strip()` removes trailing tabs/spaces.
 """
+import pytest
+
+from ethscan.target import TargetSpecError
+
 from ethscan.memcached import (
     _normalize_target,
     format_memcached_report_markdown,
@@ -34,11 +39,10 @@ def test_normalize_target_bracketed_host_no_close() -> None:
 
 
 def test_normalize_target_unbracketed_host_nondigit_port() -> None:
-    # "host:abc" takes the unbracketed host:port branch but rest "abc" is
-    # not digits, so the arc 60->64 is taken.
-    host, port = _normalize_target("host:abc")
-    assert host == "host:abc"
-    assert port == 11211
+    # "host:abc" takes the unbracketed host:port branch and the suffix
+    # is checked unconditionally.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("host:abc")
 
 
 # --- _parse_stats_response UNREACHABLE branch gaps (144->133, 151->133) ---

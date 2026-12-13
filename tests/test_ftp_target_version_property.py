@@ -200,15 +200,12 @@ def test_normalize_target_round_trip_generated() -> None:
         ("[::1]:21", ("::1", 21)),
         ("[::1]", ("::1", DEFAULT_PORT)),
         ("ftp://[::1]:21", ("::1", 21)),
-        # A non-digit port suffix is not a port: the whole value is the host.
-        ("host:abc", ("host:abc", DEFAULT_PORT)),
-        ("[::1]:notaport", ("[::1]:notaport", DEFAULT_PORT)),
+        # Non-numeric port suffixes are documented errors (see below).
         # ``str.isdigit`` accepts a leading-zero port; ``int`` then yields 0,
         # which is falsy and falls back to the default port.
         ("host:0", ("host", DEFAULT_PORT)),
         ("host:65535", ("host", 65535)),
-        # A negative suffix is not ``isdigit`` -> kept as part of the host.
-        ("host:-1", ("host:-1", DEFAULT_PORT)),
+        # A negative suffix is an out-of-range port (see below).
     ],
 )
 def test_normalize_target_curated(text: str, expected: tuple[str, int]) -> None:
@@ -217,7 +214,19 @@ def test_normalize_target_curated(text: str, expected: tuple[str, int]) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["", "   ", "\t\n", "[]:21", "ftp://host:abc", "host:65536", "ftp://[::1"],
+    [
+        "",
+        "   ",
+        "\t\n",
+        "[]:21",
+        "ftp://host:abc",
+        "host:65536",
+        "ftp://[::1",
+        "host:abc",
+        "[::1]:notaport",
+        "host:-1",
+        "host:",
+    ],
 )
 def test_normalize_target_documented_errors(text: str) -> None:
     with pytest.raises(TargetSpecError):

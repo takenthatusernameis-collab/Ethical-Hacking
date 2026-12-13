@@ -6,7 +6,8 @@ tests/test_ldap_formatter_hostile_sweep.py.
 
 Covered in this file (reachable):
 - 148->159: bracketed host with no closing bracket (e.g. "[::1")
-- 155->159: unbracketed host with non-digit port suffix (e.g. "host:abc")
+- unbracketed host with non-digit port suffix (e.g. "host:abc") is a
+  TargetSpecError
 - 330->315: result content with a third OCTET STRING beyond matchedDN and
   diagnosticMessage (extra value ignored)
 - 333->315: result content containing an unknown element tag (ignored)
@@ -14,6 +15,10 @@ Covered in this file (reachable):
   left empty, tolerated)
 """
 from __future__ import annotations
+
+import pytest
+
+from ethscan.target import TargetSpecError
 
 from ethscan.ldap import (
     TAG_OCTET_STRING,
@@ -42,12 +47,10 @@ def test_normalize_target_bracket_without_close() -> None:
 
 
 def test_normalize_target_unbracketed_nondigit_port() -> None:
-    # 155->159: "host:abc" takes the unbracketed host:port branch but
-    # the suffix "abc" is not digits, so the port-assignment arc is not
-    # taken and the host is returned verbatim.
-    host, port = _normalize_target("host:abc")
-    assert host == "host:abc"
-    assert port == 389
+    # "host:abc" takes the unbracketed host:port branch and the suffix
+    # is checked unconditionally.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("host:abc")
 
 
 # --- _parse_result_content reachable branch gaps (330->315, 333->315) ---

@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import struct
 
+import pytest
+
 from ethscan.netbios import (
     DEFAULT_NAME,
-    DEFAULT_PORT,
     DEFAULT_SUFFIX,
     RR_CLASS_IN,
     RR_TYPE_NBSTAT,
@@ -19,6 +20,7 @@ from ethscan.netbios import (
     _normalize_target,
     run_netbios,
 )
+from ethscan.target import TargetSpecError
 
 
 def _connector_for(body: bytes):
@@ -83,29 +85,19 @@ def _entry(name: str, suffix: int, flags: int) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# _normalize_target: non-digit port suffix branches (133->144, 138->144)
+# _normalize_target: non-numeric port suffixes are rejected
 # ---------------------------------------------------------------------------
 
 def test_normalize_target_bracketed_ipv6_nondigit_port() -> None:
-    """Cover 133->144: bracketed IPv6 with non-digit port part after ']:'.
-
-    The branch is taken when port_part.isdigit() is False.
-    Current behavior: host remains unchanged (port part not stripped).
-    """
-    host, port = _normalize_target("[fd00::1]:abc")
-    assert host == "[fd00::1]:abc"  # port not stripped when non-digit
-    assert port == DEFAULT_PORT  # falls back to default
+    """Bracketed IPv6 with a non-numeric port part after ']:' is rejected."""
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("[fd00::1]:abc")
 
 
 def test_normalize_target_unbracketed_nondigit_port() -> None:
-    """Cover 138->144: unbracketed host with non-digit port part after ':'.
-
-    The branch is taken when rest.isdigit() is False.
-    Current behavior: host remains unchanged (port part not stripped).
-    """
-    host, port = _normalize_target("192.168.1.100:abc")
-    assert host == "192.168.1.100:abc"  # port not stripped when non-digit
-    assert port == DEFAULT_PORT  # falls back to default
+    """Unbracketed host with a non-numeric port part after ':' is rejected."""
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("192.168.1.100:abc")
 
 
 # ---------------------------------------------------------------------------

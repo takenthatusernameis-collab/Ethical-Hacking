@@ -6,7 +6,8 @@ tests/test_mongodb_hostile_sweep.py and tests/test_mongodb_formatter_hostile_swe
 
 Covered in this file (reachable):
 - 59->70: _normalize_target("[::1") bracketed host with no closing bracket
-- 66->70: _normalize_target("host:abc") unbracketed host with non-digit port
+- _normalize_target("host:abc") unbracketed host with non-digit port is a
+  TargetSpecError
 - 95->97: _send_recv with empty request skips sendall
 - 177->178: _parse_buildinfo_response number_returned == 0 returns early
 - 190->197: _parse_buildinfo_response version field present but truncated
@@ -26,6 +27,10 @@ from __future__ import annotations
 
 import struct
 from unittest.mock import patch
+
+import pytest
+
+from ethscan.target import TargetSpecError
 
 from ethscan.mongodb import (
     DEFAULT_PORT,
@@ -49,12 +54,10 @@ def test_normalize_target_bracket_without_close() -> None:
 
 
 def test_normalize_target_unbracketed_nondigit_port() -> None:
-    # 66->70: "host:abc" takes the unbracketed host:port branch but
-    # the suffix "abc" is not digits, so the port-assignment arc is not
-    # taken and the host is returned verbatim.
-    host, port = _normalize_target("host:abc")
-    assert host == "host:abc"
-    assert port == DEFAULT_PORT
+    # "host:abc" takes the unbracketed host:port branch and the suffix
+    # is checked unconditionally.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("host:abc")
 
 
 # --- _send_recv reachable branch gap (95->97) ---

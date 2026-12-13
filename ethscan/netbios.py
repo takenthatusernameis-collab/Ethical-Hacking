@@ -130,18 +130,20 @@ def _normalize_target(target: str) -> tuple[str, int]:
             bracket_end = host.find("]:")
             if bracket_end > 0:  # pragma: no branch - defensive invariant
                 port_part = host[bracket_end + 2:]
-                if port_part.isdigit():
-                    host = host[1:bracket_end]
-                    port = port or check_port(port_part)
+                host = host[1:bracket_end]
+                port = port or check_port(port_part)
         # A bare host:port pair has exactly one colon. Two or more colons
         # mean an unbracketed IPv6 literal such as ``::1``: the text after
         # the last colon belongs to the address, not to a port, so the whole
         # value is the host. An IPv6 literal with a port must be bracketed.
+        # The port is checked unconditionally, so a non-numeric suffix is
+        # reported here (``Invalid port 'x'``) just as a non-numeric port
+        # is in the scheme-qualified form, instead of being probed as part
+        # of the host name.
         elif host and host.count(":") == 1 and "]" not in host:
             base, _, rest = host.rpartition(":")
-            if rest.isdigit():
-                host = base
-                port = port or check_port(rest)
+            host = base
+            port = port or check_port(rest)
         elif host and host.startswith("[") and host.endswith("]"):
             host = host[1:-1]
 

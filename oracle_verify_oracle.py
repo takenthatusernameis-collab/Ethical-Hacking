@@ -136,14 +136,13 @@ def oracle_normalize_target(target: str) -> tuple[str, int] | None:
             close = host.find("]")
             if close > 0:
                 maybe_port = host[close + 1:]
-                if maybe_port.startswith(":") and maybe_port[1:].isdigit():
+                if maybe_port.startswith(":"):
                     port = _check_port(maybe_port[1:])
                 host = host[1:close]
         elif host and host.count(":") == 1 and "]" not in host:
             base, _, rest = host.rpartition(":")
-            if rest.isdigit():
-                host = base
-                port = _check_port(rest)
+            host = base
+            port = _check_port(rest)
 
     if not host:
         raise TargetSpecError(f"Could not parse host from target {target!r}")

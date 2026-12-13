@@ -25186,6 +25186,33 @@ def test_a_bare_target_with_an_unparsable_port_is_a_usage_error() -> None:
         assert f"Invalid port {SUPERSCRIPT_TWO!r}" in result.output, result.output
 
 
+def test_a_bare_target_with_a_non_numeric_port_is_a_usage_error() -> None:
+    """A bare ``host:port`` whose port is not a number is rejected cleanly.
+
+    The bare form is parsed by hand in the protocol modules; checking the
+    suffix unconditionally makes it agree with the scheme-qualified form
+    instead of probing ``host:notaport`` as a host name.
+    """
+    runner = CliRunner()
+    for command in BARE_PORT_COMMANDS:
+        for target in ("host:notaport", "[::1]:notaport"):
+            result = runner.invoke(cli, [command, "--target", target])
+            _assert_target_usage_error(result, f"{command} --target {target!r}")
+            assert "Invalid port 'notaport'" in result.output, result.output
+
+
+def test_probe_failure_commands_report_a_bare_non_numeric_port() -> None:
+    """The commands that report a failed probe keep their contract."""
+    runner = CliRunner()
+    for command in BARE_PORT_PROBE_FAILURE_COMMANDS:
+        for target in ("host:notaport", "[::1]:notaport"):
+            result = runner.invoke(cli, [command, "--target", target])
+            assert result.exit_code == 0, f"{command}: {result.output}"
+            payload = json.loads(result.output)
+            assert payload["accessible"] is False, f"{command}: {result.output}"
+            assert payload["error"] == "Invalid port 'notaport'", f"{command}: {result.output}"
+
+
 def test_a_bare_target_with_an_out_of_range_port_does_not_start_a_probe(
     monkeypatch,
 ) -> None:

@@ -184,18 +184,21 @@ def _normalize_target(target: str) -> tuple[str, int]:
             close = host.find("]")
             if close > 0:
                 maybe_port = host[close + 1:]
-                if maybe_port.startswith(":") and maybe_port[1:].isdigit():
+                if maybe_port.startswith(":"):
                     port = port or check_port(maybe_port[1:])
                 host = host[1:close]
         # A bare host:port pair has exactly one colon. Two or more colons
         # mean an unbracketed IPv6 literal such as ``::1``: the text after
         # the last colon belongs to the address, not to a port, so the whole
         # value is the host. An IPv6 literal with a port must be bracketed.
+        # The port is checked unconditionally, so a non-numeric suffix is
+        # reported here (``Invalid port 'x'``) just as a non-numeric port
+        # is in the scheme-qualified form, instead of being probed as part
+        # of the host name.
         elif host and host.count(":") == 1 and "]" not in host:
             base, _, rest = host.rpartition(":")
-            if rest.isdigit():
-                host = base
-                port = port or check_port(rest)
+            host = base
+            port = port or check_port(rest)
 
     if not host:
         raise TargetSpecError(f"Could not parse host from target {target!r}")

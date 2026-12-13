@@ -4,8 +4,10 @@ Closes reachable partial branches and missing statements identified in
 branch-coverage analysis of ethscan/ntp.py.
 
 Covered in this file (reachable):
-- 63->74: bracketed host with non-digit port suffix (e.g. "[::1]:abc")
-- 68->74: unbracketed host with non-digit port suffix (e.g. "host:abc")
+- bracketed host with non-digit port suffix (e.g. "[::1]:abc") is a
+  TargetSpecError
+- unbracketed host with non-digit port suffix (e.g. "host:abc") is a
+  TargetSpecError
 - 424: _normalize_peers with non-list/tuple input
 - 436: format_ntp_report_markdown with non-dict input
 - 473->499: monlist error present without extra/more note
@@ -26,6 +28,10 @@ Unreachable / defensive arcs (evidence, not testable by input):
 """
 from __future__ import annotations
 
+import pytest
+
+from ethscan.target import TargetSpecError
+
 from ethscan.ntp import (
     _normalize_peers,
     _normalize_target,
@@ -38,19 +44,17 @@ from ethscan.ntp import (
 
 
 def test_normalize_target_bracketed_host_nondigit_port() -> None:
-    # "[::1]:abc" has bracket_end > 0 but port_part "abc" is not all
-    # digits, so the port-assignment arc 63->74 is taken.
-    host, port = _normalize_target("[::1]:abc")
-    assert host == "[::1]:abc"
-    assert port == 123
+    # "[::1]:abc" has bracket_end > 0 and port_part "abc" is checked
+    # unconditionally.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("[::1]:abc")
 
 
 def test_normalize_target_unbracketed_host_nondigit_port() -> None:
-    # "host:abc" takes the unbracketed host:port branch but rest "abc"
-    # is not digits, so 68->74.
-    host, port = _normalize_target("host:abc")
-    assert host == "host:abc"
-    assert port == 123
+    # "host:abc" takes the unbracketed host:port branch and the suffix
+    # is checked unconditionally.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("host:abc")
 
 
 # --- Formatter / normalizer hostile-input gaps (424, 436, 473->499, 540) ---

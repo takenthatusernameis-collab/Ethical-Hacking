@@ -24,6 +24,7 @@ from ethscan.ntp import (
     format_ntp_report_markdown,
     run_ntp,
 )
+from ethscan.target import TargetSpecError
 
 # ---------------------------------------------------------------------------
 # Helpers to build well-formed NTP response packets for tests
@@ -132,14 +133,12 @@ def test_normalize_target_ipv6_url() -> None:
 
 
 def test_normalize_target_non_digit_port_branches() -> None:
-    # Bracketed form: port part not all digits leaves host unchanged (no port override)
-    host, port = _normalize_target("[::1]:abc")
-    assert host == "[::1]:abc"
-    assert port == DEFAULT_PORT
-    # Non-bracket form: port suffix not all digits leaves host unchanged
-    host, port = _normalize_target("example.com:abc")
-    assert host == "example.com:abc"
-    assert port == DEFAULT_PORT
+    # Bracketed form: a non-numeric port part is rejected.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("[::1]:abc")
+    # Non-bracket form: a non-numeric port suffix is rejected too.
+    with pytest.raises(TargetSpecError, match="Invalid port 'abc'"):
+        _normalize_target("example.com:abc")
 
 
 # ---------------------------------------------------------------------------
