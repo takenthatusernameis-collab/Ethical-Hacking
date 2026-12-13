@@ -13957,6 +13957,30 @@ def test_config_with_circular_reference_is_parse_error_not_crash(tmp_path) -> No
     assert "circular reference" in parsed["parse_error"]
 
 
+def test_config_with_alias_expansion_bomb_is_parse_error_not_hang(tmp_path) -> None:
+    """A config whose YAML aliases expand exponentially must not hang.
+
+    Each level aliases the previous one twice, so the 25-line file expands
+    to tens of millions of values. Loading it (which happens for every
+    command) walked the whole expansion, and rendering it flooded the
+    JSON report. It is now reported as a parse error, like broken YAML.
+    """
+    lines = ["defaults:", '  a0: &a0 ["x"]']
+    for i in range(1, 25):
+        lines.append(f"  a{i}: &a{i} [*a{i-1}, *a{i-1}]")
+    lines.append("  timeout: *a24")
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("\n".join(lines) + "\n")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config", "--config", str(cfg)])
+    assert result.exit_code == 0, result.output
+    assert "Traceback (most recent call last)" not in result.output
+    parsed = json.loads(result.output)
+    assert "parse_error" in parsed
+    assert "Failed to parse" in parsed["parse_error"]
+    assert "expand excessively" in parsed["parse_error"]
+
+
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
 def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path) -> None:
     cfg = tmp_path / "ethscan.yaml"

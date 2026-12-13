@@ -166,6 +166,49 @@ def test_has_circular_reference() -> None:
     assert _has_circular_reference(cyclic_list) is True
 
 
+def test_has_circular_reference_alias_expansion() -> None:
+    """Nested shared aliases (a DAG, not a cycle) are rejected only when
+    their expanded form exceeds the budget.
+
+    ``shared = [shared, shared]`` repeated builds the structure YAML
+    anchors build for ``&a [*b, *b]`` over ``&b ...``: 30 levels expand to
+    billions of visits, so the check must stop at the budget instead of
+    walking the expansion. A shallow version expands to a few thousand
+    visits and stays acceptable, like the sibling-alias case above.
+    """
+    shallow: list[object] = ["x"]
+    for _ in range(10):
+        shallow = [shallow, shallow]
+    assert _has_circular_reference(shallow) is False
+    deep: list[object] = ["x"]
+    for _ in range(30):
+        deep = [deep, deep]
+    assert _has_circular_reference(deep) is True
+
+
+def test_load_config_alias_expansion_bomb_is_parse_error(tmp_path) -> None:
+    """A YAML alias bomb in the retained sections is unusable, not a hang.
+
+    Each level aliases the previous one twice, so a 25-line file expands
+    to tens of millions of values: rendering the config report would
+    flood, and the circular-reference walk itself would hang on every
+    command invocation (the config loads for all of them). The file is
+    reported like broken YAML instead.
+    """
+    lines = ["defaults:", '  a0: &a0 ["x"]']
+    for i in range(1, 25):
+        lines.append(f"  a{i}: &a{i} [*a{i-1}, *a{i-1}]")
+    lines.append("  timeout: *a24")
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("\n".join(lines) + "\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "Failed to parse" in config["_parse_error"]
+    assert "expand excessively" in config["_parse_error"]
+
+
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
 def test_load_config_huge_int_value_is_parse_error(tmp_path) -> None:
     path = tmp_path / "ethscan.yaml"

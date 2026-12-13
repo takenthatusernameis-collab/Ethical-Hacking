@@ -68,6 +68,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "commands": {},
 }
 
+# Upper bound on the expanded node count of the retained config sections.
+# YAML aliases are shared references, so a crafted file can nest them as
+# ``&a [*b, *b]`` level over level: a few dozen lines then expand to more
+# nodes (and more rendered output) than any real config, and every walk or
+# formatter over the expanded form hangs or floods. The bound is generous
+# for real configs (option values are scalars), and the walk that enforces
+# it stops as soon as it is exceeded, so a bomb costs one bounded pass.
+MAX_CONFIG_EXPANDED_NODES = 100_000
+
 
 def _candidate_paths(explicit: str | None = None) -> list[Path]:
     """Return the list of config file paths to search.
@@ -117,24 +126,34 @@ def find_config_file(explicit: str | None = None) -> Path | None:
 
 
 def _has_circular_reference(value: object) -> bool:
-    """Return True when ``value`` contains a container that holds itself.
+    """Return True when ``value`` has no finite, affordable rendering.
 
-    YAML anchors and aliases can build a self-referential mapping or list
-    (``defaults: &a`` with ``timeout: *a`` inside it). Such a structure has
-    no finite rendering: the JSON report formatter recurses into it until
-    ``RecursionError``, so ``load_config`` treats it like unparsable YAML.
+    Two shapes qualify. A container that holds itself (``defaults: &a``
+    with ``timeout: *a`` inside it) recurses forever in the JSON report
+    formatter. And a DAG of shared YAML aliases nested level over level
+    (``&a [*b, *b]``) expands exponentially: the walk below visits each
+    occurrence, so its visit count is the expanded size, and exceeding
+    ``MAX_CONFIG_EXPANDED_NODES`` rejects the structure after one bounded
+    pass instead of hanging on every command invocation (``load_config``
+    runs for all of them).
+
     The walk is iterative (a parseable structure may still nest a few
     hundred levels) and tracks only the containers on the current path, so
-    a shared alias reused in sibling positions -- a DAG, not a cycle -- is
-    not mistaken for one.
+    a shared alias reused in sibling positions -- a DAG, not a cycle --
+    is not mistaken for one, as long as its expanded form stays within
+    the bound.
     """
     ancestors: set[int] = set()
+    visits = 0
     stack: list[tuple[object, bool]] = [(value, False)]
     while stack:
         node, exiting = stack.pop()
         if exiting:
             ancestors.discard(id(node))
             continue
+        visits += 1
+        if visits > MAX_CONFIG_EXPANDED_NODES:
+            return True
         if isinstance(node, dict):
             children: list[object] = []
             for key, item in node.items():
@@ -217,9 +236,10 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
 
     # A self-referential structure from YAML anchors/aliases has no finite
     # rendering (the JSON formatter recurses into it until RecursionError),
-    # so it is reported like a file that cannot be parsed. Only the retained
-    # sections are checked: a cycle under a dropped top-level key renders
-    # nothing and is harmless.
+    # and nested shared aliases expand exponentially (rendering or walking
+    # them hangs), so both are reported like a file that cannot be parsed.
+    # Only the retained sections are checked: a cycle under a dropped
+    # top-level key renders nothing and is harmless.
     if _has_circular_reference(defaults) or _has_circular_reference(commands):
         return {
             "defaults": {},
@@ -227,6 +247,7 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
             "_path": str(path),
             "_parse_error": (
                 f"Failed to parse {path}: config contains a circular reference"
+                " or aliases that expand excessively"
             ),
         }
 

@@ -2933,3 +2933,24 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 `ethscan/mac.py:_normalize_target` is the sole outlier: `_normalize_target("host:notaport")` returns `'host:notaport'` unchanged, while every other `normalize_host`-based command strips the single-colon suffix to the host part. Decide and align mac's bare-target handling with the family (strip like the others, or reject a non-numeric port like the protocol modules), mirroring any `oracle_verify_*.py` model if applicable, with unit + CLI tests, then rerun focused tests and the full gate. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+
+# Session (Sun Dec 13 2026, YAML alias-expansion bomb in config loader)
+## This session
+- No concrete queued fix (HANDOFF_NEXT/NEXT_TASK said "none pending"; TASK.md's tail mac task was checked first and is already implemented in the imported tree — `_normalize_target("host:notaport") == "host"`, MAC/`MAC:port`/`::1` preserved). Probed new angles and reproduced a real defect.
+- **Defect (reproduced pre-fix):** YAML anchors nested level-over-level under the retained `defaults` section (`&a0 ["x"]`, `&aN [*a(N-1), *a(N-1)]`, `timeout: *aN`) form a DAG that expands exponentially. Level 16 rendered 34 MB in 0.6 s; level 20 rendered 662 MB in 8.2 s; level 26 exceeded a 15 s timeout inside `load_config` alone — and `load_config` runs for every CLI command, so one crafted config file hung the whole tool. The prior cyclic-reference walk could not see this shape (no cycle involved).
+- **Fix** (`ethscan/config.py`): added `MAX_CONFIG_EXPANDED_NODES = 100_000`; `_has_circular_reference` counts expanded visits (each shared-alias occurrence counts, i.e. the expanded size) and returns `True` past the bound after one bounded pass (~0.04 s on the level-26 bomb), alongside the existing ancestor-cycle detection. `load_config` message extended to "...circular reference or aliases that expand excessively" (prior substring tests unchanged). No formatter change and no `oracle_verify_config.py` mirror needed (it excludes `load_config`; re-verified passing).
+- Tests (+3): shared-DAG helper (depth 10 accepted, depth 30 rejected), `load_config` bomb parse error, CLI `config` bomb parse-error-not-hang.
+## What was actually verified (evidence)
+- Post-fix: level-26 bomb -> `load_config` in ~0.09 s with in-band parse error; `config` CLI exit 0; unrelated commands (`version`) exit 0 immediately.
+- Mutation (budget check disabled, then restored): new helper test did not finish within a 20 s timeout (the original hang); restored -> the 3 new tests pass in 0.44 s.
+- Focused: `pytest tests/test_config.py tests/test_cli.py -q -k "circular or alias or expansion"` -> 55 passed; `test_config.py test_config_hostile_sweep.py` -> 129 passed; `python3 oracle_verify_config.py` -> ALL VERIFICATIONS PASSED (7355 checks).
+- Full gate: `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> 70344 passed, 147 skipped, 0 failed (baseline 70341; +3); TOTAL 100% (16527 stmts, 6274 branches, 0 missing); `mypy ethscan/ tests/` clean (375 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_oracle.py` clean; `check_readme.py` 54/54 0 drift; `git diff --check` clean. Not committed (controller commits).
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- CLI numeric-option bounds: enumerated every Click numeric parameter (54 commands) — all `IntRange`/`_FiniteFloatRange`, config values pass the same converters. No gap.
+- Broken pipe on large output: exit 1, no traceback (Click handles it).
+- Nmap XML entity expansion: probed a DTD entity bomb — expat's amplification limit rejects it as a usage error (exit 2, 0.14 s). Ruled out.
+- Memoizing explored containers instead of a budget: rejected — accepted DAGs would still expand exponentially in every downstream consumer (formatters, `str()` conversion of config values); bounding the expanded size at the parse boundary covers all of them in one walk, matching the cyclic/deep-nesting precedents.
+## Next task
+- Fresh-install packaging probe (not yet evidenced): build (`python3 -m build` or `pip wheel .`), install into a clean venv without dev extras (no dnspython/pytest), smoke-test the installed console script and `python -m ethscan` (`version`, `--help`, an offline command) from outside the repo — the suite always runs from the source tree (`pythonpath = ["."]`), so packaging defects are invisible to it. Fix only on reproduction, smallest packaging change, rerun the full gate. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain out of scope. Do not modify `.github/workflows/**`; do not commit manually.
