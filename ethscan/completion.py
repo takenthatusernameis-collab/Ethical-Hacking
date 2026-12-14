@@ -225,6 +225,9 @@ def install_completion(
 
     Raises:
         ValueError: If the shell is not supported or cannot be detected.
+        OSError: If the completion script or RC file cannot be written
+            (for example, the path is a directory or the home directory
+            is not writable). The CLI reports this as a usage error.
     """
     if shell is None:
         shell = detect_shell()

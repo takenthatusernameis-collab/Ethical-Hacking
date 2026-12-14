@@ -499,6 +499,44 @@ def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:
     assert "Unsupported shell" in result.output or "not one of" in result.output
 
 
+def test_completion_install_rc_file_is_directory_is_usage_error(monkeypatch, tmp_path) -> None:
+    """An RC path that is a directory is refused as a usage error (exit 2).
+
+    Regression: ``install_completion`` raised ``IsADirectoryError`` from
+    reading the RC file and only ``ValueError`` was converted, so the CLI
+    leaked a raw traceback. An unusable install path must follow the same
+    usage-error contract as an unusable ``--out``/``--init`` path.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    (fake_home / ".bashrc").mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    result = CliRunner().invoke(cli, ["completion", "--install", "--shell", "bash"])
+    assert result.exit_code == 2, result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "Traceback" not in result.output
+    assert ".bashrc" in result.output
+
+
+def test_completion_install_script_path_is_directory_is_usage_error(monkeypatch, tmp_path) -> None:
+    """A script path that is a directory is refused as a usage error (exit 2).
+
+    Regression: writing the completion script raised ``IsADirectoryError``
+    past the CLI's ``ValueError`` handler as a raw traceback.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    (fake_home / ".ethscan_complete.bash").mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    result = CliRunner().invoke(cli, ["completion", "--install", "--shell", "bash"])
+    assert result.exit_code == 2, result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert "Traceback" not in result.output
+    assert ".ethscan_complete.bash" in result.output
+
+
 def test_completion_install_markdown_output(monkeypatch, tmp_path) -> None:
     """Test --install with markdown output."""
     fake_home = tmp_path / "home"

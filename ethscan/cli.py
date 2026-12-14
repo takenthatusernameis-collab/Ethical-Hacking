@@ -4320,7 +4320,11 @@ def completion(
             effective_shell = None  # type: ignore[assignment]
         try:
             results = install_completion(cli, shell=effective_shell, prog_name=prog_name)
-        except ValueError as exc:
+        except (ValueError, OSError) as exc:
+            # An unusable install path (a directory where the script or RC
+            # file should be, an unwritable home directory) is a usage
+            # error like an unusable ``--out``/``--init`` path, not a raw
+            # traceback.
             raise click.UsageError(str(exc)) from exc
 
         chosen_format = output_fmt if output_fmt is not None else (fmt if fmt_explicit else None)
