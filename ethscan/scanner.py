@@ -93,6 +93,10 @@ def scan_ports(
         List of (port, is_open) tuples.
     """
     results = []
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = 100
     max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
@@ -121,6 +125,10 @@ def scan_udp_ports(
         List of (port, is_open_or_filtered) tuples.
     """
     results = []
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = 100
     max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {
@@ -188,6 +196,10 @@ def scan_ports_with_service(
         or if banner grabbing failed.
     """
     results = []
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = 100
     max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {

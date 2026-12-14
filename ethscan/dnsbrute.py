@@ -588,6 +588,10 @@ def run_dnsbrute(
     recursive_total_records = sum(int(entry.get("records_count") or 0) for entry in recursive_axfr_results)
 
     results: list[_ResolvedLabel] = []
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = 50
     max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_label = {

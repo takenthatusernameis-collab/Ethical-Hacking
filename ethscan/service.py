@@ -244,6 +244,10 @@ def run_service(
     )
 
     results: list[dict[str, object]] = []
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = DEFAULT_WORKERS
     max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_port = {

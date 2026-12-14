@@ -159,6 +159,10 @@ def run_subdomains(
         else DEFAULT_SUBDOMAINS
     )
 
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = 50
     max_workers = max(1, min(MAX_WORKERS, max_workers))
 
     all_results: list[dict[str, Any]] = []
