@@ -34,6 +34,8 @@ DEFAULT_WORDLIST = [
     "/metrics",
 ]
 
+MAX_WORKERS = 512
+
 
 def load_wordlist(path: str) -> list[str]:
     """Load wordlist from file, one path per line.
@@ -161,6 +163,7 @@ def run_fuzz(
 
     results: list[dict[str, object]] = []
 
+    workers = max(1, min(MAX_WORKERS, workers))
     if workers <= 1:
         for path in paths:
             result = fuzz_path(base_url, path, timeout=timeout)

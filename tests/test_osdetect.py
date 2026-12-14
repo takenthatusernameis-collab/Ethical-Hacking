@@ -1680,10 +1680,45 @@ def test_osdetect_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert "hostile transport" in cast(str, probe.get("error") or "")
 
 
-def test_run_osdetect_invalid_max_workers_reports_probes() -> None:
-    """A non-positive max_workers fails executor creation; the outer except
-    reports NO-RESPONSE probes for every port instead of raising (lines 424-425)."""
+def test_run_osdetect_nonpositive_max_workers_still_probes(monkeypatch) -> None:
+    """A non-positive max_workers is clamped to one worker, so the real
+    probe path runs (matching the sibling scan entry points) instead of
+    failing executor creation."""
+    probed: list[object] = []
+
+    def fake_probe_syn(host, port, timeout):
+        probed.append(port)
+        return {
+            "port": port,
+            "probe_type": "SYN",
+            "connected": True,
+            "response": "SYN-ACK",
+            "error": None,
+            "flags_observed": "SYN-ACK",
+        }
+
+    monkeypatch.setattr("ethscan.osdetect.probe_syn", fake_probe_syn)
+
     result = run_osdetect("example.com", ports=[22, 80], max_workers=0)
+    assert sorted(cast(list[int], probed)) == [22, 80]
+    assert result["ports_probed"] == 2
+    assert {p["port"] for p in result["probes"]} == {22, 80}
+    for probe in result["probes"]:
+        assert probe["connected"] is True
+        assert probe["response"] == "SYN-ACK"
+
+
+def test_run_osdetect_executor_failure_reports_probes(monkeypatch) -> None:
+    """If executor creation itself fails, the outer except reports
+    NO-RESPONSE probes for every port instead of raising."""
+
+    class BoomExecutor:
+        def __init__(self, *args, **kwargs):
+            raise RuntimeError("executor boom")
+
+    monkeypatch.setattr("ethscan.osdetect.ThreadPoolExecutor", BoomExecutor)
+
+    result = run_osdetect("example.com", ports=[22, 80], max_workers=10)
     assert result["ports_probed"] == 2
     assert len(result["probes"]) == 2
     assert {p["port"] for p in result["probes"]} == {22, 80}
@@ -1692,4 +1727,4 @@ def test_run_osdetect_invalid_max_workers_reports_probes() -> None:
         assert probe["response"] == "NO-RESPONSE"
         assert probe["probe_type"] == "SYN"
         assert probe["flags_observed"] is None
-        assert probe["error"]
+        assert "executor boom" in cast(str, probe["error"])

@@ -17,6 +17,7 @@ from ethscan.target import normalize_host
 
 DEFAULT_TIMEOUT = 5.0
 DEFAULT_WORKERS = 10
+MAX_WORKERS = 512
 SYN_MAX_LENGTH = 200
 
 
@@ -441,6 +442,7 @@ def run_osdetect(
 
     probes: list[dict[str, object]] = []
     try:
+        max_workers = max(1, min(MAX_WORKERS, max_workers))
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             future_to_port = {
                 executor.submit(probe_syn, host, port, timeout): port

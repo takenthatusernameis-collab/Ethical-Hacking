@@ -23,6 +23,7 @@ except Exception:  # noqa: BLE001
 
 DEFAULT_DNS_TYPES = ["A", "AAAA"]
 DEFAULT_TIMEOUT = 2.0
+MAX_WORKERS = 512
 
 
 def _normalize_domain(target: str) -> str:
@@ -174,6 +175,7 @@ def run_dns(
 
     results: dict[str, list[str]] = {}
 
+    workers = max(1, min(MAX_WORKERS, workers))
     if workers <= 1:
         for rtype in valid_types:
             rtype_key, values = resolve_type(rtype)
