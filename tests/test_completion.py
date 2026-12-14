@@ -19,6 +19,7 @@ from ethscan.completion import (
     format_completion_report_json,
     format_completion_report_markdown,
     generate_completion_script,
+    install_completion,
     run_completion,
 )
 
@@ -146,6 +147,57 @@ def test_generate_completion_script_invalid_shell_raises() -> None:
     cli_obj = _make_cli()
     with pytest.raises(ValueError):
         generate_completion_script(cli_obj, "invalid")
+
+
+# A program name is embedded unquoted in the generated script, so a name
+# carrying whitespace, a control character, or a shell metacharacter would
+# split or inject shell words/lines that run when the script is sourced.
+_INVALID_PROG_NAMES = [
+    "",
+    " ",
+    "a b",
+    "a\nb",
+    "a\tb",
+    "a\x00b",
+    "a\x7fb",
+    "\udcff",
+    "a;b",
+    "a|b",
+    "a&b",
+    "a$b",
+    "a`b`",
+    "a'b",
+    'a"b',
+    "a\\b",
+    "a(b)",
+    "a=b",
+]
+
+
+@pytest.mark.parametrize("prog_name", _INVALID_PROG_NAMES)
+def test_generate_completion_script_rejects_unusable_prog_name(prog_name: str) -> None:
+    cli_obj = _make_cli()
+    with pytest.raises(ValueError, match="Invalid program name"):
+        generate_completion_script(cli_obj, "bash", prog_name=prog_name)
+
+
+@pytest.mark.parametrize("prog_name", _INVALID_PROG_NAMES)
+def test_run_completion_rejects_unusable_prog_name(prog_name: str) -> None:
+    cli_obj = _make_cli()
+    with pytest.raises(ValueError, match="Invalid program name"):
+        run_completion(cli_obj, "bash", prog_name=prog_name)
+
+
+def test_install_completion_rejects_unusable_prog_name() -> None:
+    cli_obj = _make_cli()
+    with pytest.raises(ValueError, match="Invalid program name"):
+        install_completion(cli_obj, shell="bash", prog_name="x\nevil_cmd")
+
+
+def test_generate_completion_script_accepts_path_prog_name() -> None:
+    cli_obj = _make_cli()
+    script = generate_completion_script(cli_obj, "bash", prog_name="/opt/my-tool")
+    assert "_optmy_tool_completion" in script
 
 
 # ---------------------------------------------------------------------------

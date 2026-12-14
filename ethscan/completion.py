@@ -63,6 +63,39 @@ def available_shells() -> tuple[str, ...]:
     return tuple(sorted(_available_shells().keys()))
 
 
+# Characters that must never appear in a program name embedded unquoted in a
+# generated shell script: whitespace or control characters would split the
+# name across shell words or lines, and shell metacharacters would let a
+# crafted name (from ``--prog-name`` or a shared config file) inject commands
+# that run when the generated script is sourced.
+_PROG_NAME_FORBIDDEN = frozenset("\"'\\`$;|&<>(){}[]*?~#!=")
+
+
+def _validate_prog_name(prog_name: str) -> None:
+    """Reject a program name that cannot safely appear in a shell script.
+
+    Args:
+        prog_name: The candidate program name.
+
+    Raises:
+        ValueError: If the name is empty/blank, is not text, or contains
+            whitespace, a control character, or a shell metacharacter.
+    """
+    if not isinstance(prog_name, str) or not prog_name.strip() or any(
+        char.isspace()
+        or ord(char) < 0x20
+        or 0x7F <= ord(char) <= 0x9F
+        or 0xD800 <= ord(char) <= 0xDFFF
+        or char in _PROG_NAME_FORBIDDEN
+        for char in prog_name
+    ):
+        raise ValueError(
+            f"Invalid program name {prog_name!r}: a program name must be "
+            "non-empty and contain no whitespace, control characters, "
+            "or shell metacharacters"
+        )
+
+
 def detect_shell() -> str | None:
     """Detect the current user's shell from the SHELL environment variable.
 
@@ -99,8 +132,9 @@ def generate_completion_script(
 
     ``cli_obj`` is the click group (or any command) to generate
     completions for. ``prog_name`` is the name the user types in their
-    shell (e.g. ``ethscan``); it is embedded in the generated script.
+    shell (e.g.     ``ethscan``); it is embedded in the generated script.
     """
+    _validate_prog_name(prog_name)
     complete_cls = _completion_class_for(shell)
     # Click derives the completion environment variable at runtime by
     # replacing "-" and "." with "_" before upper-casing (click/core.py).
@@ -224,7 +258,8 @@ def install_completion(
         already_installed (bool), and message (str).
 
     Raises:
-        ValueError: If the shell is not supported or cannot be detected.
+        ValueError: If the shell is not supported or cannot be detected, or
+            the program name cannot safely appear in a shell script.
         OSError: If the completion script or RC file cannot be written
             (for example, the path is a directory or the home directory
             is not writable). The CLI reports this as a usage error.
@@ -241,6 +276,7 @@ def install_completion(
             f"Unsupported shell: {shell}. Supported: "
             f"{', '.join(sorted(_SHELL_RC_INFO))}"
         )
+    _validate_prog_name(prog_name)
 
     info = _SHELL_RC_INFO[shell]
     script_path = _expand_path(info["script_path"])

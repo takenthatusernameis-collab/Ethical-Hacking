@@ -15282,6 +15282,44 @@ def test_completion_custom_prog_name_json() -> None:
     assert "_mytool_completion" in parsed["script"]
 
 
+def test_completion_prog_name_with_newline_is_usage_error() -> None:
+    """A prog name with a newline would inject a line into the generated
+    script that executes when the script is sourced; it is a usage error."""
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["completion", "--shell", "bash", "--prog-name", "x\nevil_cmd"]
+    )
+    assert result.exit_code == 2
+    assert "Invalid program name" in result.output
+    assert "_xevil_cmd_completion" not in result.output
+
+
+def test_completion_prog_name_from_config_with_newline_is_usage_error(tmp_path) -> None:
+    """The same rejection applies when the prog name comes from a config
+    file (a shared/auto-loaded config is not trusted shell-script text)."""
+    config_file = tmp_path / "ethscan.yaml"
+    config_file.write_text(
+        'commands:\n  completion:\n    prog_name: "x\\nevil_cmd"\n', encoding="utf-8"
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["--config", str(config_file), "completion", "--shell", "bash"]
+    )
+    assert result.exit_code == 2
+    assert "Invalid program name" in result.output
+
+
+def test_completion_install_prog_name_with_metachar_is_usage_error() -> None:
+    """--install rejects an unusable prog name before writing any file."""
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["completion", "--install", "--shell", "bash", "--prog-name", "a;b"],
+    )
+    assert result.exit_code == 2
+    assert "Invalid program name" in result.output
+
+
 def test_completion_invalid_shell_errors() -> None:
     """Test completion command rejects unsupported shells."""
     runner = CliRunner()
