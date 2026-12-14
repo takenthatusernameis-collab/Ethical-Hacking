@@ -64,7 +64,9 @@ def oracle_as_list(value: object) -> list[Any]:
 def oracle_sanitize_csv_cell(value: Any) -> Any:
     if not isinstance(value, str) or not value:
         return value
-    if value[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r", "\n", "\x00",
+                                   "＝", "＋", "－", "＠"):
         try:
             float(value)
             return value

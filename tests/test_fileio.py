@@ -379,6 +379,24 @@ def test_sanitize_csv_cell_prefixes_formula_triggers() -> None:
     assert sanitize_csv_cell("+cmd") == "'+cmd"
     assert sanitize_csv_cell("\tfoo") == "'\tfoo"
     assert sanitize_csv_cell("\rfoo") == "'\rfoo"
+    assert sanitize_csv_cell("\nfoo") == "'\nfoo"
+    assert sanitize_csv_cell("\x00foo") == "'\x00foo"
+    assert sanitize_csv_cell("＝cmd") == "'＝cmd"
+    assert sanitize_csv_cell("＋cmd") == "'＋cmd"
+    assert sanitize_csv_cell("－cmd") == "'－cmd"
+    assert sanitize_csv_cell("＠SUM(A1:A2)") == "'＠SUM(A1:A2)"
+
+
+def test_sanitize_csv_cell_looks_past_leading_spaces() -> None:
+    """Spreadsheet importers trim leading spaces before classifying a cell,
+    so a trigger hiding behind spaces must still be neutralised."""
+    from ethscan.fileio import sanitize_csv_cell
+
+    assert sanitize_csv_cell(" =cmd") == "' =cmd"
+    assert sanitize_csv_cell("  =1+1") == "'  =1+1"
+    assert sanitize_csv_cell(" \t=cmd") == "' \t=cmd"
+    assert sanitize_csv_cell(" -cmd") == "' -cmd"
+    assert sanitize_csv_cell(" ＝cmd") == "' ＝cmd"
 
 
 def test_sanitize_csv_cell_keeps_numeric_and_safe_values() -> None:
@@ -386,9 +404,13 @@ def test_sanitize_csv_cell_keeps_numeric_and_safe_values() -> None:
 
     assert sanitize_csv_cell("-1") == "-1"
     assert sanitize_csv_cell("+2") == "+2"
+    assert sanitize_csv_cell(" -1") == " -1"
+    assert sanitize_csv_cell("\t-1") == "\t-1"
     assert sanitize_csv_cell(42) == 42
     assert sanitize_csv_cell(None) is None
     assert sanitize_csv_cell("") == ""
+    assert sanitize_csv_cell("   ") == "   "
+    assert sanitize_csv_cell("  plain text") == "  plain text"
     assert sanitize_csv_cell("plain text") == "plain text"
 
 
@@ -397,14 +419,16 @@ def test_sanitize_csv_cell_numeric_vs_formula_property() -> None:
     must match Python's float() oracle. If float() parses it, it's a pure number
     and passes through; otherwise it gets a leading quote.
 
-    Strings not starting with triggers pass through unchanged regardless of
-    float()-parseability (they are not formula-injection vectors per the spec).
+    Strings whose first non-space character is not a trigger pass through
+    unchanged regardless of float()-parseability (they are not
+    formula-injection vectors per the spec); leading spaces are looked past,
+    matching spreadsheet importers that trim them before classifying a cell.
     """
     import random
     import string
     from ethscan.fileio import sanitize_csv_cell
 
-    TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
+    TRIGGERS = ("=", "+", "-", "@", "\t", "\r", "\n", "\x00", "＝", "＋", "－", "＠")
 
     def is_float_parseable(s: str) -> bool:
         try:
@@ -432,7 +456,10 @@ def test_sanitize_csv_cell_numeric_vs_formula_property() -> None:
         else:
             assert result == "'" + s, f"non-float {s!r} should be quoted, got {result!r}"
 
-    # Test 2: Strings NOT starting with triggers pass through unchanged
+    # Test 2: Strings whose first non-space character is not a trigger pass
+    # through unchanged. A trigger hiding behind leading spaces (the second
+    # character onwards is random punctuation, which includes triggers) must
+    # still be neutralised, unless the whole string is float-parseable.
     non_triggers = tuple(c for c in (string.ascii_letters + string.digits + " ") if c not in TRIGGERS)
     for _ in range(1000):
         first = rng.choice(non_triggers)
@@ -442,7 +469,11 @@ def test_sanitize_csv_cell_numeric_vs_formula_property() -> None:
         s = first + rest
 
         result = sanitize_csv_cell(s)
-        assert result == s, f"non-trigger {s!r} should pass through unchanged, got {result!r}"
+        stripped = s.lstrip(" ")
+        if stripped and stripped[0] in TRIGGERS and not is_float_parseable(s):
+            assert result == "'" + s, f"trigger behind spaces {s!r} should be quoted, got {result!r}"
+        else:
+            assert result == s, f"non-trigger {s!r} should pass through unchanged, got {result!r}"
 
     # Test 3: Empty string and non-strings pass through unchanged
     assert sanitize_csv_cell("") == ""

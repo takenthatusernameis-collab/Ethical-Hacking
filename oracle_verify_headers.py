@@ -47,7 +47,9 @@ def _sanitize_csv_cell(value: object) -> object:
     """Oracle for ethscan.fileio.sanitize_csv_cell (stdlib only)."""
     if not isinstance(value, str) or not value:
         return value
-    if value[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r", "\n", "\x00",
+                                   "＝", "＋", "－", "＠"):
         try:
             float(value)
             return value

@@ -116,7 +116,9 @@ def oracle_exceeds_max_fetch_depth(value: object) -> bool:
 def oracle_sanitize_cell(value: object) -> object:
     if not isinstance(value, str) or not value:
         return value
-    if value[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in ("=", "+", "-", "@", "\t", "\r", "\n", "\x00",
+                                   "＝", "＋", "－", "＠"):
         try:
             float(value)
             return value

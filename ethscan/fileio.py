@@ -275,21 +275,48 @@ def write_json(path: str | Path, data: Any, *, indent: int = 2) -> None:
     _atomic_write(p, _write)
 
 
+# Leading characters a spreadsheet reads as the start of a formula (the
+# OWASP CSV-injection list, plus the NUL of ASVS 1.2.10): the operators
+# ``= + - @``, TAB/CR/LF, NUL, and the full-width variants of the four
+# operators, which some locales interpret as formulas.
+_FORMULA_TRIGGERS = (
+    "=",
+    "+",
+    "-",
+    "@",
+    "\t",
+    "\r",
+    "\n",
+    "\x00",
+    "＝",
+    "＋",
+    "－",
+    "＠",
+)
+
+
 def sanitize_csv_cell(value: Any) -> Any:
     """Neutralise CSV formula injection (CWE-1236).
 
     Spreadsheet applications evaluate a cell whose content begins with ``=``,
-    ``+``, ``-``, ``@``, TAB or CR as a formula. A hostile value (e.g. a
-    banner or DNS record) written verbatim via ``csv.writer`` can therefore
-    execute when the resulting CSV is opened. This helper prefixes such string
-    cells with a single quote so they are treated as text, while leaving purely
-    numeric cells (including negative numbers) untouched.
+    ``+``, ``-``, ``@``, TAB, CR, LF, NUL, or a full-width variant of one of
+    the operators as a formula. A hostile value (e.g. a banner or DNS record)
+    written verbatim via ``csv.writer`` can therefore execute when the
+    resulting CSV is opened. This helper prefixes such string cells with a
+    single quote so they are treated as text, while leaving purely numeric
+    cells (including negative numbers) untouched.
+
+    Leading ASCII spaces are looked past before the check: spreadsheet
+    importers trim them when classifying a cell, so ``" =1+1"`` is checked
+    as ``"=1+1"`` and slips past a naive first-character test. TAB/CR/LF are
+    triggers in their own right and are not trimmed away.
 
     Non-string values are returned unchanged.
     """
     if not isinstance(value, str) or not value:
         return value
-    if value[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = value.lstrip(" ")
+    if stripped and stripped[0] in _FORMULA_TRIGGERS:
         # Keep purely numeric cells (e.g. "-1", "+2", "3.14") unsanitised.
         try:
             float(value)
