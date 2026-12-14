@@ -175,6 +175,10 @@ def run_dns(
 
     results: dict[str, list[str]] = {}
 
+    try:
+        workers = int(workers)
+    except (TypeError, ValueError, OverflowError):
+        workers = 1
     workers = max(1, min(MAX_WORKERS, workers))
     if workers <= 1:
         for rtype in valid_types:
