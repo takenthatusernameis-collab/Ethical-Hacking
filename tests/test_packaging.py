@@ -53,6 +53,22 @@ unreachable ``--server``). No packaging defect reproduced, and the
 ``requirements.txt == runtime + dns extra`` invariant above already
 guards the metadata, so no packaging change or additional test belongs
 here either.
+
+A full-suite-from-sdist probe (build the sdist from a tree copy via a
+throwaway ``build`` venv, extract to a fresh tree, and run the entire
+suite under coverage from the extracted tree in a clean venv) then
+closed the last packaging question: every shipped test ran standalone
+with counts identical to the in-repo gate (70358 passed, 147 skipped),
+and the shipped-file diff against the source tree is only the
+intentionally unshipped docs/``check_readme.py`` plus generated
+``PKG-INFO``/``setup.cfg``/egg-info -- no ``MANIFEST.in`` change. The
+one miss reproduced was environmental, not a shipped-file gap:
+coverage from the extracted tree was 99% with only
+``ethscan/version.py`` lines 32 and 46 missing (the git returncode-0
+success assignments, previously covered only when the checkout had a
+``.git``). ``tests/test_version.py`` now mocks returncode 0
+deterministically, so the 100% coverage gate no longer depends on an
+ambient ``.git``.
 """
 from __future__ import annotations
 

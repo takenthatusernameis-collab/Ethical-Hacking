@@ -184,6 +184,27 @@ def test_get_git_info_oserror_omits_commit(monkeypatch) -> None:
     assert "commit_date" not in info
 
 
+def test_get_git_info_zero_returncode_includes_commit_and_date(monkeypatch) -> None:
+    """Returncode 0 includes the stripped commit and commit_date.
+
+    The nonzero/exception paths below were mocked, but the success
+    assignments were only covered when the ambient checkout had a ``.git``
+    directory: a full-suite run from an extracted sdist (no ``.git``)
+    reproduced them as the sole coverage misses. Mocking returncode 0 makes
+    the 100% gate independent of the environment.
+    """
+    def _fake_run(*a, **k):
+        result = MagicMock()
+        result.returncode = 0
+        command = a[0] if a else k.get("args", [])
+        result.stdout = "a" * 40 + "\n" if "rev-parse" in command else "2024-01-01 00:00:00 +0000\n"
+        return result
+
+    monkeypatch.setattr("ethscan.version.subprocess.run", _fake_run)
+    info = _get_git_info()
+    assert info == {"commit": "a" * 40, "commit_date": "2024-01-01 00:00:00 +0000"}
+
+
 def test_collect_version_data_omits_git_key_when_empty(monkeypatch) -> None:
     """Empty git info omits the git key from version data."""
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
