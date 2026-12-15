@@ -581,6 +581,12 @@ class _CheckedDefaultMap(dict):
     Click looks a default up only for the options that the command line did
     not fill, so a config value is checked exactly when it is used: a value
     that the command line overrides is none of the command's business.
+
+    Names in ``skip_check`` are handed through unchecked. The ``config``
+    command is the meta-command that inspects and validates configuration, so
+    its own ``--format`` default (``defaults.format`` remapped to ``fmt``)
+    must not die at parse time: a bogus format is surfaced by ``config
+    --validate`` as an exit-1 value warning instead of a parse-time exit 2.
     """
 
     def __init__(
@@ -588,15 +594,19 @@ class _CheckedDefaultMap(dict):
         command: click.Command,
         path: str | None,
         values: dict[str, Any],
+        skip_check: set[str] | None = None,
     ) -> None:
         super().__init__(values)
         self._command = command
         self._path = path
+        self._skip_check = skip_check or set()
 
     def get(self, name: str, default: Any = None) -> Any:
         """Return the config value of an option, checked against the option."""
         value = super().get(name, default)
         if value is None:
+            return value
+        if name in self._skip_check:
             return value
         param = self._param(name)
         if param is None:
