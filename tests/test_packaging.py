@@ -69,6 +69,19 @@ success assignments, previously covered only when the checkout had a
 ``.git``). ``tests/test_version.py`` now mocks returncode 0
 deterministically, so the 100% coverage gate no longer depends on an
 ambient ``.git``.
+
+That probe was independently re-verified at the current HEAD from a fresh
+``/tmp`` copy (sdist built via the declared ``setuptools.build_meta``
+backend, since the ``build`` package is not installed here; extracted to a
+fresh tree; full suite plus branch coverage run there under a clean venv
+with pytest 9.2.0 / click 8.5.1 / dnspython 2.9.2 / PyYAML 6.0.5 /
+coverage 7.18.0): 70644 passed, 147 skipped -- identical to the in-repo
+gate -- and TOTAL 100% (16604 stmts, 6276 branches, 0 missing) from the
+extracted tree, ``ethscan/version.py`` included, with no ``.git`` present.
+The extracted ``ethscan/`` and ``tests/`` trees are byte-identical to the
+source tree; the only shipped-file differences remain the intentionally
+unshipped docs/``check_readme.py`` plus generated PKG-INFO/``setup.cfg``/
+egg-info. No packaging defect reproduced, so no ``MANIFEST.in`` change.
 """
 from __future__ import annotations
 
