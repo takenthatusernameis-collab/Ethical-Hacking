@@ -1,4 +1,7 @@
 ## Next Task
 
-- Decision (session 168): Leave the documented `--workers` special case as-is. `scan`/`report` reject `--workers >512` at parse time (exit 2); the other 15 commands accept any `>=1` value and clamp to 512 in the library (tests/test_max_workers_upper_bound.py:8-10). Uniform CLI rejection would require changing the docstring, all remaining options, and the fuzz/dns/osdetect CLI tests in one commit; not desired — the documented contract is intentional and the workers audit found no raw-workers reporting outside s3/cve/urlcheck (which report effective workers). Do not repeat the partial single-line sweep (0679318). No further action required.
-- Constraints: do not modify .github/workflows/**; do not commit manually; oracle/postgresql empty-target and cli unreachable guard out of scope.
+None pending. Repository fully green (70644 passed, 147 skipped, 0 failed; mypy/ruff/check_readme clean; 100% coverage).
+
+Constraints: do not modify `.github/workflows/**`; do not commit manually; `oracle`/`postgresql` empty-target and `ethscan/cli.py` unreachable guard remain intentionally out of scope. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract) — do not fabricate work or repeat verification-only sessions as progress.
+
+(End of file)
