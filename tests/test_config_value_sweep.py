@@ -173,13 +173,13 @@ def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) ->
                             f"{name} {param.name} {value!r} leaked a traceback: "
                             f"{type(exc).__name__}: {exc}"
                         )
-                    if name == "config" and param.name == "fmt":
+                    if name == "config" and param.name in ("fmt", "output_fmt"):
                         assert result.exit_code == 0, (
                             f"{name} {param.name} {value!r} ({section}) should fall "
                             f"back to the json default and report in-band, got "
                             f"exit code {result.exit_code}\n{result.output}"
                         )
-                        assert "Invalid value for 'fmt'" in result.output, (
+                        assert f"Invalid value for '{param.name}'" in result.output, (
                             f"{name} {param.name} {value!r} ({section}) did not "
                             f"report the value in-band\n{result.output}"
                         )

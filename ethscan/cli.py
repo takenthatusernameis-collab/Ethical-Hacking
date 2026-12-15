@@ -503,7 +503,7 @@ def cli(ctx, config_path: str | None) -> None:
             command,
             config_file,
             build_default_map(config, name),
-            default_on_error={"fmt"} if name == "config" else None,
+            default_on_error={"fmt", "output_fmt"} if name == "config" else None,
         )
     ctx.default_map = default_map
 
