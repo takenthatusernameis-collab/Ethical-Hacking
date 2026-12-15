@@ -2,6 +2,8 @@
 
 import csv
 import io
+import pytest
+from typing import Any, cast
 
 from ethscan.urlcheck import (
     format_urlcheck_report_csv,
@@ -825,3 +827,73 @@ def test_format_urlcheck_report_csv_cert_not_dict() -> None:
     output = format_urlcheck_report_csv(data)
     reader = list(csv.reader(io.StringIO(output)))
     assert ["ssl", "valid", "true"] in reader
+
+
+def _urlcheck_stubs(monkeypatch) -> None:
+    """Stub out the network-dependent sub-calls so run_urlcheck stays offline."""
+    fake_web = {
+        "host": "example.com",
+        "security_headers": {"present_count": 2, "total": 5, "present": [], "missing": []},
+        "information_disclosure": [],
+        "ssl": {"valid": True},
+    }
+    fake_fuzz = {
+        "base_url": "https://example.com/",
+        "paths_tested": 0,
+        "findings": [],
+        "all_results": [],
+    }
+    fake_ssl = {"host": "example.com", "port": 443, "valid": True, "cert": {}}
+    monkeypatch.setattr("ethscan.urlcheck.run_web_checks", lambda *a, **k: fake_web)
+    monkeypatch.setattr("ethscan.urlcheck.run_fuzz", lambda *a, **k: fake_fuzz)
+    monkeypatch.setattr("ethscan.urlcheck.run_ssl", lambda *a, **k: fake_ssl)
+
+
+@pytest.mark.parametrize(
+    "workers,expected",
+    [
+        (10**6, 512),
+        (512, 512),
+        (22, 22),
+        (1, 1),
+        (None, 10),
+        ("abc", 10),
+        (float("nan"), 10),
+        (float("inf"), 10),
+        (0, 1),
+        (-5, 1),
+        ("22", 22),
+        (True, 1),
+        (False, 1),
+        (["x"], 10),
+        (object(), 10),
+    ],
+)
+def test_run_urlcheck_reported_workers_is_clamped_and_fallback_safe(
+    monkeypatch, workers: object, expected: int
+) -> None:
+    """results["workers"] mirrors the coerced/clamped pool size run_fuzz uses."""
+    _urlcheck_stubs(monkeypatch)
+    results = run_urlcheck("example.com", ["headers"], workers=cast(Any, workers))
+    assert results["workers"] == expected
+
+
+def test_format_urlcheck_report_markdown_hostile_workers_does_not_crash() -> None:
+    """Hostile workers values render in the Workers line without raising."""
+    for workers in [10**6, None, "abc", 0, -5, float("nan"), ["x"], object()]:
+        data = {
+            "target": "https://example.com",
+            "normalized_target": "https://example.com",
+            "port": 443,
+            "timeout": 5.0,
+            "workers": workers,
+            "summary": {
+                "total_findings": 0,
+                "web_checks_run": [],
+                "fuzz_enabled": False,
+                "ssl_checked": False,
+            },
+        }
+        output = format_urlcheck_report_markdown(data)
+        assert isinstance(output, str)
+        assert "- **Workers:**" in output

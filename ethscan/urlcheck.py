@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ethscan.fuzz import (
+    MAX_WORKERS,
     run_fuzz,
 )
 from ethscan.ssl import run_ssl
@@ -52,6 +53,16 @@ def run_urlcheck(
         Structured results with sections for web, fuzz, ssl, and summary.
     """
     normalized_target = _normalize_url(target)
+
+    # The value echoed back in results["workers"] must match the effective pool
+    # size run_fuzz coerces to, so clamp hostile/non-numeric input at the
+    # reporting boundary using this function's own default as the fallback.
+    try:
+        workers = int(workers)
+    except (TypeError, ValueError, OverflowError):
+        workers = 10
+    workers = max(1, min(MAX_WORKERS, workers))
+
     results: dict[str, Any] = {
         "target": target,
         "normalized_target": normalized_target,
