@@ -1,49 +1,98 @@
 # Handoff
 
 ## This session
-Fixed `completion --install` failing on an RC file holding non-UTF-8 bytes.
+Fixed `config --validate` passing config values that every command then
+rejects as usage errors.
 
-- Reproduced first: `~/.bashrc` containing a latin-1 byte (`# caf\xff ...`)
-  made `python -m ethscan completion bash --install` exit 2 with
-  `Error: 'utf-8' codec can't decode byte 0xff ...`, and the completion
-  script had already been written (partial install).
-- Root cause: `ethscan/completion.py:install_completion` read the user's RC
-  file with strict `Path.read_text()` (locale decoding), bypassing
-  `ethscan.fileio.read_text` (UTF-8 with replacement) used for every other
-  text file; the missing-trailing-newline path also rewrote the whole RC
-  file decoded/re-encoded.
-- Fix (`ethscan/completion.py` only): read the RC file once via
-  `fileio.read_text`; when appending, add the separating newline in append
-  mode instead of rewriting the file, so existing RC bytes are preserved
-  exactly. Valid-target/valid-RC behavior unchanged (same appended bytes,
-  same already-installed detection).
-- Tests (+3): `tests/test_completion_branch_gaps.py` — direct
-  `install_completion` with non-UTF-8 RC bytes, with and without trailing
-  newline, asserting byte-for-byte preservation; `tests/test_completion.py`
-  — CLI regression (exit 0, `installed: true`, second install
-  `already_installed: true`).
-- `oracle_verify_completion.py` untouched: it explicitly scopes
-  `install_completion` out (filesystem I/O); reran it anyway — passed.
+- Reproduced first (`CliRunner`, before fix): `defaults.timeout: notanumber`,
+  `defaults.workers: -5`, `commands.scan.timeout: [1, 2]` and (with explicit
+  `--format json`) `defaults.format: bogus` all made
+  `python -m ethscan config --validate` exit 0 with no warnings, while
+  e.g. `scan` with `timeout: notanumber` in defaults exits 2
+  (`Invalid value for '--timeout' in the config file ...`).
+- Root cause: `validate_config` in `ethscan/config.py` checks only
+  structure and option names; configured *values* were checked lazily, per
+  command, by `_CheckedDefaultMap`/`_check_config_value` in
+  `ethscan/cli.py` — exactly the layer `--validate` exists to pre-check.
+- Fix (`ethscan/cli.py` only): new `_config_value_detail` (one param value
+  through the existing `_check_config_value`, returning the detail or a
+  warning string for a non-click conversion failure instead of crashing)
+  and `_config_value_warnings`, called from the `config` command and
+  appended to its `warnings` (so report bodies and the `--validate`
+  exit-1 path pick them up unchanged). Group-callback structural warnings
+  on other commands are unchanged. Semantics mirror the lazy check:
+  global defaults warn only when *no* command accepts the value (union
+  semantics, like the unknown-option check); `None` values are skipped
+  (verified: `timeout: null` defaults fall back to the option default,
+  e.g. scan uses 1.0 and exits 0); the documented `format` key is checked
+  against the `fmt` dest it remaps to; `multiple` options are checked
+  element-wise via the existing `_config_value_text`.
+- Tests (+11, all in `tests/test_cli.py`): invalid default `timeout`,
+  out-of-range default `workers`, non-scalar per-command `timeout`,
+  bogus default `format`, null default/per-command values (exit 0),
+  `multiple`-option nested/flat values, non-mapping command opts,
+  non-string option key, plus two direct helper tests (missing sections
+  tolerated; non-click conversion error becomes a warning). No existing
+  test changed.
 
 ## Verified (first-hand this session)
-- Repro before fix: exit 2 codec error + script already written. After fix:
-  exit 0, `\xff` byte preserved, source line appended, second install
-  `already_installed: true`.
-- `python -m pytest tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py -q` → 114 passed.
-- `python -m pytest -q` → 70647 passed, 147 skipped, 0 failed (baseline 70644; +3).
+- Repro after fix: all four cases above exit 1 with
+  `Validation warning: Invalid value for '<key>' in global defaults/for command '<cmd>': <click detail>`;
+  valid configs, `timeout: null`, and unknown-option/unknown-command
+  warnings behave as before.
+- `python -m pytest tests/test_cli.py -q -k "config_validate or config_value_warnings"` → 21 passed.
+- `python -m pytest -q` → 70658 passed, 147 skipped, 0 failed (baseline 70647; +11).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (16658 stmts, 6310 branches, 0 missing; first run showed 5 misses in the new helper — `ethscan/cli.py` 645-648, 674->700, 701->727, 704, 715, 718 — all covered by the added tests, second run clean).
 - `python -m mypy ethscan/ tests/` → Success: no issues in 380 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands, 0 drift both directions.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (16604 stmts, 6276 branches, 0 missing).
+- `python3 check_readme.py` → 54 commands, no drift either direction; `git diff --check` clean; diff is only `ethscan/cli.py` + `tests/test_cli.py` (+268).
 
 ## Approaches already tried / ruled out this session
-- README option drift (already exact-match guarded by `tests/test_readme_sync.py`); README documented defaults, `--help` default claims, old-version thresholds, and Usage console examples all probed empirically — all match live behavior; no drift found.
-- `oracle_verify_*` gaps: modules without a root oracle script are covered by in-test `*_property.py` independent oracles (ldap/netbios/smb/mongodb/mysql/ping) or delegate to the oracle-verified `ethscan.target.normalize_host` (dns/subdomains/subtake/resolve/fuzz/s3/trace helpers); all `_normalize_domain` copies delegate identically.
-- Performance: `radix` on 20k CIDRs via `--cidr-file` ~0.4s, scaling linear — no blowup.
-- Python 3.10 floor: no post-3.10 stdlib APIs in `ethscan/` (guard + grep); grammar guard exists.
+- Non-UTF-8 sweep across every file-taking CLI option (audit/hash files and
+  stdin, brute user/pass files, report audit-file, wordlists for
+  fuzz/subdomains/dnsbrute/subtake/s3/urlcheck/recon, radix cidr-file,
+  stale file, vuln/cve/osdetect JSON files, nmap XML, config load/`--set`):
+  no crash or traceback; credential files exit 2, text files replacement-
+  decode, wordlists probe in-band. This whole angle is closed (the prior
+  completion RC fix was the last member of the class).
+- Invalid config values through real commands: all correctly exit 2 via
+  `_CheckedDefaultMap` (string/list/range/choice cases); only
+  `--validate` was blind, which is what this fix closes.
+- Not changed, by design: the check mirrors click's *type* layer only.
+  Options have no `callback=` (0 in `ethscan/cli.py`), but body-validated
+  string values (e.g. a malformed `ports` spec, CIDR or target syntax in
+  config) are still only refused when the owning command runs — extending
+  `--validate` into per-command body validators is a design decision, not
+  an evidenced bug; do not build it speculatively.
 
 ## Unresolved
-- None. `oracle`/`postgresql` empty-target in-band handling remains intentionally out of scope per documented contract.
+- `defaults.format: bogus` + `config --validate` *without* an explicit
+  `--format` still exits 2 (usage error) before the command body runs,
+  because the `config` command's own `fmt` default comes from the checked
+  default map like every other command. Pre-existing, consistent with all
+  commands; with `--format json` the new warning path exits 1 as intended.
+  Changing this would mean special-casing `config` in
+  `_CheckedDefaultMap` — only do it with a focused task and tests.
+- The queued sdist full-suite verification from the previous session's
+  TASK.md tail remains open (see Next task); it was not repeated here.
 
 ## Next task
-None pending. Repository fully green. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract — e.g. probe a command's documented behavior empirically the way the non-UTF-8 RC failure was found), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change if the touched helpers are in its scope, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme). Do not modify `.github/workflows/**`; do not commit manually.
+Run the FULL test suite from the extracted sdist (preserved verbatim from
+the previous session's TASK.md tail): build the sdist from a `/tmp` copy
+via the declared `setuptools.build_meta` backend (`python -m build` is
+absent here; use a throwaway venv with `build`, building outside the repo
+tree), extract to a fresh `/tmp` dir, and in a clean venv
+(pytest/coverage + click/PyYAML/dnspython; ethscan resolving to the
+extracted tree via its `pythonpath=["."]` or an editable install of the
+extracted copy) run the FULL suite from the extracted tree. Classify any
+failure that is a shipped-file gap (missing fixture/file, oracle
+discovery, FileNotFoundError) vs. an environment artifact (no `.git` —
+version git-info is graceful by design; `check_readme.py` deliberately
+not shipped and not read by tests). Fix only on reproduction (smallest
+`MANIFEST.in` change), extend `tests/test_packaging.py` only if a
+deterministic offline invariant emerges, and re-run the in-repo full
+gate. Do not re-run the runtime install-from-sdist smoke or re-probe
+wheel/editable/extras unchanged. Constraints: do not modify
+`.github/workflows/**`; do not commit manually; `oracle`/`postgresql`
+empty-target handling and the `ethscan/cli.py` unreachable guard remain
+intentionally out of scope.

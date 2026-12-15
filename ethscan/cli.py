@@ -625,6 +625,108 @@ class _CheckedDefaultMap(dict):
         return None  # pragma: no cover - defensive
 
 
+def _config_value_detail(
+    param: click.Parameter, value: Any, path: str | None
+) -> str | None:
+    """Return why a config value cannot be used for ``param``, or None if it can.
+
+    The value is checked exactly the way ``_check_config_value`` checks it when
+    a command actually uses it, so a value reported here is precisely a value
+    that command would refuse as a usage error (exit code 2). The returned
+    detail drops the ``Invalid value for '--timeout' in the config file ...:``
+    prefix that ``_check_config_value`` builds, because the caller adds its
+    own ``defaults``/command context to the warning.
+    """
+    try:
+        _check_config_value(param, value, path)
+    except click.ClickException as exc:
+        message = getattr(exc, "message", str(exc))
+        return message.partition(": ")[2] or message
+    except (ValueError, TypeError, AttributeError) as exc:
+        # A validator must never crash on a hostile config value, whatever
+        # conversion a param type attempts on it.
+        return str(exc) or exc.__class__.__name__
+    return None
+
+
+def _config_value_warnings(config: dict[str, Any]) -> list[str]:
+    """Return warnings for configured values that no command can accept.
+
+    ``validate_config`` checks the config's structure and option names, but
+    not their values: a ``defaults.timeout`` of ``notanumber`` passes
+    ``config --validate`` (exit 0) and only fails later, as a usage error, in
+    every command that uses it. Checking the values here -- with the same
+    conversion ``_check_config_value`` applies lazily at command time --
+    makes ``--validate`` report them (and exit 1) before any command runs.
+
+    Global defaults follow the same union semantics as the unknown-option
+    check: a value that at least one command accepts for that option is not
+    warned about, because the commands that would refuse it may never read
+    it. A ``None`` value is skipped, mirroring ``_CheckedDefaultMap``, which
+    hands ``None`` through unchecked. The documented ``format`` key is
+    checked against the ``fmt`` dest it is remapped to, like
+    ``build_default_map`` does.
+    """
+    warnings: list[str] = []
+    path = config_path_string(config)
+
+    defaults = config.get("defaults")
+    if isinstance(defaults, dict):
+        for key, value in defaults.items():
+            if value is None:
+                continue
+            dest = "fmt" if key == "format" else key
+            params = [
+                param
+                for command in cli.commands.values()
+                for param in command.params
+                if param.name == dest
+            ]
+            if not params:
+                continue
+            detail: str | None = None
+            for param in params:
+                param_detail = _config_value_detail(param, value, path)
+                if param_detail is None:
+                    detail = None
+                    break
+                if detail is None:
+                    detail = param_detail
+            if detail is not None:
+                warnings.append(
+                    f"Invalid value for '{key}' in global defaults: {detail}"
+                )
+
+    commands = config.get("commands")
+    if isinstance(commands, dict):
+        for cmd_name, opts in commands.items():
+            if not isinstance(opts, dict):
+                continue
+            command = cli.commands.get(cmd_name) if isinstance(cmd_name, str) else None
+            if command is None:
+                continue
+            params_by_dest = {
+                str(param.name): param
+                for param in command.params
+                if param.name is not None
+            }
+            for key, value in opts.items():
+                if value is None:
+                    continue
+                dest = "fmt" if key == "format" else key
+                if not isinstance(dest, str):
+                    continue
+                matched_param = params_by_dest.get(dest)
+                if matched_param is None:
+                    continue
+                detail = _config_value_detail(matched_param, value, path)
+                if detail is not None:
+                    warnings.append(
+                        f"Invalid value for '{key}' for command '{cmd_name}': {detail}"
+                    )
+    return warnings
+
+
 def _invalid_ports(exc: ValueError) -> click.BadParameter:
     """Build the click usage error reported for an invalid ``--ports`` value."""
     return click.BadParameter(str(exc), param_hint="'--ports'")
@@ -4123,6 +4225,11 @@ def config(
     warnings = validate_config(
         loaded, known_commands=known_commands, known_options=known_options
     )
+    # Also check the configured values themselves: ``validate_config`` only
+    # checks structure and option names, so an unusable value (a non-numeric
+    # ``timeout``, an out-of-range ``workers``) would pass ``--validate``
+    # and only fail later, in every command that uses it.
+    warnings.extend(_config_value_warnings(loaded))
 
     # --output-format takes precedence over the deprecated --format alias
     chosen_format = output_fmt if output_fmt is not None else fmt

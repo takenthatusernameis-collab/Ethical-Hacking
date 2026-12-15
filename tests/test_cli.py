@@ -14335,6 +14335,167 @@ def test_config_validate_clean_config_exits_zero(tmp_path) -> None:
     assert result.exit_code == 0, result.output
 
 
+def test_config_validate_invalid_default_timeout_exits_one(tmp_path) -> None:
+    """`config --validate` exits 1 for a default value no command can accept.
+
+    The value is checked the way a command checks it when it uses it, so
+    ``--validate`` reports it instead of passing a config that every
+    ``--timeout`` command then refuses as a usage error.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  timeout: notanumber\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'timeout' in global defaults"
+        in result.stderr
+    )
+    assert "not a valid float" in result.stderr
+
+
+def test_config_validate_invalid_default_workers_exits_one(tmp_path) -> None:
+    """`config --validate` exits 1 for an out-of-range default value."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  workers: -5\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'workers' in global defaults"
+        in result.stderr
+    )
+    assert "is not in the range" in result.stderr
+
+
+def test_config_validate_invalid_command_value_exits_one(tmp_path) -> None:
+    """`config --validate` exits 1 for a non-scalar per-command value."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  scan:\n    timeout: [1, 2]\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'timeout' for command 'scan'"
+        in result.stderr
+    )
+    assert "expected a text value" in result.stderr
+
+
+def test_config_validate_invalid_default_format_exits_one(tmp_path) -> None:
+    """`config --validate` exits 1 for a bogus ``format`` default.
+
+    An explicit ``--format`` is passed because the config command's own
+    ``fmt`` default is checked (like every command's) before the command
+    body runs; overriding it on the command line is what lets
+    ``--validate`` diagnose the bad config value instead.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(
+        cli,
+        ["--config", str(cfg), "config", "--validate", "--format", "json"],
+    )
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'format' in global defaults"
+        in result.stderr
+    )
+    assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
+
+
+def test_config_validate_null_default_value_exits_zero(tmp_path) -> None:
+    """A ``null`` config value is not a validation warning.
+
+    ``_CheckedDefaultMap`` hands ``None`` through unchecked (a command then
+    falls back to the option's own default), so ``--validate`` mirrors that
+    instead of warning about a value no command would refuse for being
+    ``None``.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  timeout: null\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 0, result.output
+
+
+def test_config_validate_multiple_option_values(tmp_path) -> None:
+    """`config --validate` checks list values element-wise for `multiple` options."""
+    cfg = tmp_path / "ethscan.yaml"
+    runner = _make_runner()
+    cfg.write_text("commands:\n  hash:\n    passwords: [[nested]]\n")
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'passwords' for command 'hash'"
+        in result.stderr
+    )
+    cfg.write_text("commands:\n  hash:\n    passwords: [alpha, beta]\n")
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 0, result.output
+
+
+def test_config_validate_command_opts_not_mapping_exits_one(tmp_path) -> None:
+    """`config --validate` still reports the structural warning for non-mapping opts."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  scan: [1, 2]\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert "must be a mapping of option names to values" in result.stderr
+
+
+def test_config_validate_null_command_value_exits_zero(tmp_path) -> None:
+    """A per-command ``null`` value is not a validation warning (mirrors defaults)."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  scan:\n    timeout: null\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 0, result.output
+
+
+def test_config_validate_non_string_option_key_exits_one(tmp_path) -> None:
+    """`config --validate` reports a non-string option key instead of crashing."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  scan:\n    1: x\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert "Unknown option '1' for command 'scan'" in result.stderr
+
+
+def test_config_value_warnings_tolerates_missing_sections() -> None:
+    """The value checker tolerates configs without usable sections.
+
+    ``load_config`` always fills in mapping sections, but the checker is
+    called on its output at several points (including after ``--set``), so
+    missing/non-mapping sections are an empty result, never a crash.
+    """
+    from ethscan.cli import _config_value_warnings
+
+    assert _config_value_warnings({}) == []
+    assert _config_value_warnings({"defaults": [1], "commands": [1]}) == []
+
+
+def test_config_value_warnings_non_click_error_becomes_warning(monkeypatch) -> None:
+    """A non-click conversion failure becomes a warning, not a crash.
+
+    The checker runs inside ``config --validate`` on hostile config values;
+    a param conversion that raises something other than a click usage error
+    must not take the whole validation down with a traceback.
+    """
+    import ethscan.cli as cli_mod
+    from ethscan.cli import _config_value_warnings
+
+    def boom(*args: object) -> None:
+        raise ValueError("")
+
+    monkeypatch.setattr(cli_mod, "_check_config_value", boom)
+    warnings = _config_value_warnings({"defaults": {"timeout": 1.0}, "commands": {}})
+    assert warnings == ["Invalid value for 'timeout' in global defaults: ValueError"]
+
+
 def test_config_validate_unknown_option_exits_one(tmp_path) -> None:
     """`config --validate` exits 1 when config has an unknown option."""
     cfg = tmp_path / "ethscan.yaml"
