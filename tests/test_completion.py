@@ -571,6 +571,42 @@ def test_completion_install_rc_file_is_directory_is_usage_error(monkeypatch, tmp
     assert ".bashrc" in result.output
 
 
+def test_completion_install_non_utf8_rc_file_succeeds(monkeypatch, tmp_path) -> None:
+    """An RC file with non-UTF-8 bytes installs instead of failing to decode.
+
+    Regression: ``install_completion`` read the RC file with strict locale
+    decoding, so a latin-1 byte in ``~/.bashrc`` made ``completion --install``
+    exit 2 with a codec error (and left the completion script already
+    written). The install must succeed, preserve the existing bytes exactly,
+    and append only the source line. A second install reports
+    ``already_installed``.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    (fake_home / ".bashrc").write_bytes(b"# caf\xff latin-1 comment\n")
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["installed"] is True
+    assert parsed["already_installed"] is False
+
+    rc_bytes = (fake_home / ".bashrc").read_bytes()
+    assert rc_bytes.startswith(b"# caf\xff latin-1 comment\n")
+    assert b"source ~/.ethscan_complete.bash" in rc_bytes
+
+    result2 = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result2.exit_code == 0, result2.output
+    assert json.loads(result2.output)["already_installed"] is True
+
+
 def test_completion_install_script_path_is_directory_is_usage_error(monkeypatch, tmp_path) -> None:
     """A script path that is a directory is refused as a usage error (exit 2).
 

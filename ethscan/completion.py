@@ -6,7 +6,7 @@ click's built-in shell completion machinery. The scripts wrap the
 names, option names, and option values.
 """
 
-from ethscan.fileio import csv_writer
+from ethscan.fileio import csv_writer, read_text
 import io
 import os
 from pathlib import Path
@@ -290,24 +290,27 @@ def install_completion(
     script = generate_completion_script(cli_obj, shell, prog_name)
     script_path.write_text(script)
 
-    # Check if already installed in RC file
+    # Check if already installed in RC file. The RC file is the user's own
+    # file and may hold bytes that are not valid UTF-8 (e.g. a latin-1
+    # comment); read it leniently, the way every other text file is read, so
+    # installing never fails on decoding. The existing content is only ever
+    # appended to below, never rewritten, so its bytes are preserved.
     already_installed = False
+    rc_content = ""
     if rc_file.exists():
-        rc_content = rc_file.read_text()
+        rc_content = read_text(rc_file)
         if source_line in rc_content:
             already_installed = True
 
     # Append source line to RC file if not already present
     installed = False
     if not already_installed:
-        # Ensure RC file ends with newline
-        if rc_file.exists():
-            rc_content = rc_file.read_text()
-            if rc_content and not rc_content.endswith("\n"):
-                rc_file.write_text(rc_content + "\n")
-        else:
+        # Ensure RC file ends with newline by appending one.
+        if not rc_file.exists():
             rc_file.write_text("")
-        with rc_file.open("a") as f:
+        with rc_file.open("a", encoding="utf-8") as f:
+            if rc_content and not rc_content.endswith("\n"):
+                f.write("\n")
             f.write(f"\n# ethscan completion\n{source_line}\n")
         installed = True
 
