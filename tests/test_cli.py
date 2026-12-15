@@ -14512,6 +14512,132 @@ def test_bogus_default_format_other_command_still_exits_two(tmp_path) -> None:
     )
 
 
+def test_config_validate_invalid_default_output_format_exits_one(tmp_path) -> None:
+    """`config --validate` exits 1 for a bogus ``output_fmt`` default.
+
+    The ``config`` command's own ``output_fmt`` default would otherwise be
+    checked (like every command's) before the command body runs and die as
+    a parse-time usage error (exit 2), so the meta-command could not
+    diagnose the very value that breaks every other command. Its
+    ``output_fmt`` default falls back to the option's own ``None`` default
+    (the body then uses ``fmt``), and the value warning added by
+    ``_config_value_warnings`` is what ``--validate`` reports (exit 1).
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'output_fmt' in global defaults"
+        in result.stderr
+    )
+    assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
+    report = json.loads(result.output)
+    assert report["warnings"] == [
+        "Invalid value for 'output_fmt' in global defaults: "
+        "'bogus' is not one of 'json', 'markdown', 'csv'."
+    ]
+
+
+def test_config_validate_invalid_default_output_format_explicit_override_exits_one(
+    tmp_path,
+) -> None:
+    """`config --validate --output-format json` exits 1 for a bogus default.
+
+    An explicit ``--output-format`` overrides the bogus config value, so
+    this spelling diagnoses the bad value in-band too (exit 1, not 2).
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(
+        cli,
+        [
+            "--config",
+            str(cfg),
+            "config",
+            "--validate",
+            "--output-format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'output_fmt' in global defaults"
+        in result.stderr
+    )
+    assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
+
+
+def test_config_validate_invalid_command_output_format_exits_one(tmp_path) -> None:
+    """A bogus per-command ``config`` ``output_fmt`` is a validate warning."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  config:\n    output_fmt: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'output_fmt' for command 'config'"
+        in result.stderr
+    )
+
+
+def test_config_validate_non_scalar_default_output_format_exits_one(tmp_path) -> None:
+    """A non-scalar bogus ``output_fmt`` default is a warning, not a crash."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: [bogus]\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    assert (
+        "Validation warning: Invalid value for 'output_fmt' in global defaults"
+        in result.stderr
+    )
+    assert "expected a text value" in result.stderr
+
+
+def test_config_bogus_default_output_format_without_validate_reports_json(tmp_path) -> None:
+    """Bare ``config`` with a bogus ``output_fmt`` default reports JSON.
+
+    ``output_fmt`` falls back to ``None`` ("use ``fmt``", whose own default
+    is ``json``), so without ``--validate`` the report is still produced
+    (with the value warning embedded) in JSON instead of dying at parse
+    time.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["warnings"] == [
+        "Invalid value for 'output_fmt' in global defaults: "
+        "'bogus' is not one of 'json', 'markdown', 'csv'."
+    ]
+
+
+def test_config_valid_default_output_format_is_still_honoured(tmp_path) -> None:
+    """A valid ``output_fmt`` default still drives the ``config`` report."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: markdown\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("# ethscan Configuration")
+
+
+def test_bogus_default_output_format_other_command_still_exits_two(tmp_path) -> None:
+    """The ``output_fmt`` fallback is ``config``-only: others keep exit 2."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  output_fmt: bogus\n")
+    result = CliRunner().invoke(cli, ["--config", str(cfg), "version"])
+    _assert_config_usage_error(
+        result, "--output-format", "'bogus' is not one of 'json', 'markdown', 'csv'"
+    )
+
+
 def test_config_validate_null_default_value_exits_zero(tmp_path) -> None:
     """A ``null`` config value is not a validation warning.
 

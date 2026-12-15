@@ -587,16 +587,18 @@ class _CheckedDefaultMap(dict):
 
     Names in ``default_on_error`` fall back to the option's own default when
     their config value cannot be used, instead of raising the usage error.
-    Only the ``config`` command uses this, for its own ``--format`` default
-    (``defaults.format`` remapped to ``fmt``): ``config`` is the
-    meta-command that inspects and validates configuration, so a bogus
-    format must be surfaced by ``config --validate`` as an exit-1 value
-    warning instead of dying at parse time with exit 2. Handing the raw
-    value through unchecked would not achieve that -- Click re-casts
-    defaults returned from the map, so a bogus choice still fails there
-    (and a non-scalar raises a ``TypeError``) -- hence the fallback to the
-    option's default (``json``), which the command body then reports
-    against. Every other command keeps the exit-2 usage error.
+    Only the ``config`` command uses this, for its own format defaults
+    (``defaults.format`` remapped to ``fmt``, and ``output_fmt``):
+    ``config`` is the meta-command that inspects and validates
+    configuration, so a bogus format must be surfaced by
+    ``config --validate`` as an exit-1 value warning instead of dying at
+    parse time with exit 2. Handing the raw value through unchecked would
+    not achieve that -- Click re-casts defaults returned from the map, so
+    a bogus choice still fails there (and a non-scalar raises a
+    ``TypeError``) -- hence the fallback to the option's default (``json``
+    for ``fmt``, ``None`` -- "use ``fmt``" -- for ``output_fmt``), which the
+    command body then reports against. Every other command keeps the
+    exit-2 usage error.
     """
 
     def __init__(

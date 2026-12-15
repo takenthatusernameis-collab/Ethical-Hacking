@@ -5,12 +5,13 @@ of a file option and the file-content sweep (``tests/test_file_content_sweep.py`
 checks the *content* of a file. This sweep checks the fourth source of
 hostile input: the values that the config file holds.
 
-The one exception is the ``config`` command's own ``fmt`` option: ``config``
-is the meta-command that validates configuration, so an unusable ``fmt``
-value falls back to the option's ``json`` default and is reported in-band
-(``config --validate`` exits 1 with the value warning) instead of dying at
-parse time. Every other wrong-typed value, including ``config``'s other
-options, is still a usage error.
+The exceptions are the ``config`` command's own ``fmt`` and ``output_fmt``
+options: ``config`` is the meta-command that validates configuration, so an
+unusable format value falls back to the option's own default (``json`` for
+``fmt``, ``None`` -- "use ``fmt``" -- for ``output_fmt``) and is reported
+in-band (``config --validate`` exits 1 with the value warning) instead of
+dying at parse time. Every other wrong-typed value, including ``config``'s
+other options, is still a usage error.
 
 A config value reaches a command through click's ``default_map``, so the
 option's own type checks it. Click's converters only ever see the text that a
@@ -125,8 +126,9 @@ def _required_args(cmd: Any, tmp_path: Any, skip: str | None) -> list[str]:
 def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) -> None:
     """Every config value of the wrong type is refused as a usage error.
 
-    Sole exception: the ``config`` command's own ``fmt`` (see the module
-    docstring), which falls back to ``json`` and reports the value in-band.
+    Sole exception: the ``config`` command's own ``fmt``/``output_fmt``
+    (see the module docstring), which fall back to their option defaults
+    and report the value in-band.
 
     The value is written to the config file twice: once for the command
     itself and once in the global defaults, which every command inherits. The
@@ -176,7 +178,7 @@ def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) ->
                     if name == "config" and param.name in ("fmt", "output_fmt"):
                         assert result.exit_code == 0, (
                             f"{name} {param.name} {value!r} ({section}) should fall "
-                            f"back to the json default and report in-band, got "
+                            f"back to the option default and report in-band, got "
                             f"exit code {result.exit_code}\n{result.output}"
                         )
                         assert f"Invalid value for '{param.name}'" in result.output, (
