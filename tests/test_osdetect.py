@@ -1708,6 +1708,28 @@ def test_run_osdetect_nonpositive_max_workers_still_probes(monkeypatch) -> None:
         assert probe["response"] == "SYN-ACK"
 
 
+def test_run_osdetect_hostile_max_workers_still_probes(monkeypatch) -> None:
+    """Non-numeric max_workers falls back to DEFAULT_WORKERS instead of raising."""
+
+    def fake_probe_syn(host, port, timeout):
+        return {
+            "port": port,
+            "probe_type": "SYN",
+            "connected": True,
+            "response": "SYN-ACK",
+            "error": None,
+            "flags_observed": "SYN-ACK",
+        }
+
+    monkeypatch.setattr("ethscan.osdetect.probe_syn", fake_probe_syn)
+
+    hostile: list[object] = [None, "abc", [], float("nan"), float("inf")]
+    for raw in hostile:
+        result = run_osdetect("example.com", ports=[22, 80], max_workers=raw)  # type: ignore[arg-type]
+        assert result["ports_probed"] == 2, raw
+        assert {p["port"] for p in result["probes"]} == {22, 80}, raw
+
+
 def test_run_osdetect_executor_failure_reports_probes(monkeypatch) -> None:
     """If executor creation itself fails, the outer except reports
     NO-RESPONSE probes for every port instead of raising."""

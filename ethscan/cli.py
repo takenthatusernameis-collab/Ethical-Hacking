@@ -2117,7 +2117,7 @@ def ssl(target: str, port: int, timeout: float, fmt: str, output_fmt: str | None
     help="Comma-separated list of cipher suites to test. Defaults to a built-in common list.",
 )
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=10, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent probe workers")
+@click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent probe workers")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2205,7 +2205,7 @@ def tls(
     help="Scan profile: fast (top ~18 ports), normal (common ports), full (1-1024 + common). Overrides --ports, --timeout, --workers unless explicitly set.",
 )
 @click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=50, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
+@click.option("--workers", default=50, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2333,7 +2333,7 @@ def service(ctx: click.Context, target: str, ports: str | None, profile: str | N
     help="Hash algorithm for salted/peppered banner matching (default: sha256).",
 )
 @click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=50, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
+@click.option("--workers", default=50, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2444,7 +2444,7 @@ def vuln(
 )
 @click.option("--port", default=443, type=click.IntRange(0, 65535), help="TLS port for SSL certificate inspection (default: 443)")
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Request timeout in seconds")
-@click.option("--workers", default=10, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers for fuzzing")
+@click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent workers for fuzzing")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2552,7 +2552,7 @@ def urlcheck(
     help="Path to passwords wordlist (one per line). Uses built-in default if omitted.",
 )
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=10, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent workers")
+@click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent workers")
 @click.option(
     "--output-format",
     "output_fmt",
@@ -2638,7 +2638,7 @@ def brute(
     help="JSON file with 'service' command output (port -> banner mapping) to cross-reference OS signatures.",
 )
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Connection timeout in seconds")
-@click.option("--workers", default=10, type=click.IntRange(min=1, max=MAX_WORKERS), help="Maximum concurrent probe workers")
+@click.option("--workers", default=10, type=click.IntRange(min=1), help="Maximum concurrent probe workers")
 @click.option(
     "--output-format",
     "output_fmt",

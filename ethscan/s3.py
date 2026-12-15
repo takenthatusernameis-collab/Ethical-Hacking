@@ -385,6 +385,12 @@ def run_s3(
 
     notes: list[str] = []
 
+    try:
+        max_workers = int(max_workers)
+    except (TypeError, ValueError, OverflowError):
+        max_workers = DEFAULT_MAX_WORKERS
+    max_workers = max(1, min(MAX_WORKERS, max_workers))
+
     if not candidates:
         notes.append("No bucket candidates could be derived from the target.")
         return {
@@ -430,11 +436,6 @@ def run_s3(
                 "error": f"{exc.__class__.__name__}: {exc}",
             }
 
-    try:
-        max_workers = int(max_workers)
-    except (TypeError, ValueError, OverflowError):
-        max_workers = DEFAULT_MAX_WORKERS
-    max_workers = max(1, min(MAX_WORKERS, max_workers))
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         future_to_key = {}
         for candidate in candidates:

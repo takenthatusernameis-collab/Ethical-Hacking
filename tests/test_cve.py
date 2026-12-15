@@ -1065,7 +1065,7 @@ def test_run_cve_workers_coerced_to_effective_pool(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.service.run_service", mock_run_service)
     monkeypatch.setattr("ethscan.cve._fetch_cve_data", lambda *a, **k: None)
 
-    cases = [
+    cases: list[tuple[object, int]] = [
         (None, DEFAULT_WORKERS),
         ("abc", DEFAULT_WORKERS),
         (0, 1),
@@ -1077,7 +1077,7 @@ def test_run_cve_workers_coerced_to_effective_pool(monkeypatch) -> None:
     ]
     for raw, effective in cases:
         called.clear()
-        result = run_cve("example.com", timeout=0.5, use_cache=False, workers=raw)
+        result = run_cve("example.com", timeout=0.5, use_cache=False, workers=raw)  # type: ignore[arg-type]
         assert called["max_workers"] == effective, raw
         assert result["workers"] == effective, raw
 

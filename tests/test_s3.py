@@ -9,8 +9,10 @@ from typing import Any, cast
 
 from ethscan.s3 import (
     DEFAULT_BUCKET_NAMES,
+    DEFAULT_MAX_WORKERS,
     DEFAULT_REGION,
     DEFAULT_TIMEOUT,
+    MAX_WORKERS,
     S3_REGIONS,
     _bucket_name_problem,
     _build_bucket_candidates,
@@ -1260,6 +1262,26 @@ def test_build_bucket_candidates_empty_domain(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.s3._normalize_target", lambda target: "")
     result = _build_bucket_candidates("example.com")
     assert result == []
+
+
+def test_run_s3_no_candidates_reports_effective_workers(monkeypatch) -> None:
+    """Empty-candidates early return must report the coerced pool size, not raw input."""
+    monkeypatch.setattr("ethscan.s3._normalize_target", lambda target: "")
+    cases: list[tuple[object, int]] = [
+        (None, DEFAULT_MAX_WORKERS),
+        ("abc", DEFAULT_MAX_WORKERS),
+        ([], DEFAULT_MAX_WORKERS),
+        (float("nan"), DEFAULT_MAX_WORKERS),
+        (0, 1),
+        (-5, 1),
+        (10**6, MAX_WORKERS),
+        (3.5, 3),
+        (True, 1),
+    ]
+    for raw, effective in cases:
+        result = run_s3("example.com", max_workers=raw)  # type: ignore[arg-type]
+        assert result["candidates_tested"] == 0, raw
+        assert result["workers"] == effective, raw
 
 
 def test_check_bucket_public_httperror_close_raises(monkeypatch) -> None:
