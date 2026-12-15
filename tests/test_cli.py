@@ -14385,10 +14385,11 @@ def test_config_validate_invalid_command_value_exits_one(tmp_path) -> None:
 def test_config_validate_invalid_default_format_exits_one(tmp_path) -> None:
     """`config --validate` exits 1 for a bogus ``format`` default.
 
-    An explicit ``--format`` is passed because the config command's own
-    ``fmt`` default is checked (like every command's) before the command
-    body runs; overriding it on the command line is what lets
-    ``--validate`` diagnose the bad config value instead.
+    An explicit ``--format`` overrides the bogus config value, so this
+    spelling has always been able to diagnose the bad value. The spelling
+    without an explicit ``--format`` is covered separately below: the
+    ``config`` command's own ``fmt`` default falls back to ``json`` instead
+    of dying at parse time, so ``--validate`` reaches its value warning.
     """
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  format: bogus\n")
@@ -14403,6 +14404,112 @@ def test_config_validate_invalid_default_format_exits_one(tmp_path) -> None:
         in result.stderr
     )
     assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
+
+
+def test_config_validate_invalid_default_format_without_explicit_format_exits_one(
+    tmp_path,
+) -> None:
+    """`config --validate` exits 1 for a bogus ``format`` default, no override.
+
+    The ``config`` command's own ``fmt`` default would otherwise be checked
+    (like every command's) before the command body runs and die as a
+    parse-time usage error (exit 2), so the meta-command could not diagnose
+    the very value that breaks every other command. Its ``fmt`` default
+    falls back to the option's own ``json`` default instead, and the value
+    warning added by ``_config_value_warnings`` is what ``--validate``
+    reports (exit 1).
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'format' in global defaults"
+        in result.stderr
+    )
+    assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
+    report = json.loads(result.output)
+    assert report["warnings"] == [
+        "Invalid value for 'format' in global defaults: "
+        "'bogus' is not one of 'json', 'markdown', 'csv'."
+    ]
+
+
+def test_config_validate_invalid_command_format_without_explicit_format_exits_one(
+    tmp_path,
+) -> None:
+    """A bogus per-command ``config`` format is also a validate warning, not exit 2."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("commands:\n  config:\n    format: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert (
+        "Validation warning: Invalid value for 'format' for command 'config'"
+        in result.stderr
+    )
+
+
+def test_config_validate_non_scalar_default_format_exits_one(tmp_path) -> None:
+    """A non-scalar bogus ``format`` default is a validate warning, not a crash.
+
+    Handing the raw value through to Click's choice converter would raise a
+    ``TypeError`` (unhashable); the fallback to the option default happens
+    in ``_CheckedDefaultMap`` before Click ever sees the value.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: [bogus]\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 1, result.output
+    assert isinstance(result.exception, SystemExit)
+    assert (
+        "Validation warning: Invalid value for 'format' in global defaults"
+        in result.stderr
+    )
+    assert "expected a text value" in result.stderr
+
+
+def test_config_bogus_default_format_without_validate_reports_json_and_exits_zero(
+    tmp_path,
+) -> None:
+    """Bare ``config`` with a bogus ``format`` default reports JSON (the fallback).
+
+    Without ``--validate`` the exit-1 path is not taken, but the report is
+    still produced (with the value warning embedded) in the fallback
+    ``json`` format instead of dying at parse time.
+    """
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: bogus\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["warnings"] == [
+        "Invalid value for 'format' in global defaults: "
+        "'bogus' is not one of 'json', 'markdown', 'csv'."
+    ]
+
+
+def test_config_valid_default_format_is_still_honoured(tmp_path) -> None:
+    """A valid ``format`` default still drives the ``config`` report format."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: markdown\n")
+    runner = _make_runner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--validate"])
+    assert result.exit_code == 0, result.output
+    assert result.output.startswith("# ethscan Configuration")
+
+
+def test_bogus_default_format_other_command_still_exits_two(tmp_path) -> None:
+    """The ``fmt`` fallback is ``config``-only: other commands keep exit 2."""
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  format: bogus\n")
+    result = CliRunner().invoke(cli, ["--config", str(cfg), "version"])
+    _assert_config_usage_error(
+        result, "--format", "'bogus' is not one of 'json', 'markdown', 'csv'"
+    )
 
 
 def test_config_validate_null_default_value_exits_zero(tmp_path) -> None:

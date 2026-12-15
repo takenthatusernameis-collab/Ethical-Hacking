@@ -5,6 +5,13 @@ of a file option and the file-content sweep (``tests/test_file_content_sweep.py`
 checks the *content* of a file. This sweep checks the fourth source of
 hostile input: the values that the config file holds.
 
+The one exception is the ``config`` command's own ``fmt`` option: ``config``
+is the meta-command that validates configuration, so an unusable ``fmt``
+value falls back to the option's ``json`` default and is reported in-band
+(``config --validate`` exits 1 with the value warning) instead of dying at
+parse time. Every other wrong-typed value, including ``config``'s other
+options, is still a usage error.
+
 A config value reaches a command through click's ``default_map``, so the
 option's own type checks it. Click's converters only ever see the text that a
 command line delivers, so a config value that is a mapping (or a sequence)
@@ -118,6 +125,9 @@ def _required_args(cmd: Any, tmp_path: Any, skip: str | None) -> list[str]:
 def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) -> None:
     """Every config value of the wrong type is refused as a usage error.
 
+    Sole exception: the ``config`` command's own ``fmt`` (see the module
+    docstring), which falls back to ``json`` and reports the value in-band.
+
     The value is written to the config file twice: once for the command
     itself and once in the global defaults, which every command inherits. The
     command must report a usage error (exit code 2) that names the option,
@@ -163,6 +173,17 @@ def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) ->
                             f"{name} {param.name} {value!r} leaked a traceback: "
                             f"{type(exc).__name__}: {exc}"
                         )
+                    if name == "config" and param.name == "fmt":
+                        assert result.exit_code == 0, (
+                            f"{name} {param.name} {value!r} ({section}) should fall "
+                            f"back to the json default and report in-band, got "
+                            f"exit code {result.exit_code}\n{result.output}"
+                        )
+                        assert "Invalid value for 'fmt'" in result.output, (
+                            f"{name} {param.name} {value!r} ({section}) did not "
+                            f"report the value in-band\n{result.output}"
+                        )
+                        continue
                     assert result.exit_code == 2, (
                         f"{name} {param.name} {value!r} ({section}) should be a usage "
                         f"error, got exit code {result.exit_code}\n{result.output}"

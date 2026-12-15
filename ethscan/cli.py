@@ -500,7 +500,10 @@ def cli(ctx, config_path: str | None) -> None:
     config_file = config_path_string(config)
     for name, command in cli.commands.items():
         default_map[name] = _CheckedDefaultMap(
-            command, config_file, build_default_map(config, name)
+            command,
+            config_file,
+            build_default_map(config, name),
+            default_on_error={"fmt"} if name == "config" else None,
         )
     ctx.default_map = default_map
 
@@ -582,11 +585,18 @@ class _CheckedDefaultMap(dict):
     not fill, so a config value is checked exactly when it is used: a value
     that the command line overrides is none of the command's business.
 
-    Names in ``skip_check`` are handed through unchecked. The ``config``
-    command is the meta-command that inspects and validates configuration, so
-    its own ``--format`` default (``defaults.format`` remapped to ``fmt``)
-    must not die at parse time: a bogus format is surfaced by ``config
-    --validate`` as an exit-1 value warning instead of a parse-time exit 2.
+    Names in ``default_on_error`` fall back to the option's own default when
+    their config value cannot be used, instead of raising the usage error.
+    Only the ``config`` command uses this, for its own ``--format`` default
+    (``defaults.format`` remapped to ``fmt``): ``config`` is the
+    meta-command that inspects and validates configuration, so a bogus
+    format must be surfaced by ``config --validate`` as an exit-1 value
+    warning instead of dying at parse time with exit 2. Handing the raw
+    value through unchecked would not achieve that -- Click re-casts
+    defaults returned from the map, so a bogus choice still fails there
+    (and a non-scalar raises a ``TypeError``) -- hence the fallback to the
+    option's default (``json``), which the command body then reports
+    against. Every other command keeps the exit-2 usage error.
     """
 
     def __init__(
@@ -594,24 +604,27 @@ class _CheckedDefaultMap(dict):
         command: click.Command,
         path: str | None,
         values: dict[str, Any],
-        skip_check: set[str] | None = None,
+        default_on_error: set[str] | None = None,
     ) -> None:
         super().__init__(values)
         self._command = command
         self._path = path
-        self._skip_check = skip_check or set()
+        self._default_on_error = default_on_error or set()
 
     def get(self, name: str, default: Any = None) -> Any:
         """Return the config value of an option, checked against the option."""
         value = super().get(name, default)
         if value is None:
             return value
-        if name in self._skip_check:
-            return value
         param = self._param(name)
         if param is None:
             return value  # pragma: no cover - defensive
-        return _check_config_value(param, value, self._path)
+        try:
+            return _check_config_value(param, value, self._path)
+        except click.UsageError:
+            if name in self._default_on_error:
+                return param.default
+            raise
 
     def __getitem__(self, name: str) -> Any:
         """Return a config value, checked against the option.
