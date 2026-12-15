@@ -30,6 +30,7 @@ from ethscan.cve import (
     format_cve_report_markdown,
     run_cve,
 )
+from ethscan.service import DEFAULT_WORKERS, MAX_WORKERS
 from ethscan.target import TargetSpecError
 
 
@@ -1045,6 +1046,46 @@ def test_run_cve_without_ports_parameter(monkeypatch) -> None:
     result = run_cve("example.com", timeout=0.5, use_cache=False)
     assert result["ports"] is None
     assert called_ports["ports"] is None
+
+
+def test_run_cve_workers_coerced_to_effective_pool(monkeypatch) -> None:
+    called: dict[str, object] = {}
+
+    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+        called["max_workers"] = max_workers
+        return {
+            "target": host,
+            "host": host,
+            "timeout": timeout,
+            "ports_scanned": 0,
+            "services_found": 0,
+            "results": [],
+        }
+
+    monkeypatch.setattr("ethscan.service.run_service", mock_run_service)
+    monkeypatch.setattr("ethscan.cve._fetch_cve_data", lambda *a, **k: None)
+
+    cases = [
+        (None, DEFAULT_WORKERS),
+        ("abc", DEFAULT_WORKERS),
+        (0, 1),
+        (-5, 1),
+        (10**6, MAX_WORKERS),
+        (3.5, 3),
+        (True, 1),
+        ([], DEFAULT_WORKERS),
+    ]
+    for raw, effective in cases:
+        called.clear()
+        result = run_cve("example.com", timeout=0.5, use_cache=False, workers=raw)
+        assert called["max_workers"] == effective, raw
+        assert result["workers"] == effective, raw
+
+
+def test_format_cve_report_markdown_reports_effective_workers() -> None:
+    data = {"target": "example.com", "host": "example.com", "workers": MAX_WORKERS}
+    report = format_cve_report_markdown(data)
+    assert f"- **Workers:** {MAX_WORKERS}" in report
 
 
 def test_format_cve_report_markdown_with_ports() -> None:

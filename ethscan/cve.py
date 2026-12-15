@@ -17,6 +17,7 @@ import urllib.request
 from pathlib import Path
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
+from ethscan.service import DEFAULT_WORKERS, MAX_WORKERS
 from ethscan.target import normalize_host
 
 DEFAULT_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
@@ -316,6 +317,11 @@ def run_cve(
     try:
         host = _normalize_host(target)
         notes: list[str] = []
+        try:
+            workers = int(workers)
+        except (TypeError, ValueError, OverflowError):
+            workers = DEFAULT_WORKERS
+        workers = max(1, min(MAX_WORKERS, workers))
 
         services = None
         if services_file:
