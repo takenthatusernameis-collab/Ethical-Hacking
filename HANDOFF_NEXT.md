@@ -1,33 +1,25 @@
 # Handoff
 
 ## This session
-Verified that the `config` command's `output_fmt` default handling (the `fmt` analogue) is already fully implemented and working. No code changes were needed.
+No prior agent assignment existed (HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repository fully green"). Independently re-verified the baseline rather than trusting the handoff, then ran a genuine gap inspection:
 
-- All existing tests pass: `test_config_validate_invalid_default_output_format_exits_one`, `test_config_validate_invalid_default_output_format_explicit_override_exits_one`, `test_config_validate_invalid_command_output_format_exits_one`, `test_config_validate_non_scalar_default_output_format_exits_one`, `test_config_bogus_default_output_format_without_validate_reports_json`, `test_config_valid_default_output_format_is_still_honoured` in `tests/test_cli.py`.
-- The sweep test `tests/test_config_value_sweep.py::test_every_config_value_of_the_wrong_type_is_refused` already documents/asserts the `config.output_fmt` exception (in-band report, exit 0 bare) alongside `config.fmt`.
-- Manual verification confirms:
-  - `defaults.output_fmt: bogus` + `config --validate` → exit 1 with value warning
-  - `defaults.output_fmt: bogus` + `config --validate --output-format json` → exit 1
-  - `commands.config.output_fmt: bogus` + `config --validate` → exit 1
-  - `defaults.output_fmt: [bogus]` (non-scalar) + `config --validate` → exit 1, no traceback
-  - Bare `config` with bogus `output_fmt` → exit 0 JSON with embedded warning
-  - Valid `defaults.output_fmt: markdown` + `config --validate` → exit 0 (valid default honoured)
-  - Explicit `--output-format bogus` on CLI → exit 2 (unchanged)
+- Re-verified baseline gates first-hand: `python3 -m mypy ethscan/ tests/` → Success, no issues in 380 source files; `python3 -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; focused offline pytest subset (version/cidr/radix/validate/config) → 511 passed.
+- Module/test enumeration: every `ethscan/*.py` module has a matching `tests/test_*.py` (only `__init__`, `__main__`, `py.typed` lack tests — not real modules). No TODO/FIXME/XXX/HACK markers.
+- Deep inspection of the recently-touched config layer (`ethscan/config.py` + `ethscan/cli.py` config validation): `_has_circular_reference` (cycles + alias-expansion bomb bound), non-mapping YAML roots, huge-int/`RecursionError`/mixed-key handling all guarded; `_config_value_warnings`/`_check_config_value`/`_CheckedDefaultMap` with union semantics and `default_on_error={"fmt","output_fmt"}` for the `config` command. No gap found.
+- End-to-end CLI probes (reproduced, then confirmed): `config --validate` with `defaults.format: bogus`, `defaults.timeout: notanumber`, `defaults.workers: -5`, `commands.scan.timeout: [1,2]` → exit 1 with all four value warnings; bare `config` → exit 0 JSON with embedded warnings; valid `defaults.format: markdown` → exit 0 honoured.
 
 ## Verified (first-hand this session)
-- Full focused test run: 1241 passed, 3 skipped (test_cli.py + test_config_value_sweep.py)
-- Mypy clean: 380 files
-- Ruff clean
-- check_readme.py: 54/54 commands in sync
-- Git status: clean working tree
+- mypy clean (380 files); ruff clean; focused pytest 511 passed; git status clean (working tree untouched — no source/test changes made).
+- `config --validate` exit-code/warning behavior confirmed across all spellings (matches prior session's fix; no change needed this session).
 
 ## Approaches already tried / ruled out
-- None needed — the feature was already complete.
+- Config layer re-probed (cycles, alias bombs, non-mapping roots, huge ints, mixed keys, `default_on_error`, union semantics, end-to-end `--validate`): all sound; no defect. Do not re-probe unchanged.
+- All prior fresh-angle sweeps (CSV injection, strict-JSON nonfinite, deep nesting, formatter/assessor/CLI hostile sweeps, property-test track, oracle campaign, packaging, Python floor guard, bare-port rejection, empty-target sweep): clean in prior sessions; not repeated.
 
 ## Unresolved
 - None for this task.
 
 ## Next task
-- None pending. Repository is fully green with 100% coverage. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. If future work is needed, pick one bounded, verifiable improvement and reproduce the gap first — do not speculate or weaken safety controls.
+- None pending. Repository is fully green (100% coverage per prior full gate). `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
 
-(End of file - total 47 lines)
+(End of file)
