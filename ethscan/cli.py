@@ -4158,6 +4158,26 @@ def config(
             "--init and --set cannot be used together: --init writes a sample "
             "config file and does not modify it."
         )
+    if init_path and validate_mode:
+        raise click.UsageError(
+            "--init and --validate cannot be used together: --init writes a sample "
+            "config file and has no loaded config to validate."
+        )
+    # --format/--output-format control the report format, but --init exits
+    # before producing a report, so they would be silently ignored.
+    fmt_explicit = ctx.get_parameter_source("fmt") in (
+        ParameterSource.COMMANDLINE,
+        ParameterSource.ENVIRONMENT,
+    )
+    output_fmt_explicit = ctx.get_parameter_source("output_fmt") in (
+        ParameterSource.COMMANDLINE,
+        ParameterSource.ENVIRONMENT,
+    )
+    if init_path and (fmt_explicit or output_fmt_explicit):
+        raise click.UsageError(
+            "--init and --format/--output-format cannot be used together: --init "
+            "writes a sample config file and has no report to format."
+        )
 
     if init_path:
         # Refuse to overwrite an existing file: ``--init`` creates a new

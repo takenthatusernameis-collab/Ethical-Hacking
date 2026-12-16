@@ -1101,6 +1101,42 @@ def test_config_cli_set_and_init_mutually_exclusive(tmp_path) -> None:
     assert not init_path.is_file()
 
 
+def test_config_cli_init_and_validate_mutually_exclusive(tmp_path) -> None:
+    """``--init`` and ``--validate`` cannot be combined."""
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--init", str(init_path), "--validate"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--init and --validate cannot be used together" in result.output
+    assert not init_path.is_file()
+
+
+def test_config_cli_init_and_format_mutually_exclusive(tmp_path) -> None:
+    """``--init`` and ``--format`` cannot be combined."""
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--init", str(init_path), "--format", "json"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--init and --format/--output-format cannot be used together" in result.output
+    assert not init_path.is_file()
+
+
+def test_config_cli_init_and_output_format_mutually_exclusive(tmp_path) -> None:
+    """``--init`` and ``--output-format`` cannot be combined."""
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--init", str(init_path), "--output-format", "csv"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--init and --format/--output-format cannot be used together" in result.output
+    assert not init_path.is_file()
+
+
 def test_config_cli_set_refuses_unparseable_config(monkeypatch, tmp_path) -> None:
     """``--set`` refuses to overwrite a config file it cannot parse.
 
