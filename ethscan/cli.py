@@ -4144,10 +4144,24 @@ def config(
     """Inspect or initialize the ethscan configuration file."""
     from ethscan.config import dump_default_config
 
+    # Inherit the parent's --config path when the subcommand's own option
+    # was not provided, so `ethscan --config X config` works as expected.
+    # Resolved before the --init guards below so an inherited --config is
+    # rejected together with --init just like an explicit subcommand one.
+    if not config_path and ctx.obj and isinstance(ctx.obj, dict):
+        parent_config = ctx.obj.get("config_path")
+        if parent_config:
+            config_path = parent_config
+
     # --init writes a sample config and exits; it has no report to send to
     # --out, so the two options are mutually exclusive. Without this check the
     # --out path is silently ignored, which looks like a write that never
     # happened.
+    if init_path and config_path:
+        raise click.UsageError(
+            "--init and --config cannot be used together: --init writes a sample "
+            "config file to the --init path and does not use a loaded config."
+        )
     if init_path and out_path:
         raise click.UsageError(
             "--init and --out cannot be used together: --init writes a sample "
@@ -4207,12 +4221,6 @@ def config(
         click.echo(f"Sample config written to {init_path}")
         return
 
-    # Inherit the parent's --config path when the subcommand's own option
-    # was not provided, so `ethscan --config X config` works as expected.
-    if not config_path and ctx.obj and isinstance(ctx.obj, dict):
-        parent_config = ctx.obj.get("config_path")
-        if parent_config:
-            config_path = parent_config
     if config_path:
         _check_config_path(config_path)
     loaded = load_config(config_path)

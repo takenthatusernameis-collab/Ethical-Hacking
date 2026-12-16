@@ -1,12 +1,9 @@
 ## Next Task
 
-**No pending defect — repository is fully green.** The completion `--uninstall` feature is now tested, the 7 F401s are cleared, and the 100% coverage / `fail_under=100` gate is restored (this session).
+**Reproduction-first audit for silently-ignored options on early-exit paths in `ethscan/cli.py`.**
 
-Evidence (verified this session):
-- `tests/test_completion.py` → 137 passed; full suite `pytest -q` → 71504 passed, 147 skipped, 0 failed.
-- Coverage `coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (16744 stmts, 6348 branches, 0 missing/partial).
-- `ruff check ethscan/ tests/` → all checks passed. `mypy ethscan/ tests/` → Success, 380 source files.
-- `check_readme.py` → 54/54, 0 drift, exit 0. `oracle_verify_completion.py` → ALL VERIFICATIONS PASSED (36948 checks).
-- Diff: only `tests/test_completion.py` modified; nothing committed.
+Context (verified this session): the `config --init` family is closed — HEAD `354ca73` already guards `--init`+`--validate`/`--format`/`--output-format` (the prior handoff calling `--validate` "silently ignored" was stale), and this session added the last member, `--init`+`--config` (subcommand and parent-inherited), in `ethscan/cli.py` with tests in `tests/test_config.py`. `completion --install/--uninstall` was also checked: both paths honor `--out` and format options (`ethscan/cli.py:4499-4566`), and `--install`+`--uninstall` together is already a usage error.
 
-If future work is needed, reproduce a concrete gap first — do not speculate or weaken safety controls. A concrete candidate to reproduce: `ethscan config --init PATH --validate` appears to silently ignore `--validate` (see HANDOFF_NEXT.md "Unresolved"). Only if a genuine defect is reproduced, fix it minimally following the existing `--init`+`--out`/`--set` mutual-exclusion precedent and re-run the full gate.
+Task: grep for handlers that `return` before report/`_write_output` handling, enumerate their options, and reproduce any candidate silent-ignore with a real invocation (check exit code and whether files/state were written) before changing anything. Fix only reproduced defects, one command at a time, following the `config --init` precedent: `click.UsageError` (exit 2), no side effects, a test asserting nothing was written. Known candidate input, **not** pre-decided: config-file-sourced `fmt` (click DEFAULT_MAP) is ignored by `config --init`, and `completion` treats DEFAULT_MAP as explicit while `config` does not — decide consistency deliberately, with a test either way. Re-run the full gate after any fix (71509 passed baseline; coverage TOTAL 100%, mypy/ruff/check_readme clean).
+
+Constraints: do not speculate or weaken safety controls; `oracle`/`postgresql` empty-target in-band handling (exit 0) is intentionally out of scope per its documented contract.

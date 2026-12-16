@@ -1,30 +1,31 @@
 # Handoff
 
-## This session: completion `--uninstall` tested — lint/coverage gate restored
+## This session: `config --init` + `--config` mutual exclusion — `--init` family closed
 
-No prior assignment was pending beyond the `config --init` guard (completed in the prior session and already committed; working tree clean at start of this session). Selected the bounded task from HANDOFF_NEXT/NEXT_TASK: test the existing completion `--uninstall` feature (commit `a3db1f2`) so the 100% coverage / `fail_under=100` gate passes and the 7 F401 unused imports in `tests/test_completion.py` are consumed.
+Prior handoff's candidate ("`config --init PATH --validate` silently ignores `--validate`") was **already fixed at HEAD** (`354ca73`: `--init`+`--validate` and `--init`+`--format`/`--output-format` guards at `ethscan/cli.py:4161-4180`, tests in `tests/test_config.py:1104-1137`) — the prior HANDOFF_NEXT/NEXT_TASK were stale and did not record it. Verified first-hand this session: `--init --validate` and `--init --format json` both exit 2 and write no file. Enumerating the `config` options exposed the one remaining member of the family: `--config` was still silently ignored on the `--init` path.
 
-### What changed (additive tests only, no production-code change)
-- `tests/test_completion.py`: added a full "Uninstall completion" section mirroring the existing install tests, consuming all 7 previously-unused imports (`format_install_report_*`, `format_uninstall_report_*`, `uninstall_completion`):
-  - Direct `uninstall_completion` unit tests: script removed + rc source line removed with other lines preserved; `already_uninstalled` when the line is absent; `script_removed: false` when no script exists; unsupported shell → `ValueError`; cannot-detect-shell (`SHELL` unset) → `ValueError`; RC source line without trailing newline still removed (covers the pre-existing partial branch `completion.py:426->428`).
-  - Direct formatter unit tests for `format_install_report_{json,markdown,csv}` and `format_uninstall_report_{json,markdown,csv}`.
-  - CLI `completion --uninstall` tests: auto-detect (`$SHELL`), explicit `--shell`, explicit positional `SHELL` overrides detection, fish, already-uninstalled (second run), rc line removed/others preserved, `script_removed: false` when no script, invalid shell → exit 2, no `SHELL` → exit != 0 "Could not detect shell", JSON/markdown/CSV reports, default human-readable message, `--out` writing (default + explicit format).
-  - CLI `completion --install --uninstall` → exit 2 "Cannot use --install and --uninstall together" (covers `cli.py:4472`).
-- No source (`ethscan/`) changes; no `# pragma: no cover`; `uninstall_completion` semantics unchanged.
+### What changed
+- `ethscan/cli.py` (`config` command):
+  - Moved the parent-`--config` inheritance block (previously after the `--init` early-return, so unreachable for `--init`) to before the `--init` guards, so an inherited parent `--config` and an explicit subcommand `--config` resolve into the same `config_path` value. The now-duplicate later block was removed; non-`--init` behavior unchanged.
+  - Added guard following the existing `--init`+`--out`/`--set`/`--validate` precedent: `if init_path and config_path: raise click.UsageError("--init and --config cannot be used together: --init writes a sample config file to the --init path and does not use a loaded config.")` (exit 2, no file written).
+- `tests/test_config.py`: added `test_config_cli_init_and_config_mutually_exclusive` (subcommand `--config`) and `test_config_cli_init_and_parent_config_mutually_exclusive` (`ethscan --config X config --init Y`), each asserting exit 2, the message, and that the init file was not created.
+- The `config --init` family is now closed: every other `config` option (`--config` incl. parent, `--set`, `--validate`, `--format`/`--output-format`, `--out`) is mutually exclusive with `--init`.
 
 ### Verified (first-hand this session)
-- Focused: `tests/test_completion.py` → **137 passed** (was ~99 before the uninstall section).
-- Full suite: `python -m coverage erase && python -m coverage run --branch --source=ethscan -m pytest -q` → **71504 passed, 147 skipped, 0 failed**; coverage **TOTAL 100%** (16744 stmts, 6348 branches, 0 missing / 0 partial). `ethscan/completion.py` and `ethscan/cli.py` both 100%.
-- `python -m ruff check ethscan/ tests/` → **All checks passed** (7 F401s cleared).
-- `python -m mypy ethscan/ tests/` → **Success: no issues found in 380 source files**.
-- `python3 check_readme.py` → **54 CLI commands, 0 drift both directions, exit 0**.
-- `python3 oracle_verify_completion.py` → **ALL VERIFICATIONS PASSED (36948 checks), exit 0**.
-- Diff scope: only `tests/test_completion.py` (+~330 lines). `git status` clean otherwise; nothing committed (controller commits).
+- Pre-fix repro: `config --config /tmp/existing.yaml --init PATH` and `--config /tmp/existing.yaml config --init PATH` both exited 0 and wrote the sample, silently ignoring `--config`. Post-fix: both exit 2 with the usage error, no file written; `--init` alone still exits 0; plain `config` with parent `--config` still loads it.
+- Focused: `tests/test_config.py` → 127 passed (was 125); `tests/test_config.py tests/test_cli.py -k config` → 212 passed.
+- Full suite under coverage: `coverage erase && coverage run --branch --source=ethscan -m pytest -q` → **71509 passed, 147 skipped, 0 failed** (71504 prior baseline + 3 from HEAD `354ca73` + 2 this session); coverage **TOTAL 100%** (16752 stmts, 6354 branches, 0 missing/partial).
+- `ruff check ethscan/ tests/` → all checks passed. `mypy ethscan/ tests/` → Success, 380 source files.
+- `check_readme.py` → 54 commands, 0 drift. `oracle_verify_config.py` → ALL VERIFICATIONS PASSED (7355 checks).
+- Diff scope: only `ethscan/cli.py` and `tests/test_config.py` (+ these two handoff files). Nothing committed (controller commits).
 
-### Unresolved — PRE-EXISTING at HEAD (not caused by this change)
-- `ethscan/cli.py` previously had an unreachable defensive guard; it is now covered (100%). No remaining coverage gap in `ethscan/`.
+### Unresolved — PRE-EXISTING, deliberately not this task
 - `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error) per their documented contract.
-- `config --init PATH --validate` silently ignores `--validate` (and `--format`) — observed but deliberately not this task; if touched later, follow the existing `--init`+`--out`/`--set` mutual-exclusion precedent and reproduce first.
+- Config-file-sourced `fmt` (`commands.config.fmt` via click DEFAULT_MAP) is still silently ignored by `--init` (probe: cwd `ethscan.yaml` with `fmt: csv` → `--init` exits 0). This appears deliberate: the HEAD guard scopes `--format` explicitness to COMMANDLINE/ENVIRONMENT, treating config-file values as defaults (like `defaults.timeout`, also ignored by `--init`). Do not "fix" without first deciding that DEFAULT_MAP-sourced options should count as explicit here — note `completion`'s `fmt_explicit` *does* include DEFAULT_MAP, so the two commands are inconsistent; that inconsistency is the thing to resolve, with a test either way.
+
+### Approaches already tried / ruled out
+- Guarding only the subcommand `--config` (truthiness): rejected — the parent-inherited `--config` reproduced the identical silent-ignore, so inheritance was moved above the guards and one guard covers both spellings.
+- Treating `--config` + `--init` as "write sample to the `--config` path": rejected — `--init` already names its target path; overloading `--config` would contradict every other `--init` mutual-exclusion precedent.
 
 ### Next task (one precise, bounded task)
-**Repository is fully green (71504 passed; mypy/ruff/README/oracle clean; 100% coverage). No pending defect.** If future work is needed, reproduce a concrete gap first — do not speculate. A concrete, evidence-based candidate to reproduce first: confirm whether `ethscan config --init PATH --validate` honors `--validate` (it currently appears silently ignored per this handoff's "Unresolved" note). Only if a genuine defect is reproduced, add a usage error / mutual-exclusion following the existing `--init`+`--out`/`--set` precedent in `ethscan/cli.py`, with tests, then re-run the full gate (pytest/mypy/ruff/check_readme/coverage, TOTAL 100%).
+**Reproduction-first audit for other silently-ignored options on early-exit paths.** `config --init` and `completion --install/--uninstall` are now closed (completion honors `--out`/format on both install and uninstall paths — verified by reading `ethscan/cli.py:4499-4566`). Grep `ethscan/cli.py` for command handlers that `return` before the report/`_write_output` section, enumerate their options via `--help`, and for each option that the early-exit path does not consume, reproduce with a real CLI invocation (exit code + file/state side effects) before claiming a defect. Fix only reproduced silent-ignores, one command at a time, following the `config --init` mutual-exclusion precedent (UsageError, exit 2, no side effects, test asserting no file/state written), then re-run the full gate (pytest + coverage TOTAL 100%, mypy, ruff, check_readme). The DEFAULT_MAP-`fmt` question above is a known candidate input to this audit, not a pre-decided fix.

@@ -1137,6 +1137,34 @@ def test_config_cli_init_and_output_format_mutually_exclusive(tmp_path) -> None:
     assert not init_path.is_file()
 
 
+def test_config_cli_init_and_config_mutually_exclusive(tmp_path) -> None:
+    """``--init`` and subcommand ``--config`` cannot be combined."""
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text("defaults:\n  timeout: 1\n")
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--init", str(init_path)],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--init and --config cannot be used together" in result.output
+    assert not init_path.is_file()
+
+
+def test_config_cli_init_and_parent_config_mutually_exclusive(tmp_path) -> None:
+    """``--init`` and inherited parent ``--config`` cannot be combined."""
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text("defaults:\n  timeout: 1\n")
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(
+        cli.cli,
+        ["--config", str(cfg_path), "config", "--init", str(init_path)],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--init and --config cannot be used together" in result.output
+    assert not init_path.is_file()
+
+
 def test_config_cli_set_refuses_unparseable_config(monkeypatch, tmp_path) -> None:
     """``--set`` refuses to overwrite a config file it cannot parse.
 
