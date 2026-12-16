@@ -88,3 +88,14 @@ def test_install_formatters_never_raise_on_hostile_top_level() -> None:
         assert isinstance(md, str)
         assert isinstance(csv_text, str)
         assert "ethscan Completion Installation" in md
+
+
+def test_uninstall_formatters_never_raise_on_hostile_top_level() -> None:
+    for bad in HOSTILE_TOP_LEVEL:
+        bad_any: Any = bad
+        json.loads(completion.format_uninstall_report_json(cast(Any, bad_any)))
+        md = completion.format_uninstall_report_markdown(cast(Any, bad_any))
+        csv_text = completion.format_uninstall_report_csv(cast(Any, bad_any))
+        assert isinstance(md, str)
+        assert isinstance(csv_text, str)
+        assert "ethscan Completion Uninstallation" in md

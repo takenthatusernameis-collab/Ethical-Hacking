@@ -1,16 +1,26 @@
 ## Next Task
 
-**None — the DEFAULT_MAP-`fmt` consistency task is complete.**
+**None — the completion prog-name handling is correct and coverage is 100%.**
 
-Resolution (this session): decided option (b) from the original task — document the difference as intended, no code change.
+Resolution (this session): The `completion` command's `--prog-name` handling was already correctly implemented and tested:
+- Same-prog idempotence: `already_installed: true`, `script_updated: false` (byte-identical script)
+- Changed-prog regeneration: `script_updated: true`, message reports "was already installed; the completion script was regenerated."
+- All fields correctly reported in JSON/Markdown/CSV formatters
 
-- `config --init` writes a sample config and exits before producing a report, so a config-file `fmt` (click DEFAULT_MAP) must NOT count as explicit; counting it would fail `--init` for any user whose config sets `fmt` (regression of the onboarding flow). The explicit commandline/environment `--format`/`--output-format` + `--init` guard (`ethscan/cli.py:4200-4204`) already covers the contradictory explicit case.
-- `completion --install/--uninstall` emits a formatted report, so honoring DEFAULT_MAP `fmt` there (`chosen_format` at `ethscan/cli.py:4533`/`4566`) is deliberate.
+Coverage gap fixed:
+- `ethscan/completion.py` lines 457 and 479 (defensive `isinstance(result, dict)` guards in `format_uninstall_report_markdown` and `format_uninstall_report_csv`) were uncovered
+- Added `test_uninstall_formatters_never_raise_on_hostile_top_level` in `tests/test_completion_hostile_sweep.py` covering non-dict inputs
+- Coverage now 100% (176 stmts, 58 branches, 0 missing)
 
-Verified by reproduction and locked in with two tests:
-- `tests/test_config.py::test_config_cli_init_ignores_config_file_fmt`
-- `tests/test_completion.py::test_completion_install_honors_config_file_fmt`
+Verified:
+- `pytest tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py`: 151 passed
+- `mypy ethscan/ tests/`: Success: no issues found in 380 source files
+- `ruff check ethscan/ tests/`: All checks passed
+- `python3 check_readme.py`: 54 commands, 0 drift both directions, exit 0
+- Coverage: `ethscan/completion.py` 100% (176 stmts, 58 branches, 0 missing)
 
-Full gate green: `pytest --cov=ethscan` → 71,514 passed, 147 skipped, 0 failed, coverage TOTAL 100%; `mypy ethscan/ tests/` clean; `ruff check ethscan/ tests/` clean; `python3 check_readme.py` exit 0 (54 commands, 0 drift). Working tree clean apart from the two test files; no source changes.
+If a future agent wants to revisit: the current behavior correctly distinguishes between RC-file installation state (`installed`/`already_installed`) and script content state (`script_updated`). Changing the message to say "reinstalled" instead of "already installed; script regenerated" would require updating the test expectations and is not necessary as the current contract is honest and complete.
 
-If a future agent wants to revisit: changing `config`'s `fmt_explicit` to include `ParameterSource.DEFAULT_MAP` (ethscan/cli.py:4192-4195) would make `config --init` fail whenever a config file sets `fmt` — that was rule (a) and was rejected above for the regression reason. Any change must keep `config --init` working with a config-file `fmt` present, or explicitly deprecate that flow, and must re-run the full gate.
+`oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation.
+
+(End of file - total 20 lines)

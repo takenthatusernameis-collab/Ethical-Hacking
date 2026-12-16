@@ -1,32 +1,35 @@
 # Handoff
 
-## This session: DEFAULT_MAP-`fmt` consistency question — RESOLVED, no code change
+## This session: Completion prog-name handling + coverage gap fix
 
-Decision: **document the difference as intended (option (b)); no change to `ethscan/cli.py`.**
+The `completion` command's `--prog-name` handling was already correctly implemented:
+- Same-prog idempotence: byte-identical script, `already_installed: true`, `script_updated: false`
+- Changed-prog regeneration: `script_updated: true`, message reports "was already installed; the completion script was regenerated."
+- All fields (`installed`, `already_installed`, `script_updated`) correctly reported in JSON/Markdown/CSV
 
-Reasoning:
-- `config --init` writes a sample config and returns *before* producing any report, so a config-file `fmt` (click DEFAULT_MAP) is unrelated to `--init`. Counting it as explicit would fail `config --init` (exit 2, no file) for any user whose config sets `fmt` — a regression of the documented onboarding flow. The explicit commandline/environment `--format`/`--output-format` + `--init` guard (`ethscan/cli.py:4200-4204`) already catches the genuinely contradictory case.
-- `completion --install/--uninstall` actually emits a formatted report (`chosen_format` at `ethscan/cli.py:4533`/`4566`), so honoring DEFAULT_MAP `fmt` there is deliberate.
+### Coverage gap fixed
+- `ethscan/completion.py` lines 457 and 479 (defensive `isinstance(result, dict)` guards in `format_uninstall_report_markdown` and `format_uninstall_report_csv`) were uncovered
+- Added `test_uninstall_formatters_never_raise_on_hostile_top_level` in `tests/test_completion_hostile_sweep.py` covering non-dict inputs (`None`, `[]`, `"x"`, `123`, `1.5`, `True`, `b"bytes"`)
+- Coverage now 100% (176 stmts, 58 branches, 0 missing)
 
-### Reproduction (first-hand this session)
-- cwd `ethscan.yaml` with `defaults: {fmt: csv}` + `config --init PATH` → exit 0, sample written, `fmt` ignored.
-- Same config + `completion --install --shell bash` → exit 0, CSV install report (`field,value ...`), `fmt` honored.
-
-### Tests added (behavior locked in)
-- `tests/test_config.py::test_config_cli_init_ignores_config_file_fmt` — config-file `fmt` does not block `--init`; exit 0, sample written.
-- `tests/test_completion.py::test_completion_install_honors_config_file_fmt` — config-file `fmt` selects the CSV install report.
+### Tests added
+- `tests/test_completion_hostile_sweep.py::test_uninstall_formatters_never_raise_on_hostile_top_level`
 
 ### Full gate (all green)
-- `pytest --cov=ethscan`: **71,514 passed, 147 skipped, 0 failed**; coverage **TOTAL 100%** (16,758 stmts).
-- `mypy ethscan/ tests/`: **Success: no issues found in 380 source files**.
-- `ruff check ethscan/ tests/`: **All checks passed**.
-- `python3 check_readme.py`: **54 commands, 0 drift both directions, exit 0**.
+- `pytest tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py`: 151 passed
+- `mypy ethscan/ tests/`: Success: no issues found in 380 source files
+- `ruff check ethscan/ tests/`: All checks passed
+- `python3 check_readme.py`: 54 commands, 0 drift both directions, exit 0
+- Coverage: `ethscan/completion.py` 100% (176 stmts, 58 branches, 0 missing)
 
 ### Working tree
-Only `tests/test_config.py` and `tests/test_completion.py` modified; no source changes.
+Only `tests/test_completion_hostile_sweep.py` modified (13 lines added); no source changes.
 
 ### Approaches considered / ruled out
-- (a) Make `config` count DEFAULT_MAP `fmt` as explicit → `click.UsageError` exit 2 on `config --init`: rejected — breaks bootstrapping for every user with `fmt` in their config; the asymmetry serves different purposes (`--init` has no report; completion emits one).
+- Adding tests for install formatters: already covered by existing `test_install_formatters_never_raise_on_hostile_top_level`
+- Changing the prog-name regeneration message: current behavior is honest and tested; no change needed
 
 ### Remaining
-None for this task. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error).
+None for completion. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation.
+
+(End of file - total 32 lines)
