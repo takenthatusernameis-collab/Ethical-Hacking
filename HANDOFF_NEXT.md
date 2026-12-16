@@ -13,6 +13,7 @@
 
 ### Verification performed this session
 - `pytest tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py -q` → **154 passed**.
+- This session (Wed Dec 16 2026, verification-only): full baseline re-confirmed green — `pytest -q` → **71611 passed, 147 skipped, 0 failed**; `mypy ethscan/ tests/` → **Success: no issues in 383 source files**; `ruff check ethscan/ tests/` → **All checks passed**; `check_readme.py` → **54 CLI commands, 0 drift both directions**. Working tree clean, HEAD `b8355e1` up to date with `origin/main`.
 - CLI reproduction (temp HOME): install `ethscan` → `installed: true, script_updated: true`, sha `423440c086ab...`; install `--prog-name myprog` → `already_installed: true, script_updated: true, message "...regenerated."`, sha `645c3248d7a2...`; install `myprog` again → `already_installed: true, script_updated: false`, sha unchanged. Honest contract confirmed end-to-end.
 - `python -m mypy ethscan/completion.py tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py` → Success.
 - `python -m ruff check ethscan/completion.py tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py check_readme.py` → All checks passed.
