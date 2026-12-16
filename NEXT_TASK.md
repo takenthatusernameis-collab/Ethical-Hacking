@@ -1,20 +1,20 @@
 ## Next Task
 
-**Bounded verification: full test suite from the extracted sdist at HEAD (includes the uninstall byte-preservation fix).**
+**None pending — repository fully green at HEAD.**
 
-Context: fixed and fully gated in-repo this session — `uninstall_completion` now filters the RC at the byte level (preserves CRLF/LF/CR and non-UTF-8 bytes; rewrites only when a source line is removed). +3 tests in `tests/test_completion.py`; 154 completion tests pass; `ethscan/completion.py` 100% branch; full gate 71518 passed / 147 skipped / 0 failed, coverage 100% (16757 stmts, 6358 branches), mypy/ruff/check_readme clean.
+This session (Wed Dec 16 2026) executed the pending bounded verification from the prior handoff: full test suite from an extracted sdist at HEAD (includes the `uninstall_completion` RC byte-preservation fix, committed at ec99398).
 
-Why: the previous sdist full-suite run predates this fix; confirm the new tests ship in the sdist and pass standalone, and that no shipped-file gap appears.
+### What was done
+1. Built an sdist from a `/tmp` copy (excl. `.git`, caches, egg-info, `.coverage`, `.github`) via the declared `setuptools.build_meta` backend → `ethscan-0.1.0.tar.gz`.
+2. Extracted to a fresh `/tmp` dir (no `.git`); clean venv (`--system-site-packages`) with pytest 9.2.0 / coverage 7.18.0 / click / PyYAML / dnspython.
+3. Ran the FULL suite from the extracted tree with branch coverage: **71518 passed, 147 skipped, 0 failed**; coverage **100%** (16757 stmts, 6358 branches, 0 missing). Confirms the 3 new uninstall tests ship in the sdist and pass standalone; no shipped-file gap.
+4. Re-ran the in-repo full gate: **pytest 71518 passed / 147 skipped / 0 failed**; `mypy ethscan/ tests/` → clean (380 source files); `ruff check ethscan/ tests/ check_readme.py` → all checks passed; `check_readme.py` → 54/54, 0 drift.
 
-Steps:
-1. Build an sdist from a `/tmp` copy (exclude `.git`, caches, egg-info, `.coverage`) via the declared `setuptools.build_meta` backend (throwaway venv with `build`; `python -m build` absent — use `pip wheel`/`setuptools` directly if needed).
-2. Extract to a fresh `/tmp` dir (no `.git`), clean venv with pytest/coverage + click/PyYAML/dnspython; ethscan resolving to the extracted tree (`pythonpath=["."]`).
-3. Run the FULL suite from the extracted tree with branch coverage; classify any failure as a shipped-file gap vs environment artifact (no `.git`; `check_readme.py` not shipped and not read by tests).
-4. Fix only on reproduction (smallest `MANIFEST.in` change); extend `tests/test_packaging.py` only if a deterministic offline invariant emerges.
-5. Re-run the in-repo full gate and report counts.
+### Constraints honored
+- Did not re-probe wheel/editable/extras or the runtime install-from-sdist smoke.
+- Did not modify `.github/workflows/**`.
+- Did not commit (working tree clean; fix already committed at ec99398).
+- `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py:4318` unreachable guard remain out of scope.
 
-Constraints: do not re-probe wheel/editable/extras or the runtime install-from-sdist smoke unchanged. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py:4318` unreachable guard remain out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
-
----
-
-(End of file)
+### Next task
+None pending. Repository fully green. If future work is needed, pick a single bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls.
