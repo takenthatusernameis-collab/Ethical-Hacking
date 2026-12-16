@@ -294,12 +294,15 @@ def install_completion(
     # file and may hold bytes that are not valid UTF-8 (e.g. a latin-1
     # comment); read it leniently, the way every other text file is read, so
     # installing never fails on decoding. The existing content is only ever
-    # appended to below, never rewritten, so its bytes are preserved.
+    # appended to below, never rewritten, so its bytes are preserved. A line
+    # counts only when it is exactly the source line (ignoring surrounding
+    # whitespace): a commented-out copy, or a longer filename sharing the
+    # prefix (``...bash.bak``), must not be mistaken for an active install.
     already_installed = False
     rc_content = ""
     if rc_file.exists():
         rc_content = read_text(rc_file)
-        if source_line in rc_content:
+        if any(line.strip() == source_line for line in rc_content.splitlines()):
             already_installed = True
 
     # Append source line to RC file if not already present

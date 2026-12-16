@@ -539,6 +539,95 @@ def test_completion_install_already_installed(monkeypatch, tmp_path) -> None:
     assert parsed2["already_installed"] is True
 
 
+def test_completion_install_ignores_commented_source_line(monkeypatch, tmp_path) -> None:
+    """A commented-out source line does not count as installed.
+
+    Regression: the already-installed check was a substring test, so an RC
+    file holding ``# source ~/.ethscan_complete.bash`` (the user disabled
+    completion by commenting the line) was reported as already installed
+    and nothing was appended -- the install silently did nothing while
+    claiming success.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    (fake_home / ".bashrc").write_text(
+        "# source ~/.ethscan_complete.bash\n", encoding="utf-8"
+    )
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["installed"] is True
+    assert parsed["already_installed"] is False
+
+    rc_lines = (fake_home / ".bashrc").read_text(encoding="utf-8").splitlines()
+    assert rc_lines[0] == "# source ~/.ethscan_complete.bash"
+    assert "source ~/.ethscan_complete.bash" in rc_lines
+
+    result2 = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result2.exit_code == 0, result2.output
+    assert json.loads(result2.output)["already_installed"] is True
+
+
+def test_completion_install_ignores_longer_filename_with_same_prefix(
+    monkeypatch, tmp_path
+) -> None:
+    """A source line for a longer filename sharing the prefix is not a match.
+
+    Regression (same substring check): ``source ~/.ethscan_complete.bash.bak``
+    contains the expected source line as a prefix, so the old check reported
+    already-installed even though the real script is never sourced.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    (fake_home / ".bashrc").write_text(
+        "source ~/.ethscan_complete.bash.bak\n", encoding="utf-8"
+    )
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["installed"] is True
+    assert parsed["already_installed"] is False
+
+    rc_lines = (fake_home / ".bashrc").read_text(encoding="utf-8").splitlines()
+    assert "source ~/.ethscan_complete.bash" in rc_lines
+
+
+def test_completion_install_recognizes_indented_source_line(monkeypatch, tmp_path) -> None:
+    """An indented source line with trailing whitespace counts as installed.
+
+    Pins the other side of the line-exact check: surrounding whitespace is
+    ignored, so a genuinely sourced line is not appended a second time.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    original = "  source ~/.ethscan_complete.bash  \n"
+    (fake_home / ".bashrc").write_text(original, encoding="utf-8")
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["installed"] is False
+    assert parsed["already_installed"] is True
+    assert (fake_home / ".bashrc").read_text(encoding="utf-8") == original
+
+
 def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:
     """Test --install with invalid shell."""
     fake_home = tmp_path / "home"
