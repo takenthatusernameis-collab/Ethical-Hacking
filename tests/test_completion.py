@@ -1,6 +1,8 @@
 """Tests for the ethscan completion module."""
 
 
+import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -754,6 +756,33 @@ def test_completion_install_changed_prog_name_reports_script_regenerated(
     assert parsed3["script_updated"] is False
     assert parsed3["message"] == "Completion for bash was already installed."
     assert script_path.read_bytes() == second_bytes
+
+
+def test_completion_install_honors_config_file_fmt(monkeypatch, tmp_path) -> None:
+    """A config-file ``fmt`` (click DEFAULT_MAP) selects the install report
+    format.
+
+    Unlike ``config --init`` (which writes a sample and emits no report),
+    completion install actually produces a formatted report, so a
+    config-file ``fmt`` is honored there. This is the deliberate asymmetry:
+    see ``fmt_explicit`` in the ``config`` and ``completion`` handlers of
+    ethscan/cli.py.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "ethscan.yaml").write_text("defaults:\n  fmt: csv\n")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--install", "--shell", "bash"])
+    assert result.exit_code == 0, result.output
+    rows = list(csv.reader(io.StringIO(result.output)))
+    assert rows[0] == ["field", "value"]
+    row = {k: v for k, v in rows[1:]}
+    assert row["shell"] == "bash"
+    assert row["installed"] == "true"
 
 
 def test_completion_install_script_updated_in_markdown_and_csv_reports(

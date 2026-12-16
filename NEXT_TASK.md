@@ -1,15 +1,16 @@
 ## Next Task
 
-**Resolve the DEFAULT_MAP-`fmt` consistency question deliberately.**
+**None — the DEFAULT_MAP-`fmt` consistency task is complete.**
 
-Background (audit complete this session, no defects): the reproduction-first audit of `ethscan/cli.py` early-exit paths found no silently-ignored option with a side effect. `config --init` and `completion --install/--uninstall` are closed; `audit`/`hash`/`jwt` no-input exits are intentional no-ops with `--out` already rejected (exit 2, no file); 23 no-input tests pass. Working tree clean, repo fully green.
+Resolution (this session): decided option (b) from the original task — document the difference as intended, no code change.
 
-The one remaining documented candidate: config-file-sourced `fmt` (click DEFAULT_MAP). `config`'s `fmt_explicit` (`ethscan/cli.py:4192-4194`) excludes `DEFAULT_MAP` and is used only for the `--init` mutual-exclusion guard (`--init` writes a sample config, no report to format). `completion`'s `fmt_explicit` (`ethscan/cli.py:4504-4509`) includes `DEFAULT_MAP` and is used to select the install-report format (`chosen_format` at `ethscan/cli.py:4533`). These serve different purposes, so the difference appears deliberate — but it must be decided, not assumed.
+- `config --init` writes a sample config and exits before producing a report, so a config-file `fmt` (click DEFAULT_MAP) must NOT count as explicit; counting it would fail `--init` for any user whose config sets `fmt` (regression of the onboarding flow). The explicit commandline/environment `--format`/`--output-format` + `--init` guard (`ethscan/cli.py:4200-4204`) already covers the contradictory explicit case.
+- `completion --install/--uninstall` emits a formatted report, so honoring DEFAULT_MAP `fmt` there (`chosen_format` at `ethscan/cli.py:4533`/`4566`) is deliberate.
 
-Task:
-1. Reproduce: with a cwd `ethscan.yaml` containing `fmt: csv`, confirm `config --init PATH` exits 0 and writes the sample (fmt ignored — expected since no report), and confirm `completion --install` behavior with a config-file `fmt`.
-2. Decide: either (a) make `config` and `completion` treat DEFAULT_MAP-sourced `fmt` consistently, following the `config --init` precedent (`click.UsageError`, exit 2, no side effects, test asserting no file written), or (b) document the difference as intended (no code change).
-3. Add a test for the chosen behavior.
-4. Re-run the full gate: `pytest` (+coverage TOTAL 100%), `mypy ethscan/ tests/`, `ruff check ethscan/ tests/`, `python3 check_readme.py`.
+Verified by reproduction and locked in with two tests:
+- `tests/test_config.py::test_config_cli_init_ignores_config_file_fmt`
+- `tests/test_completion.py::test_completion_install_honors_config_file_fmt`
 
-Constraints: do not speculate or weaken safety controls; `oracle`/`postgresql` empty-target handling (exit 0, in-band error) remains intentionally out of scope.
+Full gate green: `pytest --cov=ethscan` → 71,514 passed, 147 skipped, 0 failed, coverage TOTAL 100%; `mypy ethscan/ tests/` clean; `ruff check ethscan/ tests/` clean; `python3 check_readme.py` exit 0 (54 commands, 0 drift). Working tree clean apart from the two test files; no source changes.
+
+If a future agent wants to revisit: changing `config`'s `fmt_explicit` to include `ParameterSource.DEFAULT_MAP` (ethscan/cli.py:4192-4195) would make `config --init` fail whenever a config file sets `fmt` — that was rule (a) and was rejected above for the regression reason. Any change must keep `config --init` working with a config-file `fmt` present, or explicitly deprecate that flow, and must re-run the full gate.

@@ -1,32 +1,32 @@
 # Handoff
 
-## This session: reproduction-first audit for silently-ignored options on early-exit paths — COMPLETE, no defects
+## This session: DEFAULT_MAP-`fmt` consistency question — RESOLVED, no code change
 
-Prior work (already closed, verified earlier):
-- `config --init` family: `--init` is mutually exclusive with `--config` (subcommand + parent-inherited), `--out`, `--set`, `--validate`, `--format`/`--output-format` at `ethscan/cli.py:4170-4204`; tests in `tests/test_config.py:1104-1137`. Full gate green: **71509 passed, 147 skipped, 0 failed**; coverage **TOTAL 100%**; mypy/ruff/check_readme clean.
-- `completion --install/--uninstall`: both honor `--out`/format; `--install`+`--uninstall` is a usage error (`ethscan/cli.py:4499-4566`).
+Decision: **document the difference as intended (option (b)); no change to `ethscan/cli.py`.**
 
-This session's audit (ethscan/cli.py handlers that `return` before report/`_write_output`):
-- Handlers with a body `return`: `audit` (1298), `osdetect` (2850), `hash_cmd` (3775), `config` (4232, --init closed), `jwt` (4395), `completion` (4548/4581).
-- `osdetect` (2850): return is AFTER writing output — options consumed, not a silent-ignore.
-- `config` (4232): `--init`, already closed.
-- `completion`: already verified.
-- `audit`/`hash_cmd`/`jwt` no-input early exits (`click.echo("No X provided."); return`): `--out` is rejected as `click.UsageError` (exit 2, **no file written**) — already guarded and tested. All other options (`--format`/`--output-format` and audit/hash-specific options) are ignored because there is no report to format and no file is written — an intentional no-op, covered by existing tests.
+Reasoning:
+- `config --init` writes a sample config and returns *before* producing any report, so a config-file `fmt` (click DEFAULT_MAP) is unrelated to `--init`. Counting it as explicit would fail `config --init` (exit 2, no file) for any user whose config sets `fmt` — a regression of the documented onboarding flow. The explicit commandline/environment `--format`/`--output-format` + `--init` guard (`ethscan/cli.py:4200-4204`) already catches the genuinely contradictory case.
+- `completion --install/--uninstall` actually emits a formatted report (`chosen_format` at `ethscan/cli.py:4533`/`4566`), so honoring DEFAULT_MAP `fmt` there is deliberate.
 
 ### Reproduction (first-hand this session)
-- `audit`/`hash`/`jwt` with empty input + `--format json` (no `--out`) → exit 0, plain "No X provided." message, no file.
-- `audit`/`hash`/`jwt` with empty input + `--format json --out <file>` → exit 2 usage error, no file written.
-- `--help` enumeration confirms option sets for each command.
+- cwd `ethscan.yaml` with `defaults: {fmt: csv}` + `config --init PATH` → exit 0, sample written, `fmt` ignored.
+- Same config + `completion --install --shell bash` → exit 0, CSV install report (`field,value ...`), `fmt` honored.
 
-### Conclusion
-No silently-ignored option with a side effect remains. Every early-exit path either consumes its options or is an intentional no-op with `--out` already rejected. **No code changes required; working tree clean.**
+### Tests added (behavior locked in)
+- `tests/test_config.py::test_config_cli_init_ignores_config_file_fmt` — config-file `fmt` does not block `--init`; exit 0, sample written.
+- `tests/test_completion.py::test_completion_install_honors_config_file_fmt` — config-file `fmt` selects the CSV install report.
 
-### Known candidate (NOT a pre-decided fix, likely by design)
-- Config-file-sourced `fmt` (click DEFAULT_MAP): `config`'s `fmt_explicit` excludes DEFAULT_MAP (only used for the `--init` mutual-exclusion guard; `--init` writes a sample, no report), while `completion`'s includes DEFAULT_MAP (used to select the install-report format). These serve different purposes, so the difference appears deliberate. Resolve only if the next agent decides DEFAULT_MAP-sourced `fmt` should count as explicit for `--init`; do so with `click.UsageError` (exit 2, no side effects) + a test, then re-run the full gate.
+### Full gate (all green)
+- `pytest --cov=ethscan`: **71,514 passed, 147 skipped, 0 failed**; coverage **TOTAL 100%** (16,758 stmts).
+- `mypy ethscan/ tests/`: **Success: no issues found in 380 source files**.
+- `ruff check ethscan/ tests/`: **All checks passed**.
+- `python3 check_readme.py`: **54 commands, 0 drift both directions, exit 0**.
 
-### Approaches already tried / ruled out
-- Guarding only subcommand `--config` (truthiness): rejected — parent-inherited `--config` reproduced the same silent-ignore; inheritance moved above guards.
-- Treating `--config`+`--init` as "write sample to `--config` path": rejected — `--init` already names its target.
+### Working tree
+Only `tests/test_config.py` and `tests/test_completion.py` modified; no source changes.
 
-### Next task (one precise, bounded task)
-**Resolve the DEFAULT_MAP-`fmt` consistency question deliberately:** decide whether a config-file-sourced `fmt` should count as explicit for the `config --init` mutual-exclusion guard, make `config` and `completion` consistent (or document the difference as intended), add a test asserting the chosen behavior (no file written on `--init`+`fmt`), and re-run the full gate (`pytest` + coverage TOTAL 100%, `mypy`, `ruff`, `check_readme`). If investigation confirms the two commands' `fmt_explicit` serve different purposes and no behavior change is warranted, record that as a non-issue instead of changing code. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error).
+### Approaches considered / ruled out
+- (a) Make `config` count DEFAULT_MAP `fmt` as explicit → `click.UsageError` exit 2 on `config --init`: rejected — breaks bootstrapping for every user with `fmt` in their config; the asymmetry serves different purposes (`--init` has no report; completion emits one).
+
+### Remaining
+None for this task. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error).

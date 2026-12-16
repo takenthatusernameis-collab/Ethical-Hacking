@@ -1165,6 +1165,23 @@ def test_config_cli_init_and_parent_config_mutually_exclusive(tmp_path) -> None:
     assert not init_path.is_file()
 
 
+def test_config_cli_init_ignores_config_file_fmt(monkeypatch, tmp_path) -> None:
+    """``config --init`` ignores a config-file ``fmt``.
+
+    ``--init`` writes a sample config and exits before producing any report,
+    so a config-file ``fmt`` (click DEFAULT_MAP) is unrelated to ``--init``
+    and must not block bootstrapping. Only an explicit commandline/environment
+    ``--format``/``--output-format`` combined with ``--init`` is an error.
+    """
+    _isolate_config_home(monkeypatch, tmp_path)
+    (tmp_path / "ethscan.yaml").write_text("defaults:\n  fmt: csv\n")
+    init_path = tmp_path / "init.yaml"
+    result = CliRunner().invoke(cli.cli, ["config", "--init", str(init_path)])
+    assert result.exit_code == 0, result.output
+    assert "Sample config written to" in result.output
+    assert init_path.is_file()
+
+
 def test_config_cli_set_refuses_unparseable_config(monkeypatch, tmp_path) -> None:
     """``--set`` refuses to overwrite a config file it cannot parse.
 
