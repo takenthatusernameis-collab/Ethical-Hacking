@@ -100,3 +100,55 @@ All project quality gates remain green:
 ## Conclusion
 
 No defects found in `ethscan.target` pure helpers. The implementation correctly handles all hostile inputs per specification. The oracle verification script (`oracle_verify_target.py`) is retained for future regression testing.
+
+---
+
+# Oracle Verification Results: ethscan.netbios._parse_nbns_response
+
+**Date:** 2026-12-16
+**Python:** 3.14.4
+**Status:** ✅ ALL PASSED - 0 mismatches
+
+## Summary
+
+Extended independent-oracle verification to the full NBNS message parser
+`ethscan.netbios._parse_nbns_response` using the same RFC 1001/1002 oracle
+from `tests/test_netbios_response_differential_property.py` (loaded via
+importlib, not re-derived) through the standalone script
+`oracle_verify_netbios.py`. The oracle is independent of the implementation -
+it re-implements the spec from scratch using only the RFC 1001/1002 layouts,
+DNS header/RR structures, and stdlib (`struct`, `random`). A mismatch would
+indicate a genuine defect in either the implementation or the oracle.
+
+## Campaign Coverage
+
+| Category | Cases | Result |
+|----------|-------|--------|
+| Valid structured messages (deterministic seeds 0-99,999; 0-2 questions, 0-3 answers incl. NB/unknown/NBSTAT, optional authority/additional, compression pointers) | 100,000 | ✅ PASS |
+| Seeded mutations (truncate/insert/delete/bit-flip/random rewrite, seed 20261216) | 100,000 | ✅ PASS |
+| Hostile fully random buffers (0-120 bytes, seed 20261217; must only raise ValueError or succeed) | 30,000 | ✅ PASS |
+| **Total** | **230,000** | **0 mismatches** |
+
+## Verification Methodology
+
+Each message is parsed by both `ethscan.netbios._parse_nbns_response` and the
+independent oracle. Comparison is full-output equality when both parse, or
+matching exception class when either raises. Hostile inputs must only raise
+`ValueError` or succeed. Multiple NBSTAT answers remain unspecified, so the
+generator emits at most one NBSTAT answer (matching the pytest differential
+test). The implementation's `service_type` field on NBSTAT names is stripped
+before comparison, exactly as in the pytest oracle, so both sides produce the
+same observable output.
+
+## Baseline Re-verification
+
+- `python3 oracle_verify_netbios.py` → **0 mismatches, exit 0** (~5.6 s)
+- `python -m pytest tests/test_netbios_response_differential_property.py` → **5 passed**
+- `python -m pytest tests/test_netbios.py tests/test_netbios_branch_gaps.py tests/test_netbios_encoding_property.py` → **469 passed**
+
+## Conclusion
+
+No defects found in `ethscan.netbios._parse_nbns_response`. The parser
+matches the independent RFC 1001/1002 oracle across 230,000 deterministic
+cases. The standalone verification script (`oracle_verify_netbios.py`) is
+retained for future regression testing.
