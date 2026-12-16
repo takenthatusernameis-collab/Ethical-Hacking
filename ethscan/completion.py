@@ -255,7 +255,14 @@ def install_completion(
 
     Returns:
         A dict with keys: shell, script_path, rc_file, installed (bool),
-        already_installed (bool), and message (str).
+        already_installed (bool), script_updated (bool), and message (str).
+        ``installed``/``already_installed`` describe the RC file (the source
+        line was appended / was already present); ``script_updated`` is True
+        when the generated script differed from (or was absent at) the script
+        path and was therefore (re)written this run. A re-run with a different
+        ``prog_name`` thus reports ``already_installed`` for the RC file but
+        ``script_updated`` for the regenerated script, instead of claiming
+        nothing changed.
 
     Raises:
         ValueError: If the shell is not supported or cannot be detected, or
@@ -286,9 +293,17 @@ def install_completion(
     # Ensure the script directory exists
     script_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Generate and write the completion script
+    # Generate the completion script and write it only when it differs
+    # from what is on disk (or nothing is there yet): a byte-identical
+    # re-run leaves the file untouched, and a changed ``prog_name`` is
+    # reported via ``script_updated`` rather than hidden behind the
+    # RC-file ``already_installed`` flag. Reading the existing script
+    # leniently means a non-UTF-8 pre-existing script simply counts as
+    # different and is replaced.
     script = generate_completion_script(cli_obj, shell, prog_name)
-    script_path.write_text(script)
+    script_updated = not script_path.exists() or read_text(script_path) != script
+    if script_updated:
+        script_path.write_text(script)
 
     # Check if already installed in RC file. The RC file is the user's own
     # file and may hold bytes that are not valid UTF-8 (e.g. a latin-1
@@ -323,10 +338,16 @@ def install_completion(
         "rc_file": str(rc_file),
         "installed": installed,
         "already_installed": already_installed,
+        "script_updated": script_updated,
         "message": (
             f"Completion for {shell} installed successfully."
             if installed
-            else f"Completion for {shell} was already installed."
+            else (
+                f"Completion for {shell} was already installed; "
+                "the completion script was regenerated."
+                if script_updated
+                else f"Completion for {shell} was already installed."
+            )
         ),
     }
 
@@ -350,6 +371,7 @@ def format_install_report_markdown(result: dict[str, Any]) -> str:
         f"- **RC File:** {result.get('rc_file', '')}",
         f"- **Installed:** {'Yes' if result.get('installed') else 'No'}",
         f"- **Already Installed:** {'Yes' if result.get('already_installed') else 'No'}",
+        f"- **Script Updated:** {'Yes' if result.get('script_updated') else 'No'}",
         "",
         "## Message",
         "",
@@ -372,6 +394,7 @@ def format_install_report_csv(result: dict[str, Any]) -> str:
     writer.writerow(["rc_file", result.get("rc_file", "")])
     writer.writerow(["installed", "true" if result.get("installed") else "false"])
     writer.writerow(["already_installed", "true" if result.get("already_installed") else "false"])
+    writer.writerow(["script_updated", "true" if result.get("script_updated") else "false"])
     writer.writerow(["message", result.get("message", "")])
 
     return output.getvalue().rstrip("\r\n")

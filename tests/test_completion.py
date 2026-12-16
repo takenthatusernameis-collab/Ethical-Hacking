@@ -2,6 +2,7 @@
 
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -626,6 +627,174 @@ def test_completion_install_recognizes_indented_source_line(monkeypatch, tmp_pat
     assert parsed["installed"] is False
     assert parsed["already_installed"] is True
     assert (fake_home / ".bashrc").read_text(encoding="utf-8") == original
+
+
+def test_completion_install_same_prog_rerun_updates_nothing(monkeypatch, tmp_path) -> None:
+    """A byte-identical re-run reports no script update and rewrites nothing.
+
+    Pins the honest contract: ``script_updated`` is False and the plain
+    "was already installed" message is used only when the generated script
+    already matches the file on disk -- the file (bytes and mtime) and the
+    RC file are left untouched.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    args = ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    result1 = runner.invoke(cli, args)
+    assert result1.exit_code == 0, result1.output
+    parsed1 = json.loads(result1.output)
+    assert parsed1["installed"] is True
+    assert parsed1["already_installed"] is False
+    assert parsed1["script_updated"] is True
+    assert parsed1["message"] == "Completion for bash installed successfully."
+
+    script_path = Path(parsed1["script_path"])
+    script_bytes = script_path.read_bytes()
+    rc_bytes = (fake_home / ".bashrc").read_bytes()
+    # Pin an old mtime so a rewrite this run would be observable.
+    os.utime(script_path, ns=(1_000_000_000, 1_000_000_000))
+    pinned_mtime_ns = script_path.stat().st_mtime_ns
+
+    result2 = runner.invoke(cli, args)
+    assert result2.exit_code == 0, result2.output
+    parsed2 = json.loads(result2.output)
+    assert parsed2["installed"] is False
+    assert parsed2["already_installed"] is True
+    assert parsed2["script_updated"] is False
+    assert parsed2["message"] == "Completion for bash was already installed."
+    assert script_path.read_bytes() == script_bytes
+    assert script_path.stat().st_mtime_ns == pinned_mtime_ns
+    assert (fake_home / ".bashrc").read_bytes() == rc_bytes
+
+
+def test_completion_install_changed_prog_name_reports_script_regenerated(
+    monkeypatch, tmp_path
+) -> None:
+    """Re-running with a different ``--prog-name`` regenerates the script.
+
+    Regression: the script was silently overwritten for the new program
+    name while the report claimed ``installed: false`` /
+    ``already_installed: true`` / "was already installed" -- as if nothing
+    had changed. The RC file (already sourcing the script) is untouched,
+    but ``script_updated`` and the message must say the script was
+    regenerated; a third identical run then reports no update.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    result1 = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result1.exit_code == 0, result1.output
+    parsed1 = json.loads(result1.output)
+    assert parsed1["installed"] is True
+    script_path = Path(parsed1["script_path"])
+    first_bytes = script_path.read_bytes()
+    assert b"_ethscan_completion" in first_bytes
+    rc_bytes = (fake_home / ".bashrc").read_bytes()
+
+    result2 = runner.invoke(
+        cli,
+        [
+            "completion",
+            "--install",
+            "--shell",
+            "bash",
+            "--prog-name",
+            "myprog",
+            "--output-format",
+            "json",
+        ],
+    )
+    assert result2.exit_code == 0, result2.output
+    parsed2 = json.loads(result2.output)
+    assert parsed2["installed"] is False
+    assert parsed2["already_installed"] is True
+    assert parsed2["script_updated"] is True
+    assert parsed2["message"] == (
+        "Completion for bash was already installed; "
+        "the completion script was regenerated."
+    )
+    second_bytes = script_path.read_bytes()
+    assert second_bytes != first_bytes
+    assert b"_myprog_completion" in second_bytes
+    # The RC file still holds exactly one source line, byte-identical.
+    assert (fake_home / ".bashrc").read_bytes() == rc_bytes
+    assert rc_bytes.decode().count("source ~/.ethscan_complete.bash") == 1
+
+    result3 = runner.invoke(
+        cli,
+        [
+            "completion",
+            "--install",
+            "--shell",
+            "bash",
+            "--prog-name",
+            "myprog",
+            "--output-format",
+            "json",
+        ],
+    )
+    assert result3.exit_code == 0, result3.output
+    parsed3 = json.loads(result3.output)
+    assert parsed3["installed"] is False
+    assert parsed3["already_installed"] is True
+    assert parsed3["script_updated"] is False
+    assert parsed3["message"] == "Completion for bash was already installed."
+    assert script_path.read_bytes() == second_bytes
+
+
+def test_completion_install_script_updated_in_markdown_and_csv_reports(
+    monkeypatch, tmp_path
+) -> None:
+    """The markdown/CSV install reports carry the ``script_updated`` field."""
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    result1 = runner.invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result1.exit_code == 0, result1.output
+
+    result2 = runner.invoke(
+        cli,
+        [
+            "completion",
+            "--install",
+            "--shell",
+            "bash",
+            "--prog-name",
+            "myprog",
+            "--output-format",
+            "markdown",
+        ],
+    )
+    assert result2.exit_code == 0, result2.output
+    assert "- **Script Updated:** Yes" in result2.output
+    assert "the completion script was regenerated." in result2.output
+
+    result3 = runner.invoke(
+        cli,
+        [
+            "completion",
+            "--install",
+            "--shell",
+            "bash",
+            "--prog-name",
+            "myprog",
+            "--output-format",
+            "csv",
+        ],
+    )
+    assert result3.exit_code == 0, result3.output
+    assert "script_updated,false" in result3.output.splitlines()
 
 
 def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:

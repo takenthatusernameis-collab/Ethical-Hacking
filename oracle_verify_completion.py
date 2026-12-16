@@ -159,6 +159,7 @@ def oracle_format_install_report_markdown(result: object) -> str:
         f"- **RC File:** {result.get('rc_file', '')}",
         f"- **Installed:** {'Yes' if result.get('installed') else 'No'}",
         f"- **Already Installed:** {'Yes' if result.get('already_installed') else 'No'}",
+        f"- **Script Updated:** {'Yes' if result.get('script_updated') else 'No'}",
         "",
         "## Message",
         "",
@@ -184,6 +185,7 @@ def oracle_format_install_report_csv(result: object) -> str:
     _oracle_csv_row(writer, ["rc_file", result.get("rc_file", "")])
     _oracle_csv_row(writer, ["installed", "true" if result.get("installed") else "false"])
     _oracle_csv_row(writer, ["already_installed", "true" if result.get("already_installed") else "false"])
+    _oracle_csv_row(writer, ["script_updated", "true" if result.get("script_updated") else "false"])
     _oracle_csv_row(writer, ["message", result.get("message", "")])
     return output.getvalue().rstrip("\r\n")
 
@@ -252,6 +254,7 @@ _INSTALL_SCALAR_FIELDS = (
     "rc_file",
     "installed",
     "already_installed",
+    "script_updated",
     "message",
 )
 
@@ -296,6 +299,7 @@ def generate_hostile_install_reports() -> list[object]:
         "rc_file": "~/.config/fish/config.fish",
         "installed": True,
         "already_installed": False,
+        "script_updated": True,
         "message": "Completion for fish installed successfully.",
     }
 

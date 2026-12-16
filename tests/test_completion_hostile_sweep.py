@@ -48,6 +48,7 @@ INSTALL_REPORT_FIELDS: tuple[str, ...] = (
     "rc_file",
     "installed",
     "already_installed",
+    "script_updated",
     "message",
 )
 
