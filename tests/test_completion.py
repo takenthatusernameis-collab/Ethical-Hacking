@@ -1068,3 +1068,471 @@ def test_completion_install_no_shell_env(monkeypatch, tmp_path) -> None:
     result = runner.invoke(cli, ["completion", "--install", "--output-format", "json"])
     assert result.exit_code != 0
     assert "Could not detect shell" in result.output
+
+
+# ---------------------------------------------------------------------------
+# Uninstall completion
+# ---------------------------------------------------------------------------
+
+
+def _run_completion_uninstall_cli(args: list) -> Any:
+    return CliRunner().invoke(cli, ["completion", "--uninstall"] + args)
+
+
+def test_format_install_report_json() -> None:
+    result = {
+        "shell": "bash",
+        "script_path": "~/.ethscan_complete.bash",
+        "rc_file": "~/.bashrc",
+        "installed": True,
+        "already_installed": False,
+        "script_updated": True,
+        "message": "Completion for bash installed successfully.",
+    }
+    output = format_install_report_json(result)
+    parsed = json.loads(output)
+    assert parsed["shell"] == "bash"
+    assert parsed["installed"] is True
+    assert parsed["script_updated"] is True
+
+
+def test_format_install_report_markdown() -> None:
+    result = {
+        "shell": "zsh",
+        "script_path": "~/.ethscan_complete.zsh",
+        "rc_file": "~/.zshrc",
+        "installed": False,
+        "already_installed": True,
+        "script_updated": False,
+        "message": "Completion for zsh was already installed.",
+    }
+    output = format_install_report_markdown(result)
+    assert "ethscan Completion Installation" in output
+    assert "- **Installed:** No" in output
+    assert "- **Already Installed:** Yes" in output
+    assert "- **Script Updated:** No" in output
+
+
+def test_format_install_report_csv() -> None:
+    result = {
+        "shell": "fish",
+        "script_path": "~/.config/fish/completions/ethscan.fish",
+        "rc_file": "~/.config/fish/config.fish",
+        "installed": True,
+        "already_installed": False,
+        "script_updated": True,
+        "message": "Completion for fish installed successfully.",
+    }
+    output = format_install_report_csv(result)
+    lines = output.splitlines()
+    assert lines[0] == "field,value"
+    assert "shell,fish" in lines
+    assert "installed,true" in lines
+    assert "script_updated,true" in lines
+
+
+def test_format_uninstall_report_json() -> None:
+    result = {
+        "shell": "bash",
+        "script_path": "~/.ethscan_complete.bash",
+        "rc_file": "~/.bashrc",
+        "uninstalled": True,
+        "already_uninstalled": False,
+        "script_removed": True,
+        "message": "Completion for bash uninstalled successfully.",
+    }
+    output = format_uninstall_report_json(result)
+    parsed = json.loads(output)
+    assert parsed["shell"] == "bash"
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is True
+
+
+def test_format_uninstall_report_markdown() -> None:
+    result = {
+        "shell": "zsh",
+        "script_path": "~/.ethscan_complete.zsh",
+        "rc_file": "~/.zshrc",
+        "uninstalled": False,
+        "already_uninstalled": True,
+        "script_removed": False,
+        "message": "Completion for zsh was not installed.",
+    }
+    output = format_uninstall_report_markdown(result)
+    assert "ethscan Completion Uninstallation" in output
+    assert "- **Uninstalled:** No" in output
+    assert "- **Already Uninstalled:** Yes" in output
+    assert "- **Script Removed:** No" in output
+
+
+def test_format_uninstall_report_csv() -> None:
+    result = {
+        "shell": "fish",
+        "script_path": "~/.config/fish/completions/ethscan.fish",
+        "rc_file": "~/.config/fish/config.fish",
+        "uninstalled": True,
+        "already_uninstalled": False,
+        "script_removed": True,
+        "message": "Completion for fish uninstalled successfully.",
+    }
+    output = format_uninstall_report_csv(result)
+    lines = output.splitlines()
+    assert lines[0] == "field,value"
+    assert "shell,fish" in lines
+    assert "uninstalled,true" in lines
+    assert "script_removed,true" in lines
+
+
+def test_uninstall_completion_removes_script_and_rc_line(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n_ethscan_completion()\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("# other comment\nsource ~/.ethscan_complete.bash\n# more\n", encoding="utf-8")
+
+    result = uninstall_completion(shell="bash", prog_name="ethscan")
+
+    assert result["shell"] == "bash"
+    assert result["script_removed"] is True
+    assert result["uninstalled"] is True
+    assert result["already_uninstalled"] is False
+    assert not script_path.exists()
+    remaining = rc.read_text(encoding="utf-8").splitlines()
+    assert remaining == ["# other comment", "# more"]
+    assert "source ~/.ethscan_complete.bash" not in "\n".join(remaining)
+
+
+def test_uninstall_completion_already_uninstalled(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    rc = fake_home / ".bashrc"
+    rc.write_text("# unrelated only\n", encoding="utf-8")
+
+    result = uninstall_completion(shell="bash", prog_name="ethscan")
+
+    assert result["already_uninstalled"] is True
+    assert result["uninstalled"] is False
+    assert result["script_removed"] is False
+    assert rc.read_text(encoding="utf-8") == "# unrelated only\n"
+
+
+def test_uninstall_completion_script_removed_false_when_no_script(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    result = uninstall_completion(shell="bash", prog_name="ethscan")
+
+    assert result["script_removed"] is False
+    assert result["uninstalled"] is True
+    assert result["already_uninstalled"] is False
+    assert "source ~/.ethscan_complete.bash" not in rc.read_text(encoding="utf-8")
+
+
+def test_uninstall_completion_unsupported_shell_raises() -> None:
+    with pytest.raises(ValueError, match="Unsupported shell"):
+        uninstall_completion(shell="powershell", prog_name="ethscan")
+
+
+def test_uninstall_completion_cannot_detect_shell_raises(monkeypatch) -> None:
+    monkeypatch.delenv("SHELL", raising=False)
+    with pytest.raises(ValueError, match="Could not detect shell"):
+        uninstall_completion(shell=None, prog_name="ethscan")
+
+
+def test_completion_uninstall_auto_detect_json(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n_ethscan_completion()\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("# other\nsource ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["shell"] == "bash"
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is True
+    assert not script_path.exists()
+    assert "source ~/.ethscan_complete.bash" not in rc.read_text(encoding="utf-8")
+
+
+def test_completion_uninstall_explicit_shell_json(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    script_path = fake_home / ".ethscan_complete.zsh"
+    script_path.write_text("# zsh comp\n", encoding="utf-8")
+    rc = fake_home / ".zshrc"
+    rc.write_text("source ~/.ethscan_complete.zsh\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--shell", "zsh", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["shell"] == "zsh"
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is True
+    assert not script_path.exists()
+
+
+def test_completion_uninstall_fish(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    script_path = fake_home / ".config/fish/completions/ethscan.fish"
+    script_path.parent.mkdir(parents=True, exist_ok=True)
+    script_path.write_text("complete ethscan\n", encoding="utf-8")
+    rc = fake_home / ".config/fish/config.fish"
+    rc.parent.mkdir(parents=True, exist_ok=True)
+    rc.write_text("source ~/.config/fish/completions/ethscan.fish\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--shell", "fish", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+
+    parsed = json.loads(result.output)
+    assert parsed["shell"] == "fish"
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is True
+    assert not script_path.exists()
+
+
+def test_completion_uninstall_already_uninstalled(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    rc = fake_home / ".bashrc"
+    rc.write_text("# unrelated only\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result1 = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result1.exit_code == 0, result1.output
+    assert json.loads(result1.output)["already_uninstalled"] is True
+    assert json.loads(result1.output)["uninstalled"] is False
+
+    result2 = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result2.exit_code == 0, result2.output
+    assert json.loads(result2.output)["already_uninstalled"] is True
+
+
+def test_uninstall_completion_rc_source_line_no_trailing_newline(
+    monkeypatch, tmp_path
+) -> None:
+    """An RC file holding the source line without a trailing newline still
+    has it removed, exercising the ``rc_content.endswith("\\n")`` false path.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash", encoding="utf-8")
+
+    result = uninstall_completion(shell="bash", prog_name="ethscan")
+
+    assert result["uninstalled"] is True
+    assert result["already_uninstalled"] is False
+    assert result["script_removed"] is False
+    assert rc.read_text(encoding="utf-8") == ""
+
+
+def test_completion_uninstall_rc_line_removed_others_preserved(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("# keep me\nsource ~/.ethscan_complete.bash\n# keep me too\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is True
+
+    remaining = rc.read_text(encoding="utf-8").splitlines()
+    assert remaining == ["# keep me", "# keep me too"]
+    assert "source ~/.ethscan_complete.bash" not in "\n".join(remaining)
+
+
+def test_completion_uninstall_script_removed_false_when_no_script(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["script_removed"] is False
+    assert parsed["uninstalled"] is True
+    assert parsed["already_uninstalled"] is False
+
+
+def test_completion_uninstall_explicit_positional_overrides_detection(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/zsh")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "bash", "--uninstall"])
+    assert result.exit_code == 0, result.output
+    assert "bash" in result.output
+    assert "zsh" not in result.output
+
+
+def test_completion_uninstall_no_shell_auto_detects_from_env(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/zsh")
+    script_path = fake_home / ".ethscan_complete.zsh"
+    script_path.write_text("# zsh\n", encoding="utf-8")
+    rc = fake_home / ".zshrc"
+    rc.write_text("source ~/.ethscan_complete.zsh\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall"])
+    assert result.exit_code == 0, result.output
+    assert "zsh" in result.output
+    assert "bash" not in result.output
+
+
+def test_completion_uninstall_no_shell_env(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.delenv("SHELL", raising=False)
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code != 0
+    assert "Could not detect shell" in result.output
+
+
+def test_completion_uninstall_invalid_shell(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--shell", "powershell", "--output-format", "json"])
+    assert result.exit_code != 0
+    assert "Unsupported shell" in result.output or "not one of" in result.output
+
+
+def test_completion_uninstall_markdown_output(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "markdown"])
+    assert result.exit_code == 0, result.output
+    assert "ethscan Completion Uninstallation" in result.output
+    assert "bash" in result.output
+
+
+def test_completion_uninstall_csv_output(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.write_text("#!/bin/bash\n", encoding="utf-8")
+    rc = fake_home / ".bashrc"
+    rc.write_text("source ~/.ethscan_complete.bash\n", encoding="utf-8")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "csv"])
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[0] == "field,value"
+    assert "shell,bash" in lines
+    assert "uninstalled,true" in lines
+
+
+def test_completion_uninstall_with_out_file(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    out_file = tmp_path / "uninstall_report.json"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json", "--out", str(out_file)])
+    assert result.exit_code == 0, result.output
+    assert "Completion uninstall report written" in result.output
+    parsed = json.loads(out_file.read_text())
+    assert parsed["shell"] == "bash"
+
+
+def test_completion_uninstall_default_output_is_human_message(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall"])
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "Completion for bash uninstalled successfully."
+
+
+def test_completion_uninstall_out_default_writes_human_message(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    out_file = tmp_path / "uninstall.txt"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--out", str(out_file)])
+    assert result.exit_code == 0, result.output
+    assert "Completion uninstall report written" in result.output
+    assert out_file.read_text().strip() == "Completion for bash uninstalled successfully."
+
+
+def test_completion_uninstall_out_explicit_format_writes_report(monkeypatch, tmp_path) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    out_file = tmp_path / "uninstall.json"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json", "--out", str(out_file)])
+    assert result.exit_code == 0, result.output
+    assert "Completion uninstall report written" in result.output
+    parsed = json.loads(out_file.read_text())
+    assert parsed["shell"] == "bash"
+    assert "message" in parsed
+
+
+def test_completion_install_and_uninstall_together_exit_2() -> None:
+    result = CliRunner().invoke(cli, ["completion", "--install", "--uninstall"])
+    assert result.exit_code == 2, result.output
+    assert "Cannot use --install and --uninstall together" in result.output
