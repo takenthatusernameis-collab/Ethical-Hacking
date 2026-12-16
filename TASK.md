@@ -3131,3 +3131,22 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 - Substring-with-boundary variants (e.g. `"\n"+source_line`): rejected — misses indented lines and lines at file start; stripped line-equality covers all three.
 ## Next task
 - One precise bounded task (evidence gathered this session, not yet fixed): second `completion bash --install` with a different `--prog-name` silently overwrites the script while reporting `installed: false, already_installed: true` — verified: install `ethscan` (script sha256 prefix `423440c086ab`), then `--prog-name myprog` → report says already installed but script sha becomes `645c3248d7a2`; a third identical install reports the same with no change. Decide the honest contract (e.g. report installed/regenerated when the generated script content differs from what is on disk, or document that reinstall always regenerates the script and adjust the message/fields), implement the smallest change in `ethscan/completion.py:install_completion` + CLI tests in `tests/test_completion.py` covering same-prog idempotence (byte-identical script, `already_installed: true`), changed-prog regeneration, and the new reported fields; keep branch coverage at 100%, mirror `oracle_verify_completion.py` only if formatter output shape changes, and rerun the full gate (coverage/mypy/ruff/check_readme). Do not modify `.github/workflows/**`; do not commit manually. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain out of scope.
+
+# Session (Wed Dec 16 2026, late: Click 8.5.1 JSON stream + completion re-verify)
+## This session
+- The queued completion prog-name task was already implemented/committed; re-verified end-to-end first-hand (same-prog re-run leaves the script byte-identical with `script_updated: false`; changed prog regenerates with `script_updated: true` and the honest "regenerated" message; matrix over 7 prog names incl. dash/dot/case; 154 focused tests).
+- Independently rebuilt the sdist and ran the full suite from the extracted tree in a clean venv with latest deps. That exposed a real Click 8.5.1 compatibility defect: 2 tests in `tests/test_cli.py` parsed `json.loads(result.output)`, but Click 8.5 folds stderr into `.output` (JSON on stdout, "Validation warning" on stderr), so json.loads raised Extra data. They passed on repo click 8.1.8 where `.output` is stdout-only.
+- Fix (test-only): parse `result.stdout` in those two tests with comments. The CLI stream separation was already correct; the test read the wrong stream under 8.5. Left the other 4 `json.loads(result.output)` sites unchanged because they pass under 8.5.1 (minimal diff).
+## Verification
+- Focused 2 tests pass under clean venv click 8.5.1 and system click 8.1.8.
+- Full repo suite under click 8.1.8: 71611 passed, 147 skipped, 0 failed.
+- Rebuilt sdist from the fixed tree, extracted, clean venv (click 8.5.1, pyyaml 6.0.5, dnspython 2.9.2): full suite 71611 passed, 147 skipped, 0 failed; coverage TOTAL 100% (16757 stmts, 6358 branches, 0 missing).
+- mypy clean (383 files); ruff clean; check_readme 54/54 0 drift; git diff --check clean.
+- All 43 `oracle_verify_*.py` scripts pass.
+- Diff: `tests/test_cli.py` only (4 insertions, 2 deletions), uncommitted. Controller should commit.
+## Blockers
+- None.
+## Approaches already tried / ruled out
+- Substring RC matching (reverted earlier; do not revert), regenerating the script on every run (rejected), CLI writing the warning to stdout/suppressing it (rejected; stream separation is correct), pinning click (rejected; pyproject allows >=8.1 and 8.5.1 is supported latest), changing the other 4 `json.loads(result.output)` sites (not needed; pass under 8.5.1; kept diff minimal).
+## Next task
+- No code change pending. Re-run the clean-venv sdist full suite with coverage after any change; any future CLI JSON test must parse `result.stdout`. Optional bounded candidate only after a reproduced regression: standalone differential oracle for a pure-helper module lacking `oracle_verify_*.py` (dns/smb/mysql/mongodb/ldap). Do not modify `.github/workflows/**`; do not commit manually.

@@ -14444,7 +14444,8 @@ def test_config_validate_invalid_default_format_without_explicit_format_exits_on
         in result.stderr
     )
     assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
-    report = json.loads(result.output)
+    # Click 8.5 folds stderr into result.output; parse the JSON stdout stream.
+    report = json.loads(result.stdout)
     assert report["warnings"] == [
         "Invalid value for 'format' in global defaults: "
         "'bogus' is not one of 'json', 'markdown', 'csv'."
@@ -14548,7 +14549,8 @@ def test_config_validate_invalid_default_output_format_exits_one(tmp_path) -> No
         in result.stderr
     )
     assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
-    report = json.loads(result.output)
+    # Click 8.5 folds stderr into result.output; parse the JSON stdout stream.
+    report = json.loads(result.stdout)
     assert report["warnings"] == [
         "Invalid value for 'output_fmt' in global defaults: "
         "'bogus' is not one of 'json', 'markdown', 'csv'."
