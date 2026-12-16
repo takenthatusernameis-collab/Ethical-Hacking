@@ -19,9 +19,16 @@ from ethscan.completion import (
     format_completion_report_csv,
     format_completion_report_json,
     format_completion_report_markdown,
+    format_install_report_csv,
+    format_install_report_json,
+    format_install_report_markdown,
+    format_uninstall_report_csv,
+    format_uninstall_report_json,
+    format_uninstall_report_markdown,
     generate_completion_script,
     install_completion,
     run_completion,
+    uninstall_completion,
 )
 
 # ---------------------------------------------------------------------------
