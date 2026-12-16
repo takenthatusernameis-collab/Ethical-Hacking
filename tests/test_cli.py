@@ -226,6 +226,21 @@ def test_audit_no_passwords(tmp_path) -> None:
     assert "No passwords provided" in result.output
 
 
+def test_audit_no_passwords_with_out_is_usage_error(tmp_path) -> None:
+    """``--out`` with no input is a usage error and writes no file."""
+    password_file = tmp_path / "passwords.txt"
+    password_file.write_text("")
+    out_file = tmp_path / "audit.json"
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["audit", "--file", str(password_file), "--out", str(out_file)],
+    )
+    assert result.exit_code == 2, result.output
+    assert "--out cannot be used with no input" in result.output
+    assert not out_file.is_file()
+
+
 def test_audit_stdin_json() -> None:
     runner = CliRunner()
     result = runner.invoke(
@@ -16100,6 +16115,19 @@ def test_jwt_no_token_empty_stdin() -> None:
     assert "No token provided." in result.output
 
 
+def test_jwt_no_token_with_out_is_usage_error(tmp_path) -> None:
+    """``--out`` with no input is a usage error and writes no file."""
+    out_file = tmp_path / "jwt.json"
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["jwt", "--out", str(out_file)], input="",
+    )
+    assert result.exit_code == 2, result.output
+    assert "--out cannot be used with no input" in result.output
+    assert not out_file.is_file()
+
+
 def test_jwt_none_algorithm_cli() -> None:
     token = _make_jwt({"alg": "none"}, {"sub": "user1"}, with_sig=False)
     runner = CliRunner()
@@ -16489,6 +16517,19 @@ def test_hash_no_passwords() -> None:
     result = runner.invoke(cli, ["hash", "--format", "json"], input="")
     assert result.exit_code == 0
     assert "No passwords provided" in result.output
+
+
+def test_hash_no_passwords_with_out_is_usage_error(tmp_path) -> None:
+    """``--out`` with no input is a usage error and writes no file."""
+    out_file = tmp_path / "hash.json"
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["hash", "--out", str(out_file)], input="",
+    )
+    assert result.exit_code == 2, result.output
+    assert "--out cannot be used with no input" in result.output
+    assert not out_file.is_file()
 
 
 def test_hash_out_option_json(tmp_path) -> None:

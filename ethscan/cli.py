@@ -1289,6 +1289,11 @@ def audit(
         passwords = [line.strip() for line in _read_stdin_text().split("\n") if line.strip()]
 
     if not passwords:
+        if out_path:
+            raise click.UsageError(
+                "--out cannot be used with no input: there is no audit report "
+                "to write when no passwords are provided."
+            )
         click.echo("No passwords provided.")
         return
 
@@ -3761,6 +3766,11 @@ def hash_cmd(passwords, password_file, algorithm, salt, pepper, iterations, chec
         ]
 
     if not password_list:
+        if out_path:
+            raise click.UsageError(
+                "--out cannot be used with no input: there is no hash report "
+                "to write when no passwords are provided."
+            )
         click.echo("No passwords provided.")
         return
 
@@ -4376,6 +4386,11 @@ def jwt(token: str | None, fmt: str, output_fmt: str | None, out_path: str | Non
         token = stdin_text.strip() if stdin_text else ""
 
     if not token:
+        if out_path:
+            raise click.UsageError(
+                "--out cannot be used with no input: there is no JWT report "
+                "to write when no token is provided."
+            )
         click.echo("No token provided.")
         return
 
