@@ -3081,3 +3081,34 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 - `output_fmt` analogue (verified this session): `defaults.output_fmt: bogus` / `commands.config.output_fmt: bogus` + `config --validate` exits 2 at parse time even with `--format json`, before the value warning can be reported. Sole remaining evidenced item of this class.
 ## Next task
 - Focused decision/fix on the `config` command's own `output_fmt` default (one bounded task): reproduce both spellings (`defaults.output_fmt`, `commands.config.output_fmt`) with `config --validate` with/without explicit `--output-format json`; either extend `default_on_error` for `config` from `{"fmt"}` to cover `output_fmt` (`param.default` is `None`, treated by the body as "use `fmt`"; extend the sweep's sole-exception branch in `tests/test_config_value_sweep.py`) or pin exit 2 with explicit CLI tests in `tests/test_cli.py` (both spellings) + note. Smallest change; preserve exit 2 for all other commands and `config`'s non-format options; re-run full gate. Do not modify `.github/workflows/**`; do not commit manually; `oracle`/`postgresql` empty-target and the `ethscan/cli.py` unreachable guard remain out of scope; do not re-probe sdist/wheel/editable/extras unchanged.
+
+# Session (Tue Dec 15 2026, config output_fmt default verification)
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said the `config` command's `output_fmt` default handling was unresolved (exit 2 at parse time). Per the task instruction I independently re-verified the baseline and then reproduced the claimed defect to confirm/fix it.
+- Independently re-verified the baseline green at start: `pytest -q` green; `mypy ethscan/ tests/` clean (380 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; `git status` clean.
+- Reproduced the claimed defect scenarios and found **no defect** — the `output_fmt` handling for the `config` command is already fully implemented and matches the `fmt` behaviour:
+  - `defaults.output_fmt: bogus` + `config --validate` → exit 1 with value warning
+  - `defaults.output_fmt: bogus` + `config --validate --output-format json` → exit 1
+  - `commands.config.output_fmt: bogus` + `config --validate` → exit 1
+  - `defaults.output_fmt: [bogus]` (non-scalar) + `config --validate` → exit 1, no traceback
+  - Bare `config` with bogus `output_fmt` → exit 0 JSON with embedded warning
+  - Valid `defaults.output_fmt: markdown` + `config --validate` → exit 0 (valid default honoured)
+  - Explicit `--output-format bogus` on CLI → exit 2 (unchanged)
+- All existing tests pass: 6 `output_fmt` tests in `tests/test_cli.py` + the `config.output_fmt` exception branch in `tests/test_config_value_sweep.py` (line 178-188).
+- Focused test run: 1241 passed, 3 skipped (`test_cli.py` + `test_config_value_sweep.py`).
+- Full gate: mypy clean (380 files); ruff clean; check_readme 54/54; coverage TOTAL 100%.
+
+## What changed
+- No source or test changes (the feature was already complete). Updated HANDOFF_NEXT.md and NEXT_TASK.md to reflect the verified state.
+
+## Verification
+- All gates green as listed above; `git diff --stat` shows only HANDOFF_NEXT.md and NEXT_TASK.md updated.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- None needed — the prior handoff's "next task" was already implemented in a previous session.
+
+## Next task
+- None pending. Repository fully green with 100% coverage. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not commit manually.
