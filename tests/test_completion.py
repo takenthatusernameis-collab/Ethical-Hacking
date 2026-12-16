@@ -1416,6 +1416,78 @@ def test_completion_uninstall_script_removed_false_when_no_script(monkeypatch, t
     assert parsed["already_uninstalled"] is False
 
 
+def test_completion_uninstall_preserves_crlf_line_endings(monkeypatch, tmp_path) -> None:
+    """Removing the source line leaves CRLF line endings intact.
+
+    Regression: the RC was read as text (universal newlines) and rewritten
+    with LF, silently converting a CRLF ``.bashrc`` to LF.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    rc = fake_home / ".bashrc"
+    rc.write_bytes(b"# keep me\r\nsource ~/.ethscan_complete.bash\r\n# keep me too\r\n")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["uninstalled"] is True
+    assert parsed["script_removed"] is False
+
+    assert rc.read_bytes() == b"# keep me\r\n# keep me too\r\n"
+
+
+def test_completion_uninstall_preserves_non_utf8_bytes(monkeypatch, tmp_path) -> None:
+    """Removing the source line preserves non-UTF-8 bytes in the RC.
+
+    Regression: the RC was decoded with errors="replace" and rewritten,
+    replacing latin-1 bytes with U+FFFD.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    rc = fake_home / ".bashrc"
+    rc.write_bytes(b"# caf\xe9 comment\r\nsource ~/.ethscan_complete.bash\r\n")
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["uninstalled"] is True
+
+    assert rc.read_bytes() == b"# caf\xe9 comment\r\n"
+
+
+def test_completion_uninstall_leaves_rc_untouched_without_source_line(
+    monkeypatch, tmp_path
+) -> None:
+    """Without the source line the RC file is not rewritten at all.
+
+    Pins the no-op path: an already-uninstalled RC keeps its exact bytes
+    (CRLF and non-UTF-8 included) and mtime rather than being normalized.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    rc = fake_home / ".bashrc"
+    original = b"# caf\xe9\r\nsource other\r\n"
+    rc.write_bytes(original)
+    os.utime(rc, ns=(1_000_000_000, 1_000_000_000))
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["completion", "--uninstall", "--output-format", "json"])
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["uninstalled"] is False
+    assert parsed["already_uninstalled"] is True
+
+    assert rc.read_bytes() == original
+    assert rc.stat().st_mtime_ns == 1_000_000_000
+
+
 def test_completion_uninstall_explicit_positional_overrides_detection(monkeypatch, tmp_path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()

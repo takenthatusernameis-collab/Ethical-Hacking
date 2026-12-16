@@ -352,6 +352,18 @@ def install_completion(
     }
 
 
+def _rc_line_is_source(line: bytes, source_line: str) -> bool:
+    """Return True when a raw RC line is the completion source line.
+
+    The line ending is ignored and surrounding whitespace is stripped, but
+    the bytes are only decoded leniently for the comparison. The original
+    bytes are what the caller writes back, so CRLF and non-UTF-8 content
+    elsewhere in the file survive untouched.
+    """
+    body = line.rstrip(b"\r\n").decode("utf-8", "surrogateescape")
+    return body.strip() == source_line
+
+
 def uninstall_completion(
     shell: str | None = None,
     prog_name: str = DEFAULT_PROG_NAME,
@@ -407,25 +419,23 @@ def uninstall_completion(
         script_path.unlink()
         script_removed = True
 
-    # Read RC file content (leniently, preserving non-UTF-8 bytes)
+    # Filter the RC file at the byte level. Reading and rewriting as text would
+    # normalize CRLF to LF and replace invalid UTF-8 with U+FFFD, so the file
+    # is only rewritten when a source line is actually removed, and every
+    # other byte (line endings, comments, encodings) is preserved verbatim.
+    # The line comparison decodes leniently, but the original bytes are what
+    # get written back.
     already_uninstalled = False
-    rc_content = ""
     if rc_file.exists():
-        rc_content = read_text(rc_file)
-        lines = rc_content.splitlines()
+        rc_content = rc_file.read_bytes()
+        lines = rc_content.splitlines(keepends=True)
         filtered_lines = [
-            line for line in lines
-            if line.strip() != source_line
+            line for line in lines if not _rc_line_is_source(line, source_line)
         ]
         if len(filtered_lines) == len(lines):
             already_uninstalled = True
         else:
-            # Write back the filtered content, preserving original newline style
-            # as much as possible. Since we read as text, we write as UTF-8.
-            new_content = "\n".join(filtered_lines)
-            if rc_content.endswith("\n"):
-                new_content += "\n"
-            rc_file.write_text(new_content, encoding="utf-8")
+            rc_file.write_bytes(b"".join(filtered_lines))
 
     uninstalled = not already_uninstalled
 

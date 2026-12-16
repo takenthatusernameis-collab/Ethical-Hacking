@@ -1,23 +1,19 @@
 ## Next Task
 
-**None — the repository is fully green.**
+**Bounded verification: full test suite from the extracted sdist at HEAD (includes the uninstall byte-preservation fix).**
 
-Investigated this session: the completion `--prog-name` task listed at the tail of TASK.md was independently re-verified and found already correctly implemented and tested:
+Context: fixed and fully gated in-repo this session — `uninstall_completion` now filters the RC at the byte level (preserves CRLF/LF/CR and non-UTF-8 bytes; rewrites only when a source line is removed). +3 tests in `tests/test_completion.py`; 154 completion tests pass; `ethscan/completion.py` 100% branch; full gate 71518 passed / 147 skipped / 0 failed, coverage 100% (16757 stmts, 6358 branches), mypy/ruff/check_readme clean.
 
-- Same-prog rerun: `installed: False, already_installed: True, script_updated: False`, byte-identical script (`test_completion_install_same_prog_rerun_updates_nothing`).
-- Changed-prog: `installed: False, already_installed: True, script_updated: True`, script regenerated, message "was already installed; the completion script was regenerated" (`test_completion_install_changed_prog_name_reports_script_regenerated`).
+Why: the previous sdist full-suite run predates this fix; confirm the new tests ship in the sdist and pass standalone, and that no shipped-file gap appears.
 
-All 151 completion tests pass; mypy/ruff clean on completion files; empirical repro confirms exact behavior (sha `423440c0` → `645c3248` on prog change). No source or test changes needed — the TASK.md tail "next task" is stale.
+Steps:
+1. Build an sdist from a `/tmp` copy (exclude `.git`, caches, egg-info, `.coverage`) via the declared `setuptools.build_meta` backend (throwaway venv with `build`; `python -m build` absent — use `pip wheel`/`setuptools` directly if needed).
+2. Extract to a fresh `/tmp` dir (no `.git`), clean venv with pytest/coverage + click/PyYAML/dnspython; ethscan resolving to the extracted tree (`pythonpath=["."]`).
+3. Run the FULL suite from the extracted tree with branch coverage; classify any failure as a shipped-file gap vs environment artifact (no `.git`; `check_readme.py` not shipped and not read by tests).
+4. Fix only on reproduction (smallest `MANIFEST.in` change); extend `tests/test_packaging.py` only if a deterministic offline invariant emerges.
+5. Re-run the in-repo full gate and report counts.
 
-Verified:
-- `pytest tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py`: 151 passed
-- `mypy ethscan/completion.py tests/test_completion*.py`: Success (4 files)
-- `ruff check ethscan/completion.py tests/test_completion*.py`: All checks passed
-- Full gate: 71515 passed, 147 skipped, 0 failed; mypy clean (380 files); ruff clean; check_readme 54/54; coverage TOTAL 100%
-
-If a future agent wants to revisit: the current behavior correctly distinguishes RC-file installation state (`installed`/`already_installed`) from script content state (`script_updated`). No change needed.
-
-`oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation.
+Constraints: do not re-probe wheel/editable/extras or the runtime install-from-sdist smoke unchanged. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py:4318` unreachable guard remain out of scope. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
 
 ---
 

@@ -1,39 +1,51 @@
 # Handoff
 
-## This session: Verification complete — repository fully green
+## This session (Wed Dec 16 2026): fixed RC data loss in `completion --uninstall`
 
-No prior agent assignment existed (HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repository fully green"). Independently re-verified the baseline and investigated the completion `--prog-name` task listed at the tail of TASK.md.
+No concrete pending assignment existed (the previous handoff said "None pending; repository fully green" and confirmed the completion `--prog-name` task was already fixed). I re-verified that baseline, then probed the install/uninstall state machine and found a genuine data-integrity defect.
 
-### Investigation: completion `--prog-name` already correct (no defect found)
+### Defect (reproduced pre-fix)
 
-Reproduced the claimed scenario empirically (clean `HOME`, `install_completion(cli_obj, shell="bash", prog_name=...)`):
+`uninstall_completion` read the RC with `read_text` (universal newlines + `errors="replace"`) and rewrote it with `"\n".join(...)`:
 
-- Install `ethscan`: `installed: True, already_installed: False, script_updated: True`, script sha256 `423440c0...` (matches TASK.md).
-- Reinstall `ethscan` (same prog): `installed: False, already_installed: True, script_updated: False`, script byte-identical — idempotent, nothing rewritten.
-- Install `myprog` (changed prog): `installed: False, already_installed: True, script_updated: True`, script sha256 `645c3248...` (matches TASK.md), message "Completion for bash was already installed; the completion script was regenerated."
+- CRLF `.bashrc` (`b"# keep me\r\nsource ~/.ethscan_complete.bash\r\n"`) was rewritten to LF (`b"# keep me\n# keep me too\n"`).
+- Non-UTF-8 bytes were replaced with U+FFFD (`b"# caf\xe9 comment\r\n"` → `b"# caf\xef\xbf\xbd comment\n"`), destroying user data in a destructive command.
 
-Conclusion: the different-`prog-name` case is **already implemented and correct** — `script_updated` reports the regeneration and the message states it; nothing is silent. This matches the documented contract in `ethscan/completion.py:262-265`. The TASK.md tail "next task" is stale (the fix is already committed and tested), consistent with many prior stale handoffs in TASK.md itself.
+This contradicted the inline docstring claim "preserving non-UTF-8 bytes".
 
-### Full gate verification (all green)
+### Fix (`ethscan/completion.py`)
 
-- `python -m pytest -q` → **71515 passed, 147 skipped, 0 failed**
-- `python -m mypy ethscan/ tests/` → **Success: no issues found in 380 source files**
-- `python -m ruff check ethscan/ tests/` → **All checks passed**
-- `python3 check_readme.py` → **54 CLI commands, 0 drift both directions, exit 0**
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16664 stmts, 6312 branches, 0 missing)**
+- Added `_rc_line_is_source(line, source_line)`: strips the line ending and surrounding whitespace from a raw line and compares the leniently-decoded text to the source line.
+- `uninstall_completion` now reads the RC as bytes, filters lines with `bytes.splitlines(keepends=True)`, and writes back `b"".join(filtered)` only when a source line was removed. Every other byte (CRLF/LF/CR, comments, non-UTF-8) is preserved; the file is not touched at all when already uninstalled.
+- No formatter/CLI surface changed.
 
-### Working tree
+### Tests (+3 in `tests/test_completion.py`)
 
-Clean — no uncommitted changes. No source or test changes were made (no defect to fix).
+- `test_completion_uninstall_preserves_crlf_line_endings`
+- `test_completion_uninstall_preserves_non_utf8_bytes`
+- `test_completion_uninstall_leaves_rc_untouched_without_source_line` (pins no-op + mtime)
 
-### Approaches considered / ruled out
+Mutation check: restoring the old text-based write makes the CRLF and non-UTF-8 tests fail (2 failed, 1 passed); with the fix all pass.
 
-- No reproducible defect found after first-hand empirical reproduction; per reliability rules 6/8, no source or test changes were made and no work was fabricated.
-- The completion `--prog-name` gap claimed in TASK.md's tail was verified already resolved: same-prog idempotence (`script_updated: False`) and changed-prog regeneration (`script_updated: True`, message reports regeneration) are both covered by existing tests (`test_completion_install_same_prog_rerun_updates_nothing`, `test_completion_install_changed_prog_name_reports_script_regenerated`).
+### Verification
 
-### Remaining
+- Focused: `tests/test_completion.py tests/test_completion_branch_gaps.py tests/test_completion_hostile_sweep.py` → 154 passed.
+- `ethscan/completion.py` branch coverage: 175 stmts / 56 branches, 0 missing, 100%.
+- Full gate: `coverage run --branch --source=ethscan -m pytest -q` → **71518 passed, 147 skipped, 0 failed**; TOTAL **100%** (16757 stmts, 6358 branches, 0 missing).
+- `mypy ethscan/ tests/` clean (380 files); `ruff check ethscan/ tests/ check_readme.py` clean; `check_readme.py` 54/54, 0 drift; `git diff --check` clean.
+- Diff: `ethscan/completion.py`, `tests/test_completion.py` only. Not committed (controller commits).
 
-None. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation.
+### Approaches tried / ruled out
+
+- Changed-prog install (prior handoff): already correct and tested (`script_updated` distinguishes RC vs script state); not re-fixable.
+- `config --validate` with invalid workers/timeout/format/output_fmt: all exit 1 with warnings (verified matrix); no gap.
+- Install-side CRLF: install only appends, never rewrites existing bytes, so it does not corrupt the file (mixed LF appended lines are functional and out of scope).
+
+### Remaining / next task
+
+None for this defect. Out of scope as before: `oracle`/`postgresql` empty-target handling (documented exit-0/in-band contract) and the unreachable guard at `ethscan/cli.py:4318`.
+
+Next task (bounded, verification): rebuild the sdist from a `/tmp` copy via the declared backend, extract fresh, clean venv, run the FULL suite from the extracted tree at this HEAD (confirms the new uninstall tests ship in the sdist and pass standalone; supersedes the pre-fix sdist run). Then re-run the in-repo gate. Do not re-probe wheel/editable/extras unchanged. Do not modify `.github/workflows/**`; do not commit manually.
 
 ---
 
