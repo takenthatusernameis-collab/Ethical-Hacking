@@ -352,6 +352,146 @@ def install_completion(
     }
 
 
+def uninstall_completion(
+    shell: str | None = None,
+    prog_name: str = DEFAULT_PROG_NAME,
+) -> dict[str, Any]:
+    """Uninstall shell completion for the detected or specified shell.
+
+    Removes the completion script file and the source line from the shell's
+    RC file if present.
+
+    Args:
+        shell: Shell to uninstall for (bash, zsh, fish). If None, attempts
+            to detect from the SHELL environment variable.
+        prog_name: Program name (used for validation only; the script and
+            RC file paths are derived from the shell alone).
+
+    Returns:
+        A dict with keys: shell, script_path, rc_file, uninstalled (bool),
+        already_uninstalled (bool), and message (str).
+        ``uninstalled`` is True when the source line was removed from the
+        RC file; ``already_uninstalled`` is True when the source line was
+        not present. The script file is removed if it exists regardless
+        of the RC file state.
+
+    Raises:
+        ValueError: If the shell is not supported or cannot be detected, or
+            the program name cannot safely appear in a shell script.
+        OSError: If the RC file cannot be read or written (for example,
+            the path is a directory or the home directory is not writable).
+            The CLI reports this as a usage error.
+    """
+    if shell is None:
+        shell = detect_shell()
+    if shell is None:
+        raise ValueError(
+            "Could not detect shell. Please specify with --shell option. "
+            f"Supported: {', '.join(available_shells())}"
+        )
+    if shell not in _SHELL_RC_INFO:
+        raise ValueError(
+            f"Unsupported shell: {shell}. Supported: "
+            f"{', '.join(sorted(_SHELL_RC_INFO))}"
+        )
+    _validate_prog_name(prog_name)
+
+    info = _SHELL_RC_INFO[shell]
+    script_path = _expand_path(info["script_path"])
+    rc_file = _expand_path(info["rc_file"])
+    source_line = info["source_line"]
+
+    # Remove the script file if it exists
+    script_removed = False
+    if script_path.exists() and script_path.is_file():
+        script_path.unlink()
+        script_removed = True
+
+    # Read RC file content (leniently, preserving non-UTF-8 bytes)
+    already_uninstalled = False
+    rc_content = ""
+    if rc_file.exists():
+        rc_content = read_text(rc_file)
+        lines = rc_content.splitlines()
+        filtered_lines = [
+            line for line in lines
+            if line.strip() != source_line
+        ]
+        if len(filtered_lines) == len(lines):
+            already_uninstalled = True
+        else:
+            # Write back the filtered content, preserving original newline style
+            # as much as possible. Since we read as text, we write as UTF-8.
+            new_content = "\n".join(filtered_lines)
+            if rc_content.endswith("\n"):
+                new_content += "\n"
+            rc_file.write_text(new_content, encoding="utf-8")
+
+    uninstalled = not already_uninstalled
+
+    return {
+        "shell": shell,
+        "script_path": str(script_path),
+        "rc_file": str(rc_file),
+        "uninstalled": uninstalled,
+        "already_uninstalled": already_uninstalled,
+        "script_removed": script_removed,
+        "message": (
+            f"Completion for {shell} uninstalled successfully."
+            if uninstalled
+            else f"Completion for {shell} was not installed."
+        ),
+    }
+
+
+def format_uninstall_report_json(result: dict[str, Any]) -> str:
+    """Render an uninstallation report as JSON."""
+    import json
+
+    return json.dumps(result, indent=2, default=str)
+
+
+def format_uninstall_report_markdown(result: dict[str, Any]) -> str:
+    """Render an uninstallation report as Markdown."""
+    if not isinstance(result, dict):
+        result = {}
+    lines = [
+        "# ethscan Completion Uninstallation",
+        "",
+        f"- **Shell:** {result.get('shell', '')}",
+        f"- **Script Path:** {result.get('script_path', '')}",
+        f"- **RC File:** {result.get('rc_file', '')}",
+        f"- **Uninstalled:** {'Yes' if result.get('uninstalled') else 'No'}",
+        f"- **Already Uninstalled:** {'Yes' if result.get('already_uninstalled') else 'No'}",
+        f"- **Script Removed:** {'Yes' if result.get('script_removed') else 'No'}",
+        "",
+        "## Message",
+        "",
+        f"{result.get('message', '')}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def format_uninstall_report_csv(result: dict[str, Any]) -> str:
+    """Format uninstallation report as CSV."""
+    if not isinstance(result, dict):
+        result = {}
+    output = io.StringIO()
+    writer = csv_writer(output)
+
+    writer.writerow(["field", "value"])
+    writer.writerow(["shell", result.get("shell", "")])
+    writer.writerow(["script_path", result.get("script_path", "")])
+    writer.writerow(["rc_file", result.get("rc_file", "")])
+    writer.writerow(["uninstalled", "true" if result.get("uninstalled") else "false"])
+    writer.writerow(["already_uninstalled", "true" if result.get("already_uninstalled") else "false"])
+    writer.writerow(["script_removed", "true" if result.get("script_removed") else "false"])
+    writer.writerow(["message", result.get("message", "")])
+
+    return output.getvalue().rstrip("\r\n")
+
+
 def format_install_report_json(result: dict[str, Any]) -> str:
     """Render an installation report as JSON."""
     import json

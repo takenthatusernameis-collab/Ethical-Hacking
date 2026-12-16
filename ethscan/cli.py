@@ -38,6 +38,9 @@ from ethscan.completion import (
     format_install_report_csv,
     format_install_report_json,
     format_install_report_markdown,
+    format_uninstall_report_csv,
+    format_uninstall_report_json,
+    format_uninstall_report_markdown,
     install_completion,
     run_completion,
 )
@@ -4382,6 +4385,12 @@ def jwt(token: str | None, fmt: str, output_fmt: str | None, out_path: str | Non
     help="Install completion for the current shell (auto-detected) or the specified shell.",
 )
 @click.option(
+    "--uninstall",
+    "do_uninstall",
+    is_flag=True,
+    help="Uninstall completion for the current shell (auto-detected) or the specified shell.",
+)
+@click.option(
     "--output-format",
     "output_fmt",
     type=click.Choice(["json", "markdown", "csv"]),
@@ -4409,6 +4418,7 @@ def completion(
     shell_option: str | None,
     prog_name: str,
     do_install: bool,
+    do_uninstall: bool,
     fmt: str,
     output_fmt: str | None,
     out_path: str | None,
@@ -4424,6 +4434,9 @@ def completion(
     structured report instead.
 
     Use --install to automatically install completion for the current shell
+    (detected from $SHELL) or a specific shell.
+
+    Use --uninstall to automatically uninstall completion for the current shell
     (detected from $SHELL) or a specific shell.
     """
     # The --shell option overrides the positional SHELL argument when both are given.
@@ -4442,6 +4455,9 @@ def completion(
 
     shell_source = ctx.get_parameter_source("shell")
     shell_explicit = shell_source == ParameterSource.COMMANDLINE
+
+    if do_install and do_uninstall:
+        raise click.UsageError("Cannot use --install and --uninstall together")
 
     if do_install:
         # For install, shell is optional (auto-detect if not provided).
@@ -4476,9 +4492,42 @@ def completion(
             click.echo(output)
         return
 
-    # Non-install mode: shell is required
+    if do_uninstall:
+        # For uninstall, shell is optional (auto-detect if not provided).
+        # Same logic as install: only auto-detect when neither --shell nor
+        # an explicit positional SHELL argument was given.
+        if shell_option is None and not shell_explicit:
+            effective_shell = None  # type: ignore[assignment]
+        try:
+            from ethscan.completion import uninstall_completion
+            results = uninstall_completion(shell=effective_shell, prog_name=prog_name)
+        except (ValueError, OSError) as exc:
+            # An unusable uninstall path (a directory where the RC
+            # file should be, an unwritable home directory) is a usage
+            # error like an unusable ``--out``/``--init`` path, not a raw
+            # traceback.
+            raise click.UsageError(str(exc)) from exc
+
+        chosen_format = output_fmt if output_fmt is not None else (fmt if fmt_explicit else None)
+        if chosen_format == "json":
+            output = format_uninstall_report_json(results)
+        elif chosen_format == "csv":
+            output = format_uninstall_report_csv(results)
+        elif chosen_format == "markdown":
+            output = format_uninstall_report_markdown(results)
+        else:
+            # Default to human-readable message
+            output = results["message"]
+
+        if out_path:
+            _write_output(out_path, output, "Completion uninstall report written")
+        else:
+            click.echo(output)
+        return
+
+    # Non-install/non-uninstall mode: shell is required
     if effective_shell is None:
-        raise click.UsageError("Shell argument is required when not using --install")  # pragma: no cover
+        raise click.UsageError("Shell argument is required when not using --install or --uninstall")  # pragma: no cover
     try:
         results = run_completion(cli, shell=effective_shell, prog_name=prog_name)
     except ValueError as exc:
