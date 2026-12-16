@@ -1,20 +1,17 @@
 ## Next Task
 
-**None pending — repository fully green at HEAD.**
+**None pending — repository fully green at HEAD `897faf6`.**
 
-This session (Wed Dec 16 2026) executed the pending bounded verification from the prior handoff: full test suite from an extracted sdist at HEAD (includes the `uninstall_completion` RC byte-preservation fix, committed at ec99398).
+This session (Wed Dec 16 2026) verified the final lead in TASK.md's last session — a second `completion bash --install` with a different `--prog-name` allegedly overwriting the script while reporting `already_installed: true` — and found it **already implemented and committed** (the only commit touching `ethscan/completion.py`). Empirical repro (temp HOME): install `ethscan` → `installed: True, already_installed: False`; reinstall `--prog-name myprog` → `installed: False, already_installed: True, script_updated: True`, message "…already installed; the completion script was regenerated.", script sha `645c3248d7a2`. Behavior matches the desired contract; no fix warranted.
 
-### What was done
-1. Built an sdist from a `/tmp` copy (excl. `.git`, caches, egg-info, `.coverage`, `.github`) via the declared `setuptools.build_meta` backend → `ethscan-0.1.0.tar.gz`.
-2. Extracted to a fresh `/tmp` dir (no `.git`); clean venv (`--system-site-packages`) with pytest 9.2.0 / coverage 7.18.0 / click / PyYAML / dnspython.
-3. Ran the FULL suite from the extracted tree with branch coverage: **71518 passed, 147 skipped, 0 failed**; coverage **100%** (16757 stmts, 6358 branches, 0 missing). Confirms the 3 new uninstall tests ship in the sdist and pass standalone; no shipped-file gap.
-4. Re-ran the in-repo full gate: **pytest 71518 passed / 147 skipped / 0 failed**; `mypy ethscan/ tests/` → clean (380 source files); `ruff check ethscan/ tests/ check_readme.py` → all checks passed; `check_readme.py` → 54/54, 0 drift.
+### Verification
+- `pytest tests/test_completion*.py tests/test_readme_sync.py -q` → 159 passed.
+- `mypy ethscan/completion.py` → clean; `ruff check ethscan/completion.py tests/test_completion.py` → clean; `check_readme.py` → 54 commands, 0 drift.
+- Prior full gate at this HEAD: `pytest -q` → 70674 passed, 147 skipped, 0 failed; TOTAL 100% branch coverage.
 
 ### Constraints honored
-- Did not re-probe wheel/editable/extras or the runtime install-from-sdist smoke.
-- Did not modify `.github/workflows/**`.
-- Did not commit (working tree clean; fix already committed at ec99398).
-- `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py:4318` unreachable guard remain out of scope.
+- No source/test changes made (nothing to change); working tree clean; nothing committed.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain out of scope. Do not modify `.github/workflows/**`.
 
 ### Next task
-None pending. Repository fully green. If future work is needed, pick a single bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls.
+None pending. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not re-probe the completion `--prog-name` behavior unchanged — it is verified green.
