@@ -32,6 +32,16 @@
 - `config --validate` matrix: clean; no fix warranted.
 - Source changes to `fuzz._normalize_base_url`: not needed — oracle and implementation agree on every case, including `:6379`.
 
+### This session (Wed Dec 16 2026): verification-only, no defect found
+- No prior agent assignment; NEXT_TASK/HANDOFF said "none pending; repo fully green." Independently re-verified the true baseline from a clean tree at HEAD `de4dc55`:
+  - `python -m pytest -q` → 71605 passed, 147 skipped, 0 failed.
+  - `python -m mypy ethscan/ tests/` → Success: no issues in 382 source files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
+  - `python3 check_readme.py` → 54 commands, 0 drift both directions.
+  - `coverage run --branch --source=ethscan -m pytest -q` → 100% statement/branch (TOTAL 16757 stmts, 6358 branches, 0 missing).
+- Probed for the recurring formatter crash class (hostile input, hostile single field, list fields with non-string elements, wrong container types per field) across all 166 single-arg formatters (~7.9k calls total): 0 crashes, 0 non-str returns. No `ethscan/` source or test change warranted.
+- `mac._extract_oui` docstring checked: returns `cleaned[:6]` (6 hex chars = 24-bit OUI); docstring is correct, not a defect.
+
 ### Remaining / next task
-- No evidenced defect remains; repository fully green.
-- `oracle`/`postgresql` empty-target handling and the `cli.py:4585` unreachable defensive guard remain intentionally out of scope.
+- No evidenced defect remains; repository fully green. If future work is needed, reproduce a concrete gap (failing check/test or behavioral evidence vs documented contract) first — do not speculate or weaken safety/validation.
+- `oracle`/`postgresql` empty-target handling and the `cli.py` unreachable defensive guard remain intentionally out of scope.
