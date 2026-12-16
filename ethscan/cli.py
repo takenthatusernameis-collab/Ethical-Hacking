@@ -4160,6 +4160,18 @@ def config(
         )
 
     if init_path:
+        # Refuse to overwrite an existing file: ``--init`` creates a new
+        # sample config, and silently replacing whatever sits at PATH would
+        # destroy an existing (possibly hand-edited) config with no warning
+        # -- the same hazard ``--set`` refuses below for a file it cannot
+        # parse. ``lexists`` (not ``exists``) so a broken symlink also
+        # counts: writing through it would create/overwrite its target.
+        if os.path.lexists(init_path):
+            raise click.BadParameter(
+                f"{init_path} already exists; remove it first or choose a "
+                "different path",
+                param_hint="'--init'",
+            )
         sample = dump_default_config()
         try:
             from ethscan.fileio import write_text

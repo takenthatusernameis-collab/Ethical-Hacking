@@ -803,6 +803,57 @@ def test_config_cli_init_refuses_out_together(tmp_path) -> None:
     assert not out_path.is_file()
 
 
+def test_config_cli_init_refuses_to_overwrite_existing_file(tmp_path) -> None:
+    """``config --init PATH`` refuses to replace an existing file.
+
+    ``--init`` creates a new sample config. Previously it silently
+    overwrote whatever was at PATH -- including a hand-edited config --
+    and reported success, the same data-loss hazard ``--set`` refuses for
+    an unparseable file. Now it is a usage error (exit code 2) naming
+    ``--init`` and the file is left byte-for-byte untouched.
+    """
+    init_path = tmp_path / "ethscan.yaml"
+    original = "# MY IMPORTANT CONFIG\ndefaults:\n  timeout: 99\n"
+    init_path.write_text(original, encoding="utf-8")
+    runner = CliRunner()
+    result = runner.invoke(cli.cli, ["config", "--init", str(init_path)])
+    assert result.exit_code == 2, result.output
+    assert "Traceback (most recent call last)" not in result.output
+    assert "'--init'" in result.output
+    assert "already exists" in result.output
+    assert init_path.read_text(encoding="utf-8") == original
+
+
+def test_config_cli_init_refuses_existing_directory(tmp_path) -> None:
+    """``config --init`` on an existing directory is a usage error."""
+    runner = CliRunner()
+    result = runner.invoke(cli.cli, ["config", "--init", str(tmp_path)])
+    assert result.exit_code == 2, result.output
+    assert "already exists" in result.output
+    assert tmp_path.is_dir()
+
+
+def test_config_cli_init_refuses_broken_symlink(tmp_path) -> None:
+    """``config --init`` on a broken symlink is a usage error.
+
+    Writing through a broken symlink would create its target file, so the
+    refusal uses ``lexists`` semantics: the link counts as existing, the
+    link is left in place, and the target is not created.
+    """
+    target = tmp_path / "elsewhere.yaml"
+    link = tmp_path / "ethscan.yaml"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks not available on this platform")
+    runner = CliRunner()
+    result = runner.invoke(cli.cli, ["config", "--init", str(link)])
+    assert result.exit_code == 2, result.output
+    assert "already exists" in result.output
+    assert link.is_symlink()
+    assert not target.exists()
+
+
 def test_candidate_paths_xdg_base_fallback(tmp_path, monkeypatch) -> None:
     """Cover line 94: when XDG_CONFIG_HOME is unset, ~/.config is used."""
     monkeypatch.setenv("XDG_CONFIG_HOME", "")
