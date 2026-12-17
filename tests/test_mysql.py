@@ -361,6 +361,27 @@ def test_send_recv_socket_no_data() -> None:
         assert err is None
 
 
+def _encode_handshake(
+    salt1: bytes,
+    capabilities: int,
+    charset: int,
+    status: int,
+    auth_len: int,
+    salt2: bytes,
+    plugin: str,
+) -> bytes:
+    """Build a spec-compliant HandshakeV10 packet (part 2 = MAX(13, len-8))."""
+    payload = bytearray(b"\x0a" + b"8.0.28\x00" + (0x01020304).to_bytes(4, "little"))
+    payload += salt1.ljust(8, b"\x00")[:8] + b"\x00"
+    payload += (capabilities & 0xFFFF).to_bytes(2, "little") + bytes([charset])
+    payload += status.to_bytes(2, "little") + (capabilities >> 16).to_bytes(2, "little")
+    payload += bytes([auth_len]) + b"\x00" * 10 + salt2 + plugin.encode() + b"\x00"
+    return (
+        bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
+        + bytes(payload)
+    )
+
+
 def test_run_mysql_handshake_simple() -> None:
     def connector(host, port, request, timeout):
         # Server handshake V10 - construct a minimal one
@@ -380,6 +401,23 @@ def test_run_mysql_handshake_simple() -> None:
     assert results["accessible"] is True
     assert results["version"] == "8.0.28"
     assert results["handshake"]["protocol_version"] == 10
+
+
+def test_run_mysql_handshake_internal_nul_in_salt2() -> None:
+    # The auth scramble may contain 0x00 internally. Part 2 is a fixed
+    # 13-byte field (12 chars + terminator), so the plugin name must follow
+    # the field, not the first NUL inside it.
+    salt2 = b"12\x00345678901\x00"  # 12 bytes incl. internal NUL + terminator
+    packet = _encode_handshake(b"salt1234", 0x00FFFF, 0x21, 0x0002, 21, salt2, "mysql_native_password")
+
+    def connector(host, port, request, timeout):
+        return packet, None
+
+    results = run_mysql("localhost", connector=connector)
+    assert results["accessible"] is True
+    assert results["handshake"]["salt2"] == "12\x00345678901"
+    assert results["handshake"]["auth_plugin_name"] == "mysql_native_password"
+    assert results["handshake"]["salt"] == "salt123412\x00345678901"
 
 
 def test_run_mysql_timeout() -> None:
@@ -1026,7 +1064,8 @@ def test_parse_handshake_reserved_missing_space() -> None:
 
 
 def test_parse_handshake_salt2_variants() -> None:
-    # salt2 with null terminator inside
+    # salt2 is a fixed 13-byte field (12 chars + terminator); an internal
+    # NUL must not truncate it or misplace the auth plugin name.
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"  # thread id
     payload += b"salt1234"  # salt1 (fixed 8 bytes)
@@ -1035,24 +1074,26 @@ def test_parse_handshake_salt2_variants() -> None:
     payload += b"\x21"  # charset
     payload += b"\x02\x00"  # status
     payload += b"\x00\x00"  # caps upper
-    payload += b"\x18"  # auth plugin len (24) - so salt2_max = max(0, 24-8)=16, capped at 13
+    payload += b"\x15"  # auth plugin len (21) -> part 2 is MAX(13, 13) = 13 bytes
     payload += b"\x00" * 10  # reserved
-    # salt2 data: 13 bytes total, with null in middle
-    salt2_data = b"abc\x00defghijk"
+    # salt2 data: 12 bytes with an internal NUL + the field terminator
+    salt2_data = b"ab\x00cdefghijk\x00"
     payload += salt2_data
-    # auth plugin name after
+    # auth plugin name after the fixed 13-byte part-2 field
     payload += b"mysql_native_password\x00"
     header = bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
     data = header + payload
     parsed = _parse_handshake(data)
     assert parsed["salt1"] == "salt1234"
-    assert parsed["salt2"].startswith("abc")  # split on null
-    assert parsed["salt"].startswith("salt1234abc")
-    assert "mysql_native_password" in parsed["auth_plugin_name"] or parsed["auth_plugin_name"].endswith("mysql_native_password")
+    assert parsed["salt2"] == "ab\x00cdefghijk"
+    assert parsed["salt"] == "salt1234ab\x00cdefghijk"
+    assert parsed["auth_plugin_name"] == "mysql_native_password"
 
 
 def test_parse_handshake_salt2_no_space() -> None:
-    # salt2_max > 0 but pos + salt2_max >= len? remaining calculation
+    # The part-2 field is MAX(13, len - 8) = 13 bytes, but a truncated
+    # packet only carries 2; the fixed window is clamped and no plugin
+    # name follows within the available bytes.
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"
     payload += b"salt1234"  # salt1 (fixed 8 bytes)
@@ -1061,14 +1102,15 @@ def test_parse_handshake_salt2_no_space() -> None:
     payload += b"\x21"
     payload += b"\x02\x00"
     payload += b"\x00\x00"
-    payload += b"\x0c"  # auth plugin len = 12, so salt2_max = max(0,4)=4, capped at 4
+    payload += b"\x0c"  # auth plugin len (12) -> part 2 is still 13 bytes
     payload += b"\x00" * 10  # reserved
-    payload += b"ab"  # only 2 bytes of salt2, less than salt2_max=4
+    payload += b"ab"  # only 2 of the 13 part-2 bytes are present
     header = bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
     data = header + payload
     parsed = _parse_handshake(data)
     assert parsed["salt2"] == "ab"
     assert parsed["salt"] == "salt1234ab"
+    assert parsed["auth_plugin_name"] == ""
 
 
 def test_parse_handshake_auth_plugin_name_no_null() -> None:
@@ -1080,9 +1122,9 @@ def test_parse_handshake_auth_plugin_name_no_null() -> None:
     payload += b"\x21"
     payload += b"\x02\x00"
     payload += b"\x00\x00"
-    payload += b"\x0c"
+    payload += b"\x15"  # auth plugin len (21) -> part 2 is 13 bytes
     payload += b"\x00" * 10
-    payload += b"abcz"  # salt2 fills
+    payload += b"abcz" + b"12345678" + b"\x00"  # 12 chars + terminator
     payload += b"mysql_native_password"  # no null terminator
     header = bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
     data = header + payload
@@ -1090,7 +1132,9 @@ def test_parse_handshake_auth_plugin_name_no_null() -> None:
     assert parsed["auth_plugin_name"] == "mysql_native_password"
 
 
-def test_parse_handshake_auth_plugin_name_starts_with_null() -> None:
+def test_parse_handshake_auth_plugin_name_after_internal_nul_salt2() -> None:
+    # The auth plugin name starts after the fixed 13-byte part-2 field, not
+    # after the first NUL inside that field.
     payload = b"\x0a" + b"8.0.28\x00"
     payload += b"\x01\x02\x03\x04"
     payload += b"salt1234"  # salt1 (fixed 8 bytes)
@@ -1099,13 +1143,14 @@ def test_parse_handshake_auth_plugin_name_starts_with_null() -> None:
     payload += b"\x21"
     payload += b"\x02\x00"
     payload += b"\x00\x00"
-    payload += b"\x0c"
+    payload += b"\x15"  # auth plugin len (21)
     payload += b"\x00" * 10
-    payload += b"abcz"
-    payload += b"\x00mysql_plugin\x00"  # starts with null
+    payload += b"abcz\x00defghij\x00"  # 12 chars with internal NUL + terminator
+    payload += b"mysql_plugin\x00"
     header = bytes([len(payload) & 0xFF, (len(payload) >> 8) & 0xFF, (len(payload) >> 16) & 0xFF, 0x00])
     data = header + payload
     parsed = _parse_handshake(data)
+    assert parsed["salt2"] == "abcz\x00defghij"
     assert parsed["auth_plugin_name"] == "mysql_plugin"
 
 def test_assess_handshake_exceptions() -> None:

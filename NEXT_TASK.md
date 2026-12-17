@@ -1,17 +1,21 @@
 # Next task
 
-None pending from demonstrated evidence.
+Audit the remaining network-protocol parsers for fixed-length/NUL handling bugs
+(same class as the just-fixed MySQL HandshakeV10 part-2 bug), starting with
+`ethscan/mongodb.py:_parse_buildinfo_response` and
+`ethscan/smb.py:_parse_smb_response` / `_parse_smb2_response`.
 
-### This session (Thu Dec 17 2026)
-- Independently re-verified baseline (git clean): `pytest -q` → 71615 passed, 157 skipped, 0 failed; `mypy ethscan/ tests/` → clean (383 source files); `ruff check ethscan/ tests/` → all checks passed; `python3 check_readme.py` → 54/54, README and CLI in sync.
-- Full branch coverage last measured TOTAL 100% (16768 stmts, 6370 branches, 0 missing); no source/test changes since, unchanged.
-- No reproducible defect found; no source or test changes made (per reliability rules 6/8 — do not fabricate work or repeat verification-only sessions as progress).
+Evidence: the MySQL parser previously split a fixed `MAX(13, len - 8)` scramble
+field at the first NUL, truncating `salt2` and misreporting `auth_plugin_name`
+(~4.7% of random scrambles); it is now fixed and covered by 132 focused tests
+plus the full gate (71616 passed, 100% branch coverage).
 
-### Environment limitations
-- None. All tooling available and gates pass.
+Method: independent spec oracle + hostile/truncated fuzz; reproduce a mismatch
+before changing behavior; smallest fix + regression test + mirror in
+`oracle_verify_*.py` if the helper is oracle-covered; add unit (+CLI if reachable)
+tests; rerun focused then the full gate (pytest+coverage/mypy/ruff/check_readme).
 
-### If future work is needed
-- Reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope per their documented contract. Do not modify `.github/workflows/**`. Do not commit manually.
-
-(End of file - total 15 lines)
+Constraints: do not modify `.github/workflows/**`; do not commit manually
+(controller commits); do not touch the out-of-scope `oracle`/`postgresql`
+empty-target in-band contract or the `ethscan/cli.py:4318` unreachable guard;
+preserve safety.

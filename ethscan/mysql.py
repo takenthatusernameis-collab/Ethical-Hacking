@@ -257,33 +257,31 @@ def _parse_handshake(data: bytes) -> dict[str, Any]:
             "auth_plugin_data_length": auth_plug_len,
         }
 
-    # Auth plugin data part 2 (max 13 bytes)
-    salt2_max = max(0, auth_plug_len - 8) if auth_plug_len > 8 else 12
-    salt2_max = min(salt2_max, 13)
-    salt2 = payload[pos:pos + salt2_max].split(b"\x00", 1)[0].decode("utf-8", errors="replace") if salt2_max > 0 else ""
+    # Auth plugin data part 2 is a fixed-length field: MAX(13,
+    # auth_plugin_data_length - 8) bytes (Protocol::HandshakeV10). The
+    # scramble may legitimately contain 0x00 internally, so the field length
+    # -- not the first NUL -- determines where the auth-plugin-name starts.
+    # Strip a single trailing NUL (the terminator when the field is 13 bytes)
+    # for the reported salt2.
+    salt2_len = max(13, auth_plug_len - 8) if auth_plug_len > 0 else 0
+    salt2_field = payload[pos:pos + salt2_len]
+    if salt2_field.endswith(b"\x00"):
+        salt2 = salt2_field[:-1].decode("utf-8", errors="replace")
+    else:
+        salt2 = salt2_field.decode("utf-8", errors="replace")
     salt_full = (salt1 + salt2) if salt1 or salt2 else ""
 
-    # Auth plugin name (null-terminated) - optional
+    # Auth plugin name (null-terminated), immediately after the fixed-length
+    # part-2 field.
     auth_plugin_name = ""
-    # Try to read remaining as plugin name
-    # If salt2 was terminated by null inside the slice, the plugin name starts at pos + (index of null + 1)
-    # But we need to be precise relative to pos
-    salt2_full_slice = payload[pos:pos + salt2_max] if salt2_max > 0 else b""
-    null_in_slice = salt2_full_slice.find(b"\x00")
-    if null_in_slice != -1:
-        plugin_start = pos + null_in_slice + 1
-    else:
-        plugin_start = pos + salt2_max
+    plugin_start = pos + salt2_len
     remaining = payload[plugin_start:] if plugin_start < len(payload) else b""
-    if remaining:
-        start_ap = 0
-        if remaining.startswith(b"\x00"):
-            start_ap = 1
-        end_ap = remaining.find(b"\x00", start_ap)
+    if salt2_len > 0 and remaining:
+        end_ap = remaining.find(b"\x00")
         auth_plugin_name = (
-            remaining[start_ap:end_ap].decode("utf-8", errors="replace")
+            remaining[:end_ap].decode("utf-8", errors="replace")
             if end_ap != -1
-            else remaining[start_ap:].decode("utf-8", errors="replace")
+            else remaining.decode("utf-8", errors="replace")
         )
 
     return {

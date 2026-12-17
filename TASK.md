@@ -3169,3 +3169,26 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repository fully green with 100% coverage (71611 passed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Thu Dec 17 2026) - MySQL HandshakeV10 part-2 fixed-length/NUL bug
+## This session
+- No prior assignment with a concrete task (HANDOFF_NEXT/NEXT_TASK said none pending). Independently re-verified the baseline first-hand (71611 passed/147 skipped/0 failed; coverage 100%; mypy/ruff/check_readme clean), then audited the pure protocol parsers for the same fixed-length/NUL class found in earlier sessions.
+- **Defect reproduced (pre-fix):** `ethscan/mysql.py:_parse_handshake` read `auth-plugin-data-part-2` as a NUL-terminated slice and started the auth-plugin name at the first `0x00`. Per Protocol::HandshakeV10 the field is fixed-length `MAX(13, len - 8)`, so an internal NUL in the scramble truncated `salt2` and garbled `auth_plugin_name`. Spec-compliant len-21 packet (`salt2 = b"12\x00345678901\x00"`, plugin `mysql_native_password`) parsed pre-fix as `salt2='12'`, `auth_plugin_name='34567890'`. A random 20-byte scramble has an internal NUL in the first 12 bytes with probability ~4.7%, so real MySQL handshakes were affected.
+- Fix (`ethscan/mysql.py` only, plus tests): parse the fixed `MAX(13, auth_plug_len - 8)` part-2 field (0 when length 0), strip one trailing NUL for the reported `salt2`, and start the plugin name after the fixed field (no first-NUL search). Updated the independent property oracle to the spec layout (12-char scramble + terminator, `MAX(13, len-8)`, internal NULs allowed) and added salt2/plugin assertions. Updated two unit tests that had codified the old split-at-NUL behavior; added `test_run_mysql_handshake_internal_nul_in_salt2` end-to-end via `run_mysql`/connector.
+- Post-fix repro: `salt2='12\x00345678901'`, `auth_plugin_name='mysql_native_password'` for the internal-NUL packet; standard/len-20/len-16 cases still correct.
+
+## Verification
+- Focused: `tests/test_mysql.py tests/test_mysql_handshake_property.py` -> 132 passed.
+- Full gate: `coverage run --branch --source=ethscan -m pytest -q` -> **71616 passed, 157 skipped, 0 failed** (323s); TOTAL 100% (16763 stmts, 6368 branches, 0 missing).
+- `mypy ethscan/ tests/` -> clean (383 files); `ruff check ethscan/ tests/ check_readme.py` -> clean; `check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- Diff (uncommitted; controller commits): `ethscan/mysql.py`, `tests/test_mysql.py`, `tests/test_mysql_handshake_property.py`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- The old split-at-first-NUL model and the old property oracle (`min(len-8,13)`, 13 random salt2 bytes) are superseded; do not revert. The two updated unit tests previously codified the bug; keep the new fixed-length expectations.
+- The only remaining focused-test coverage gap is a pre-existing `_normalize_target` branch (`58->76`) covered by the full suite; full coverage is 100%.
+
+## Next task
+- Audit the remaining protocol parsers for the same fixed-length/NUL class: `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`/`_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`, `ethscan/mssql.py:_parse_prelogin_response`. Build independent spec oracles, fuzz hostile/truncated inputs, fix only a reproduced mismatch (smallest change + regression test + oracle mirror), add unit (+CLI if reachable) tests, rerun focused then the full gate. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); preserve the out-of-scope `oracle`/`postgresql` empty-target in-band contract and the `ethscan/cli.py:4318` unreachable guard; preserve safety.

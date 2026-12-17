@@ -80,7 +80,8 @@ def _oracle_encode_handshake(
       - capabilities_upper (2 bytes, little-endian)
       - auth_plugin_data_length (1 byte)
       - reserved (10 bytes, zeros)
-      - salt2 (exactly auth_plugin_data_length - 8 bytes, max 13, null-padded)
+      - salt2 (MAX(13, auth_plugin_data_length - 8) bytes when the length is
+      present, else 0; null-padded)
       - auth_plugin_name (null-terminated string, optional)
     """
     payload = bytearray()
@@ -119,9 +120,10 @@ def _oracle_encode_handshake(
     # Reserved (10 bytes)
     payload += b"\x00" * 10
 
-    # Salt2: exactly auth_plugin_data_length - 8 bytes (max 13), null-padded
-    if auth_plugin_data_length > 8:
-        salt2_len = min(auth_plugin_data_length - 8, 13)
+    # Salt2: MAX(13, auth_plugin_data_length - 8) bytes when the length
+    # is present, else 0; null-padded (Protocol::HandshakeV10).
+    if auth_plugin_data_length > 0:
+        salt2_len = max(13, auth_plugin_data_length - 8)
         payload += salt2[:salt2_len].ljust(salt2_len, b"\x00")
 
     # Auth plugin name (null-terminated, optional)
@@ -149,7 +151,9 @@ def _rand_handshake_params(rng: random.Random) -> _HandshakeParams:
         status=rng.randint(0, 0xFFFF),
         capabilities_upper=rng.randint(0, 0xFFFF),
         auth_plugin_data_length=rng.choice([0, 16, 20, 21]),
-        salt2=bytes(rng.randint(0, 255) for _ in range(13)),
+        # 12-char scramble + terminator; may contain internal NULs, which
+        # must not truncate the fixed part-2 field.
+        salt2=bytes(rng.randint(0, 255) for _ in range(12)) + b"\x00",
         auth_plugin_name="mysql_native_password" if rng.random() < 0.5 else "",
     )
 
@@ -178,6 +182,15 @@ def test_parse_handshake_roundtrip_matches_oracle() -> None:
         # Optional fields present only when packet is long enough
         if params["auth_plugin_data_length"] > 0:
             assert parsed.get("auth_plugin_data_length") == params["auth_plugin_data_length"]
+            # part 2 is a fixed MAX(13, len - 8) byte field; a single
+            # trailing NUL is the terminator, internal NULs stay in salt2.
+            assert parsed.get("salt2") == params["salt2"][:-1].decode("utf-8", errors="replace")
+            assert parsed.get("auth_plugin_name") == params["auth_plugin_name"]
+        else:
+            # Length 0 means no plugin-auth fields per the protocol; a
+            # minimal packet may return early before the part-2 block.
+            assert parsed.get("salt2", "") == ""
+            assert parsed.get("auth_plugin_name", "") == ""
 
 
 def test_parse_handshake_consumes_exact_prefix() -> None:
