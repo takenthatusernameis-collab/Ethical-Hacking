@@ -1,8 +1,15 @@
 # Next task
 
-## Status: fix applied, full gate green (uncommitted; controller commits)
+## Status: sdist/clean-venv end-to-end verification green (no code change)
 
-This session: `ethscan/completion.py:_validate_prog_name` now rejects `--prog-name` values beginning with `-` (they previously produced a bash script that failed to source with `complete: o: invalid option name`, while install exited 0). Added `-foo`/`--bar` to the invalid-name matrix and a CLI regression test. Verification: focused 146 passed; full gate 71632 passed / 147 skipped / 0 failed; coverage 100% (16763 stmts, 6368 branches, 0 missing; completion.py 100%); mypy clean (383 files); ruff clean; check_readme 54 commands, 0 drift; oracle_verify_completion 36948 checks; git diff --check clean. Files changed: `ethscan/completion.py`, `tests/test_completion.py`.
+This session: no prior agent assignment existed. Baseline re-verified green: `pytest -q` 71632 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (383 files); `ruff check` clean; `check_readme.py` 54/54. Executed the bounded verification from the prior handoff: built `ethscan-0.1.0.tar.gz` sdist from a clean `/tmp` copy, installed into a clean venv, and ran the shipped `ethscan` CLI.
 
-### Next task
-- Optional: build the sdist from a `/tmp` copy, install into a clean venv, and verify the shipped CLI rejects `--prog-name=-foo` (exit 2, no files) and still generates/sources valid names. If green, no code change. Otherwise none pending — repository is green at 100% coverage; do not fabricate work. If a fresh gap is found, reproduce it first, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, and rerun the full gate (pytest/coverage/mypy/ruff/check_readme). Preserve the out-of-scope `oracle`/`postgresql` empty-target contract and the `ethscan/cli.py:4318` unreachable guard. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
+Verified first-hand on the shipped artifact:
+- `ethscan completion bash --install --prog-name=-foo` -> exit 2, leading-hyphen error, no `.ethscan_complete.bash`/`.bashrc` written (fake HOME).
+- `ethscan completion bash --install --prog-name=--bar` -> exit 2, no files.
+- `ethscan completion bash --install --prog-name=my-tool` -> exit 0; generated script sources cleanly in bash (rc=0).
+
+The completion `--prog-name` leading-hyphen fix survives packaging/installation; no code change needed. Files changed: none. Working tree clean.
+
+## Next task
+- None pending. Repository fully green (71632 passed / 147 skipped / 0 failed; 100% statement + branch coverage; mypy clean; ruff clean; README in sync). Do not fabricate work. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`; do not commit manually (controller commits). Preserve the out-of-scope `oracle`/`postgresql` empty-target contract and the `ethscan/cli.py:4318` unreachable guard.

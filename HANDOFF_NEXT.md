@@ -124,3 +124,21 @@
 
 ### Next task
 - None pending. Repository fully green. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not touch the out-of-scope `oracle`/`postgresql` empty-target contract or `cli.py:4318` guard.
+
+# Session (Thu Dec 17 2026): sdist/clean-venv end-to-end verification of completion `--prog-name` leading-hyphen fix (no code change)
+
+### Completed work
+- No prior agent assignment; baseline re-verified green: `python -m pytest -q` -> 71632 passed, 147 skipped, 0 failed (~400s); `python -m mypy ethscan/ tests/` -> Success: no issues found in 383 source files; `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54/54, README and CLI in sync.
+- Executed the optional bounded verification from NEXT_TASK.md: built `ethscan-0.1.0.tar.gz` sdist from a clean `/tmp` copy (no `.git`/caches/egg-info), created a clean venv, installed the sdist offline (`--no-build-isolation` with locally cached setuptools/wheel/packaging/click/pyyaml), and ran the shipped `ethscan` CLI against it.
+
+### What was actually verified (first-hand)
+- Shipped sdist artifact (not just the dev checkout): `ethscan completion bash --install --prog-name=-foo` -> exit 2, error names the leading-hyphen rule, no `.ethscan_complete.bash`/`.bashrc` written (fake HOME); `--prog-name=--bar` -> exit 2, no files; `--prog-name=my-tool` -> exit 0, wrote `.bashrc` + `.ethscan_complete.bash`; the generated script sources cleanly in bash (rc=0, `complete -o nosort -F _my_tool_completion my-tool`). Fix survives packaging/installation; no code change needed.
+
+### What remains unresolved
+- None. Out of scope (preserved): `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable guard.
+
+### Approaches already tried / ruled out
+- None new; end-to-end packaging check is green, so no fix is needed.
+
+### Next task
+- None pending. Repository fully green (71632 passed / 147 skipped / 0 failed; 100% statement + branch coverage; mypy clean; ruff clean; README in sync). Do not fabricate work. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not touch the out-of-scope `oracle`/`postgresql` empty-target contract or `cli.py:4318` guard.
