@@ -198,6 +198,23 @@ def test_cli_main_guard_executes() -> None:
             sys.modules["ethscan.cli"] = removed
 
 
+def test_ethscan___main___guard_executes() -> None:
+    # Execute ethscan.__main__ as __main__ (the ``python -m ethscan`` entry
+    # point documented in the README) to cover the guard; invoke version to
+    # exit quickly.
+    old_argv = sys.argv
+    removed = sys.modules.pop("ethscan.__main__", None)
+    try:
+        sys.argv = ["ethscan", "version", "--output-format", "json"]
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_module("ethscan.__main__", run_name="__main__", alter_sys=True)
+        assert exc.value.code == 0
+    finally:
+        sys.argv = old_argv
+        if removed is not None:
+            sys.modules["ethscan.__main__"] = removed
+
+
 @pytest.mark.parametrize(
     ("command", "probes_opt", "run_attr", "fmt_attr"),
     [
