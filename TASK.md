@@ -3192,3 +3192,31 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - Audit the remaining protocol parsers for the same fixed-length/NUL class: `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`/`_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`, `ethscan/mssql.py:_parse_prelogin_response`. Build independent spec oracles, fuzz hostile/truncated inputs, fix only a reproduced mismatch (smallest change + regression test + oracle mirror), add unit (+CLI if reachable) tests, rerun focused then the full gate. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); preserve the out-of-scope `oracle`/`postgresql` empty-target in-band contract and the `ethscan/cli.py:4318` unreachable guard; preserve safety.
+
+# Session (Thu Dec 17 2026) - Protocol parser fixed-length/NUL audit (clean, no changes)
+## This session
+- Prior assignment (from the MySQL-fix session's NEXT task): audit `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`/`_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`, `ethscan/mssql.py:_parse_prelogin_response` for the same fixed-length/NUL class as the fixed MySQL HandshakeV10 part-2 bug.
+- Method: independent spec oracles + hostile/truncated fuzz; reproduce a mismatch before any change; fix only a reproduced mismatch (smallest change + regression test + oracle mirror).
+- Grep for the NUL-split pattern (`find`/`split`/`index`/`partition` on `b"\x00"`) across `ethscan/`: only already-fixed `ethscan/mysql.py:280` and out-of-scope `ethscan/postgresql.py` (lines 179, 235). None of the four in-scope parsers split a fixed-length field at the first NUL; all read length-prefixed/fixed-width fields with bounds checks.
+- Verified each parser preserves internal NUL bytes in fixed-length fields: mongodb BSON string value, smb1 8-byte challenge, ldap octet-string attribute value, mssql INSTINST instance name — all round-trip verbatim (no truncation at NUL).
+- Ran 80k-iteration hostile random-byte + truncation sweeps across all four parsers: zero exceptions, zero shape violations, zero truncation failures.
+- Existing property tests: `test_mongodb_buildinfo_property`, `test_smb_response_property`, `test_ldap_ber_property`, `test_ldap_response_property`, `test_mssql_prelogin_property`, `test_mssql_prelogin_request_property` -> 10160 passed. Standalone `oracle_verify_mssql.py` -> ALL VERIFICATIONS PASSED (exit 0).
+
+## What changed
+- None. No source or test files modified; working tree left clean. The audited parsers are already defensive (length-prefixed fields, bounds checks), so there is no reproduced mismatch to fix — per reliability rules 6/8, no work was fabricated and the baseline is left intact.
+
+## What was actually verified
+- Focused property tests: 10160 passed.
+- `oracle_verify_mssql.py`: exit 0, all verifications passed.
+- Hostile/truncated fuzz probe: 0 crashes, 0 mismatches; internal-NUL preservation confirmed for all four parsers.
+- `git status`: clean; no uncommitted changes (nothing to commit; controller commits when a task produces changes).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- NUL-split hunt via grep: negative (only fixed mysql.py and out-of-scope postgresql.py).
+- Speculative hardening of length-prefixed fields: ruled out — no reproduced mismatch, and adding guards would be fabrication of value.
+
+## Next task
+- None pending. Repository fully green; the parser audit is complete with no defect found. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.

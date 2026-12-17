@@ -1,63 +1,29 @@
 # Handoff
 
-## Session (Thu Dec 17 2026): fixed MySQL HandshakeV10 part-2 fixed-length/NUL bug
+## Session (Thu Dec 17 2026): MySQL HandshakeV10 part-2 fixed-length/NUL fix (committed at HEAD e7111d9) + protocol-parser audit (clean)
 
-### Defect reproduced (pre-fix)
-`ethscan/mysql.py:_parse_handshake` read `auth-plugin-data-part-2` as a
-NUL-terminated slice and started the auth-plugin name at the first `0x00`.
-Per Protocol::HandshakeV10 the field is fixed-length `MAX(13, len - 8)`, so a
-scramble containing an internal NUL truncated `salt2` and garbled
-`auth_plugin_name`. Reproduced with a spec-compliant len-21 packet
-(`salt2 = b"12\x00345678901\x00"`, plugin `mysql_native_password`):
-pre-fix -> `salt2='12'`, `auth_plugin_name='34567890'`; post-fix ->
-`salt2='12\x00345678901'`, `auth_plugin_name='mysql_native_password'`.
-A random 20-byte scramble has an internal NUL in the first 12 bytes with
-probability ~4.7%, so this misreported the plugin/salt for a meaningful share
-of real MySQL handshakes.
-
-### Fix (ethscan/mysql.py + tests)
-- Parse the fixed `MAX(13, auth_plug_len - 8)` part-2 field (0 when length is
-  0), strip one trailing NUL for the reported `salt2`, and start the plugin
-  name after the fixed field (no first-NUL search).
-- Updated the independent property oracle to the spec layout (12-char scramble
-  + terminator, `MAX(13, len-8)`, internal NULs allowed) and added assertions
-  for `salt2`/`auth_plugin_name`.
-- Updated two unit tests that had codified the old split-at-NUL behavior and
-  added `test_run_mysql_handshake_internal_nul_in_salt2` (end-to-end via
-  `run_mysql`/connector).
+### Completed work
+- `ethscan/mysql.py:_parse_handshake` fixed-length `MAX(13, len - 8)` part-2 field bug fixed (committed in `e7111d9` along with `tests/test_mysql.py`, `tests/test_mysql_handshake_property.py`). No uncommitted changes remain (`git status` clean, branch up to date with origin/main).
+- Parser audit (this session's task): `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`/`_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`, `ethscan/mssql.py:_parse_prelogin_response`.
+  - Grep for the NUL-split pattern (`find`/`split`/`index`/`partition` on `b"\x00"`) across `ethscan/`: only already-fixed `mysql.py` and out-of-scope `postgresql.py`. None of the four in-scope parsers split a fixed-length field at the first NUL; all read length-prefixed/fixed-width fields with bounds checks.
+  - Internal-NUL preservation confirmed for all four (mongodb BSON string value, smb1 8-byte challenge, ldap octet-string attribute value, mssql INSTINST instance name).
+  - Hostile random-byte + truncation fuzz: 0 crashes, 0 shape violations.
+  - Focused property tests: 10160 passed. `oracle_verify_mssql.py`: exit 0, all verifications passed.
+  - **Result: no reproduced mismatch; no source or test changes made; baseline left intact** (reliability rules 6/8 — no fabrication of work).
 
 ### Verification (first-hand)
-- Focused: `tests/test_mysql.py tests/test_mysql_handshake_property.py` -> 132 passed.
-- Full: `coverage run --branch --source=ethscan -m pytest -q` -> 71616 passed,
-  157 skipped, 0 failed; TOTAL 100% (16763 stmts, 6368 branches, 0 missing).
-- `mypy ethscan/ tests/` -> clean (383 files); `ruff check ethscan/ tests/
-  check_readme.py` -> clean; `check_readme.py` -> 54 commands, 0 drift;
-  `git diff --check` clean.
-- Working tree changes are uncommitted (controller should commit):
-  `ethscan/mysql.py`, `tests/test_mysql.py`, `tests/test_mysql_handshake_property.py`.
+- Focused: `test_mongodb_buildinfo_property.py test_smb_response_property.py test_ldap_ber_property.py test_ldap_response_property.py test_mssql_prelogin_property.py test_mssql_prelogin_request_property.py` -> 10160 passed.
+- `oracle_verify_mssql.py` -> ALL VERIFICATIONS PASSED (exit 0).
+- Hostile/truncated fuzz probe -> 0 crashes / 0 mismatches; internal-NUL preservation confirmed.
+- `git status` clean; `git diff --check` clean.
 
 ### What remains unresolved
-- None for this defect. Pre-existing/harmless: a minimal len-0 packet returns
-  early and omits `salt2`/`auth_plugin_name` keys (the protocol says length 0
-  means no plugin-auth fields). Out of scope per prior contract: `oracle`/
-  `postgresql` empty-target in-band exit 0 and `ethscan/cli.py:4318` unreachable
-  guard.
+- None for this audit. Pre-existing/harmless (out of scope per prior contract): `oracle`/`postgresql` empty-target in-band exit 0 and `ethscan/cli.py:4318` unreachable guard.
 
 ### Approaches already tried / ruled out
-- The old split-at-first-NUL model and the old property oracle
-  (`min(len-8,13)`, 13 random salt2 bytes) are superseded; do not revert. The
-  two updated unit tests previously codified the bug; keep the new fixed-length
-  expectations.
+- NUL-split hunt via grep: negative. Speculative hardening of length-prefixed fields: ruled out (no reproduced mismatch).
 
 ### Next task
-- Audit the remaining protocol parsers for the same fixed-length/NUL class:
-  `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`
-  and `_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`,
-  `ethscan/mssql.py:_parse_prelogin_response`. Build independent spec oracles,
-  fuzz hostile/truncated inputs, and fix only a reproduced mismatch (smallest
-  change + regression test + oracle mirror). Constraints: do not modify
-  `.github/workflows/**`; do not commit manually (controller commits); preserve
-  the out-of-scope items; rerun focused then the full gate
-  (pytest+coverage/mypy/ruff/check_readme).
+- None pending. Repository fully green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
-(End of file - total 44 lines)
+(End of file)
