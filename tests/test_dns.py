@@ -678,6 +678,7 @@ def test_dns_availability_flag_false(monkeypatch) -> None:
 def test_dns_reload_tests_do_not_pollute_module() -> None:
     """Regression: the reload tests above must leave ethscan.dns bound
     to the real dns package (identity), not a fresh reimport. Run after them."""
+    pytest.importorskip("dns")
     import sys
 
     import ethscan.dns as dns_mod

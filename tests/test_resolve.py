@@ -992,6 +992,7 @@ def test_resolve_dnspython_available(monkeypatch) -> None:
 def test_resolve_dnspython_available_does_not_pollute_module() -> None:
     """Regression: the reload test above must leave ethscan.resolve bound to
     the real dns package (identity), not to its dummy. Run after it."""
+    pytest.importorskip("dns")
     import dns
 
     from ethscan import resolve

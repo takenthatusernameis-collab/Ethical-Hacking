@@ -2304,6 +2304,7 @@ def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch) -> None:
 def test_dns_reload_tests_do_not_pollute_module() -> None:
     """Regression: the reload tests above must leave ethscan.dnsbrute bound
     to the real dns package (identity), not a fresh reimport. Run after them."""
+    pytest.importorskip("dns")
     import sys
 
     import ethscan.dnsbrute as dnsbrute_mod

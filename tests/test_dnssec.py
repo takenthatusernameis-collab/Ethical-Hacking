@@ -2328,6 +2328,7 @@ def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
 def test_dns_reload_tests_do_not_pollute_module() -> None:
     """Regression: the reload tests above must leave ethscan.dnssec bound
     to the real dns package (identity), not a fresh reimport. Run after them."""
+    pytest.importorskip("dns")
     import sys
 
     import ethscan.dnssec as dnssec_mod

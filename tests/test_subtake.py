@@ -1203,6 +1203,7 @@ def test_dns_unavailable_import_error(monkeypatch) -> None:
 def test_dns_reload_tests_do_not_pollute_module() -> None:
     """Regression: the reload tests above must leave ethscan.subtake bound
     to the real dns package (identity), not a fresh reimport. Run after them."""
+    pytest.importorskip("dns")
     import sys
 
     import ethscan.subtake as subtake_mod
