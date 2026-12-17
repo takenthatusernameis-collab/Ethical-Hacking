@@ -23,3 +23,5 @@
 
 ### Next task
 - None pending. Repository fully green at 100% statement + branch coverage. This session independently re-verified the full gate (71632 passed / 147 skipped / 0 failed; mypy clean 383 files; ruff clean; check_readme 54/54, 0 drift; working tree clean) and probed fresh angles (ethscan/service.py, vuln.py, nmap.py, fileio.py, headers.py — all computational/parser logic correct and well-guarded; no defect reproduced). Per reliability rules 6/8: no source or test changes made; no speculative fix invented for a non-existent gap. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not touch the out-of-scope `oracle`/`postgresql` empty-target contract or `cli.py:4318` guard.
+
+(End of file - total 25 lines)
