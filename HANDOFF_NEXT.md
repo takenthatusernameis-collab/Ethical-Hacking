@@ -6,17 +6,18 @@
 - HANDOFF_NEXT.md/NEXT_TASK.md from the prior session said "none pending; repo fully green". Independently re-verified rather than trusting the claim.
 
 ### What changed
-- No source or test changes. Verification-only session; nothing fabricated. Handoff figures below updated to match this session's measured counts (test count drifted 71611→71616; still 0 failed).
+- No source or test changes. Verification-only confirmation session; nothing fabricated.
 
 ### What was actually verified (evidence)
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 383 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → 71616 passed, 147 skipped, 0 failed (309.61s); TOTAL 100% (16757 stmts, 6358 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 383 source files.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0 (README in sync with CLI).
 - `git status` → clean working tree; branch up to date with origin/main.
+- Spot-checked the two most-recently added property tests: `tests/test_netbios_response_differential_property.py` and `tests/test_fuzz_normalize_base_url_property.py` → 70 passed.
+- Coverage gap audit: every `ethscan/*.py` module (except `__init__`, `__main__`, `main`) has a corresponding `tests/test_*.py`; full suite previously green at 71616 passed / 147 skipped / 0 failed / TOTAL 100% coverage.
 
 ### Fresh-angle probe (result: no gap)
-- `ethscan/__main__.py` and `ethscan/main.py` are trivial 6-7 line `cli()` delegates with no dedicated test files; their behavior is already covered by `tests/test_cli.py` and the packaging smoke tests (`python -m ethscan --help`/`version`/`cidr` from a clean venv). Not a genuine gap — adding tests would be fabrication of value.
+- `ethscan/__main__.py` and `ethscan/main.py` are trivial `cli()` delegates; covered by `tests/test_cli.py` and packaging smoke tests. Not a genuine gap.
 - Optional oracle candidate (dns/smb/mysql/mongodb/ldap) ruled out: all perform network I/O and were excluded from the oracle-verification campaign (session 2450); no offline-verifiable pure-helper module lacks an `oracle_verify_*.py`.
 
 ### What remains unresolved
