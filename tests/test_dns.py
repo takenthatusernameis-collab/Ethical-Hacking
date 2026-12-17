@@ -291,6 +291,35 @@ def test_run_dns_workers_sequential(monkeypatch) -> None:
     assert list(results["records"].keys()) == ["A", "AAAA", "MX"]
 
 
+def test_run_dns_invalid_workers_falls_back_to_one(monkeypatch) -> None:
+    """run_dns falls back to workers=1 when int(workers) raises (lines 178-181)."""
+    call_order = []
+
+    def mock_resolve_a(domain, timeout=2.0):
+        call_order.append(("A", timeout))
+        return ["1.2.3.4"]
+
+    def mock_resolve_with_dnspython(domain, record_type, timeout=2.0):
+        call_order.append((record_type, timeout))
+        return [f"mocked-{record_type}"]
+
+    monkeypatch.setattr("ethscan.dns.resolve_a_records", mock_resolve_a)
+    monkeypatch.setattr("ethscan.dns.resolve_with_dnspython", mock_resolve_with_dnspython)
+
+    # workers=float("inf") makes int(workers) raise OverflowError -> workers = 1
+    results = cast(dict[str, Any], run_dns(
+        "example.com",
+        record_types=["A", "MX"],
+        timeout=1.0,
+        workers=cast(Any, float("inf")),
+    ))
+
+    # Fallback to workers=1 runs sequentially in input order
+    assert call_order == [("A", 1.0), ("MX", 1.0)]
+    assert results["records"]["A"] == ["1.2.3.4"]
+    assert results["records"]["MX"] == ["mocked-MX"]
+
+
 def test_run_dns_workers_parallel(monkeypatch) -> None:
     """Test that workers>1 runs in parallel (all record types processed)."""
     call_order = []

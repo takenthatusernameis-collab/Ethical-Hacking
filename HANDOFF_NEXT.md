@@ -1,5 +1,31 @@
 # Handoff
 
+## Session (Thu Dec 17 2026): close the last coverage gap in `ethscan/dns.py` (100% coverage gate)
+
+### Completed work
+- Identified the last untested defensive branch: `ethscan/dns.py:178-181` (`int(workers)` fallback raising `TypeError`/`ValueError`/`OverflowError` -> `workers = 1`) was uncovered (dns.py was at 99%).
+- Added `test_run_dns_invalid_workers_falls_back_to_one` in `tests/test_dns.py`: calls `run_dns` with `workers=float("inf")` (cast to `Any` since the parameter is typed `int`), which triggers `OverflowError` in `int(workers)` and exercises the `workers = 1` fallback. Verifies sequential order is preserved.
+- `ethscan/smb.py` confirmed 100% (its two gaps from session 167 were already closed).
+
+### Verification (first-hand)
+- `python -m pytest tests/test_dns.py ... --cov=ethscan.dns` -> dns.py 100% (151/151).
+- `python -m pytest tests/test_smb.py ... --cov=ethscan.smb` -> smb.py 100% (498/498).
+- Full suite: `python -m pytest -q` -> 71627 passed, 147 skipped, 0 failed.
+- Full coverage: `python -m pytest --cov=ethscan` -> 100% (16763 statements, 0 missing) across all 61 modules; `fail_under=100` gate reached.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 383 source files.
+- `python -m ruff check ethscan/ tests/` -> All checks passed.
+- `python -m pytest tests/test_coverage_config_gate.py -q` -> 4 passed.
+- `git status` clean; working tree contains only the new test in `tests/test_dns.py`.
+
+### What remains unresolved
+- None. Pre-existing/harmless (out of scope per prior contract): `oracle`/`postgresql` empty-target in-band exit 0 and `ethscan/cli.py:4318` unreachable guard.
+
+### Approaches already tried / ruled out
+- None new; the coverage gap was reproduced first (coverage report showed missing lines 180-181) then fixed with a single focused test.
+
+### Next task
+- None pending. Repository fully green at 100% coverage. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
 ## Session (Thu Dec 17 2026): MySQL HandshakeV10 part-2 fixed-length/NUL fix (committed at HEAD e7111d9) + protocol-parser audit (clean)
 
 ### Completed work
