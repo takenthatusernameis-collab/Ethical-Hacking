@@ -3150,3 +3150,22 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 - Substring RC matching (reverted earlier; do not revert), regenerating the script on every run (rejected), CLI writing the warning to stdout/suppressing it (rejected; stream separation is correct), pinning click (rejected; pyproject allows >=8.1 and 8.5.1 is supported latest), changing the other 4 `json.loads(result.output)` sites (not needed; pass under 8.5.1; kept diff minimal).
 ## Next task
 - No code change pending. Re-run the clean-venv sdist full suite with coverage after any change; any future CLI JSON test must parse `result.stdout`. Optional bounded candidate only after a reproduced regression: standalone differential oracle for a pure-helper module lacking `oracle_verify_*.py` (dns/smb/mysql/mongodb/ldap). Do not modify `.github/workflows/**`; do not commit manually.
+
+# Session (Wed Dec 17 2026, baseline re-verified; fresh-angle probe; none pending)
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the claim, then ran a fresh-angle probe for a genuine bounded gap.
+- Re-verified the FULL gate: `python -m pytest -q` → 71611 passed, 147 skipped, 0 failed (309s); `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (16757 stmts, 6358 branches, 0 missing); `python -m mypy ethscan/ tests/` → Success: no issues in 383 source files; `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0; `git status` clean; branch up to date with origin/main. Handoff claim confirmed accurate, not stale.
+- Fresh-angle probe (result: no gap): `ethscan/__main__.py` and `ethscan/main.py` are trivial 6-7 line `cli()` delegates with no dedicated test files; behavior already covered by `tests/test_cli.py` and packaging smoke tests (`python -m ethscan --help`/`version`/`cidr` from a clean venv). Adding tests would be fabrication of value. Optional oracle candidate (dns/smb/mysql/mongodb/ldap) ruled out: all perform network I/O and were excluded from the oracle-verification campaign (session 2450); no offline-verifiable pure-helper module lacks an `oracle_verify_*.py`.
+- Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made. Updated HANDOFF_NEXT.md and NEXT_TASK.md with this session's evidence and "none pending" status.
+
+## What was actually verified (evidence)
+- All five gates above green first-hand; pytest count 71611/147/0 matches HANDOFF_NEXT.md exactly. `git diff --stat` empty.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
+
+## Next task
+- None pending. Repository fully green with 100% coverage (71611 passed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.

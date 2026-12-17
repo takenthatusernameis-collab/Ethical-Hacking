@@ -1,48 +1,29 @@
 # Handoff
 
-## Session (Wed Dec 17 2026): baseline re-verification; stale handoff corrected
+## Session (Wed Dec 17 2026): baseline re-verified; fresh-angle probe; none pending
 
 ### Prior assignment status
-- The queued Click 8.5.1 test-compatibility fix in `tests/test_cli.py` (two
-  `--validate` JSON tests now parse `result.stdout` instead of `result.output`)
-  was ALREADY committed and present in the tree — both target tests use
-  `result.stdout` with explanatory comments. git status is clean; nothing is
-  uncommitted and there is nothing to commit. The previous handoff's claim that
-  the fix was "uncommitted" and needed a controller commit was stale for this
-  checkout.
+- HANDOFF_NEXT.md/NEXT_TASK.md from the prior session said "none pending; repo fully green". Independently re-verified rather than trusting the claim.
 
 ### What changed
-- No source or test changes. Corrected the stale `NEXT_TASK.md`/`HANDOFF_NEXT.md`
-  to reflect the true state (fix already committed; no pending work).
+- No source or test changes. Verification-only session; nothing fabricated.
 
-### What was actually verified
-- `python -m pytest -q` → 71611 passed, 147 skipped, 0 failed (307s).
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100%
-  (0 missing statements/branches).
-- `python -m mypy --check-untyped-defs ethscan/ tests/` → Success: no issues
-  found in 383 source files.
+### What was actually verified (evidence)
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 383 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → 71611 passed, 147 skipped, 0 failed (309s); TOTAL 100% (16757 stmts, 6358 branches, 0 missing).
 - `git status` → clean working tree; branch up to date with origin/main.
 
+### Fresh-angle probe (result: no gap)
+- `ethscan/__main__.py` and `ethscan/main.py` are trivial 6-7 line `cli()` delegates with no dedicated test files; their behavior is already covered by `tests/test_cli.py` and the packaging smoke tests (`python -m ethscan --help`/`version`/`cidr` from a clean venv). Not a genuine gap — adding tests would be fabrication of value.
+- Optional oracle candidate (dns/smb/mysql/mongodb/ldap) ruled out: all perform network I/O and were excluded from the oracle-verification campaign (session 2450); no offline-verifiable pure-helper module lacks an `oracle_verify_*.py`.
+
 ### What remains unresolved
-- None. No reproducible gap found:
-  - TODO/FIXME/HACK/XXX scan → only a non-actionable "GH-XXX" docstring
-    placeholder in tests/test_web.py:1706.
-  - mypy --check-untyped-defs → clean.
-  - coverage → 100%, no missing lines.
+- None. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
 
 ### Approaches already tried / ruled out
-- No fix attempted: exhaustive gap-hunting (TODO scan, check-untyped-defs,
-  coverage) came up clean. Per the reliability rules, no speculative or
-  verification-only work was fabricated.
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
 
 ### Next task
-- None pending. Repository is fully green. If future work is needed, reproduce a
-  concrete gap first (fresh-install failure, focused failing check, or
-  behavioral evidence vs documented contract), apply the smallest safe fix,
-  rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme),
-  and do not speculate or weaken safety controls. `oracle`/`postgresql`
-  empty-target handling remains intentionally out of scope per their documented
-  contract (exit 0, in-band error). `ethscan/cli.py` unreachable defensive
-  guard remains a documented known limitation.
+- None pending. Repository fully green with 100% coverage (71611 passed). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not fabricate work or repeat verification-only sessions as progress.
