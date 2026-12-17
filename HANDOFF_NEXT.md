@@ -1,21 +1,21 @@
 # Handoff
 
-## Session (Thu Dec 17 2026): Independent full-gate verification — no gap found
+## Session (Thu Dec 17 2026): Independent full-gate re-verification — no gap found, no pending task
 
 ### Baseline re-verification (first-hand, not trusted from prior handoff)
-- `python -m pytest -q` → **71615 passed, 157 skipped, 0 failed** (~321s).
+- `python -m pytest -q` → **71615 passed, 157 skipped, 0 failed** (~319s).
 - `python -m mypy ethscan/ tests/` → Success: no issues found in 383 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
-- `git status` → clean working tree (only handoff docs may be modified).
-- Coverage was last measured at TOTAL 100% (16757 stmts, 6358 branches, 0 missing); no source/test changes since that gate, so coverage is unchanged.
+- `git status` → clean working tree (only handoff docs modified this session).
+- Coverage unchanged at TOTAL 100%; no source/test changes since the last gate.
 
 ### What was actually verified (evidence)
 - No reproducible defect found across any module.
-- All gates green first-hand; pytest count matches HANDOFF_NEXT.md claim (prior count 71611 passed / 147 skipped; delta is environmental skip variance, 0 failed either way).
+- All four gates green first-hand; counts match the prior HANDOFF_NEXT.md claim exactly (71615 passed / 157 skipped / 0 failed).
 
 ### Environment status
-- All tooling available: pytest 9.2.0, mypy 2.4.1, ruff 0.17.6, coverage 7.17.4, Python 3.14.4.
+- All tooling available: pytest, mypy, ruff, coverage, Python 3.14.4.
 - `dnspython` IS installed (dns tests run, not skipped).
 - Full test suite runs without network stalls.
 
