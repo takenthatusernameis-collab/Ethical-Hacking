@@ -6340,10 +6340,10 @@ def test_s3_invalid_target_is_usage_error() -> None:
 
 
 def test_fuzz_invalid_target_is_usage_error() -> None:
-    """An empty or whitespace fuzz target is rejected as a usage error."""
+    """An empty/whitespace fuzz target or one with an empty host is a usage error."""
     runner = CliRunner()
 
-    for bad in ("", "   ", "https://"):
+    for bad in ("", "   ", "https://", ":6379", "https://:6379"):
         result = runner.invoke(cli, ["fuzz", "--target", bad])
         assert result.exit_code == 2, f"Expected exit code 2 for {bad!r}, got {result.exit_code}: {result.output}"
         assert "Invalid value for '--target'" in result.output

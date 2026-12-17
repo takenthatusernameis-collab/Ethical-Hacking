@@ -117,7 +117,7 @@ def oracle_normalize_base_url(target: str) -> str:
     _check_target_host(normalized)
     parsed = _parse_url(normalized)
     _url_port(parsed)
-    host = parsed.hostname or parsed.netloc or ""
+    host = parsed.hostname or ""
     if not host:
         raise TargetSpecError(f"Could not parse host from target {target!r}")
     return f"{parsed.scheme}://{_strip_userinfo_authority(parsed.netloc)}"
@@ -171,7 +171,6 @@ def _assert_both_raise(target: str) -> None:
         ("127.0.0.1", "https://127.0.0.1"),
         ("127.0.0.1:8080", "https://127.0.0.1:8080"),
         ("https://127.0.0.1:8080", "https://127.0.0.1:8080"),
-        (":6379", "https://:6379"),
     ],
 )
 def test_normalize_base_url_matches_oracle_for_valid_targets(
@@ -199,6 +198,11 @@ def test_normalize_base_url_matches_oracle_for_valid_targets(
         "https://example.com:notaport",
         "https://example.com:99999",
         "https://ex ample.com",
+        "https://:6379",
+        ":6379",
+        "http://:80/x",
+        "https://user@:6379",
+        "https://@",
         "http://[::1",
         "http://example.com]",
         "https://%00example.com",

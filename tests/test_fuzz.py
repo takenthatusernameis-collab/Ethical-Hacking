@@ -466,6 +466,16 @@ def test_normalize_base_url_host_guard() -> None:
         _normalize_base_url("http://")
 
 
+def test_run_fuzz_rejects_empty_host_with_port() -> None:
+    """An empty host with a port is unusable, not a valid base URL."""
+    from ethscan.fuzz import run_fuzz
+    from ethscan.target import TargetSpecError
+
+    for target in (":6379", "https://:6379", "http://:80/x", "https://user@:6379"):
+        with pytest.raises(TargetSpecError, match="Could not parse host from target"):
+            run_fuzz(target, wordlist=["/ok"], timeout=1.0)
+
+
 def test_run_fuzz_default_wordlist() -> None:
     """Cover line 151: default wordlist is used when wordlist is None."""
     results = run_fuzz("http://nonexistent.invalid.domain.tld", wordlist=None, timeout=1.0)

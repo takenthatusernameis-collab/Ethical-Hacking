@@ -65,7 +65,7 @@ def _normalize_base_url(target: str) -> str:
     check_target_host(normalized)
     parsed = parse_url(normalized)
     url_port(cast("SplitResult", parsed))
-    host = parsed.hostname or parsed.netloc or ""
+    host = parsed.hostname or ""
     if not host:  # pragma: no branch - defensive guard
         raise TargetSpecError(f"Could not parse host from target {target!r}")
     return f"{parsed.scheme}://{strip_userinfo(parsed.netloc)}"
