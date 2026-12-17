@@ -11,6 +11,9 @@ Functions verified:
 - format_install_report_json
 - format_install_report_markdown
 - format_install_report_csv
+- format_uninstall_report_json
+- format_uninstall_report_markdown
+- format_uninstall_report_csv
 
 The script runs silently on success, prints mismatches on failure, and
 exits with non-zero code if any oracle mismatch is found.
@@ -36,6 +39,9 @@ from ethscan.completion import (
     format_install_report_csv,
     format_install_report_json,
     format_install_report_markdown,
+    format_uninstall_report_csv,
+    format_uninstall_report_json,
+    format_uninstall_report_markdown,
 )
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -190,6 +196,54 @@ def oracle_format_install_report_csv(result: object) -> str:
     return output.getvalue().rstrip("\r\n")
 
 
+def oracle_format_uninstall_report_json(result: object) -> str:
+    """Oracle for format_uninstall_report_json using stdlib only."""
+    return json.dumps(result, indent=2, default=str)
+
+
+def oracle_format_uninstall_report_markdown(result: object) -> str:
+    """Oracle for format_uninstall_report_markdown using stdlib only."""
+    if not isinstance(result, dict):
+        result = {}
+    lines = [
+        "# ethscan Completion Uninstallation",
+        "",
+        f"- **Shell:** {result.get('shell', '')}",
+        f"- **Script Path:** {result.get('script_path', '')}",
+        f"- **RC File:** {result.get('rc_file', '')}",
+        f"- **Uninstalled:** {'Yes' if result.get('uninstalled') else 'No'}",
+        f"- **Already Uninstalled:** {'Yes' if result.get('already_uninstalled') else 'No'}",
+        f"- **Script Removed:** {'Yes' if result.get('script_removed') else 'No'}",
+        "",
+        "## Message",
+        "",
+        f"{result.get('message', '')}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def oracle_format_uninstall_report_csv(result: object) -> str:
+    """Oracle for format_uninstall_report_csv using stdlib only.
+
+    Coerces non-dict input to {}, then writes field/value rows, sanitizing
+    every cell (mirrors SanitizingCSVWriter).
+    """
+    if not isinstance(result, dict):
+        result = {}
+    output = io.StringIO()
+    writer = csv.writer(output)
+    _oracle_csv_row(writer, ["field", "value"])
+    _oracle_csv_row(writer, ["shell", result.get("shell", "")])
+    _oracle_csv_row(writer, ["script_path", result.get("script_path", "")])
+    _oracle_csv_row(writer, ["rc_file", result.get("rc_file", "")])
+    _oracle_csv_row(writer, ["uninstalled", "true" if result.get("uninstalled") else "false"])
+    _oracle_csv_row(writer, ["already_uninstalled", "true" if result.get("already_uninstalled") else "false"])
+    _oracle_csv_row(writer, ["script_removed", "true" if result.get("script_removed") else "false"])
+    _oracle_csv_row(writer, ["message", result.get("message", "")])
+    return output.getvalue().rstrip("\r\n")
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Hostile input generators
 # ──────────────────────────────────────────────────────────────────────────────
@@ -258,6 +312,16 @@ _INSTALL_SCALAR_FIELDS = (
     "message",
 )
 
+_UNINSTALL_SCALAR_FIELDS = (
+    "shell",
+    "script_path",
+    "rc_file",
+    "uninstalled",
+    "already_uninstalled",
+    "script_removed",
+    "message",
+)
+
 
 def generate_hostile_completion_reports() -> list[object]:
     """Hostile completion report dicts (keys: shell, prog_name, script)."""
@@ -321,6 +385,39 @@ def generate_hostile_install_reports() -> list[object]:
     return reports
 
 
+def generate_hostile_uninstall_reports() -> list[object]:
+    """Hostile uninstall report dicts (keys: shell, script_path, rc_file, uninstalled, already_uninstalled, script_removed, message)."""
+    reports: list[object] = []
+    reports.extend(generate_hostile_top_level_values())
+
+    base: dict[str, object] = {
+        "shell": "bash",
+        "script_path": "~/.ethscan_complete.bash",
+        "rc_file": "~/.bashrc",
+        "uninstalled": True,
+        "already_uninstalled": False,
+        "script_removed": True,
+        "message": "Completion for bash uninstalled successfully.",
+    }
+
+    # One hostile scalar field at a time.
+    for field in _UNINSTALL_SCALAR_FIELDS:
+        for hostile in _HOSTILE_SCALARS:
+            d = dict(base)
+            d[field] = hostile
+            reports.append(d)
+
+    # Minimal / partial dicts.
+    reports.extend([
+        {},
+        {"shell": "zsh", "uninstalled": False},
+        {"message": None},
+        {"uninstalled": None, "already_uninstalled": None, "message": None},
+    ])
+
+    return reports
+
+
 # Randomized reports over hostile field pools.
 def generate_randomized_reports() -> list[object]:
     rng = random.Random(20261205)
@@ -339,6 +436,12 @@ def generate_randomized_reports() -> list[object]:
         reports.append(report)
 
         report = {}
+        for field in _UNINSTALL_SCALAR_FIELDS:
+            if rng.random() < 0.8:
+                report[field] = rng.choice(_HOSTILE_SCALARS)
+        reports.append(report)
+
+        report = {}
         if rng.random() < 0.5:
             report["shell"] = rng.choice(["bash", "zsh", "fish", None, 1, "=cmd"])
         if rng.random() < 0.5:
@@ -349,6 +452,10 @@ def generate_randomized_reports() -> list[object]:
             report["installed"] = rng.choice([True, False, None, 1, 0, "yes"])
         if rng.random() < 0.5:
             report["message"] = rng.choice(["ok", None, 3.14, "=cmd", "line\nbreak"])
+        if rng.random() < 0.5:
+            report["uninstalled"] = rng.choice([True, False, None, 1, 0, "yes"])
+        if rng.random() < 0.5:
+            report["script_removed"] = rng.choice([True, False, None, 1, 0, "yes"])
         reports.append(report)
     return reports
 
@@ -429,10 +536,26 @@ def main() -> int:
             format_install_report_csv,
             oracle_format_install_report_csv,
         ),
+        (
+            "format_uninstall_report_json",
+            format_uninstall_report_json,
+            oracle_format_uninstall_report_json,
+        ),
+        (
+            "format_uninstall_report_markdown",
+            format_uninstall_report_markdown,
+            oracle_format_uninstall_report_markdown,
+        ),
+        (
+            "format_uninstall_report_csv",
+            format_uninstall_report_csv,
+            oracle_format_uninstall_report_csv,
+        ),
     ]
 
     completion_reports = generate_hostile_completion_reports()
     install_reports = generate_hostile_install_reports()
+    uninstall_reports = generate_hostile_uninstall_reports()
     randomized = generate_randomized_reports()
 
     all_mismatches: list[_MISMATCH] = []
@@ -443,14 +566,21 @@ def main() -> int:
         datasets: list[list[object]]
         if name.startswith("format_completion_report"):
             datasets = [completion_reports, randomized]
-        else:
+        elif name.startswith("format_install_report"):
             datasets = [install_reports, randomized]
+        else:  # format_uninstall_report
+            datasets = [uninstall_reports, randomized]
         mismatches = verify_formatters(name, ours_fn, oracle_fn, datasets)
         all_mismatches.extend(mismatches)
         total_checks += len(completion_reports) * 0  # placeholder
         print(f"  {'FAIL: %d mismatches' % len(mismatches) if mismatches else 'OK'}", file=sys.stderr)
 
-    total_checks = len(completion_reports) * 3 + len(install_reports) * 3 + len(randomized) * 6
+    total_checks = (
+        len(completion_reports) * 3
+        + len(install_reports) * 3
+        + len(uninstall_reports) * 3
+        + len(randomized) * 9
+    )
 
     if all_mismatches:
         print(f"\n=== TOTAL MISMATCHES: {len(all_mismatches)} ===", file=sys.stderr)
