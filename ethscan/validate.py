@@ -263,6 +263,7 @@ def run_validate(
     """
     port_results: list[dict[str, object]] = []
     profile_result: dict[str, object] | None = None
+    cidr_results: list[dict[str, object]] = []
 
     # Handle profile validation
     if profile:
@@ -293,15 +294,39 @@ def run_validate(
                 "error": None,
             }
 
-    if ports:
+    # Non-string port input is reported in-band (validate's contract: invalid
+    # specs are valid=False results, never exceptions) instead of crashing on
+    # .strip(). A non-string ports value takes precedence over profile, matching
+    # the original `if ports:`-first flow. The CLI only passes strings, but
+    # library callers may not.
+    if ports is not None and not isinstance(ports, str):
+        port_results.append(
+            {
+                "spec": str(ports),
+                "valid": False,
+                "ports": [],
+                "count": 0,
+                "error": f"Invalid port specification: expected a string, got {type(ports).__name__}",
+            }
+        )
+    elif ports:
         port_results.append(_validate_port_spec(ports))
     elif profile_result is not None:
         port_results.append(profile_result)
 
-    cidr_results: list[dict[str, object]] = []
-    cidr_specs: list[str] = []
-    if cidrs:
-        cidr_specs = [s.strip() for s in cidrs.split(",") if s.strip()]
+    # Non-string CIDR input is reported in-band instead of crashing on .split().
+    if cidrs is not None and not isinstance(cidrs, str):
+        cidr_results.append(
+            {
+                "spec": str(cidrs),
+                "valid": False,
+                "canonical": None,
+                "network": None,
+                "error": f"Invalid CIDR specification: expected a string, got {type(cidrs).__name__}",
+            }
+        )
+    elif cidrs:
+        cidr_specs: list[str] = [s.strip() for s in cidrs.split(",") if s.strip()]
         for spec in cidr_specs:
             cidr_results.append(_validate_cidr(spec))
 

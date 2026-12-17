@@ -520,6 +520,48 @@ def test_run_validate_notes_added() -> None:
     assert any("port" in n.lower() for n in result["notes"])
 
 
+def test_run_validate_non_string_ports_reports_inband_error() -> None:
+    """A non-string ``ports`` must not crash; it is reported in-band as invalid."""
+    result = run_validate(ports=123)
+    assert result["summary"]["ports_specified"] == 1
+    assert result["summary"]["ports_valid"] == 0
+    assert result["summary"]["all_valid"] is False
+    assert len(result["ports"]) == 1
+    assert result["ports"][0]["valid"] is False
+    assert result["ports"][0]["ports"] == []
+    assert "expected a string" in result["ports"][0]["error"]
+
+
+def test_run_validate_non_string_cidrs_reports_inband_error() -> None:
+    """A non-string ``cidrs`` must not crash; it is reported in-band as invalid."""
+    result = run_validate(cidrs=5)
+    assert result["summary"]["cidrs_specified"] == 1
+    assert result["summary"]["cidrs_valid"] == 0
+    assert result["summary"]["all_valid"] is False
+    assert len(result["cidrs"]) == 1
+    assert result["cidrs"][0]["valid"] is False
+    assert result["cidrs"][0]["canonical"] is None
+    assert "expected a string" in result["cidrs"][0]["error"]
+
+
+def test_run_validate_non_string_ports_takes_precedence_over_profile() -> None:
+    """A non-string ``ports`` still blocks the profile fallback."""
+    result = run_validate(ports=123, profile="fast")
+    assert result["summary"]["ports_specified"] == 1
+    assert result["summary"]["ports_valid"] == 0
+    assert len(result["ports"]) == 1
+    assert result["ports"][0]["valid"] is False
+    assert "expected a string" in result["ports"][0]["error"]
+
+
+def test_run_validate_non_string_ports_and_cidrs() -> None:
+    result = run_validate(ports="not-a-port", cidrs=3.14)
+    assert result["summary"]["all_valid"] is False
+    assert result["ports"][0]["valid"] is False
+    assert result["cidrs"][0]["valid"] is False
+    assert "expected a string" in result["cidrs"][0]["error"]
+
+
 # ---------------------------------------------------------------------------
 # format_validate_report_json
 # ---------------------------------------------------------------------------

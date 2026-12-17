@@ -62,6 +62,8 @@ def normalize_cidr(value: str) -> str:
     Raises:
         CidrSpecError: If the value is empty or is not a valid IPv4/IPv6 network.
     """
+    if not isinstance(value, str):
+        raise CidrSpecError(f"Invalid CIDR value: expected a string, got {type(value).__name__}")
     value = value.strip()
     if not value:
         raise CidrSpecError("Empty CIDR value")
@@ -212,6 +214,12 @@ def run_cidr(
         Structured results with network info, optional membership test,
         and optional set difference.
     """
+    if not isinstance(cidr, str):
+        raise CidrSpecError(f"Invalid CIDR value: expected a string, got {type(cidr).__name__}")
+    if contains is not None and not isinstance(contains, str):
+        raise CidrSpecError(f"Invalid contains value: expected a string, got {type(contains).__name__}")
+    if diff is not None and not isinstance(diff, str):
+        raise CidrSpecError(f"Invalid diff value: expected a string, got {type(diff).__name__}")
     normalized = _normalize_cidr(cidr)
     network = ipaddress.ip_network(normalized, strict=False)
     info = _format_network_info(network)
