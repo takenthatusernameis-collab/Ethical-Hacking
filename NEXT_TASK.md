@@ -3,11 +3,11 @@
 None pending. Repository fully green with 100% coverage (71616 passed, 147 skipped, 0 failed).
 
 ### Verified this session (evidence)
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python -m mypy ethscan/ tests/` → Success: no issues in 383 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
+- `python -m pytest -q` → 71616 passed, 147 skipped, 0 failed.
 - `git status` → clean; branch up to date with origin/main.
-- Spot-checked `tests/test_netbios_response_differential_property.py` and `tests/test_fuzz_normalize_base_url_property.py` → 70 passed.
 
 ### Fresh-angle probe (no gap found)
 - `ethscan/__main__.py` and `ethscan/main.py` are trivial `cli()` delegates; covered by `tests/test_cli.py` and packaging smoke tests. No dedicated test warranted.
