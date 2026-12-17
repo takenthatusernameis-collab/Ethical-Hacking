@@ -4,7 +4,9 @@
 
 The protocol-parser fixed-length/NUL audit is complete: `ethscan/mongodb.py:_parse_buildinfo_response`, `ethscan/smb.py:_parse_smb_response`/`_parse_smb2_response`, `ethscan/ldap.py:_parse_ldap_response`/`_parse_attribute`, and `ethscan/mssql.py:_parse_prelogin_response` were audited (independent spec oracles + hostile/truncated fuzz). None exhibits the fixed-length/NUL class fixed in `mysql.py`; all use length-prefixed/fixed-width fields with bounds checks and preserve internal NUL bytes. No defect was reproduced, so no source or test changes were made and the baseline was left intact.
 
-Evidence: 10160 focused property tests passed; `oracle_verify_mssql.py` exit 0; hostile/truncated fuzz probe 0 crashes/0 mismatches; `git status` clean.
+This session (Thu Dec 17 2026): no assignment existed; baseline re-verified green first-hand — `pytest -q` 71627 passed / 147 skipped / 0 failed; `mypy ethscan/ tests/` clean (383 source files); `ruff check ethscan/ tests/` clean; working tree clean, up to date with origin/main. No source or test changes made (no fabrication of work; no in-scope gap).
+
+Evidence: `pytest -q` 71627 passed; `mypy` success; `ruff` all checks passed; `git status` clean.
 
 ### Constraints (for any future task)
 - Do not modify `.github/workflows/**`.

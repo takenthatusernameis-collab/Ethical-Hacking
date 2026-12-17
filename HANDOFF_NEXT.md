@@ -53,3 +53,25 @@
 - None pending. Repository fully green. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
 (End of file)
+
+# Session (Thu Dec 17 2026): baseline re-verification (no work pending)
+
+### Completed work
+- No prior agent assignment; HANDOFF_NEXT/NEXT_TASK both reported "None pending". Inspected the repository: working tree clean, branch up to date with origin/main, ethscan imports under Python 3.14.4.
+- Confirmed the only remaining items are explicitly out of scope: `oracle.py:369` and `postgresql.py:328` swallow `TargetSpecError` into in-band error dicts (documented exit-0 contract — intentionally preserved); `ethscan/cli.py:4318` unreachable guard (out of scope per prior contract).
+- Per reliability rules 6/8 (no fabrication of work): no source or test changes made; no speculative fix invented for a non-existent gap.
+
+### Verification (first-hand, this session)
+- `python -m pytest -q` -> 71627 passed, 147 skipped, 0 failed (baseline matches prior handoff).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 383 source files.
+- `python -m ruff check ethscan/ tests/` -> All checks passed.
+- `git status` clean; `git diff --check` clean.
+
+### What remains unresolved
+- None in scope. Out of scope (preserved): `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable guard.
+
+### Approaches already tried / ruled out
+- None; no gap reproduced, so no fix attempted.
+
+### Next task
+- None pending. Repository fully green. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not touch the out-of-scope `oracle`/`postgresql` empty-target contract or `cli.py:4318` guard.
