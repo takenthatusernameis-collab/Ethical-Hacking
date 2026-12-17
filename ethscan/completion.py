@@ -78,21 +78,29 @@ def _validate_prog_name(prog_name: str) -> None:
         prog_name: The candidate program name.
 
     Raises:
-        ValueError: If the name is empty/blank, is not text, or contains
-            whitespace, a control character, or a shell metacharacter.
+        ValueError: If the name is empty/blank, begins with a hyphen (which
+            shell completion treats as an option and cannot register as a
+            command name), is not text, or contains whitespace, a control
+            character, or a shell metacharacter.
     """
-    if not isinstance(prog_name, str) or not prog_name.strip() or any(
-        char.isspace()
-        or ord(char) < 0x20
-        or 0x7F <= ord(char) <= 0x9F
-        or 0xD800 <= ord(char) <= 0xDFFF
-        or char in _PROG_NAME_FORBIDDEN
-        for char in prog_name
+    if (
+        not isinstance(prog_name, str)
+        or not prog_name.strip()
+        or prog_name.startswith("-")
+        or any(
+            char.isspace()
+            or ord(char) < 0x20
+            or 0x7F <= ord(char) <= 0x9F
+            or 0xD800 <= ord(char) <= 0xDFFF
+            or char in _PROG_NAME_FORBIDDEN
+            for char in prog_name
+        )
     ):
         raise ValueError(
             f"Invalid program name {prog_name!r}: a program name must be "
-            "non-empty and contain no whitespace, control characters, "
-            "or shell metacharacters"
+            "non-empty, must not begin with a hyphen (shell completion "
+            "treats a leading hyphen as an option), and must contain no "
+            "whitespace, control characters, or shell metacharacters"
         )
 
 

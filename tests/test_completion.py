@@ -181,6 +181,8 @@ _INVALID_PROG_NAMES = [
     "a\\b",
     "a(b)",
     "a=b",
+    "-foo",
+    "--bar",
 ]
 
 
@@ -831,6 +833,39 @@ def test_completion_install_script_updated_in_markdown_and_csv_reports(
     )
     assert result3.exit_code == 0, result3.output
     assert "script_updated,false" in result3.output.splitlines()
+
+
+def test_completion_install_rejects_leading_hyphen_prog_name(
+    monkeypatch, tmp_path
+) -> None:
+    """A leading hyphen is refused before any script or RC file is written.
+
+    ``--prog-name=-foo`` is accepted by Click but cannot be embedded in the
+    generated ``complete`` command: bash parses the leading hyphen as an
+    option and the generated script fails when sourced. Regression for the
+    install path that previously exited 0 and wrote a broken script.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "completion",
+            "--install",
+            "--shell",
+            "bash",
+            "--prog-name=-foo",
+            "--output-format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Invalid program name" in result.output
+    assert not (fake_home / ".ethscan_complete.bash").exists()
+    assert not (fake_home / ".bashrc").exists()
 
 
 def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:

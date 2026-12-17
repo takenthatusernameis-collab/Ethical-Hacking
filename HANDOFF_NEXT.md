@@ -1,5 +1,30 @@
 # Handoff
 
+## Session (Thu Dec 17 2026): completion `--prog-name` leading-hyphen fix + regression tests
+
+### Completed work
+- **Defect (reproduced pre-fix):** `_validate_prog_name` accepted a program name beginning with `-`. `ethscan completion bash --install --prog-name=-foo` exited 0, appended the RC source line, and wrote a script containing `complete -o nosort -F __foo_completion -foo`; sourcing that "installed" script failed in bash with `complete: o: invalid option name` (rc 2). `--prog-name=--bar` failed similarly (`complete: --: invalid option`). Valid names (`my-tool`, `my.tool`, `/opt/my-tool`) still generated sourceable scripts, so the bug was specific to the leading hyphen.
+- **Fix (validation-only, smallest change):** `ethscan/completion.py:_validate_prog_name` now rejects any name beginning with `-` (shared by generate/run/install/uninstall), with an updated docstring and error message. No output-format, RC-write, or file-permission behavior changed.
+- **Tests:** added `-foo`/`--bar` to the shared `_INVALID_PROG_NAMES` matrix (covers generate/run API rejection) and a CLI regression test `test_completion_install_rejects_leading_hyphen_prog_name` asserting exit 2, the error text, and that no `.ethscan_complete.bash`/`.bashrc` is written.
+
+### What was actually verified (first-hand)
+- Pre-fix repro: install rc=0, RC appended, generated script sourced rc=2 (`complete: o: invalid option name`); `--bar` rc=2 on source.
+- Post-fix: install rc=2, fake HOME empty (no script/RC), error names the leading-hyphen rule; valid names still generate and source cleanly; `-`, `---`, `--bar`, `-foo` all rc=2.
+- Focused: `tests/test_completion.py` -> 146 passed; new/related prog-name selection -> 54 passed; ruff and mypy clean on both changed files.
+- Full gate: `coverage run --branch --source=ethscan -m pytest -q` -> 71632 passed, 147 skipped, 0 failed (baseline 71627; +5); TOTAL 100% (16763 stmts, 6368 branches, 0 missing), `ethscan/completion.py` 100% (175/175); `mypy ethscan/ tests/` clean (383 files); `ruff check ethscan/ tests/ check_readme.py` clean; `check_readme.py` 54 commands, 0 drift; `oracle_verify_completion.py` 36948 checks pass; `git diff --check` clean.
+- Diff (uncommitted; controller commits): `ethscan/completion.py` (validation only), `tests/test_completion.py` (invalid-name matrix + 1 CLI regression test).
+
+### What remains unresolved
+- None for this fix. zsh/fish are not installed in this env, so only bash was source-checked; the leading-hyphen rejection is shell-agnostic (shared validator). Out of scope per contract: `oracle`/`postgresql` empty-target in-band exit 0 and `ethscan/cli.py:4318` unreachable guard.
+
+### Approaches already tried / ruled out
+- Quoting/escaping the prog name in the generated script instead of rejecting: rejected — click owns the `complete` line and post-processing is click-version-fragile; a leading-dash command name is not a real executable name.
+- Rejecting all hyphens: rejected — would break normal hyphenated names (`my-tool`); only the leading position is the bash `complete` option ambiguity.
+- Re-probing wheel/editable/extras/sdist unchanged: ruled out (already evidenced; this change is in a covered module and the full gate is green).
+
+### Next task
+- Optional bounded verification: build the sdist from a `/tmp` copy, install into a clean venv, and confirm the shipped `ethscan` rejects `--prog-name=-foo` (exit 2, no files) while valid names still generate/source. If green, no code change. Otherwise none pending — repository is green at 100% coverage; do not fabricate work. If a fresh gap is found, reproduce it first, apply the smallest fix for one module, mirror affected `oracle_verify_*.py`, add unit (+CLI) tests, and rerun the full gate (coverage/mypy/ruff/check_readme). Do not modify `.github/workflows/**`; do not commit manually (controller commits). Preserve the out-of-scope `oracle`/`postgresql` empty-target contract and the `ethscan/cli.py:4318` unreachable guard.
+
 ## Session (Thu Dec 17 2026): close the last coverage gap in `ethscan/dns.py` (100% coverage gate)
 
 ### Completed work
