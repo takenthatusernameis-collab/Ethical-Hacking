@@ -861,24 +861,24 @@ def test_run_cidr_raises_cidr_spec_error_for_non_string_cidr() -> None:
     """A non-string ``cidr`` must raise CidrSpecError, not AttributeError."""
     for bad in (123, None, 3.14, ["192.168.1.0/24"]):
         with pytest.raises(CidrSpecError, match="expected a string"):
-            run_cidr(bad)
+            run_cidr(cast(Any, bad))
 
 
 def test_run_cidr_raises_cidr_spec_error_for_non_string_contains() -> None:
     with pytest.raises(CidrSpecError, match="expected a string"):
-        run_cidr("192.168.1.0/24", contains=123)
+        run_cidr("192.168.1.0/24", contains=cast(Any, 123))
 
 
 def test_run_cidr_raises_cidr_spec_error_for_non_string_diff() -> None:
     with pytest.raises(CidrSpecError, match="expected a string"):
-        run_cidr("192.168.1.0/24", diff=5)
+        run_cidr("192.168.1.0/24", diff=cast(Any, 5))
 
 
 def test_normalize_cidr_raises_cidr_spec_error_for_non_string_value() -> None:
     """``normalize_cidr`` must reject non-string input with CidrSpecError."""
     for bad in (123, None, 3.14, ["192.168.1.0/24"]):
         with pytest.raises(CidrSpecError, match="expected a string"):
-            normalize_cidr(bad)
+            normalize_cidr(cast(Any, bad))
 
 
 def test_format_cidr_report_markdown_malformed_network() -> None:
