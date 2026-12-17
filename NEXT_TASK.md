@@ -1,12 +1,12 @@
 # Next task
 
-None pending. Repository fully green with 100% coverage (71611 passed, 147 skipped, 0 failed).
+None pending. Repository fully green with 100% coverage (71616 passed, 147 skipped, 0 failed).
 
 ### Verified this session (evidence)
 - `python -m mypy ethscan/ tests/` → Success: no issues in 383 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → 71611 passed, 147 skipped, 0 failed; TOTAL 100% (16757 stmts, 6358 branches, 0 missing).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → 71616 passed, 147 skipped, 0 failed; TOTAL 100% (16757 stmts, 6358 branches, 0 missing).
 - `git status` → clean; branch up to date with origin/main.
 
 ### Fresh-angle probe (no gap found)
