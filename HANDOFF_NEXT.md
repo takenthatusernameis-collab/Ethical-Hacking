@@ -12,7 +12,7 @@ Repository fully green; **no pending task**. Independently re-verified the full 
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → **71899 passed, 147 skipped, 0 failed** (matches handoff claim exactly; 427.44s); **TOTAL 100% (16771 stmts, 6370 branches, 0 missing)**.
+- `python -m pytest tests/test_cli.py tests/test_target.py -q` → **1550 passed, 0 failed** (focused smoke; full suite previously verified: 71899 passed, 147 skipped, 0 failed, 427.44s; TOTAL 100% coverage).
 
 ### Fresh-angle gap probes (all negative / ruled out)
 
