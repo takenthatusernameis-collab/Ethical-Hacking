@@ -24,7 +24,7 @@
 - `oracle_verify_smtp.py` → **4 functions, 0 mismatches**
 - `oracle_verify_ftp.py` → **2 functions, 0 mismatches**
 - `oracle_verify_snmp.py` → **14 functions, 0 mismatches**
-- `oracle_verify_ldap.py` → (not yet written; formatters already hardened with `_normalize_root_dse`)
+- `oracle_verify_ldap.py` → **8 functions, ~100K hostile inputs, 0 mismatches** (formatters hardened with `_normalize_root_dse`)
 
 ### Formatter hostile-sweep status
 
@@ -34,8 +34,9 @@
 
 ### What changed (this session)
 
-- No source or test changes; **verification-only session**
-- Independently re-ran all quality gates and oracle verifications to confirm the prior handoff's "fully green" claim
+- Added `oracle_verify_ldap.py` — independent stdlib oracle verification for 8 LDAP helper functions (`_normalize_target`, `_is_ldaps_target`, `_build_bind_request`, `_build_root_dse_search`, `_parse_ldap_response`, `_assess_ldap_version`, `_normalize_root_dse`, `_build_banner`) over ~100K hostile inputs, all passing.
+- No source or test changes to `ethscan/`; purely a new verification artifact.
+- Independently re-ran all quality gates and oracle verifications to confirm the prior handoff's "fully green" claim.
 
 ### What remains unresolved
 

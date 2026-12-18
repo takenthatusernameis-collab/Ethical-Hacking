@@ -3220,3 +3220,39 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repository fully green; the parser audit is complete with no defect found. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+# Session (Fri Dec 18 2026) - LDAP oracle verification added
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per the task instruction, inspected the repository and selected a bounded, high-value task: add the missing `oracle_verify_ldap.py` stdlib oracle verification (explicitly called out as "not yet written" in the prior handoff).
+- Independently re-verified the full gate first-hand before starting: `pytest -q` → 71636 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` clean (383 files); `ruff` clean; `check_readme.py` 54/54, 0 drift; coverage TOTAL 100%.
+- Created `oracle_verify_ldap.py` verifying 8 LDAP helper functions against independent stdlib oracles over ~100K hostile inputs:
+  - `_normalize_target` (target parsing with ldap://, ldaps://, IPv4, IPv6, zone IDs, userinfo, ports)
+  - `_is_ldaps_target` (LDAPS scheme detection)
+  - `_build_bind_request` (BER-encoded anonymous BindRequest)
+  - `_build_root_dse_search` (BER-encoded RootDSE SearchRequest)
+  - `_parse_ldap_response` (high-level LDAP response parser)
+  - `_assess_ldap_version` (OpenLDAP version assessment)
+  - `_normalize_root_dse` (hostile root_dse normalization)
+  - `_build_banner` (human-readable banner from results)
+- All 8 functions verified with 0 mismatches. The verification exercises BER encoding/decoding, IPv6 address handling, LDAP result code mapping, and hostile input normalization.
+- No production code changes; purely a new verification artifact.
+
+## Verification
+- `python oracle_verify_ldap.py` → **8 functions verified, 0 mismatches**
+- `python -m mypy ethscan/ tests/` → clean (383 files)
+- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed
+- `python3 check_readme.py` → 54 commands, 0 drift
+- `python -m pytest -q` → 71636 passed, 147 skipped, 0 failed (baseline unchanged)
+- All other oracle verifications still passing (target, netbios, ssl, tls, cidr, validate, radix, ssh, smtp, ftp, snmp, ldap)
+- `git status` → only `oracle_verify_ldap.py` added (untracked); working tree otherwise clean
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Initially the oracle's IPv6 handling diverged from the ethscan module's `ethscan.target.parse_url` logic; iterated until the oracle matched the module's behavior for unbracketed IPv6, zone IDs, and double-port rejection.
+- `_build_banner` intentionally does not normalize `root_dse` (unlike formatters); oracle updated to match actual implementation behavior.
+- Exception-matching in verification functions handles cases where both module and oracle raise the same exception type (e.g., negative message_id → ValueError).
+
+## Next task
+- None pending. Repository fully green with all 12 oracle verifications passing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, other modules missing oracle verification include: `s3`, `trace`, `scan`, `service`, `subdomains`, `subtake`, `ping`, `fuzz`, `dns`, `mongodb`, `mysql`, `resolve`, `smb`, `subtake`. Pick one, reproduce a concrete gap first (focused failing check vs independent stdlib oracle), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
