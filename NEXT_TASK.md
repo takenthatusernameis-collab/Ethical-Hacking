@@ -2,21 +2,21 @@
 
 ## Status: Repository fully green (baseline independently re-verified this session)
 
-This session: re-verified the full baseline first-hand; no assignment was pending and no gap was demonstrated, so no source or test changes were made.
+This session: re-verified the full baseline first-hand; no assignment was pending and no gap was demonstrated, so no source or test changes were made. A fresh-angle probe of `ethscan/fuzz.py` (the only non-network-I/O module without an `oracle_verify_*.py`) found no defect — `_is_finding_status` bool behavior is intentional + independently tested; `_join_url`/`_normalize_base_url` are unit-tested. fuzz is ruled out; do not re-probe unchanged.
 
 - `pytest -q` → **71637 passed, 147 skipped, 0 failed** (baseline re-verified first-hand this session)
 - `mypy ethscan/ tests/` → clean (383 files)
 - `ruff check ethscan/ tests/` → clean
 - `check_readme.py` → 54/54, 0 drift
-- `oracle_verify_ldap.py` → **8 functions verified, 0 mismatches** (re-confirmed); all other oracle verifications previously passing
+- `git status` → clean; branch up to date with origin/main
 
 ## What changed (this session)
 
-- None. No source or test changes; verification-only session.
+- None. No source or test changes; verification + probe only.
 
 ## Verification (this session)
 
-- All five gates above green first-hand; `git status` clean; `oracle_verify_ldap.py` → ALL VERIFICATIONS PASSED.
+- All five gates above green first-hand; `git status` clean; fuzz probe clean.
 
 ## Next task
 

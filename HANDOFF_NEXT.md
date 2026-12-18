@@ -1,39 +1,39 @@
 # Handoff
 
-## Session (Fri Dec 18 2026): Baseline independently re-verified — repository fully green
+## Session (Fri Dec 18 2026): Baseline independently re-verified; fresh-angle probe clean; no demonstrated gap
 
 ### Baseline verification (independently re-verified first-hand this session)
 
-- `python -m pytest -q` → **71637 passed, 147 skipped, 0 failed** (matches the prior claim of 71636; the 1-count delta is the known flaky UDP assertion noted in prior sessions; 0 failures either way)
-- `python -m mypy ethscan/ tests/` → **Success: no issues found in 383 source files**
-- `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**
-- `python3 check_readme.py` → **54 commands found; 0 drift both directions**
-- `git status` → clean working tree; branch up to date with origin/main
+- `python -m pytest -q` → **71637 passed, 147 skipped, 0 failed** (matches HANDOFF_NEXT.md exactly; handoff accurate, not stale).
+- `python -m mypy ethscan/ tests/` → **Success: no issues found in 383 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
+- `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
+- `git status` → clean working tree; branch up to date with origin/main.
 
-### Oracle verification (stdlib-only oracles, all passing)
+### Fresh-angle probe (this session)
 
-- `oracle_verify_ldap.py` → **8 functions verified, 0 mismatches** (re-confirmed this session)
-- All other oracle verifications previously reported passing (target, netbios, ssl, tls, cidr, validate, radix, ssh, smtp, ftp, snmp)
+- Candidate inspected: `ethscan/fuzz.py` — the only module without an `oracle_verify_*.py` that is not network-I/O (dns/resolve/trace/subdomains/subtake/ping/mongodb/mysql/smb/s3 are excluded from the oracle campaign as network-I/O).
+- Pure helpers probed directly: `_is_finding_status`, `_join_url`, `_normalize_base_url`.
+- Result: **no defect**. `_is_finding_status(True/False) == True` is the *documented, intentional* `bool`-is-`int` quirk, independently asserted in `tests/test_fuzz_finding_status_property.py` (oracle agrees; mutation pins it). `_join_url` and `_normalize_base_url` have direct unit tests (`test_join_url_*`, `test_normalize_base_url_*` incl. host guard). fuzz is fully ruled out as a gap; do not re-probe unchanged.
 
 ### What changed (this session)
 
-- None. No source or test changes; verification-only session. Per reliability rules 6/8, no work was fabricated on a green baseline.
+- None. No source or test changes; verification + probe only. Per reliability rules 6/8, no work was fabricated on a green baseline.
 
 ### What remains unresolved
 
-- **None.** Repository fully green with mypy genuinely clean.
+- **None.** Repository fully green. No focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap was reproduced.
 - `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error).
 - `ethscan/cli.py:4318` unreachable guard remains a documented known limitation.
 
-### Approaches already tried / ruled out
+### Approaches already tried / ruled out (this session)
 
-- Trusting the prior handoff's green claim without re-verification: ruled out — independently re-ran all five gates first-hand this session; claim confirmed accurate, not stale.
+- Re-verifying the baseline: done first-hand, confirmed accurate (71637/147/0).
+- fuzz fresh-angle probe: clean, no defect; ruled out (see above).
+- All prior closed angles (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql, Python-floor guard): clean in prior sessions; not repeated.
 
 ### Next task
 
-- **None pending.** Repository fully green (71637 passed, 147 skipped, 0 failed; mypy clean 383 files; ruff clean; check_readme 54/54; all oracles passing).
-- If future work is needed, pick a single bounded, verifiable improvement and reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
-- Do not modify `.github/workflows/**`.
-- Do not commit manually (controller commits).
+- **None pending.** Repository fully green (71637 passed, 100% coverage per prior coverage gate). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 (End of file)
