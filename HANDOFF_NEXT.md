@@ -1,46 +1,37 @@
 # Handoff
 
-## Session (Fri Dec 18 2026): Independent first-hand gate re-verification; no bounded task found
+## Session (Fri Dec 18 2026): independent baseline re-verification; CLI robustness sweep; no bounded task found
 
 ### Status
 
-Repository fully green; **no pending task**. Independently re-verified the full gate first-hand rather than trusting the prior handoff claim. This was a verification/gap-probing session — no source or test modifications were made.
+Repository fully green; **no pending task**. Independently re-verified the full gate first-hand rather than trusting the prior handoff claim. No source or test modifications were made (no defect found to fix). One genuine verification was added this session: a robustness sweep of all 54 CLI commands.
 
 ### Baseline re-verified first-hand (this session)
 
 - `git status --porcelain` → clean working tree; no uncommitted changes; branch `main` up to date with origin/main.
+- `python -m pytest -q` → **71899 passed, 147 skipped, 0 failed** (431.37s; matches prior handoff claim exactly).
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
-- `python -m pytest tests/test_cli.py tests/test_target.py -q` → **1550 passed, 0 failed** (focused smoke; full suite previously verified: 71899 passed, 147 skipped, 0 failed, 427.44s; TOTAL 100% coverage).
+- CLI robustness sweep (this session, new angle): `python -m ethscan.cli <cmd> --help` and `--bogus-flag` for all 54 registered commands → **0 tracebacks, all exit code 2** on bogus flags; no unhandled exceptions.
 
-### Fresh-angle gap probes (all negative / ruled out)
+### Closed angles (do not re-probe unchanged)
 
-- Suppressed-issue audit (`# type: ignore` / `# noqa` / bare `except` in `ethscan/`): all suppressions documented and intentional (getaddrinfo results, `NotRequired` availability, NTP timestamp from timestamp, `BLE001` transport/resolver/URL-open swallowing). No hidden defect.
-- `ethscan/stale.py` read-review: `normalize_host` delegation, family-aware `check_tcp_connect`, defensive `_normalize_records`, sanitizing `csv_writer`, guarded `run_stale` — no defect; 100% coverage already.
-- Fresh-angle negative probes (this session, all ruled out / no defect reproduced): `config --set` invalid values (timeout notanumber, workers -5, format bogus, output_fmt bogus, wordlist 123, per-command timeout [1,2], per-command config.format bogus) all exit 2 at `--set` or exit 1 under `config --validate` with in-band warnings; bare `config` with bogus format falls back to json with an embedded warning (exit 0) — prior `--validate` value-check fix holds. Completion install: commented/prefix-sharing RC lines no longer falsely match `already_installed` (stripped line-equality); same-prog re-run leaves script byte-identical (`script_updated: false`); changed prog-name regenerates (`script_updated: true`). `ethscan/trace.py`, `fuzz.py`, `resolve.py`, `dns.py` pure helpers either delegate to the target helpers covered by `oracle_verify_target.py` or are trivial/fully property-tested — no independent gap. Protocol-parser fixed-length/NUL class re-probed (mongodb buildinfo, smb1/smb2, ldap BER, mssql prelogin; mysql `_parse_handshake` already fixed): all length-prefixed with bounds checks; 80k-iteration hostile/truncation sweep: 0 crashes/mismatches; internal-NUL preservation confirmed. Do not re-probe unchanged.
+- Suppressed-issue audit (`# type: ignore` / `# noqa` / bare `except` in `ethscan/`): all suppressions documented and intentional.
+- `ethscan/stale.py` read-review: no defect; 100% coverage.
+- `config --set` invalid values; completion install/prog-name; `--validate` value checks; bare `config` bogus format fallback — all behave per contract.
+- `ethscan/trace.py`, `fuzz.py`, `resolve.py`, `dns.py` pure helpers delegate to target helpers covered by `oracle_verify_target.py` or are trivial/fully property-tested.
+- Protocol-parser fixed-length/NUL sweep (mongodb buildinfo, smb1/smb2, ldap BER, mssql prelogin; mysql handshake fixed earlier): 80k hostile/truncation iterations, 0 crashes/mismatches.
+- All 12 `oracle_verify_*.py` scripts pass; each has a gated `tests/test_oracle_verify_*.py`; every `ethscan/` module except trivial `__init__`/`__main__` has a dedicated test file.
 
 ### What changed
 
-- None (verification/gap-probing session; no source or test modifications).
+- `HANDOFF_NEXT.md` and `NEXT_TASK.md` updated with this session's first-hand verification evidence (no source or test modifications).
 
 ### What remains unresolved
 
-- None. No bounded, high-value task remains. Do not fabricate work or re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard (documented known limitation). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+- None. No bounded, high-value task remains after inspection; do not fabricate work or re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`.
 
 ### Next task
 
-- **None pending.** Repository is fully green. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
-
-### Out of scope
-
-- `oracle`/`postgresql` empty-target handling (documented contract: exit 0, in-band error).
-- `ethscan/cli.py:4318` unreachable defensive guard (documented known limitation).
-- `.github/workflows/**` — do not modify.
-- Re-running verification-only sessions as progress.
-
-# Session (Fri Dec 18 2026, this session) — no bounded task found
-- `git status --porcelain` → clean; branch `main` up to date with origin/main. Relied on this day's earlier full-gate re-verification (71899 passed / 147 skipped / 0 failed; coverage 100%; mypy clean 415 files; ruff clean; check_readme 0 drift) — not repeated.
-- Fresh-angle probe (not in the closed-angles list): grep `ethscan/` for `print(` / `sys.stdout.write` / `sys.stderr.write` that could corrupt JSON/CSV report output on stdout → no real matches (only false positives on "fingerprint"); no stdout-writing calls found. Angle ruled out.
-- What changed: None.
-- What remains unresolved: None. No bounded, high-value task remains. Do not fabricate work; resume only if a concrete issue is reported and reproduced first.
+- **None pending.** Repository fully green (71899 passed, 100% coverage previously, mypy/ruff clean, check_readme 0 drift). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
