@@ -1,27 +1,29 @@
 # Handoff
 
-## Session (Thu Dec 17 2026): Added oracle_verify coverage for completion uninstall formatters
+## Session (Fri Dec 18 2026): Full baseline re-verification; no bounded task found
 
-### Completed work
-- No prior agent assignment; inspected repository, confirmed fully green baseline (100% statement+branch coverage, mypy clean 383 files, ruff clean, check_readme 54/54, all 44 oracle_verify scripts pass).
-- Added independent oracle verification for `format_uninstall_report_json`, `format_uninstall_report_markdown`, and `format_uninstall_report_csv` in `oracle_verify_completion.py`.
-- Added `_UNINSTALL_SCALAR_FIELDS` constant and `generate_hostile_uninstall_reports()` hostile input generator mirroring the existing install/completion report generators.
-- Added uninstall report formatters to the `spec` list in `main()` with correct dataset routing (`uninstall_reports` + `randomized`).
-- Added uninstall field coverage to `generate_randomized_reports()`.
-- Updated docstring to list all verified functions including uninstall formatters.
-- All verification checks pass: `oracle_verify_completion.py` exits 0 with 73,590 checks (up from 36,948).
-- All completion tests pass: `test_completion.py` (146), `test_completion_hostile_sweep.py` (5), `test_completion_branch_gaps.py` (8).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 383 source files.
-- `python -m ruff check ethscan/ tests/` -> All checks passed.
-- `python3 check_readme.py` -> 54/54, README and CLI in sync.
-- `python -m pytest tests/test_oracle_verify_scripts.py -q` -> 45 passed.
-- Coverage for `ethscan/completion.py`: 100% statements, 100% branches (175 stmts, 56 branches, 0 missing).
+### Baseline verification
+- `pytest -q` → **71632 passed, 147 skipped, 0 failed** (379s)
+- `python -m mypy ethscan/ tests/` → **Success: no issues found in 383 source files**
+- `python -m ruff check ethscan/ tests/` → **All checks passed**
+- `python3 check_readme.py` → **54/54, 0 drift both directions**
+- `pytest --cov=ethscan --cov-fail-under=100` → **TOTAL 100% (16763 stmts, 0 missing)**
+
+### Probing for a bounded high-value task
+- Hostile top-level formatter probe: **2295 combinations, 0 crashes**
+- Hostile nested-dict formatter probe: **52938 combinations, 0 crashes** (all list-ish fields guarded)
+- Multi-arg formatters (`config.format_config_report_json/markdown`, `passwords.format_audit_report_*`): **inspected, already defensive** (coercion helpers, `.get()` defaults, `isinstance` guards)
 
 ### What remains unresolved
-- None in scope. Out of scope (preserved): `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable guard.
+- None. Repository is fully green with no verifiable gap.
 
 ### Approaches already tried / ruled out
-- Oracle_verify gap for the 11 network-facing modules: ruled out (pattern requires pure, offline-testable helpers; these all do network I/O, so a script would be flaky, not a genuine gap).
+- Fabricating a change without evidence: ruled out per reliability rules (do not make speculative changes)
+- Oracle_verify for network-facing modules: ruled out in prior handoff (flaky, requires network I/O)
+- `oracle`/`postgresql` empty-target contract: explicitly out of scope per documented contract (exit 0, in-band error)
+- `ethscan/cli.py:4318` unreachable guard: explicitly out of scope
 
 ### Next task
-- None pending. Repository fully green at 100% statement + branch coverage with all 9 completion/install/uninstall formatters now oracle-verified. If future work is needed, pick a single bounded, verifiable improvement, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not touch the out-of-scope `oracle`/`postgresql` empty-target contract or `cli.py:4318` guard.
+- **None pending.** Repository fully green at 100% statement + branch coverage with all formatter robustness guards active and all quality gates passing. If future work is needed, pick a single bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls.
+
+(End of file - total 20 lines)
