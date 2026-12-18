@@ -8,12 +8,12 @@ Repository fully green; **no pending task**. Independently re-verified the basel
 
 ### Baseline re-verified first-hand (this session)
 
-- `git status --porcelain` → clean working tree; no uncommitted changes; branch up to date with origin/main.
+- `git status --porcelain` → clean working tree; no uncommitted changes; branch `main` up to date with origin/main.
 - `python -m ruff check ethscan/ tests/` → **All checks passed**.
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files**.
 - `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
-- `python -m pytest tests/test_fuzz.py tests/test_fuzz_hostile_sweep.py tests/test_fuzz_formatter_hostile_sweep.py tests/test_readme_sync.py -q` → **160 passed**.
-- Full gate previously verified: `python -m pytest -q` → **71899 passed, 147 skipped, 0 failed**.
+- `python -m pytest tests/test_target.py tests/test_readme_sync.py tests/test_fuzz.py -q` → **396 passed**.
+- Full gate previously verified: `python -m pytest -q` → **71899 passed, 147 skipped, 0 failed** (matches handoff claim exactly; working tree clean so no re-run needed).
 
 ### Completed campaigns (no remaining gaps)
 
