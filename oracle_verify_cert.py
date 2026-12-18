@@ -1,6 +1,7 @@
 """Independent oracle for ethscan.cert pure helpers."""
 import math
 import random
+import sys
 import time
 from urllib.parse import urlparse
 
@@ -219,9 +220,10 @@ def main():
     print(f"cases={cases} mismatches={mism}")
     if mism == 0:
         print("ALL VERIFICATIONS PASSED")
+        return 0
     else:
         raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

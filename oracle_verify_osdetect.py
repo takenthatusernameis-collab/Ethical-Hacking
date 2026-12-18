@@ -6,6 +6,7 @@ table, then compares against the implementation over a hostile matrix.
 """
 import random
 import re
+import sys
 
 from ethscan.osdetect import (
     OS_SIGNATURES as IMPL_SIGS,
@@ -127,7 +128,10 @@ def main():
     print(f"cases={cases} mismatches={mism}")
     if mism == 0:
         print("ALL VERIFICATIONS PASSED")
+        return 0
+    else:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

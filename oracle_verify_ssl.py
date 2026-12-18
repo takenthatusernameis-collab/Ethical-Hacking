@@ -10,6 +10,7 @@ Runs silently on success; exits non-zero on any mismatch.
 from __future__ import annotations
 
 import random
+import sys
 
 from ethscan.ssl import _estimate_key_size, _parse_cert, _rdn_to_str
 
@@ -298,3 +299,11 @@ if mismatches == 0:
     print("ALL VERIFICATIONS PASSED")
 else:
     raise SystemExit(1)
+
+
+def main() -> int:
+    return 0 if mismatches == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
