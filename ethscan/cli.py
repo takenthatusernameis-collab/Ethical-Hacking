@@ -324,7 +324,12 @@ from ethscan.subtake import (
     format_subtake_report_markdown,
     run_subtake,
 )
-from ethscan.target import TargetSpecError, normalize_host
+from ethscan.target import (
+    TargetSpecError,
+    check_target_host,
+    check_target_port,
+    normalize_host,
+)
 from ethscan.tls import (
     VersionSpec,
     format_tls_report_csv,
@@ -1139,6 +1144,8 @@ def _check_config_path(path: str) -> None:
 @click.pass_context
 def scan(ctx: click.Context, target: str, ports: str, protocol: str, profile: str | None, timeout: float, workers: int, service_detect: bool, output_fmt: str | None, fmt: str, out_path: str | None, open_only: bool) -> None:
     """Run a port scan against TARGET."""
+    check_target_host(target)
+    check_target_port(target)
     host = normalize_host(target)
     if profile:
         defaults = get_profile_defaults(profile)

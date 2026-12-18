@@ -342,6 +342,28 @@ def check_target_host(target: str) -> None:
         raise TargetSpecError("Target host contains a space or control character")
 
 
+def check_target_port(target: str) -> None:
+    """Reject a target whose embedded port is not a valid port number.
+
+    The port is read through the same URL parser the network clients use, so
+    bracketed IPv6 literals, userinfo, and paths are handled correctly. A
+    target that carries a port which is not a number or is outside 0-65535 is
+    rejected instead of being silently stripped by :func:`normalize_host`.
+
+    Args:
+        target: A target string, with or without a scheme. A bare host is
+            accepted as well.
+
+    Raises:
+        TargetSpecError: If the target carries a port that is not a valid
+            port number.
+    """
+    normalized = target.strip()
+    if "://" not in normalized:
+        normalized = "https://" + normalized
+    url_port(parse_url(normalized))
+
+
 def normalize_host(target: str, default_scheme: str = "https://") -> str:
     """Extract a bare hostname from a target that may be a URL or host.
 

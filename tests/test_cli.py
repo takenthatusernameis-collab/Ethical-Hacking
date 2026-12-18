@@ -6372,6 +6372,47 @@ def test_scan_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output
 
 
+@pytest.mark.parametrize(
+    "bad_target",
+    (
+        "not a host",
+        "127.0.0.1:99999",
+        "127.0.0.1:70000",
+        "example.com:65536",
+        "example.com:notaport",
+        "http://[::1]:99999",
+    ),
+)
+def test_scan_invalid_target_host_or_port_is_usage_error(bad_target: str) -> None:
+    """scan rejects a target with a space in the host or an invalid port."""
+    runner = CliRunner()
+    result = runner.invoke(cli, ["scan", "--target", bad_target, "--ports", "80", "--timeout", "1"])
+    assert result.exit_code == 2, (
+        f"Expected exit code 2 for {bad_target!r}, got {result.exit_code}: {result.output}"
+    )
+    assert "Invalid value for '--target'" in result.output
+
+
+def test_scan_valid_target_port_is_accepted(monkeypatch) -> None:
+    """scan accepts a well-formed target:port instead of rejecting it."""
+    calls = []
+
+    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+        calls.append((host, ports))
+        return [(80, True)]
+
+    monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["scan", "--target", "127.0.0.1:8080", "--ports", "80", "--timeout", "1", "--format", "json"],
+    )
+    assert result.exit_code == 0, result.output
+    assert '"target": "127.0.0.1:8080"' in result.output
+    assert len(calls) == 1
+
+
 def test_report_invalid_target_is_usage_error() -> None:
     """An empty or whitespace report target is rejected as a usage error."""
     runner = CliRunner()

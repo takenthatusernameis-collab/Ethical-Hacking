@@ -32,6 +32,7 @@ from ethscan.target import (
     TargetSpecError,
     check_port,
     check_target_host,
+    check_target_port,
     format_host_header,
     normalize_host,
     parse_url,
@@ -386,6 +387,42 @@ def test_check_target_host_rejects_every_hostile_host(target: str) -> None:
 def test_check_target_host_accepts_a_usable_host(target: str) -> None:
     """A host that ``http.client`` accepts is not an error."""
     check_target_host(target)
+
+
+@pytest.mark.parametrize(
+    "target",
+    (
+        "host",
+        "host:0",
+        "host:65535",
+        "host:8443",
+        "https://host/path",
+        "http://user:pass@host:8443/x",
+        "[::1]:8443",
+        "::1",
+        "2001:db8::1",
+        "example.com/a:b",
+    ),
+)
+def test_check_target_port_accepts_valid_targets(target: str) -> None:
+    """A well-formed target, with or without a valid port, is accepted."""
+    check_target_port(target)
+
+
+@pytest.mark.parametrize(
+    "target",
+    (
+        "host:65536",
+        "host:99999",
+        "host:notaport",
+        "http://[::1]:99999",
+        "https://host:1.5",
+    ),
+)
+def test_check_target_port_rejects_invalid_ports(target: str) -> None:
+    """A target carrying an invalid port is reported as unusable."""
+    with pytest.raises(TargetSpecError):
+        check_target_port(target)
 
 
 def test_a_control_character_is_found_although_urlsplit_removes_it() -> None:
