@@ -470,7 +470,7 @@ def _canonicalize_security_headers(d: dict[str, object]) -> dict[str, object]:
     """Canonicalize security headers result for comparison."""
     if not isinstance(d, dict):
         return {}
-    result = {}
+    result: dict[str, object] = {}
     for k in sorted(d.keys()):
         v = d[k]
         if k in ("present", "missing") and isinstance(v, list):

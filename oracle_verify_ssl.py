@@ -162,7 +162,7 @@ for info in key_cases:
 # ---------------------------------------------------------------------------
 # _parse_cert curated
 # ---------------------------------------------------------------------------
-cert_cases = [
+cert_cases: list[object] = [
     {},
     None,
     [],
@@ -231,33 +231,33 @@ keys = ["commonName", "organizationName", "countryName", "", None, ["k"]]
 sans = ["DNS", "IP Address", "emailAddress", None, "dns"]
 for _ in range(6000):
     cases += 1
-    cert = {}
+    doc: dict[str, object] = {}
     if rng.random() < 0.85:
-        items = []
+        subject_items: list[object] = []
         for _ in range(rng.randint(0, 5)):
             choice = rng.random()
             if choice < 0.4:
-                items.append(((rng.choice(keys), rng.choice(common_names)),))
+                subject_items.append(((rng.choice(keys), rng.choice(common_names)),))
             elif choice < 0.75:
-                items.append((rng.choice(keys), rng.choice(common_names)))
+                subject_items.append((rng.choice(keys), rng.choice(common_names)))
             elif choice < 0.9:
-                items.append(rng.choice([None, 42, "text", (("a", "b"),), ("a", "b", "c")]))
+                subject_items.append(rng.choice([None, 42, "text", (("a", "b"),), ("a", "b", "c")]))
             else:
-                items.append(([rng.choice(["x"])], "v"))
-        cert["subject"] = rng.choice([items, tuple(items), None, [], "bad"])
+                subject_items.append(([rng.choice(["x"])], "v"))
+        doc["subject"] = rng.choice([subject_items, tuple(subject_items), None, [], "bad"])
     if rng.random() < 0.85:
-        items = []
+        issuer_items: list[object] = []
         for _ in range(rng.randint(0, 5)):
             choice = rng.random()
             if choice < 0.5:
-                items.append((("commonName", rng.choice(common_names)),))
+                issuer_items.append((("commonName", rng.choice(common_names)),))
             elif choice < 0.8:
-                items.append((rng.choice(keys), rng.choice(common_names)))
+                issuer_items.append((rng.choice(keys), rng.choice(common_names)))
             else:
-                items.append(rng.choice([None, [1], (("x",),)]))
-        cert["issuer"] = rng.choice([items, tuple(items), None])
+                issuer_items.append(rng.choice([None, [1], (("x",),)]))
+        doc["issuer"] = rng.choice([issuer_items, tuple(issuer_items), None])
     if rng.random() < 0.6:
-        san_items = []
+        san_items: list[object] = []
         for _ in range(rng.randint(0, 5)):
             san_items.append(
                 rng.choice([
@@ -269,17 +269,17 @@ for _ in range(6000):
                     None,
                 ])
             )
-        cert["subjectAltName"] = rng.choice([san_items, tuple(san_items), None, "x"])
+        doc["subjectAltName"] = rng.choice([san_items, tuple(san_items), None, "x"])
     if rng.random() < 0.5:
-        cert["notBefore"] = rng.choice(["Jan  1 00:00:00 2020 GMT", None, 7, {}, ["x"]])
+        doc["notBefore"] = rng.choice(["Jan  1 00:00:00 2020 GMT", None, 7, {}, ["x"]])
     if rng.random() < 0.5:
-        cert["notAfter"] = rng.choice(["Jan  1 00:00:00 2030 GMT", None, 7, {}, ["x"]])
+        doc["notAfter"] = rng.choice(["Jan  1 00:00:00 2030 GMT", None, 7, {}, ["x"]])
     if rng.random() < 0.4:
-        cert["signatureAlgorithm"] = rng.choice(
+        doc["signatureAlgorithm"] = rng.choice(
             ["sha256WithRSAEncryption", ("sha1",), (), 42, None, ["x"], {"a": 1}]
         )
     if rng.random() < 0.5:
-        cert["publicKeyInfo"] = rng.choice(
+        doc["publicKeyInfo"] = rng.choice(
             [
                 {"bits": rng.choice([2048, 4096, 0, "8192", None, [1], "x"])},
                 {"size": rng.choice([256, 0, "512", "abc", None, 2.5])},
@@ -290,9 +290,9 @@ for _ in range(6000):
         )
     extra_keys = rng.choice([[], ["subject", "issuer"], ["notBefore", "notAfter"]])
     for k in extra_keys:
-        if k not in cert:
-            cert[k] = rng.choice([None, 1, "s", [], {}])
-    _report("parse_cert_rand", _call(_parse_cert, cert), _call(o_parse_cert, cert))
+        if k not in doc:
+            doc[k] = rng.choice([None, 1, "s", [], {}])
+    _report("parse_cert_rand", _call(_parse_cert, doc), _call(o_parse_cert, doc))
 
 print(f"cases={cases} mismatches={mismatches}")
 if mismatches == 0:

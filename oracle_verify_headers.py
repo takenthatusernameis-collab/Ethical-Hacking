@@ -313,12 +313,12 @@ def generate_headers_inputs() -> list[HeadersCase]:
             if rng.random() < 0.4:
                 data[key] = rng.choice(_hostile_values())
         if rng.random() < 0.3 and "security_headers" not in data:
-            sh: dict[str, object] = {}
+            security_headers_shape: dict[str, object] = {}
             for skey in ("present", "missing", "present_count",
                          "missing_count", "total"):
                 if rng.random() < 0.5:
-                    sh[skey] = rng.choice(_hostile_values())
-            data["security_headers"] = sh
+                    security_headers_shape[skey] = rng.choice(_hostile_values())
+            data["security_headers"] = security_headers_shape
         cases.append(HeadersCase(data, f"random_{trial}"))
 
     return cases

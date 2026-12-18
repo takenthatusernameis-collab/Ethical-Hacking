@@ -800,7 +800,7 @@ def generate_hostile_root_dse_inputs() -> list[Any]:
 
 def generate_hostile_results_for_banner() -> list[dict[str, Any]]:
     """Generate hostile results dicts for _build_banner."""
-    results = [
+    results: list[dict[str, Any]] = [
         {},
         {"accessible": False},
         {"accessible": True, "ldap_version": 3, "anonymous_bind": True},

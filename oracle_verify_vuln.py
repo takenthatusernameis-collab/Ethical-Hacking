@@ -27,6 +27,7 @@ import hmac
 import random
 import re
 import sys
+from typing import cast
 
 from ethscan.vuln import (
     BANNER_SIGNATURES,
@@ -165,7 +166,7 @@ def oracle_match_cipher_vulns(
     findings: list[dict[str, object]] = []
     for cipher in supported_ciphers:
         for entry in CIPHER_VULNS:
-            pattern = entry["cipher_pattern"]
+            pattern = cast(re.Pattern[str], entry["cipher_pattern"])
             if pattern.search(str(cipher)):
                 findings.append(
                     {
@@ -193,7 +194,7 @@ def oracle_match_certificate_vulns(
     for entry in CERTIFICATE_VULNS:
         check = entry["check"]
         if check == "key_size_below":
-            if isinstance(key_size, int) and key_size < entry["value"]:
+            if isinstance(key_size, int) and key_size < cast(int, entry["value"]):
                 findings.append(
                     {
                         "id": entry["id"],
@@ -204,7 +205,7 @@ def oracle_match_certificate_vulns(
                         "key_size": key_size,
                     }
                 )
-        elif check == "signature_contains" and entry["value"] in signature:
+        elif check == "signature_contains" and cast(str, entry["value"]) in signature:
             findings.append(
                 {
                     "id": entry["id"],
@@ -360,7 +361,7 @@ def gen_banner_cases() -> list[str]:
 
 
 def gen_version_cases() -> list[tuple[str, dict[str, object]]]:
-    cases = [
+    cases: list[tuple[str, dict[str, object]]] = [
         ("7.2", {}),
         ("7.2p2", {}),
         ("1.3.5", {}),
@@ -379,7 +380,7 @@ def gen_version_cases() -> list[tuple[str, dict[str, object]]]:
     ]
     for _ in range(2000):
         v = ".".join(str(random.randint(0, 20)) for _ in range(random.randint(1, 5)))
-        spec = {}
+        spec: dict[str, object] = {}
         if random.random() < 0.5:
             spec["version_min"] = ".".join(str(random.randint(0, 10)) for _ in range(random.randint(1, 3)))
             spec["min_inclusive"] = random.choice([True, False])
@@ -448,8 +449,8 @@ def gen_cipher_cases() -> list[list[str]]:
     return cases
 
 
-def gen_cert_cases() -> list[dict | None]:
-    cases = [
+def gen_cert_cases() -> list[object]:
+    cases: list[object] = [
         None,
         {},
         {"key_size": 1024},
@@ -549,6 +550,9 @@ def gen_transform_cases() -> list[tuple[str, str | None, str | None, str]]:
 def main() -> int:
     global mismatches
 
+    a: object
+    b: object
+
     print("Testing parse_banner...")
     for banner in gen_banner_cases():
         a = parse_banner(banner)
@@ -587,13 +591,13 @@ def main() -> int:
                 print(f"MISMATCH version_in_range: {version} {spec} impl={a} oracle={b}")
 
     print("Testing match_service_vulns...")
-    for product, version, port in gen_service_cases():
-        a = match_service_vulns(product, version, port)
-        b = oracle_match_service_vulns(product, version, port)
+    for svc_product, svc_version, svc_port in gen_service_cases():
+        a = match_service_vulns(svc_product, svc_version, svc_port)
+        b = oracle_match_service_vulns(svc_product, svc_version, svc_port)
         if a != b:
             mismatches += 1
             if mismatches <= 5:
-                print(f"MISMATCH match_service_vulns: {product} {version} {port} impl={a} oracle={b}")
+                print(f"MISMATCH match_service_vulns: {svc_product} {svc_version} {svc_port} impl={a} oracle={b}")
 
     print("Testing match_protocol_vulns...")
     for versions in gen_protocol_cases():

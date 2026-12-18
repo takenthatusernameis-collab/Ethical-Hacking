@@ -603,7 +603,7 @@ def verify_assess_version() -> list[tuple[str, str, str]]:
     """Verify _assess_version against oracle."""
     mismatches = []
 
-    test_cases = [
+    test_cases: list[dict[str, Any]] = [
         {"version": "12.2.0.1", "error": None},
         {"version": "11.2.0.4", "error": None},
         {"version": "19.0.0.0", "error": None},

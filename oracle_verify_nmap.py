@@ -150,6 +150,7 @@ def oracle_parse_nmap_xml(xml_content: str) -> tuple[str, object]:
         return ("error", None)
 
     root = document.documentElement
+    assert root is not None  # valid XML always has a document element
     hosts = [
         _oracle_parse_host(child)
         for child in _child_elements(root)
