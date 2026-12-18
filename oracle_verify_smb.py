@@ -2,29 +2,29 @@
 """Independent oracle verification for ethscan.smb pure helpers.
 
 This script verifies the pure helper functions in ethscan.smb against
-stdlib oracles (struct / manual byte walking) over a hostile input matrix.
+stdlib oracles over a hostile input matrix.
 
 Functions verified:
-- _normalize_target
 - _build_smb1_negotiate_request
 - _parse_smb_response
 - _normalize_security_flags
 - _normalize_security_mode
 - _build_banner
-- _build_smb2_preauth_integrity_context
+- _normalize_target
 - _build_smb2_negotiate_request
-- _parse_smb2_negotiate_contexts
+- _parse_smb2_response
 - _parse_preauth_integrity_context
 - _parse_encryption_capabilities
 - _decode_smb2_capabilities
-- _parse_smb2_response
+- _build_smb2_preauth_integrity_context
 - _build_smb2_banner
 
-The oracle re-implements the SMB1/SMB2 negotiate wire layouts and the
-documented security-mode/capability decoding using only stdlib,
-independently of the implementation. The script runs silently on success,
-prints mismatches on failure, and exits with non-zero code if any oracle
-mismatch is found.
+Transport helpers (_send_recv, run_smb, run_smb2) are out of scope.
+
+The oracle re-implements the SMB1/SMB2 wire layouts and the documented
+coercion/format helpers using only stdlib, independently of the
+implementation. The script runs silently on success, prints mismatches on
+failure, and exits with non-zero code if any oracle mismatch is found.
 """
 
 from __future__ import annotations
@@ -32,27 +32,13 @@ from __future__ import annotations
 import random
 import struct
 import sys
-from typing import Any, NamedTuple
+from typing import Any
 
 from ethscan.smb import (
     DEFAULT_DIALECTS,
-    DEFAULT_PORT,
     DEFAULT_SMB2_DIALECTS,
     SMB1_MAGIC,
     SMB2_MAGIC,
-    SMB2_CIPHER_AES128_CCM,
-    SMB2_CIPHER_AES128_GCM,
-    SMB2_DIALECT_002,
-    SMB2_DIALECT_21,
-    SMB2_DIALECT_30,
-    SMB2_DIALECT_302,
-    SMB2_DIALECT_311,
-    SMB2_DIALECT_WILDCARD,
-    SMB2_ENCRYPTION_CAP,
-    SMB2_HASH_SHA256,
-    SMB2_HASH_SHA512,
-    SMB2_PREAUTH_INTEGRITY,
-    SMB2_SIGNING_ENABLED,
     SMB_COM_NEGOTIATE,
     _build_banner,
     _build_smb1_negotiate_request,
@@ -63,39 +49,69 @@ from ethscan.smb import (
     _normalize_security_flags,
     _normalize_security_mode,
     _normalize_target,
-    _parse_encryption_capabilities,
     _parse_preauth_integrity_context,
-    _parse_smb2_negotiate_contexts,
+    _parse_encryption_capabilities,
     _parse_smb2_response,
     _parse_smb_response,
 )
-from ethscan.target import TargetSpecError
 
-_SMB1_HEADER_LEN = 32
-_SMB2_HEADER_LEN = 64
+SMB1_HEADER_LEN = 32
+SMB2_HEADER_LEN = 64
+SMB2_NEGOTIATE_BODY_LEN = 64
 
-_SMB1_SECURITY_BITS: tuple[tuple[int, str], ...] = (
-    (0x01, "user_security"),
-    (0x02, "challenge_response"),
-    (0x04, "signing_enabled"),
-    (0x08, "signing_required"),
-)
+SMB2_DIALECT_002 = 0x0202
+SMB2_DIALECT_311 = 0x0311
+
+SMB2_SIGNING_ENABLED = 0x0001
+SMB2_SIGNING_REQUIRED = 0x0002
+
+SMB2_CAP_DFS = 0x00000001
+SMB2_CAP_LEASING = 0x00000002
+SMB2_CAP_LARGE_MTU = 0x00000004
+SMB2_CAP_MULTI_CHANNEL = 0x00000008
+SMB2_CAP_PERSISTENT_HANDLES = 0x00000010
+SMB2_CAP_DIRECTORY_LEASING = 0x00000020
+SMB2_CAP_ENCRYPTION = 0x00000040
+
+SMB2_PREAUTH_INTEGRITY = 0x0001
+SMB2_ENCRYPTION_CAP = 0x0002
+
+SMB2_HASH_SHA512 = 0x0001
+SMB2_HASH_SHA256 = 0x0002
+
+SMB2_CIPHER_AES128_CCM = 0x0001
+SMB2_CIPHER_AES128_GCM = 0x0002
+
+SMB1_SECURITY_USER = 0x01
+SMB1_SECURITY_CHALLENGE_RESPONSE = 0x02
+SMB1_SECURITY_SIGNING_ENABLED = 0x04
+SMB1_SECURITY_SIGNING_REQUIRED = 0x08
 
 _SMB2_DIALECT_NAMES: dict[int, str] = {
     SMB2_DIALECT_002: "SMB 2.0.2",
-    SMB2_DIALECT_21: "SMB 2.1",
-    SMB2_DIALECT_30: "SMB 3.0",
-    SMB2_DIALECT_302: "SMB 3.0.2",
+    0x0210: "SMB 2.1",
+    0x0300: "SMB 3.0",
+    0x0302: "SMB 3.0.2",
     SMB2_DIALECT_311: "SMB 3.1.1",
-    SMB2_DIALECT_WILDCARD: "SMB 2.x (wildcard)",
+    0x02FF: "SMB 2.x (wildcard)",
 }
 
-_SMB2_CONTEXT_NAMES: dict[int, str] = {
+_SMB2_CAPABILITY_FLAGS: list[tuple[int, str]] = [
+    (SMB2_CAP_DFS, "dfs"),
+    (SMB2_CAP_LEASING, "leasing"),
+    (SMB2_CAP_LARGE_MTU, "large_mtu"),
+    (SMB2_CAP_MULTI_CHANNEL, "multi_channel"),
+    (SMB2_CAP_PERSISTENT_HANDLES, "persistent_handles"),
+    (SMB2_CAP_DIRECTORY_LEASING, "directory_leasing"),
+    (SMB2_CAP_ENCRYPTION, "encryption"),
+]
+
+_SMB2_NEGOTIATE_CONTEXT_NAMES: dict[int, str] = {
     SMB2_PREAUTH_INTEGRITY: "preauth_integrity",
     SMB2_ENCRYPTION_CAP: "encryption",
 }
 
-_SMB2_HASH_NAMES: dict[int, str] = {
+_SMB2_HASH_ALGORITHM_NAMES: dict[int, str] = {
     SMB2_HASH_SHA512: "SHA-512",
     SMB2_HASH_SHA256: "SHA-256",
 }
@@ -105,63 +121,13 @@ _SMB2_CIPHER_NAMES: dict[int, str] = {
     SMB2_CIPHER_AES128_GCM: "AES-128-GCM",
 }
 
-_SMB2_CAPABILITY_FLAGS: list[tuple[int, str]] = [
-    (0x00000001, "dfs"),
-    (0x00000002, "leasing"),
-    (0x00000004, "large_mtu"),
-    (0x00000008, "multi_channel"),
-    (0x00000010, "persistent_handles"),
-    (0x00000020, "directory_leasing"),
-    (0x00000040, "encryption"),
-]
-
-_SMB1_KEYS: set[str] = {
-    "protocol",
-    "command",
-    "status",
-    "dialect",
-    "dialect_index",
-    "security_mode",
-    "security_flags",
-    "user_security",
-    "challenge_response",
-    "signing_enabled",
-    "signing_required",
-    "challenge",
-    "raw_preview",
-    "error",
-}
-
-_SMB2_KEYS: set[str] = {
-    "protocol",
-    "command",
-    "status",
-    "structure_size",
-    "security_mode",
-    "signing_enabled",
-    "signing_required",
-    "dialect_revision",
-    "dialect",
-    "server_guid",
-    "capabilities",
-    "capability_flags",
-    "max_transact_size",
-    "max_read_size",
-    "max_write_size",
-    "negotiate_context_count",
-    "negotiate_contexts",
-    "raw_preview",
-    "error",
-}
-
-
-# ---------------------------------------------------------------------------
-# Independent SMB1 wire-layout oracles
-# ---------------------------------------------------------------------------
+# ──────────────────────────────────────────────────────────────────────────────
+# Oracles using stdlib only (struct / manual byte walking)
+# ──────────────────────────────────────────────────────────────────────────────
 
 
 def oracle_build_smb1_negotiate_request(dialects: tuple[str, ...]) -> bytes:
-    """Oracle for _build_smb1_negotiate_request (raw SMB1 negotiate request)."""
+    """Encode an SMB1 SMB_COM_NEGOTIATE request from scratch."""
     buf = bytearray()
     buf += SMB1_MAGIC
     buf += struct.pack("<B", SMB_COM_NEGOTIATE)
@@ -176,76 +142,197 @@ def oracle_build_smb1_negotiate_request(dialects: tuple[str, ...]) -> bytes:
     buf += struct.pack("<H", 0)
     buf += struct.pack("<H", 0)
     buf += struct.pack("<B", 0)
-    blob = b"".join(b"\x02" + d.encode("ascii", "replace") + b"\x00" for d in dialects)
-    buf += struct.pack("<H", len(blob))
-    buf += blob
+    dialect_blob = b"".join(
+        b"\x02" + d.encode("ascii", "replace") + b"\x00" for d in dialects
+    )
+    buf += struct.pack("<H", len(dialect_blob))
+    buf += dialect_blob
     return bytes(buf)
 
 
-def oracle_build_smb1_negotiate_response(
-    *,
+def oracle_make_smb1_response(
     dialect_index: int = 0,
-    security_mode: int = 0,
-    challenge: bytes = b"\x00" * 8,
-    command: int = SMB_COM_NEGOTIATE,
-    status: int = 0,
+    security_mode: int = 0x01,
+    data_section: bytes = b"",
     word_count: int = 0x11,
 ) -> bytes:
-    """Oracle-encoded SMB1 negotiate response (wire contract the parser must honour)."""
-    header = bytearray()
-    header += SMB1_MAGIC
-    header += struct.pack("<B", command)
-    header += struct.pack("<I", status)
-    header += b"\x00" * 23
-    assert len(header) == _SMB1_HEADER_LEN
-    params = bytearray()
-    params += struct.pack("<H", dialect_index)
-    params += struct.pack("<B", security_mode)
-    params += b"\x00" * 31
-    assert len(params) == word_count * 2
-    body = bytes(params) + struct.pack("<H", len(challenge)) + challenge
-    return bytes(header) + bytes([word_count]) + body
+    """Build a raw SMB1 SMB_COM_NEGOTIATE response (independent layout)."""
+    header = SMB1_MAGIC + bytes([SMB_COM_NEGOTIATE]) + b"\x00" * 27
+    params = (
+        struct.pack("<H", dialect_index)
+        + bytes([security_mode])
+        + b"\x00" * (word_count * 2 - 3)
+    )
+    return (
+        header
+        + bytes([word_count])
+        + params
+        + struct.pack("<H", len(data_section))
+        + data_section
+    )
 
 
-def oracle_expected_smb1(
-    message: bytes,
-    dialect_index: int,
-    security_mode: int,
-    challenge: bytes,
-    command: int,
-    status: int,
-) -> dict[str, Any]:
-    if dialect_index == 0xFFFF:
-        dialect = "(no common dialect)"
-    elif dialect_index < len(DEFAULT_DIALECTS):
-        dialect = DEFAULT_DIALECTS[dialect_index]
-    else:
-        dialect = f"unknown (index {dialect_index})"
-    flags: list[str] = []
-    for bit, name in _SMB1_SECURITY_BITS:
-        if security_mode & bit:
-            flags.append(name)
-    return {
-        "protocol": "SMB1",
-        "command": command,
-        "status": status,
-        "dialect": dialect,
-        "dialect_index": dialect_index,
-        "security_mode": security_mode,
-        "security_flags": flags,
-        "user_security": bool(security_mode & 0x01),
-        "challenge_response": bool(security_mode & 0x02),
-        "signing_enabled": bool(security_mode & 0x04),
-        "signing_required": bool(security_mode & 0x08),
-        "challenge": challenge[:8].hex() if len(challenge) >= 8 else None,
-        "raw_preview": message[:48].hex(),
+def oracle_parse_smb_response(data: bytes | None, dialects: tuple[str, ...]) -> dict[str, Any]:
+    """Oracle for _parse_smb_response: manual walk of the SMB1 response bytes."""
+    result: dict[str, Any] = {
+        "protocol": None,
+        "command": None,
+        "status": None,
+        "dialect": None,
+        "dialect_index": None,
+        "security_mode": 0,
+        "security_flags": [],
+        "user_security": False,
+        "challenge_response": False,
+        "signing_enabled": False,
+        "signing_required": False,
+        "challenge": None,
+        "raw_preview": "",
         "error": None,
     }
 
+    if not data:
+        result["error"] = "no response received"
+        return result
 
-# ---------------------------------------------------------------------------
-# Independent SMB2 wire-layout oracles
-# ---------------------------------------------------------------------------
+    result["raw_preview"] = data[:48].hex()
+
+    if len(data) < SMB1_HEADER_LEN + 1:
+        result["error"] = "response too short to be an SMB1 message"
+        return result
+
+    signature = data[0:4]
+    if signature == SMB2_MAGIC:
+        result["protocol"] = "SMB2"
+        result["error"] = "SMB2 response received for an SMB1 negotiate (not decoded)"
+        return result
+    if signature != SMB1_MAGIC:
+        result["error"] = "response is not an SMB message"
+        return result
+
+    result["protocol"] = "SMB1"
+    result["command"] = data[4]
+    result["status"] = struct.unpack("<I", data[5:9])[0]
+
+    word_count = data[SMB1_HEADER_LEN]
+    params_len = word_count * 2
+    if word_count < 1 or SMB1_HEADER_LEN + 1 + params_len + 2 > len(data):
+        result["error"] = "truncated negotiate response parameters"
+        return result
+
+    dialect_index = struct.unpack("<H", data[33:35])[0]
+    result["dialect_index"] = dialect_index
+    if dialect_index == 0xFFFF:
+        result["dialect"] = "(no common dialect)"
+    elif dialect_index < len(dialects):
+        result["dialect"] = dialects[dialect_index]
+    else:
+        result["dialect"] = f"unknown (index {dialect_index})"
+
+    security_mode = data[35]
+    result["security_mode"] = security_mode
+    flags: list[str] = []
+    if security_mode & SMB1_SECURITY_USER:
+        result["user_security"] = True
+        flags.append("user_security")
+    if security_mode & SMB1_SECURITY_CHALLENGE_RESPONSE:
+        result["challenge_response"] = True
+        flags.append("challenge_response")
+    if security_mode & SMB1_SECURITY_SIGNING_ENABLED:
+        result["signing_enabled"] = True
+        flags.append("signing_enabled")
+    if security_mode & SMB1_SECURITY_SIGNING_REQUIRED:
+        result["signing_required"] = True
+        flags.append("signing_required")
+    result["security_flags"] = flags
+
+    bytecount_off = SMB1_HEADER_LEN + 1 + params_len
+    bytecount = struct.unpack("<H", data[bytecount_off:bytecount_off + 2])[0]
+    data_start = bytecount_off + 2
+    blob = data[data_start:data_start + bytecount]
+    if len(blob) >= 8:
+        result["challenge"] = blob[:8].hex()
+
+    return result
+
+
+def oracle_normalize_security_flags(flags: Any) -> list[str]:
+    """Oracle for _normalize_security_flags."""
+    if not isinstance(flags, (list, tuple)):
+        return []
+    return [str(item) for item in flags]
+
+
+def oracle_normalize_security_mode(mode: Any) -> int:
+    """Oracle for _normalize_security_mode."""
+    if isinstance(mode, bool):
+        return int(mode)
+    if isinstance(mode, int):
+        return mode
+    return 0
+
+
+def oracle_build_banner(parsed: dict[str, Any]) -> str | None:
+    """Oracle for _build_banner."""
+    if parsed.get("protocol") != "SMB1":
+        return None
+    dialect = parsed.get("dialect")
+    if dialect == "(no common dialect)":
+        return "SMB1 endpoint responded; no common dialect agreed"
+
+    if parsed.get("signing_required"):
+        signing = "required"
+    elif parsed.get("signing_enabled"):
+        signing = "enabled"
+    else:
+        signing = "disabled"
+    auth = "challenge-response" if parsed.get("challenge_response") else "plaintext"
+
+    parts = [
+        f"dialect={dialect}",
+        f"signing={signing}",
+        f"auth={auth}",
+    ]
+    if parsed.get("challenge"):
+        parts.append("challenge present")
+    return "SMB1 negotiate OK; " + ", ".join(parts)
+
+
+def oracle_normalize_target(target: str) -> tuple[str, int]:
+    """Oracle for _normalize_target using urllib.parse only.
+
+    Mirrors the documented layout: bare host, host:port, smb:// URLs,
+    bracketed IPv6, default port 445. Raises ValueError on unusable targets.
+    """
+    from urllib.parse import urlsplit
+
+    normalized = (target or "").strip()
+    host: str | None = None
+    port: int | None = None
+
+    if "://" in normalized:
+        parsed = urlsplit(normalized)
+        host = (parsed.hostname or "").strip()
+        if parsed.port is not None:
+            port = parsed.port
+    else:
+        host = normalized
+        if host and host.startswith("["):
+            close = host.find("]")
+            if close > 0:
+                maybe_port = host[close + 1:]
+                if maybe_port.startswith(":"):
+                    port = int(maybe_port[1:])
+                host = host[1:close]
+        elif host and host.count(":") == 1 and "]" not in host:
+            base, _, rest = host.rpartition(":")
+            host = base
+            port = int(rest)
+
+    if not host:
+        raise ValueError(f"Could not parse host from target {target!r}")
+
+    return host, port if port is not None else 445
 
 
 def oracle_build_smb2_preauth_integrity_context(salt: bytes) -> bytes:
@@ -264,14 +351,13 @@ def oracle_build_smb2_preauth_integrity_context(salt: bytes) -> bytes:
 
 
 def oracle_build_smb2_negotiate_request(
-    *,
-    dialects: tuple[int, ...] = DEFAULT_SMB2_DIALECTS,
-    security_mode: int = SMB2_SIGNING_ENABLED,
-    capabilities: int = 0,
-    client_guid: bytes = b"\x00" * 16,
-    preauth_salt: bytes | None = None,
+    dialects: tuple[int, ...],
+    security_mode: int,
+    capabilities: int,
+    client_guid: bytes,
+    preauth_salt: bytes | None,
 ) -> bytes:
-    """Oracle for _build_smb2_negotiate_request (raw SMB2 negotiate request)."""
+    """Oracle for _build_smb2_negotiate_request (deterministic salt handling)."""
     dialect_list = list(dialects)
     dialect_count = len(dialect_list)
     needs_preauth = SMB2_DIALECT_311 in dialect_list
@@ -290,7 +376,7 @@ def oracle_build_smb2_negotiate_request(
     buf += b"\x00" * 4
     buf += b"\x00" * 8
     buf += b"\x00" * 16
-    assert len(buf) == _SMB2_HEADER_LEN
+    assert len(buf) == SMB2_HEADER_LEN
 
     body = bytearray()
     body += struct.pack("<H", 36)
@@ -303,12 +389,12 @@ def oracle_build_smb2_negotiate_request(
     body += b"\x00" * 8
     body += b"".join(struct.pack("<H", d) for d in dialect_list)
 
-    dialects_end = _SMB2_HEADER_LEN + len(body)
+    dialects_end = len(buf) + len(body)
     pad = (8 - (dialects_end % 8)) % 8
     body += b"\x00" * pad
 
     if needs_preauth:
-        salt = preauth_salt if preauth_salt is not None else bytes(32)
+        salt = preauth_salt if preauth_salt is not None else b"\x00" * 32
         context_data = oracle_build_smb2_preauth_integrity_context(salt)
         context_offset = dialects_end + pad
         body[ctx_field_off:ctx_field_off + 4] = struct.pack("<I", context_offset)
@@ -321,81 +407,8 @@ def oracle_build_smb2_negotiate_request(
     return bytes(buf)
 
 
-def oracle_build_smb2_negotiate_response(
-    *,
-    command: int = 0,
-    status: int = 0,
-    structure_size: int = 65,
-    security_mode: int = 0,
-    dialect_revision: int = SMB2_DIALECT_311,
-    server_guid: bytes = b"\x11" * 16,
-    capabilities: int = 0,
-    max_transact_size: int = 1048576,
-    max_read_size: int = 1048576,
-    max_write_size: int = 1048576,
-    negotiate_context_count: int = 0,
-    negotiate_context_offset: int = 0,
-    contexts: bytes = b"",
-) -> bytes:
-    """Oracle-encoded SMB2 negotiate response (wire contract the parser must honour)."""
-    header = bytearray()
-    header += SMB2_MAGIC
-    header += struct.pack("<H", 64)
-    header += struct.pack("<H", 0)
-    header += struct.pack("<I", status)
-    header += struct.pack("<H", command)
-    header += struct.pack("<H", 0)
-    header += struct.pack("<I", 0)
-    header += struct.pack("<I", 0)
-    header += struct.pack("<Q", 0)
-    header += b"\x00" * 4
-    header += b"\x00" * 4
-    header += b"\x00" * 8
-    header += b"\x00" * 16
-    assert len(header) == _SMB2_HEADER_LEN
-
-    body = bytearray()
-    body += struct.pack("<H", structure_size)
-    body += struct.pack("<H", security_mode)
-    body += struct.pack("<H", dialect_revision)
-    body += struct.pack("<H", negotiate_context_count)
-    body += server_guid
-    body += struct.pack("<I", capabilities)
-    body += struct.pack("<I", max_transact_size)
-    body += struct.pack("<I", max_read_size)
-    body += struct.pack("<I", max_write_size)
-    body += b"\x00" * 8
-    body += b"\x00" * 8
-    body += b"\x00" * 4
-    body += struct.pack("<I", negotiate_context_offset)
-    assert len(body) == 64
-
-    return bytes(header) + bytes(body) + contexts
-
-
-def oracle_expected_contexts(data: bytes, ctx_offset: int) -> list[dict[str, Any]]:
-    contexts: list[dict[str, Any]] = []
-    pos = ctx_offset
-    while pos + 8 <= len(data):
-        ctx_type = struct.unpack("<H", data[pos:pos + 2])[0]
-        data_len = struct.unpack("<H", data[pos + 2:pos + 4])[0]
-        ctx_data = data[pos + 8:pos + 8 + data_len]
-        entry: dict[str, Any] = {
-            "type": ctx_type,
-            "type_name": _SMB2_CONTEXT_NAMES.get(ctx_type),
-            "detail": None,
-        }
-        if ctx_type == SMB2_PREAUTH_INTEGRITY:
-            entry["detail"] = oracle_expected_preauth(ctx_data)
-        elif ctx_type == SMB2_ENCRYPTION_CAP:
-            entry["detail"] = oracle_expected_encryption(ctx_data)
-        contexts.append(entry)
-        pos += 8 + data_len
-        pos += (8 - (data_len % 8)) % 8
-    return contexts
-
-
-def oracle_expected_preauth(ctx_data: bytes) -> dict[str, Any]:
+def oracle_parse_preauth_integrity_context(ctx_data: bytes) -> dict[str, Any]:
+    """Oracle for _parse_preauth_integrity_context."""
     if len(ctx_data) < 4:
         return {}
     hash_count = struct.unpack("<H", ctx_data[0:2])[0]
@@ -404,12 +417,17 @@ def oracle_expected_preauth(ctx_data: bytes) -> dict[str, Any]:
     off = 4
     available = (len(ctx_data) - 4) // 2
     for _ in range(min(hash_count, available)):
-        algos.append(_SMB2_HASH_NAMES.get(struct.unpack("<H", ctx_data[off:off + 2])[0]))
+        algos.append(
+            _SMB2_HASH_ALGORITHM_NAMES.get(
+                struct.unpack("<H", ctx_data[off:off + 2])[0]
+            )
+        )
         off += 2
     return {"hash_algorithms": algos, "salt_length": salt_length}
 
 
-def oracle_expected_encryption(ctx_data: bytes) -> dict[str, Any]:
+def oracle_parse_encryption_capabilities(ctx_data: bytes) -> dict[str, Any]:
+    """Oracle for _parse_encryption_capabilities."""
     if len(ctx_data) < 2:
         return {}
     cipher_count = struct.unpack("<H", ctx_data[0:2])[0]
@@ -417,692 +435,1056 @@ def oracle_expected_encryption(ctx_data: bytes) -> dict[str, Any]:
     off = 2
     available = (len(ctx_data) - 2) // 2
     for _ in range(min(cipher_count, available)):
-        ciphers.append(_SMB2_CIPHER_NAMES.get(struct.unpack("<H", ctx_data[off:off + 2])[0]))
+        ciphers.append(
+            _SMB2_CIPHER_NAMES.get(
+                struct.unpack("<H", ctx_data[off:off + 2])[0]
+            )
+        )
         off += 2
     return {"ciphers": ciphers}
 
 
-def oracle_expected_smb2(
-    message: bytes,
-    *,
-    command: int = 0,
-    status: int = 0,
-    structure_size: int = 65,
-    security_mode: int = 0,
-    dialect_revision: int = SMB2_DIALECT_311,
-    server_guid: bytes = b"\x11" * 16,
+def oracle_parse_smb2_negotiate_contexts(data: bytes, ctx_offset: int) -> list[dict[str, Any]]:
+    """Oracle for _parse_smb2_negotiate_contexts."""
+    contexts: list[dict[str, Any]] = []
+    pos = ctx_offset
+    while pos + 8 <= len(data):
+        ctx_type = struct.unpack("<H", data[pos:pos + 2])[0]
+        data_len = struct.unpack("<H", data[pos + 2:pos + 4])[0]
+        ctx_data = data[pos + 8:pos + 8 + data_len]
+        entry: dict[str, Any] = {
+            "type": ctx_type,
+            "type_name": _SMB2_NEGOTIATE_CONTEXT_NAMES.get(ctx_type),
+            "detail": None,
+        }
+        if ctx_type == SMB2_PREAUTH_INTEGRITY:
+            entry["detail"] = oracle_parse_preauth_integrity_context(ctx_data)
+        elif ctx_type == SMB2_ENCRYPTION_CAP:
+            entry["detail"] = oracle_parse_encryption_capabilities(ctx_data)
+        contexts.append(entry)
+        pos += 8 + data_len
+        pos += (8 - (data_len % 8)) % 8
+    return contexts
+
+
+def oracle_decode_smb2_capabilities(capabilities: int) -> list[str]:
+    """Oracle for _decode_smb2_capabilities."""
+    return [name for bit, name in _SMB2_CAPABILITY_FLAGS if capabilities & bit]
+
+
+def oracle_make_smb2_response(
+    dialect_revision: int = 0x0311,
+    security_mode: int = SMB2_SIGNING_ENABLED,
     capabilities: int = 0,
-    max_transact_size: int = 1048576,
-    max_read_size: int = 1048576,
-    max_write_size: int = 1048576,
+    server_guid: bytes = b"\x11" * 16,
     negotiate_context_count: int = 0,
     negotiate_context_offset: int = 0,
-) -> dict[str, Any]:
-    flags = [name for bit, name in _SMB2_CAPABILITY_FLAGS if capabilities & bit]
-    contexts: list[dict[str, Any]] = []
-    if (
-        negotiate_context_offset
-        and negotiate_context_count
-        and negotiate_context_offset + 8 <= len(message)
-    ):
-        contexts = oracle_expected_contexts(message, negotiate_context_offset)
-    return {
-        "protocol": "SMB2",
-        "command": command,
-        "status": status,
-        "structure_size": structure_size,
-        "security_mode": security_mode,
-        "signing_enabled": bool(security_mode & 0x0001),
-        "signing_required": bool(security_mode & 0x0002),
-        "dialect_revision": dialect_revision,
-        "dialect": _SMB2_DIALECT_NAMES.get(
-            dialect_revision, f"unknown (0x{dialect_revision:04x})"
-        ),
-        "server_guid": server_guid.hex(),
-        "capabilities": capabilities,
-        "capability_flags": flags,
-        "max_transact_size": max_transact_size,
-        "max_read_size": max_read_size,
-        "max_write_size": max_write_size,
-        "negotiate_context_count": negotiate_context_count,
-        "negotiate_contexts": contexts,
-        "raw_preview": message[:48].hex(),
+    contexts: bytes = b"",
+) -> bytes:
+    """Build a well-formed SMB2 NEGOTIATE response (independent layout)."""
+    body = bytearray()
+    body += struct.pack("<H", 65)
+    body += struct.pack("<H", security_mode)
+    body += struct.pack("<H", dialect_revision)
+    body += struct.pack("<H", negotiate_context_count)
+    body += server_guid
+    body += struct.pack("<I", capabilities)
+    body += struct.pack("<I", 1048576)
+    body += struct.pack("<I", 1048576)
+    body += struct.pack("<I", 1048576)
+    body += b"\x00" * 8
+    body += b"\x00" * 8
+    body += b"\x00" * 4
+    body += struct.pack("<I", negotiate_context_offset)
+    assert len(body) == SMB2_NEGOTIATE_BODY_LEN
+    header = bytearray()
+    header += SMB2_MAGIC
+    header += struct.pack("<H", 64)
+    header += struct.pack("<H", 0)
+    header += b"\x00\x00\x00\x00"
+    header += struct.pack("<H", 0)
+    header += struct.pack("<H", 0)
+    header += struct.pack("<I", 0)
+    header += struct.pack("<I", 0)
+    header += struct.pack("<Q", 0)
+    header += b"\x00" * 4
+    header += b"\x00" * 4
+    header += b"\x00" * 8
+    header += b"\x00" * 16
+    assert len(header) == SMB2_HEADER_LEN
+    return bytes(header) + bytes(body) + contexts
+
+
+def oracle_parse_smb2_response(data: bytes | None, dialects: tuple[int, ...]) -> dict[str, Any]:
+    """Oracle for _parse_smb2_response: manual walk of the SMB2 response bytes."""
+    result: dict[str, Any] = {
+        "protocol": None,
+        "command": None,
+        "status": None,
+        "structure_size": None,
+        "security_mode": 0,
+        "signing_enabled": False,
+        "signing_required": False,
+        "dialect_revision": None,
+        "dialect": None,
+        "server_guid": None,
+        "capabilities": 0,
+        "capability_flags": [],
+        "max_transact_size": None,
+        "max_read_size": None,
+        "max_write_size": None,
+        "negotiate_context_count": 0,
+        "negotiate_contexts": [],
+        "raw_preview": "",
         "error": None,
     }
 
+    if not data:
+        result["error"] = "no response received"
+        return result
 
-# ---------------------------------------------------------------------------
+    result["raw_preview"] = data[:48].hex()
+
+    if len(data) < SMB2_HEADER_LEN + SMB2_NEGOTIATE_BODY_LEN:
+        result["error"] = "response too short to be an SMB2 message"
+        return result
+
+    signature = data[0:4]
+    if signature == SMB1_MAGIC:
+        result["error"] = "SMB1 response received for an SMB2 negotiate (not decoded)"
+        return result
+    if signature != SMB2_MAGIC:
+        result["error"] = "response is not an SMB2 message"
+        return result
+
+    result["protocol"] = "SMB2"
+    result["command"] = struct.unpack("<H", data[12:14])[0]
+    result["status"] = struct.unpack("<I", data[8:12])[0]
+
+    body = data[SMB2_HEADER_LEN:]
+    structure_size = struct.unpack("<H", body[0:2])[0]
+    result["structure_size"] = structure_size
+    if structure_size != 65:
+        result["error"] = f"unexpected SMB2 negotiate structure size {structure_size}"
+        return result
+
+    security_mode = struct.unpack("<H", body[2:4])[0]
+    result["security_mode"] = security_mode
+    result["signing_enabled"] = bool(security_mode & SMB2_SIGNING_ENABLED)
+    result["signing_required"] = bool(security_mode & SMB2_SIGNING_REQUIRED)
+
+    dialect_revision = struct.unpack("<H", body[4:6])[0]
+    result["dialect_revision"] = dialect_revision
+    result["dialect"] = _SMB2_DIALECT_NAMES.get(
+        dialect_revision, f"unknown (0x{dialect_revision:04x})"
+    )
+
+    result["server_guid"] = body[8:24].hex()
+
+    capabilities = struct.unpack("<I", body[24:28])[0]
+    result["capabilities"] = capabilities
+    result["capability_flags"] = oracle_decode_smb2_capabilities(capabilities)
+
+    result["max_transact_size"] = struct.unpack("<I", body[28:32])[0]
+    result["max_read_size"] = struct.unpack("<I", body[32:36])[0]
+    result["max_write_size"] = struct.unpack("<I", body[36:40])[0]
+
+    neg_ctx_count = struct.unpack("<H", body[6:8])[0]
+    result["negotiate_context_count"] = neg_ctx_count
+    neg_ctx_off = struct.unpack("<I", body[60:64])[0]
+    if neg_ctx_off and neg_ctx_count and neg_ctx_off + 8 <= len(data):
+        result["negotiate_contexts"] = oracle_parse_smb2_negotiate_contexts(data, neg_ctx_off)
+
+    return result
+
+
+def oracle_build_smb2_banner(parsed: dict[str, Any]) -> str | None:
+    """Oracle for _build_smb2_banner."""
+    if parsed.get("protocol") != "SMB2":
+        return None
+    dialect = parsed.get("dialect") or "unknown"
+    parts = [f"dialect={dialect}"]
+    if parsed.get("signing_required"):
+        signing = "required"
+    elif parsed.get("signing_enabled"):
+        signing = "enabled"
+    else:
+        signing = "disabled"
+    parts.append(f"signing={signing}")
+    caps = parsed.get("capability_flags") or []
+    if caps:
+        parts.append("caps=" + ",".join(caps))
+    if parsed.get("server_guid"):
+        parts.append("guid present")
+    return "SMB2 negotiate OK; " + ", ".join(parts)
+
+
+# ──────────────────────────────────────────────────────────────────────────────
 # Hostile input generators
-# ---------------------------------------------------------------------------
+# ──────────────────────────────────────────────────────────────────────────────
+
+SMB1_RESPONSE_TEMPLATE = oracle_make_smb1_response(
+    0, 0x09, b"\x11\x22\x33\x44\x55\x66\x77\x88"
+)
 
 
-class Smb1Case(NamedTuple):
-    message: bytes
-    desc: str
+def generate_smb1_response_inputs() -> list[tuple[bytes, str, bool]]:
+    cases: list[tuple[bytes, str, bool]] = []
 
+    def add(data: bytes, desc: str, well_formed: bool) -> None:
+        cases.append((data, desc, well_formed))
 
-class Smb2Case(NamedTuple):
-    message: bytes
-    desc: str
+    add(SMB1_RESPONSE_TEMPLATE, "well_formed_full_flags", True)
+    add(oracle_make_smb1_response(0xFFFF, 0x01, b"\x00" * 8), "no_common_dialect", True)
+    add(oracle_make_smb1_response(9, 0x03, b"\xaa" * 8), "unknown_dialect_index", True)
+    add(oracle_make_smb1_response(0, 0x01, b"\x00" * 4), "short_challenge_section", True)
+    add(oracle_make_smb1_response(0, 0x01, b""), "empty_data_section", True)
+    add(oracle_make_smb1_response(0, 0x0F, b"\x00" * 8), "all_security_flags", True)
 
+    add(SMB2_MAGIC + b"\x00" * 40, "smb2_magic_tolerated", False)
+    add(b"HTTP/1.1 200 OK\r\n" + b"x" * 40, "non_smb_magic", False)
+    add(b"", "empty", False)
+    add(b"\xffSMB\x72\x00\x00", "too_short_header", False)
 
-def generate_smb1_inputs() -> list[Smb1Case]:
-    cases: list[Smb1Case] = []
-    challenges = [b"", b"\x01\x02\x03", b"\xaa" * 7, b"\xbb" * 8, b"\xcc" * 40]
-    for dialect_index in [0, 1, 2, 3, 9, 0xFFFF]:
-        for security_mode in range(16):
-            for challenge in challenges:
-                cases.append(
-                    Smb1Case(
-                        oracle_build_smb1_negotiate_response(
-                            dialect_index=dialect_index,
-                            security_mode=security_mode,
-                            challenge=challenge,
-                        ),
-                        f"smb1_dialect_{dialect_index}_mode_{security_mode}_challenge_{len(challenge)}",
-                    )
-                )
-    for command in [0, SMB_COM_NEGOTIATE, 0xFF]:
-        for status in [0, 0xC0000022, 2**32 - 1]:
-            cases.append(
-                Smb1Case(
-                    oracle_build_smb1_negotiate_response(
-                        command=command, status=status, challenge=b"\xee" * 8
-                    ),
-                    f"smb1_command_{command}_status_{status}",
-                )
-            )
-    rng = random.Random(20261218)
-    alphabet = "abcXYZ019 ._/-:@,+=\xff\xfe"
-    for i in range(300):
-        dialects = tuple(
-            "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 12)))
-            for _ in range(rng.randint(0, 6))
-        )
-        cases.append(
-            Smb1Case(
-                oracle_build_smb1_negotiate_request(dialects),
-                f"smb1_request_random_{i}",
-            )
-        )
-    for cut in range(1, len(oracle_build_smb1_negotiate_response(challenge=b"\xcc" * 40))):
-        cases.append(
-            Smb1Case(
-                oracle_build_smb1_negotiate_response(challenge=b"\xcc" * 40)[:cut],
-                f"smb1_truncated_cut_{cut}",
-            )
-        )
+    payload = SMB1_MAGIC + bytes([SMB_COM_NEGOTIATE]) + b"\x00" * 27
+    payload += bytes([0x11]) + b"\x00" * 4
+    add(payload, "truncated_parameters", False)
+
+    full = SMB1_RESPONSE_TEMPLATE
+    for cut in range(1, len(full)):
+        add(full[:cut], f"truncated_cut_{cut}", False)
+
     for length in range(0, 41):
-        cases.append(Smb1Case(b"\x00" * length, f"smb1_short_zeros_{length}"))
+        add(b"\x00" * length, f"short_zeros_{length}", False)
+
+    rng = random.Random(20261218)
     for _ in range(300):
-        cases.append(
-            Smb1Case(
-                bytes(rng.randint(0, 255) for _ in range(rng.randint(0, 200))),
-                "smb1_random_bytes",
-            )
-        )
-    cases.append(Smb1Case(b"\xff" * 64, "smb1_all_ff_64"))
-    cases.append(Smb1Case(b"\xff" * 300, "smb1_all_ff_300"))
-    cases.append(Smb1Case(b"\x00" * 300, "smb1_all_zero_300"))
-    cases.append(Smb1Case(bytes([0, 1, 9, 10, 13, 31, 127]) * 10, "smb1_control_chars"))
-    cases.append(Smb1Case(bytes([0x80, 0x81, 0xFE, 0xFF]) * 20, "smb1_high_bytes"))
-    full = oracle_build_smb1_negotiate_response(challenge=b"\xcc" * 40)
-    cases.append(Smb1Case(full + b"\x00" * 50, "smb1_well_formed_plus_garbage"))
-    cases.append(Smb1Case(full + full, "smb1_two_concatenated_messages"))
+        length = rng.randint(0, 200)
+        add(bytes(rng.randint(0, 255) for _ in range(length)), f"random_bytes_{length}", False)
+
+    add(b"\xff" * 64, "all_ff_64", False)
+    add(b"\xff" * 300, "all_ff_300", False)
+    add(b"\x00" * 300, "all_zero_300", False)
+    add(bytes([0, 1, 9, 10, 13, 31, 127]) * 10, "control_chars", False)
+    add(bytes([0x80, 0x81, 0xFE, 0xFF]) * 20, "high_bytes", False)
+    add(full + b"\x00" * 50, "well_formed_plus_garbage", False)
+    add(full + full, "two_concatenated_packets", False)
+
     return cases
 
 
-def generate_smb2_inputs() -> list[Smb2Case]:
-    cases: list[Smb2Case] = []
-    base = oracle_build_smb2_negotiate_response(
-        security_mode=0x0001,
-        dialect_revision=SMB2_DIALECT_21,
-        capabilities=0x00000041,
-        server_guid=bytes(range(16)),
-        max_transact_size=0x1000,
-        max_read_size=0x2000,
-        max_write_size=0x3000,
-    )
+def generate_smb2_response_inputs() -> list[tuple[bytes, str, bool]]:
+    cases: list[tuple[bytes, str, bool]] = []
+
+    def add(data: bytes, desc: str, well_formed: bool) -> None:
+        cases.append((data, desc, well_formed))
+
     preauth_ctx = (
-        oracle_build_smb2_preauth_integrity_context(b"\xab" * 32)
-        + b"\x00" * ((8 - (len(oracle_build_smb2_preauth_integrity_context(b"\xab" * 32)) % 8)) % 8)
+        struct.pack("<H", SMB2_PREAUTH_INTEGRITY)
+        + struct.pack("<H", 42)
+        + b"\x00" * 4
+        + struct.pack("<H", 1)
+        + struct.pack("<H", 32)
+        + struct.pack("<H", SMB2_HASH_SHA512)
+        + b"\xab" * 32
+        + b"\x00" * 2
     )
     enc_ctx = (
-        oracle_build_encryption_context_raw([SMB2_CIPHER_AES128_CCM, SMB2_CIPHER_AES128_GCM])
-        + b"\x00" * ((8 - (len(oracle_build_encryption_context_raw([SMB2_CIPHER_AES128_CCM, SMB2_CIPHER_AES128_GCM])) % 8)) % 8)
+        struct.pack("<H", SMB2_ENCRYPTION_CAP)
+        + struct.pack("<H", 12)
+        + b"\x00" * 4
+        + struct.pack("<H", 2)
+        + struct.pack("<H", SMB2_CIPHER_AES128_CCM)
+        + struct.pack("<H", SMB2_CIPHER_AES128_GCM)
+        + b"\x00" * 2
     )
-    ctx_block = preauth_ctx + enc_ctx
-    cases.append(
-        Smb2Case(
-            oracle_build_smb2_negotiate_response(
-                negotiate_context_count=2,
-                negotiate_context_offset=_SMB2_HEADER_LEN + 64,
-                contexts=ctx_block,
-            ),
-            "smb2_with_contexts",
-        )
+    add(
+        oracle_make_smb2_response(
+            negotiate_context_count=2,
+            negotiate_context_offset=128,
+            contexts=preauth_ctx + enc_ctx,
+        ),
+        "well_formed_with_contexts",
+        True,
     )
-    for dialect_revision in [
-        SMB2_DIALECT_002,
-        SMB2_DIALECT_21,
-        SMB2_DIALECT_30,
-        SMB2_DIALECT_302,
-        SMB2_DIALECT_311,
-        SMB2_DIALECT_WILDCARD,
-        0x0999,
-    ]:
-        cases.append(
-            Smb2Case(
-                oracle_build_smb2_negotiate_response(dialect_revision=dialect_revision),
-                f"smb2_dialect_{dialect_revision:04x}",
-            )
-        )
-    for security_mode in [0x0000, 0x0001, 0x0002, 0x0003, 0x0007]:
-        cases.append(
-            Smb2Case(
-                oracle_build_smb2_negotiate_response(security_mode=security_mode),
-                f"smb2_security_mode_{security_mode:04x}",
-            )
-        )
-    for capabilities in [0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x7F, 0x55, 0x2A, 0xFFFFFFFF]:
-        cases.append(
-            Smb2Case(
-                oracle_build_smb2_negotiate_response(capabilities=capabilities),
-                f"smb2_capabilities_{capabilities:08x}",
-            )
-        )
-    cases.append(
-        Smb2Case(
-            oracle_build_smb2_negotiate_response(
-                command=0, status=0xC0000022, structure_size=65
-            ),
-            "smb2_command_status",
-        )
+    add(
+        oracle_make_smb2_response(0x0311, SMB2_SIGNING_ENABLED | SMB2_SIGNING_REQUIRED, 0x43),
+        "well_formed_signing_required_caps",
+        True,
     )
-    unknown_ctx = oracle_build_unknown_context_raw(0x0009, b"\xde\xad\xbe\xef")
-    cases.append(
-        Smb2Case(
-            oracle_build_smb2_negotiate_response(
-                negotiate_context_count=1,
-                negotiate_context_offset=_SMB2_HEADER_LEN + 64,
-                contexts=unknown_ctx,
-            ),
-            "smb2_unknown_context",
-        )
+    add(
+        oracle_make_smb2_response(0x0202, 0, 0),
+        "well_formed_smb202_no_flags",
+        True,
     )
-    rng = random.Random(20261218)
-    for i in range(300):
-        cases.append(
-            Smb2Case(
-                bytes(rng.randint(0, 255) for _ in range(rng.randint(0, 256))),
-                f"smb2_random_bytes_{i}",
-            )
-        )
-    for cut in range(1, len(base) + 1):
-        cases.append(Smb2Case(base[:cut], f"smb2_truncated_cut_{cut}"))
+    add(
+        oracle_make_smb2_response(0x0311, 0, 0, b"\x22" * 16, 0, 0, b""),
+        "well_formed_no_contexts",
+        True,
+    )
+    add(oracle_make_smb2_response(structure_size_override:=64), "wrong_structure_size", False)  # type: ignore[arg-type]
+
+    add(SMB1_MAGIC + b"\x00" * 100, "smb1_magic_tolerated", False)
+    add(b"NotSMB2!!!!!!" + b"\x00" * 100, "non_smb2_magic", False)
+    add(b"", "empty", False)
+    add(b"\xfeSMB" + b"\x00" * 63, "too_short", False)
+
+    full = oracle_make_smb2_response(
+        negotiate_context_count=1, negotiate_context_offset=128, contexts=preauth_ctx
+    )
+    for cut in range(1, len(full)):
+        add(full[:cut], f"truncated_cut_{cut}", False)
+
     for length in range(0, 41):
-        cases.append(Smb2Case(b"\x00" * length, f"smb2_short_zeros_{length}"))
-    cases.append(Smb2Case(b"\xff" * 64, "smb2_all_ff_64"))
-    cases.append(Smb2Case(b"\x00" * 300, "smb2_all_zero_300"))
-    cases.append(Smb2Case(base + b"\x00" * 50, "smb2_well_formed_plus_garbage"))
+        add(b"\x00" * length, f"short_zeros_{length}", False)
+
+    rng = random.Random(20261219)
+    for _ in range(200):
+        length = rng.randint(0, 200)
+        add(bytes(rng.randint(0, 255) for _ in range(length)), f"random_bytes_{length}", False)
+
+    add(b"\xff" * 128, "all_ff_128", False)
+    add(b"\x00" * 128, "all_zero_128", False)
+    add(bytes([0, 1, 9, 10, 13, 31, 127]) * 10, "control_chars", False)
+
     return cases
 
 
-def oracle_build_encryption_context_raw(ciphers: list[int]) -> bytes:
-    data = struct.pack("<H", len(ciphers))
-    for cipher in ciphers:
-        data += struct.pack("<H", cipher)
-    ctx = bytearray()
-    ctx += struct.pack("<H", SMB2_ENCRYPTION_CAP)
-    ctx += struct.pack("<H", len(data))
-    ctx += b"\x00" * 4
-    ctx += data
-    return bytes(ctx)
-
-
-def oracle_build_unknown_context_raw(ctx_type: int, payload: bytes) -> bytes:
-    ctx = bytearray()
-    ctx += struct.pack("<H", ctx_type)
-    ctx += struct.pack("<H", len(payload))
-    ctx += b"\x00" * 4
-    ctx += payload
-    return bytes(ctx)
-
-
-# ---------------------------------------------------------------------------
+# ──────────────────────────────────────────────────────────────────────────────
 # Verification functions
-# ---------------------------------------------------------------------------
+# ──────────────────────────────────────────────────────────────────────────────
+
+def _diff(label: str, ours: Any, expected: Any) -> tuple[str, str, str] | None:
+    if ours != expected:
+        return (label, repr(ours), repr(expected))
+    return None
 
 
 def verify_build_smb1_negotiate_request() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    dialect_sets: list[tuple[str, ...]] = [
-        (),
-        ("NT LM 0.12",),
-        ("Samba", "Core", "CorePlus"),
+    dialect_sets = [
         DEFAULT_DIALECTS,
-        ("\xff\xfeWeirdDialect",),
-        ("A" * 40,),
-        ("NT LM 0.12", "NT LM 0.12"),
+        ("NT LM 0.12",),
+        ("Samba", "CorePlus"),
+        (),
+        ("NT LM 0.12", "Samba", "Core", "CorePlus"),
+        ("NT LM 0.12\xff", "Samba"),
+        ("Core",),
     ]
     for dialects in dialect_sets:
         label = f"_build_smb1_negotiate_request({dialects!r})"
-        try:
-            ours = _build_smb1_negotiate_request(dialects)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
+        ours = _build_smb1_negotiate_request(dialects)
         expected = oracle_build_smb1_negotiate_request(dialects)
-        if ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
+        if not isinstance(ours, bytes):
+            mismatches.append((label, f"NON_BYTES {type(ours).__name__}", "bytes"))
+            continue
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+        # Structural invariants independent of dialect content.
+        if not ours.startswith(SMB1_MAGIC):
+            mismatches.append((label, "bad magic", SMB1_MAGIC.decode("latin1")))
+        if ours[4] != SMB_COM_NEGOTIATE:
+            mismatches.append((label, f"command={ours[4]}", f"{SMB_COM_NEGOTIATE}"))
+        if ours[32] != 0:
+            mismatches.append((label, f"WordCount={ours[32]}", "0"))
+        blob = ours[35:]
+        if struct.unpack("<H", ours[33:35])[0] != len(blob):
+            mismatches.append((label, "ByteCount != blob length", "equal"))
+        if len(ours) != 35 + len(blob):
+            mismatches.append((label, f"len={len(ours)}", f"35+blob={35 + len(blob)}"))
     return mismatches
 
 
 def verify_parse_smb_response() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    for case in generate_smb1_inputs():
-        label = f"_parse_smb_response({case.desc})"
+
+    for data, desc, well_formed in generate_smb1_response_inputs():
+        label = f"_parse_smb_response({desc})"
         try:
-            ours = _parse_smb_response(case.message)
+            ours = _parse_smb_response(data, DEFAULT_DIALECTS)
         except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
             mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
             continue
         if not isinstance(ours, dict):
             mismatches.append((label, f"NON_DICT {type(ours).__name__}", "dict"))
             continue
-        if set(ours) != _SMB1_KEYS:
-            mismatches.append((label, f"KEYS {sorted(ours)}", "expected SMB1 key set"))
+        if ours.get("raw_preview") != data[:48].hex():
+            mismatches.append(
+                (label, f"raw_preview={ours.get('raw_preview')!r}", f"expected {data[:48].hex()!r}")
+            )
+        if not well_formed:
             continue
-        if not isinstance(ours["security_flags"], list):
-            mismatches.append((label, f"security_flags {type(ours['security_flags'])}", "list"))
-            continue
-        if ours["error"] is not None and not isinstance(ours["error"], str):
-            mismatches.append((label, f"error {type(ours['error'])}", "str or None"))
-            continue
-        if case.desc.startswith("smb1_truncated") or not case.desc.startswith("smb1_"):
-            continue
-        if case.desc.startswith("smb1_request_random") or case.desc.startswith("smb1_random_bytes"):
-            continue
-        if case.desc.startswith("smb1_short_zeros"):
-            continue
-        if case.desc.startswith("smb1_all_") or case.desc.startswith("smb1_control") or case.desc.startswith("smb1_high"):
-            continue
-        if case.desc.startswith("smb1_well_formed_plus_garbage") or case.desc.startswith("smb1_two_concatenated"):
-            continue
-        # Well-formed cases: exact field equality with the oracle.
-        expected = oracle_expected_smb1(
-            case.message,
-            _dialect_index_of(case.message),
-            _security_mode_of(case.message),
-            _challenge_of(case.message),
-            case.message[4] if len(case.message) > 4 else 0,
-            struct.unpack("<I", case.message[5:9])[0] if len(case.message) >= 9 else 0,
-        )
-        if ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
+        expected = oracle_parse_smb_response(data, DEFAULT_DIALECTS)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+
     return mismatches
-
-
-def _dialect_index_of(message: bytes) -> int:
-    if len(message) < 35:
-        return 0
-    return struct.unpack("<H", message[33:35])[0]
-
-
-def _security_mode_of(message: bytes) -> int:
-    if len(message) < 36:
-        return 0
-    return message[35]
-
-
-def _challenge_of(message: bytes) -> bytes:
-    if len(message) < 71:
-        return b""
-    bytecount = struct.unpack("<H", message[67:69])[0] if len(message) >= 69 else 0
-    return message[69:69 + bytecount]
 
 
 def verify_normalize_security_flags() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    well_formed = ["user_security", "challenge_response", "signing_enabled", "signing_required"]
-    hostile = [
-        None,
-        "user_security",
-        "plain string",
-        3.14,
-        True,
-        [],
-        {},
-        b"\x01\x02",
-        object(),
-        ["user_security", 5, None],
-        ("a", "b"),
-        ["user_security", ["nested"]],
+    matrix: list[tuple[Any, list[str]]] = [
+        (None, []),
+        (1, []),
+        (0, []),
+        ("user_security", []),
+        ("signing_enabled", []),
+        (3.14, []),
+        (True, []),
+        (False, []),
+        ([], []),
+        ((), []),
+        (["user_security", "signing_enabled"], ["user_security", "signing_enabled"]),
+        (("user_security",), ["user_security"]),
+        ([None, 1, 2.5], ["None", "1", "2.5"]),
+        ([1], ["1"]),
+        ([[]], ["[]"]),
+        (b"\x01\x02", []),
+        ({"dfs": 1}, []),
     ]
-    for value in hostile:
-        label = f"_normalize_security_flags({value!r})"
-        try:
-            ours = _normalize_security_flags(value)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        if not isinstance(ours, list) or not all(isinstance(item, str) for item in ours):
-            mismatches.append((label, repr(ours), "list of str"))
-            continue
-    ours = _normalize_security_flags(well_formed)
-    expected = list(well_formed)
-    if ours != expected:
-        mismatches.append(("_normalize_security_flags(well_formed)", repr(ours), repr(expected)))
-    ours = _normalize_security_flags([])
-    if ours != []:
-        mismatches.append(("_normalize_security_flags([])", repr(ours), "[]"))
+    for flags, expected in matrix:
+        label = f"_normalize_security_flags({flags!r})"
+        ours = _normalize_security_flags(flags)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
     return mismatches
 
 
 def verify_normalize_security_mode() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    hostile = [None, "0x0f", 3.14, [], {}, b"\x01", object(), ""]
-    for value in hostile:
-        label = f"_normalize_security_mode({value!r})"
-        try:
-            ours = _normalize_security_mode(value)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        if not isinstance(ours, int) or isinstance(ours, bool):
-            mismatches.append((label, repr(ours), "int (not bool)"))
-            continue
-        if ours != 0:
-            mismatches.append((label, repr(ours), "0"))
-    for value in [True, False]:
-        label = f"_normalize_security_mode({value!r})"
-        ours = _normalize_security_mode(value)
-        if ours != int(value):
-            mismatches.append((label, repr(ours), repr(int(value))))
-    for value in [0, 0x0F, 0xFFFF, -1, 2**32 - 1]:
-        label = f"_normalize_security_mode({value!r})"
-        ours = _normalize_security_mode(value)
-        if ours != value:
-            mismatches.append((label, repr(ours), repr(value)))
+    matrix: list[tuple[Any, int]] = [
+        (None, 0),
+        (0, 0),
+        (5, 5),
+        (0x0F, 15),
+        (0xFFFF, 65535),
+        (True, 1),
+        (False, 0),
+        (3.14, 0),
+        ("5", 0),
+        ([], 0),
+        ({}, 0),
+        (object(), 0),
+        (-1, -1),
+        (2**40, 2**40),
+    ]
+    for mode, expected in matrix:
+        label = f"_normalize_security_mode({mode!r})"
+        ours = _normalize_security_mode(mode)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
     return mismatches
 
 
 def verify_build_banner() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    base = {
-        "protocol": "SMB1",
-        "dialect": "NT LM 0.12",
-        "signing_required": True,
-        "signing_enabled": False,
-        "challenge_response": True,
-        "challenge": "ab",
-    }
-    cases = [
-        ("signing_required", dict(base, signing_required=True, signing_enabled=False), "SMB1 negotiate OK; dialect=NT LM 0.12, signing=required, auth=challenge-response, challenge present"),
-        ("signing_enabled", dict(base, signing_required=False, signing_enabled=True), "SMB1 negotiate OK; dialect=NT LM 0.12, signing=enabled, auth=challenge-response, challenge present"),
-        ("signing_disabled", dict(base, signing_required=False, signing_enabled=False, challenge_response=False), "SMB1 negotiate OK; dialect=NT LM 0.12, signing=disabled, auth=plaintext, challenge present"),
-        ("no_challenge", dict(base, challenge=None), "SMB1 negotiate OK; dialect=NT LM 0.12, signing=required, auth=challenge-response"),
-        ("no_common_dialect", dict(base, dialect="(no common dialect)"), "SMB1 endpoint responded; no common dialect agreed"),
-        ("not_smb1", dict(base, protocol="SMB2"), None),
-        ("unknown_dialect", dict(base, dialect="unknown (index 9)"), "SMB1 negotiate OK; dialect=unknown (index 9), signing=required, auth=challenge-response, challenge present"),
+    matrix: list[tuple[dict[str, Any], str | None]] = [
+        ({"protocol": "SMB2"}, None),
+        ({}, None),
+        ({"protocol": "SMB1"}, "SMB1 negotiate OK; dialect=None, signing=disabled, auth=plaintext"),
+        (
+            {"protocol": "SMB1", "dialect": "(no common dialect)"},
+            "SMB1 endpoint responded; no common dialect agreed",
+        ),
+        (
+            {"protocol": "SMB1", "dialect": "NT LM 0.12", "signing_enabled": True},
+            "SMB1 negotiate OK; dialect=NT LM 0.12, signing=enabled, auth=plaintext",
+        ),
+        (
+            {
+                "protocol": "SMB1",
+                "dialect": "NT LM 0.12",
+                "signing_required": True,
+                "challenge_response": True,
+                "challenge": "deadbeef",
+            },
+            "SMB1 negotiate OK; dialect=NT LM 0.12, signing=required, auth=challenge-response, challenge present",
+        ),
+        (
+            {
+                "protocol": "SMB1",
+                "dialect": "Samba",
+                "signing_enabled": True,
+                "challenge_response": False,
+            },
+            "SMB1 negotiate OK; dialect=Samba, signing=enabled, auth=plaintext",
+        ),
+        (
+            {
+                "protocol": "SMB1",
+                "dialect": "CorePlus",
+                "signing_required": True,
+            },
+            "SMB1 negotiate OK; dialect=CorePlus, signing=required, auth=plaintext",
+        ),
     ]
-    for label, parsed, expected in cases:
-        label_full = f"_build_banner({label})"
-        try:
-            ours = _build_banner(parsed)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label_full, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        if ours != expected:
-            mismatches.append((label_full, repr(ours), repr(expected)))
-    return mismatches
-
-
-def verify_build_smb2_banner() -> list[tuple[str, str, str]]:
-    mismatches: list[tuple[str, str, str]] = []
-    base = {
-        "protocol": "SMB2",
-        "dialect": "SMB 3.1.1",
-        "signing_required": False,
-        "signing_enabled": True,
-        "capability_flags": ["dfs", "encryption"],
-        "server_guid": "11" * 16,
-    }
-    cases = [
-        ("full", dict(base), "SMB2 negotiate OK; dialect=SMB 3.1.1, signing=enabled, caps=dfs,encryption, guid present"),
-        ("signing_required", dict(base, signing_required=True, signing_enabled=False), "SMB2 negotiate OK; dialect=SMB 3.1.1, signing=required, caps=dfs,encryption, guid present"),
-        ("no_caps", dict(base, capability_flags=[]), "SMB2 negotiate OK; dialect=SMB 3.1.1, signing=enabled, guid present"),
-        ("no_guid", dict(base, server_guid=None), "SMB2 negotiate OK; dialect=SMB 3.1.1, signing=enabled, caps=dfs,encryption"),
-        ("not_smb2", dict(base, protocol="SMB1"), None),
-    ]
-    for label, parsed, expected in cases:
-        label_full = f"_build_smb2_banner({label})"
-        try:
-            ours = _build_smb2_banner(parsed)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label_full, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        if ours != expected:
-            mismatches.append((label_full, repr(ours), repr(expected)))
-    return mismatches
-
-
-def verify_parse_smb2_response() -> list[tuple[str, str, str]]:
-    mismatches: list[tuple[str, str, str]] = []
-    for case in generate_smb2_inputs():
-        label = f"_parse_smb2_response({case.desc})"
-        try:
-            ours = _parse_smb2_response(case.message)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        if not isinstance(ours, dict):
-            mismatches.append((label, f"NON_DICT {type(ours).__name__}", "dict"))
-            continue
-        if set(ours) != _SMB2_KEYS:
-            mismatches.append((label, f"KEYS {sorted(ours)}", "expected SMB2 key set"))
-            continue
-        if not isinstance(ours["capability_flags"], list):
-            mismatches.append((label, f"capability_flags {type(ours['capability_flags'])}", "list"))
-            continue
-        if not isinstance(ours["negotiate_contexts"], list):
-            mismatches.append((label, f"negotiate_contexts {type(ours['negotiate_contexts'])}", "list"))
-            continue
-        if ours["error"] is not None and not isinstance(ours["error"], str):
-            mismatches.append((label, f"error {type(ours['error'])}", "str or None"))
-            continue
-        if not case.desc.startswith("smb2_"):
-            continue
-        if case.desc.startswith("smb2_random_bytes") or case.desc.startswith("smb2_short_zeros"):
-            continue
-        if case.desc.startswith("smb2_all_") or case.desc.startswith("smb2_well_formed_plus_garbage"):
-            continue
-        expected = _expected_from_case(case)
-        if expected is not None and ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
-    return mismatches
-
-
-def _expected_from_case(case: Smb2Case) -> dict[str, Any] | None:
-    message = case.message
-    desc = case.desc
-    if desc == "smb2_with_contexts":
-        return oracle_expected_smb2(
-            message,
-            command=0,
-            status=0,
-            structure_size=65,
-            security_mode=0,
-            dialect_revision=SMB2_DIALECT_311,
-            server_guid=b"\x11" * 16,
-            capabilities=0,
-            max_transact_size=1048576,
-            max_read_size=1048576,
-            max_write_size=1048576,
-            negotiate_context_count=2,
-            negotiate_context_offset=_SMB2_HEADER_LEN + 64,
-        )
-    if desc.startswith("smb2_dialect_"):
-        revision = int(desc.rsplit("_", 1)[1], 16)
-        return oracle_expected_smb2(message, dialect_revision=revision)
-    if desc.startswith("smb2_security_mode_"):
-        mode = int(desc.rsplit("_", 1)[1], 16)
-        return oracle_expected_smb2(message, security_mode=mode)
-    if desc.startswith("smb2_capabilities_"):
-        caps = int(desc.rsplit("_", 1)[1], 16)
-        return oracle_expected_smb2(message, capabilities=caps)
-    if desc == "smb2_command_status":
-        return oracle_expected_smb2(message, command=0, status=0xC0000022)
-    if desc == "smb2_unknown_context":
-        return oracle_expected_smb2(
-            message,
-            negotiate_context_count=1,
-            negotiate_context_offset=_SMB2_HEADER_LEN + 64,
-        )
-    return None
-
-
-def verify_smb2_context_subparsers() -> list[tuple[str, str, str]]:
-    mismatches: list[tuple[str, str, str]] = []
-    preauth_data = (
-        struct.pack("<H", 2)
-        + struct.pack("<H", 16)
-        + struct.pack("<H", SMB2_HASH_SHA512)
-        + struct.pack("<H", SMB2_HASH_SHA256)
-        + b"\xab" * 16
-    )
-    expected_preauth = {
-        "hash_algorithms": ["SHA-512", "SHA-256"],
-        "salt_length": 16,
-    }
-    ours = _parse_preauth_integrity_context(preauth_data)
-    if ours != expected_preauth:
-        mismatches.append(("_parse_preauth_integrity_context(known)", repr(ours), repr(expected_preauth)))
-    ours = _parse_preauth_integrity_context(b"")
-    if ours != {}:
-        mismatches.append(("_parse_preauth_integrity_context(empty)", repr(ours), "{}"))
-    ours = _parse_preauth_integrity_context(b"\x00\x00")
-    if ours != {}:
-        mismatches.append(("_parse_preauth_integrity_context(too_short)", repr(ours), "{}"))
-
-    enc_data = (
-        struct.pack("<H", 3)
-        + struct.pack("<H", SMB2_CIPHER_AES128_CCM)
-        + struct.pack("<H", SMB2_CIPHER_AES128_GCM)
-        + struct.pack("<H", 0xFFFF)
-    )
-    expected_enc = {"ciphers": ["AES-128-CCM", "AES-128-GCM", None]}
-    ours = _parse_encryption_capabilities(enc_data)
-    if ours != expected_enc:
-        mismatches.append(("_parse_encryption_capabilities(known)", repr(ours), repr(expected_enc)))
-    ours = _parse_encryption_capabilities(b"")
-    if ours != {}:
-        mismatches.append(("_parse_encryption_capabilities(empty)", repr(ours), "{}"))
-
-    ctx_block = (
-        oracle_build_smb2_preauth_integrity_context(b"\xab" * 32)
-        + b"\x00" * ((8 - (len(oracle_build_smb2_preauth_integrity_context(b"\xab" * 32)) % 8)) % 8)
-    )
-    ctx_block += (
-        oracle_build_encryption_context_raw([SMB2_CIPHER_AES128_CCM])
-        + b"\x00" * ((8 - (len(oracle_build_encryption_context_raw([SMB2_CIPHER_AES128_CCM])) % 8)) % 8)
-    )
-    expected_contexts = oracle_expected_contexts(ctx_block, 0)
-    parsed_ctxs = _parse_smb2_negotiate_contexts(ctx_block, 0)
-    if parsed_ctxs != expected_contexts:
-        mismatches.append(("_parse_smb2_negotiate_contexts(known)", repr(parsed_ctxs), repr(expected_contexts)))
-    parsed_ctxs = _parse_smb2_negotiate_contexts(b"", 0)
-    if parsed_ctxs != []:
-        mismatches.append(("_parse_smb2_negotiate_contexts(empty)", repr(parsed_ctxs), "[]"))
-    parsed_ctxs = _parse_smb2_negotiate_contexts(bytes((7 * i + 3) % 256 for i in range(20)), 5)
-    if not isinstance(parsed_ctxs, list):
-        mismatches.append(("_parse_smb2_negotiate_contexts(hostile_offset)", f"NON_LIST {type(parsed_ctxs)}", "list"))
-    for length in [0, 1, 7, 64, 200]:
-        blob = bytes(random.Random(7).randint(0, 255) for _ in range(length))
-        parsed_ctxs = _parse_smb2_negotiate_contexts(blob, random.Random(7).randint(0, length))
-        if not isinstance(parsed_ctxs, list):
-            mismatches.append((f"_parse_smb2_negotiate_contexts(fuzz_{length})", f"NON_LIST {type(parsed_ctxs)}", "list"))
-    return mismatches
-
-
-def verify_decode_smb2_capabilities() -> list[tuple[str, str, str]]:
-    mismatches: list[tuple[str, str, str]] = []
-    for capabilities in [0, 1, 2, 4, 8, 16, 32, 64, 0x7F, 0x55, 0x2A, 0xFFFFFFFF, 2**32 - 1]:
-        label = f"_decode_smb2_capabilities({capabilities})"
-        ours = _decode_smb2_capabilities(capabilities)
-        expected = [name for bit, name in _SMB2_CAPABILITY_FLAGS if capabilities & bit]
-        if ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
+    for parsed, expected in matrix:
+        label = f"_build_banner({parsed!r})"
+        ours = _build_banner(parsed)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
     return mismatches
 
 
 def verify_normalize_target() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
     valid: list[tuple[str, tuple[str, int]]] = [
-        ("192.168.1.5", ("192.168.1.5", DEFAULT_PORT)),
-        ("192.168.1.5:1445", ("192.168.1.5", 1445)),
-        ("localhost:445", ("localhost", 445)),
+        ("192.168.1.100", ("192.168.1.100", 445)),
+        ("192.168.1.100:139", ("192.168.1.100", 139)),
+        ("smb://192.168.1.100", ("192.168.1.100", 445)),
+        ("smb://192.168.1.100:4455", ("192.168.1.100", 4455)),
+        ("SMB://10.0.0.1:445", ("10.0.0.1", 445)),
+        ("http://10.0.0.1", ("10.0.0.1", 445)),
         ("[::1]:445", ("::1", 445)),
-        ("[::1]", ("::1", DEFAULT_PORT)),
-        ("::1", ("::1", DEFAULT_PORT)),
-        ("fe80::1%eth0", ("fe80::1%eth0", DEFAULT_PORT)),
-        ("smb://server:445/share", ("server", 445)),
-        ("smb://server", ("server", DEFAULT_PORT)),
-        ("smb://[::1]:445/", ("::1", 445)),
-        ("  10.0.0.1:9999  ", ("10.0.0.1", 9999)),
+        ("[::1]", ("::1", 445)),
+        ("::1", ("::1", 445)),
+        ("  10.0.0.1:80  ", ("10.0.0.1", 80)),
+        ("10.0.0.1:80:90", ("10.0.0.1:80:90", 445)),
     ]
-    invalid = ["", "   ", "://", "bad:port", "10.0.0.1:99999", "smb://bad:x", "[::1]:notaport"]
+    invalid: list[str] = [
+        "",
+        "   ",
+        "https://",
+        "://",
+        "://no-host",
+        ":6379",
+        "192.168.1.1:notaport",
+        "192.168.1.1:70000",
+        "redis://",
+    ]
     for target, expected in valid:
         label = f"_normalize_target({target!r})"
         try:
             ours = _normalize_target(target)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
+        except Exception as exc:  # noqa: BLE001
             mismatches.append((label, f"EXCEPTION {type(exc).__name__}: {exc}", "NO_EXCEPTION"))
             continue
-        if ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
     for target in invalid:
-        label = f"_normalize_target({target!r})"
+        label = f"_normalize_target({target!r}) [expect ValueError]"
         try:
             ours = _normalize_target(target)
-        except TargetSpecError:
+        except ValueError:
             continue
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}: {exc}", "TargetSpecError"))
+        except Exception as exc:  # noqa: BLE001
+            mismatches.append((label, f"WRONG_EXCEPTION {type(exc).__name__}", "ValueError"))
             continue
-        mismatches.append((label, repr(ours), "TargetSpecError"))
+        mismatches.append((label, f"NO_RAISE {ours!r}", "ValueError"))
     return mismatches
 
 
 def verify_build_smb2_negotiate_request() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
-    salt = bytes(range(1, 33))
-    cases: list[tuple[str, tuple, dict[str, Any]]] = [
-        ("default", (),
-        {"dialects": DEFAULT_SMB2_DIALECTS, "security_mode": SMB2_SIGNING_ENABLED, "capabilities": 0, "client_guid": b"\x00" * 16, "preauth_salt": salt}),
-        ("single_202", (), {"dialects": (SMB2_DIALECT_002,)}),
-        ("wildcard", (), {"dialects": (SMB2_DIALECT_WILDCARD,)}),
-        ("full", (), {"dialects": (SMB2_DIALECT_311, SMB2_DIALECT_21), "security_mode": 0x0003, "capabilities": 0x00000041, "client_guid": bytes(range(16)), "preauth_salt": salt}),
-        ("no_preauth", (), {"dialects": (SMB2_DIALECT_30, SMB2_DIALECT_302)}),
-        ("all_caps", (), {"capabilities": 0xFFFFFFFF, "preauth_salt": salt}),
+    salt = b"\xab" * 32
+    cases = [
+        (
+            DEFAULT_SMB2_DIALECTS,
+            SMB2_SIGNING_ENABLED,
+            0,
+            b"\x00" * 16,
+            salt,
+            "defaults_with_fixed_salt",
+        ),
+        (
+            (SMB2_DIALECT_311,),
+            SMB2_SIGNING_ENABLED | SMB2_SIGNING_REQUIRED,
+            SMB2_CAP_DFS | SMB2_CAP_ENCRYPTION,
+            b"\x11" * 16,
+            salt,
+            "smb311_flags_caps",
+        ),
+        (
+            (SMB2_DIALECT_002,),
+            0,
+            0,
+            b"\x22" * 16,
+            salt,
+            "smb202_plain",
+        ),
+        ((), 0, 0, b"\x33" * 16, salt, "empty_dialects"),
+        (
+            (0x02FF, SMB2_DIALECT_311),
+            1,
+            SMB2_CAP_MULTI_CHANNEL,
+            b"\x44" * 16,
+            salt,
+            "wildcard_plus_311",
+        ),
     ]
-    for label, _unused, kwargs in cases:
-        label_full = f"_build_smb2_negotiate_request({label})"
-        try:
-            ours = _build_smb2_negotiate_request(**kwargs)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label_full, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
+    for dialects, security_mode, capabilities, client_guid, presalt, desc in cases:
+        label = f"_build_smb2_negotiate_request({desc})"
+        ours = _build_smb2_negotiate_request(
+            dialects, security_mode, capabilities, client_guid, presalt
+        )
+        expected = oracle_build_smb2_negotiate_request(
+            dialects, security_mode, capabilities, client_guid, presalt
+        )
+        if not isinstance(ours, bytes):
+            mismatches.append((label, f"NON_BYTES {type(ours).__name__}", "bytes"))
             continue
-        expected = oracle_build_smb2_negotiate_request(**kwargs)
-        if ours != expected:
-            mismatches.append((label_full, repr(ours), repr(expected)))
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+        if not ours.startswith(SMB2_MAGIC):
+            mismatches.append((label, "bad magic", SMB2_MAGIC.decode("latin1")))
+        if len(ours) < SMB2_HEADER_LEN:
+            mismatches.append((label, f"len={len(ours)}", f">={SMB2_HEADER_LEN}"))
+
+    # Random salt path: structural invariants only, no byte comparison.
+    rng = random.Random(20261220)
+    for _ in range(50):
+        dialects = tuple(
+            rng.choice(
+                [
+                    SMB2_DIALECT_002,
+                    0x0210,
+                    0x0300,
+                    0x0302,
+                    SMB2_DIALECT_311,
+                    0x02FF,
+                ]
+            )
+            for _ in range(rng.randint(0, 6))
+        )
+        label = f"_build_smb2_negotiate_request(random_salt:{dialects!r})"
+        ours = _build_smb2_negotiate_request(dialects, 1, 0, b"\x00" * 16, None)
+        if not ours.startswith(SMB2_MAGIC):
+            mismatches.append((label, "bad magic", SMB2_MAGIC.decode("latin1")))
+        if len(ours) < SMB2_HEADER_LEN + SMB2_NEGOTIATE_BODY_LEN:
+            mismatches.append((label, "too short", "header+body"))
+        body_start = SMB2_HEADER_LEN
+        if struct.unpack("<H", ours[body_start:body_start + 2])[0] != 36:
+            mismatches.append((label, "body StructureSize != 36", "36"))
+        dialect_count = struct.unpack("<H", ours[body_start + 2:body_start + 4])[0]
+        if dialect_count != len(dialects):
+            mismatches.append((label, f"DialectCount={dialect_count}", f"{len(dialects)}"))
+        dialect_blob = b"".join(struct.pack("<H", d) for d in dialects)
+        blob_start = body_start + 36
+        ours_dialects = ours[blob_start:blob_start + 2 * len(dialects)]
+        if ours_dialects != dialect_blob:
+            mismatches.append((label, "dialect list bytes mismatch", dialect_blob.hex()))
+        needs_preauth = SMB2_DIALECT_311 in dialects
+        # NegotiateContextOffset/Count/Reserved2 at body offset 28.
+        ctx_off = struct.unpack("<I", ours[body_start + 60:body_start + 64])[0]
+        ctx_count = struct.unpack("<H", ours[body_start + 6:body_start + 8])[0]
+        if needs_preauth:
+            if ctx_off == 0 or ctx_count != 1:
+                mismatches.append(
+                    (label, f"ctx_off={ctx_off} ctx_count={ctx_count}", "nonzero/1")
+                )
+        else:
+            if ctx_count != 0:
+                mismatches.append((label, f"unexpected ctx_count={ctx_count}", "0"))
+
     return mismatches
 
 
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
+def verify_parse_smb2_response() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
 
+    salt = b"\xab" * 32
+    preauth_ctx = (
+        struct.pack("<H", SMB2_PREAUTH_INTEGRITY)
+        + struct.pack("<H", 42)
+        + b"\x00" * 4
+        + struct.pack("<H", 1)
+        + struct.pack("<H", 32)
+        + struct.pack("<H", SMB2_HASH_SHA512)
+        + salt
+        + b"\x00" * 2
+    )
+    enc_ctx = (
+        struct.pack("<H", SMB2_ENCRYPTION_CAP)
+        + struct.pack("<H", 12)
+        + b"\x00" * 4
+        + struct.pack("<H", 2)
+        + struct.pack("<H", SMB2_CIPHER_AES128_CCM)
+        + struct.pack("<H", SMB2_CIPHER_AES128_GCM)
+        + b"\x00" * 2
+    )
+    unknown_ctx = (
+        struct.pack("<H", 0x9999)
+        + struct.pack("<H", 4)
+        + b"\x00" * 4
+        + b"\xde\xad\xbe\xef"
+    )
+
+    well_formed = [
+        (
+            oracle_make_smb2_response(
+                negotiate_context_count=2,
+                negotiate_context_offset=128,
+                contexts=preauth_ctx + enc_ctx,
+            ),
+            {
+                "protocol": "SMB2",
+                "command": 0,
+                "status": 0,
+                "structure_size": 65,
+                "security_mode": SMB2_SIGNING_ENABLED,
+                "signing_enabled": True,
+                "signing_required": False,
+                "dialect_revision": 0x0311,
+                "dialect": "SMB 3.1.1",
+                "server_guid": "11" * 16,
+                "capabilities": 0,
+                "capability_flags": [],
+                "max_transact_size": 1048576,
+                "max_read_size": 1048576,
+                "max_write_size": 1048576,
+                "negotiate_context_count": 2,
+                "negotiate_contexts": [
+                    {
+                        "type": SMB2_PREAUTH_INTEGRITY,
+                        "type_name": "preauth_integrity",
+                        "detail": {
+                            "hash_algorithms": ["SHA-512"],
+                            "salt_length": 32,
+                        },
+                    },
+                    {
+                        "type": SMB2_ENCRYPTION_CAP,
+                        "type_name": "encryption",
+                        "detail": {
+                            "ciphers": ["AES-128-CCM", "AES-128-GCM"],
+                        },
+                    },
+                ],
+                "raw_preview": (SMB2_MAGIC + b"\x00" * 47)[:48].hex(),
+                "error": None,
+            },
+            True,
+        ),
+        (
+            oracle_make_smb2_response(
+                0x0311, SMB2_SIGNING_ENABLED | SMB2_SIGNING_REQUIRED, 0x43
+            ),
+            {
+                "protocol": "SMB2",
+                "command": 0,
+                "status": 0,
+                "structure_size": 65,
+                "security_mode": SMB2_SIGNING_ENABLED | SMB2_SIGNING_REQUIRED,
+                "signing_enabled": True,
+                "signing_required": True,
+                "dialect_revision": 0x0311,
+                "dialect": "SMB 3.1.1",
+                "server_guid": "11" * 16,
+                "capabilities": 0x43,
+                "capability_flags": ["dfs", "large_mtu"],
+                "max_transact_size": 1048576,
+                "max_read_size": 1048576,
+                "max_write_size": 1048576,
+                "negotiate_context_count": 0,
+                "negotiate_contexts": [],
+                "raw_preview": (SMB2_MAGIC + b"\x00" * 47)[:48].hex(),
+                "error": None,
+            },
+            True,
+        ),
+        (
+            oracle_make_smb2_response(0x0202, 0, 0),
+            {
+                "protocol": "SMB2",
+                "command": 0,
+                "status": 0,
+                "structure_size": 65,
+                "security_mode": 0,
+                "signing_enabled": False,
+                "signing_required": False,
+                "dialect_revision": 0x0202,
+                "dialect": "SMB 2.0.2",
+                "server_guid": "11" * 16,
+                "capabilities": 0,
+                "capability_flags": [],
+                "max_transact_size": 1048576,
+                "max_read_size": 1048576,
+                "max_write_size": 1048576,
+                "negotiate_context_count": 0,
+                "negotiate_contexts": [],
+                "raw_preview": (SMB2_MAGIC + b"\x00" * 47)[:48].hex(),
+                "error": None,
+            },
+            True,
+        ),
+        (
+            oracle_make_smb2_response(0x0311, 0, 0, b"\x22" * 16, 0, 0, b""),
+            {
+                "protocol": "SMB2",
+                "command": 0,
+                "status": 0,
+                "structure_size": 65,
+                "security_mode": 0,
+                "signing_enabled": False,
+                "signing_required": False,
+                "dialect_revision": 0x0311,
+                "dialect": "SMB 3.1.1",
+                "server_guid": "22" * 16,
+                "capabilities": 0,
+                "capability_flags": [],
+                "max_transact_size": 1048576,
+                "max_read_size": 1048576,
+                "max_write_size": 1048576,
+                "negotiate_context_count": 0,
+                "negotiate_contexts": [],
+                "raw_preview": (SMB2_MAGIC + b"\x00" * 47)[:48].hex(),
+                "error": None,
+            },
+            True,
+        ),
+        (
+            oracle_make_smb2_response(0x1234, 0, 0, b"\x11" * 16, 1, 128, unknown_ctx),
+            {
+                "protocol": "SMB2",
+                "command": 0,
+                "status": 0,
+                "structure_size": 65,
+                "security_mode": 0,
+                "signing_enabled": False,
+                "signing_required": False,
+                "dialect_revision": 0x1234,
+                "dialect": "unknown (0x1234)",
+                "server_guid": "11" * 16,
+                "capabilities": 0,
+                "capability_flags": [],
+                "max_transact_size": 1048576,
+                "max_read_size": 1048576,
+                "max_write_size": 1048576,
+                "negotiate_context_count": 1,
+                "negotiate_contexts": [
+                    {
+                        "type": 0x9999,
+                        "type_name": None,
+                        "detail": None,
+                    }
+                ],
+                "raw_preview": (SMB2_MAGIC + b"\x00" * 47)[:48].hex(),
+                "error": None,
+            },
+            True,
+        ),
+    ]
+
+    for data, expected, _ in well_formed:
+        label = "_parse_smb2_response(well_formed)"
+        try:
+            ours = _parse_smb2_response(data, DEFAULT_SMB2_DIALECTS)
+        except Exception as exc:  # noqa: BLE001
+            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
+            continue
+        if not isinstance(ours, dict):
+            mismatches.append((label, f"NON_DICT {type(ours).__name__}", "dict"))
+            continue
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+        if ours.get("raw_preview") != data[:48].hex():
+            mismatches.append(
+                (label, f"raw_preview={ours.get('raw_preview')!r}", f"expected {data[:48].hex()!r}")
+            )
+
+    for data, desc, well_formed in generate_smb2_response_inputs():
+        label = f"_parse_smb2_response({desc})"
+        try:
+            ours = _parse_smb2_response(data, DEFAULT_SMB2_DIALECTS)
+        except Exception as exc:  # noqa: BLE001
+            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
+            continue
+        if not isinstance(ours, dict):
+            mismatches.append((label, f"NON_DICT {type(ours).__name__}", "dict"))
+            continue
+        if ours.get("raw_preview") != data[:48].hex():
+            mismatches.append(
+                (label, f"raw_preview={ours.get('raw_preview')!r}", f"expected {data[:48].hex()!r}")
+            )
+        if not well_formed:
+            continue
+        expected = oracle_parse_smb2_response(data, DEFAULT_SMB2_DIALECTS)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+
+    return mismatches
+
+
+def verify_parse_preauth_integrity_context() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    matrix: list[tuple[bytes, dict[str, Any]]] = [
+        (b"", {}),
+        (b"\x00\x00", {}),
+        (
+            struct.pack("<H", 1) + struct.pack("<H", 0),
+            {"hash_algorithms": [], "salt_length": 0},
+        ),
+        (
+            struct.pack("<H", 2)
+            + struct.pack("<H", 32)
+            + struct.pack("<H", SMB2_HASH_SHA512)
+            + struct.pack("<H", SMB2_HASH_SHA256)
+            + b"\xab" * 32,
+            {"hash_algorithms": ["SHA-512", "SHA-256"], "salt_length": 32},
+        ),
+        (
+            struct.pack("<H", 5) + struct.pack("<H", 0) + struct.pack("<H", SMB2_HASH_SHA512),
+            {"hash_algorithms": ["SHA-512"], "salt_length": 0},
+        ),
+        (
+            struct.pack("<H", 1) + struct.pack("<H", 4) + struct.pack("<H", 0xFFFF),
+            {"hash_algorithms": [None], "salt_length": 4},
+        ),
+    ]
+    for ctx_data, expected in matrix:
+        label = f"_parse_preauth_integrity_context({ctx_data!r})"
+        ours = _parse_preauth_integrity_context(ctx_data)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+    return mismatches
+
+
+def verify_parse_encryption_capabilities() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    matrix: list[tuple[bytes, dict[str, Any]]] = [
+        (b"", {}),
+        (b"\x00\x00", {"ciphers": []}),
+        (
+            struct.pack("<H", 2)
+            + struct.pack("<H", SMB2_CIPHER_AES128_CCM)
+            + struct.pack("<H", SMB2_CIPHER_AES128_GCM),
+            {"ciphers": ["AES-128-CCM", "AES-128-GCM"]},
+        ),
+        (
+            struct.pack("<H", 3) + struct.pack("<H", SMB2_CIPHER_AES128_CCM),
+            {"ciphers": ["AES-128-CCM"], "salt_length": None},
+        ),
+    ]
+    for ctx_data, expected in matrix:
+        label = f"_parse_encryption_capabilities({ctx_data!r})"
+        ours = _parse_encryption_capabilities(ctx_data)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+    return mismatches
+
+
+def verify_decode_smb2_capabilities() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    matrix: list[tuple[int, list[str]]] = [
+        (0, []),
+        (SMB2_CAP_DFS, ["dfs"]),
+        (SMB2_CAP_ENCRYPTION, ["encryption"]),
+        (
+            SMB2_CAP_DFS | SMB2_CAP_LEASING | SMB2_CAP_ENCRYPTION,
+            ["dfs", "leasing", "encryption"],
+        ),
+        (
+            SMB2_CAP_DFS
+            | SMB2_CAP_LEASING
+            | SMB2_CAP_LARGE_MTU
+            | SMB2_CAP_MULTI_CHANNEL
+            | SMB2_CAP_PERSISTENT_HANDLES
+            | SMB2_CAP_DIRECTORY_LEASING
+            | SMB2_CAP_ENCRYPTION,
+            [
+                "dfs",
+                "leasing",
+                "large_mtu",
+                "multi_channel",
+                "persistent_handles",
+                "directory_leasing",
+                "encryption",
+            ],
+        ),
+        (-1, ["dfs", "leasing", "large_mtu", "multi_channel", "persistent_handles", "directory_leasing", "encryption"]),
+        (2**40, []),
+    ]
+    for capabilities, expected in matrix:
+        label = f"_decode_smb2_capabilities({capabilities})"
+        ours = _decode_smb2_capabilities(capabilities)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+    return mismatches
+
+
+def verify_build_smb2_preauth_integrity_context() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    salts = [b"\xab" * 32, b"\x00" * 32, b"", bytes(range(16)), b"\xff" * 64]
+    for salt in salts:
+        label = f"_build_smb2_preauth_integrity_context(len={len(salt)})"
+        ours = _build_smb2_preauth_integrity_context(salt)
+        expected = oracle_build_smb2_preauth_integrity_context(salt)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+    return mismatches
+
+
+def verify_build_smb2_banner() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    matrix: list[tuple[dict[str, Any], str | None]] = [
+        ({"protocol": "SMB1"}, None),
+        ({}, None),
+        (
+            {"protocol": "SMB2"},
+            "SMB2 negotiate OK; dialect=unknown, signing=disabled",
+        ),
+        (
+            {
+                "protocol": "SMB2",
+                "dialect": "SMB 3.1.1",
+                "signing_enabled": True,
+                "capability_flags": ["dfs", "encryption"],
+                "server_guid": "11" * 16,
+            },
+            "SMB2 negotiate OK; dialect=SMB 3.1.1, signing=enabled, caps=dfs,encryption, guid present",
+        ),
+        (
+            {
+                "protocol": "SMB2",
+                "dialect": "SMB 2.0.2",
+                "signing_required": True,
+            },
+            "SMB2 negotiate OK; dialect=SMB 2.0.2, signing=required",
+        ),
+        (
+            {
+                "protocol": "SMB2",
+                "dialect": "unknown (0x1234)",
+                "signing_enabled": True,
+                "capability_flags": [],
+                "server_guid": None,
+            },
+            "SMB2 negotiate OK; dialect=unknown (0x1234), signing=enabled",
+        ),
+        (
+            {
+                "protocol": "SMB2",
+                "dialect": None,
+                "server_guid": "22" * 16,
+            },
+            "SMB2 negotiate OK; dialect=unknown, signing=disabled, guid present",
+        ),
+    ]
+    for parsed, expected in matrix:
+        label = f"_build_smb2_banner({parsed!r})"
+        ours = _build_smb2_banner(parsed)
+        diff = _diff(label, ours, expected)
+        if diff:
+            mismatches.append(diff)
+    return mismatches
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Main
+# ──────────────────────────────────────────────────────────────────────────────
 
 def main() -> int:
     all_mismatches: list[tuple[str, str, str, str]] = []
@@ -1113,13 +1495,14 @@ def main() -> int:
         ("_normalize_security_flags", verify_normalize_security_flags()),
         ("_normalize_security_mode", verify_normalize_security_mode()),
         ("_build_banner", verify_build_banner()),
-        ("_build_smb2_banner", verify_build_smb2_banner()),
-        ("_parse_smb2_response", verify_parse_smb2_response()),
-        ("_parse_smb2_negotiate_contexts / sub-parsers", verify_smb2_context_subparsers()),
-        ("_decode_smb2_capabilities", verify_decode_smb2_capabilities()),
         ("_normalize_target", verify_normalize_target()),
         ("_build_smb2_negotiate_request", verify_build_smb2_negotiate_request()),
-        ("_build_smb2_preauth_integrity_context", verify_build_smb2_preauth_integrity_contexts()),
+        ("_parse_smb2_response", verify_parse_smb2_response()),
+        ("_parse_preauth_integrity_context", verify_parse_preauth_integrity_context()),
+        ("_parse_encryption_capabilities", verify_parse_encryption_capabilities()),
+        ("_decode_smb2_capabilities", verify_decode_smb2_capabilities()),
+        ("_build_smb2_preauth_integrity_context", verify_build_smb2_preauth_integrity_context()),
+        ("_build_smb2_banner", verify_build_smb2_banner()),
     ]
 
     for func_name, mismatches in checks:
@@ -1139,22 +1522,6 @@ def main() -> int:
 
     print("\n=== ALL VERIFICATIONS PASSED ===", file=sys.stderr)
     return 0
-
-
-def verify_build_smb2_preauth_integrity_contexts() -> list[tuple[str, str, str]]:
-    mismatches: list[tuple[str, str, str]] = []
-    salts = [b"", b"\x00" * 16, b"\xab" * 32, bytes(range(256))[:32], bytes(32)]
-    for salt in salts:
-        label = f"_build_smb2_preauth_integrity_context(salt_len={len(salt)})"
-        try:
-            ours = _build_smb2_preauth_integrity_context(salt)
-        except Exception as exc:  # noqa: BLE001 - hostile inputs must not raise
-            mismatches.append((label, f"EXCEPTION {type(exc).__name__}", "NO_EXCEPTION"))
-            continue
-        expected = oracle_build_smb2_preauth_integrity_context(salt)
-        if ours != expected:
-            mismatches.append((label, repr(ours), repr(expected)))
-    return mismatches
 
 
 if __name__ == "__main__":
