@@ -1,14 +1,14 @@
 # Handoff
 
-## Session (Fri Dec 18 2026): baseline re-verified first-hand; no bounded task found
+## Session (Fri Dec 18 2026): Baseline re-verified; no bounded task found
 
 ### Status
 
-Repository fully green; **no pending task**. Independently re-verified the baseline rather than trusting the prior handoff. This was a verification-only session — no source or test modifications were made.
+Repository fully green; **no pending task**. Independently re-verified the baseline. This was a verification-only session — no source or test modifications were made.
 
 ### Baseline re-verified first-hand (this session)
 
-- `python -m pytest -q` → **71673 passed, 147 skipped, 0 failed** (325.59s), exit 0. Matches the prior baseline exactly.
+- `python -m pytest -q` → **71673 passed, 147 skipped, 0 failed**, exit 0. Matches prior baseline exactly.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
 - `python -m mypy ethscan/ tests/` → **86 errors in 11 root `oracle_verify_*.py` files**, all pre-existing on the clean baseline (typing looseness in root oracle harnesses, outside the `ethscan/` + `tests/` scope); no new errors in any `tests/test_oracle_verify_*.py`.
