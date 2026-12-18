@@ -1,5 +1,40 @@
 # Handoff
 
+## Session (Fri Dec 18 2026): baseline re-verified first-hand; no bounded task found
+
+### Status
+
+Repository fully green; **no pending task**. Independently re-verified the baseline rather than trusting the prior handoff. This was a verification-only session — no source or test modifications were made.
+
+### Baseline re-verified first-hand (this session)
+
+- `python -m pytest -q` → **71673 passed, 147 skipped, 0 failed** (325.59s), exit 0. Matches the prior baseline exactly.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
+- `python3 check_readme.py` → **54 CLI commands; 0 drift both directions; exit 0**.
+- `python -m mypy ethscan/ tests/` → **86 errors in 11 root `oracle_verify_*.py` files**, all pre-existing on the clean baseline (typing looseness in root oracle harnesses, outside the `ethscan/` + `tests/` scope); no new errors in any `tests/test_oracle_verify_*.py`.
+- `git status` → clean working tree at HEAD a811083; no uncommitted changes.
+
+### Structural gap analysis (no evidenced defect)
+
+- Every source module has a base `test_<mod>.py` file.
+- Hostile-sweep tests exist for every module except `cli`, `main`, `target`, `version` (thin/entry-point modules — documented convention).
+- `oracle_verify_*` coverage exists for all modules except `dns`, `fuzz`, `main`, `ping`, `resolve`, `subdomains`, `trace` — excluded by convention (network-I/O or no pure helpers).
+- No source defect, no missing test coverage, no formatter crash (prior session-137 fuzzer: 163 formatters × 19,379 hostile calls = 0 crashes).
+
+### What changed
+
+- None (verification-only session; no source or test modifications).
+
+### What remains unresolved
+
+- None. No bounded, high-value task remains. Do not fabricate work or re-run verification-only sessions as progress.
+
+### Next task
+
+- **None pending.** Repository is fully green. Resume only if a concrete issue is reported; then reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error).
+
+---
+
 ## Session (Fri Dec 18 2026): oracle campaign fully pytest-gated; baseline re-verified
 
 ### Status
