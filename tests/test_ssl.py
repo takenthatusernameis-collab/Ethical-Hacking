@@ -113,7 +113,7 @@ def test_estimate_key_size_falsy_size() -> None:
     assert _estimate_key_size({"bits": 0, "size": 0}) is None
     # non-dict input falls through to the same else branch.
     assert _estimate_key_size(None) is None
-    assert _estimate_key_size("not a key") is None
+    assert _estimate_key_size(cast(Any, "not a key")) is None
 
 
 def test_format_ssl_report_json() -> None:
@@ -606,7 +606,7 @@ def test_get_chain_prefers_verified(monkeypatch) -> None:
             return ['chain']
     dummy = Dummy()
     # monkeypatch method
-    res = _sslmod._get_chain(dummy)
+    res = _sslmod._get_chain(cast(Any, dummy))
     assert res == ['chain']
 
 
@@ -617,14 +617,14 @@ def test_get_chain_fallback_unverified(monkeypatch) -> None:
             raise RuntimeError('no')
         def get_unverified_chain(self):
             return ['c2']
-    assert _sslmod._get_chain(Dummy()) == ['c2']
+    assert _sslmod._get_chain(cast(Any, Dummy())) == ['c2']
 
 
 def test_get_chain_empty() -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
         pass
-    assert _sslmod._get_chain(Dummy()) == []
+    assert _sslmod._get_chain(cast(Any, Dummy())) == []
 
 
 def test_get_chain_methods_return_empty(monkeypatch) -> None:
@@ -634,7 +634,7 @@ def test_get_chain_methods_return_empty(monkeypatch) -> None:
             return []
         def get_unverified_chain(self):
             return []
-    assert _sslmod._get_chain(Dummy()) == []
+    assert _sslmod._get_chain(cast(Any, Dummy())) == []
 
 def test_decode_cert_binary_fallback(monkeypatch) -> None:
     import ssl as _ssl
@@ -650,7 +650,7 @@ def test_decode_cert_binary_fallback(monkeypatch) -> None:
     # Mock DER_cert_to_PEM_cert and _test_decode_cert to fail so fallback triggers
     monkeypatch.setattr(_ssl, 'DER_cert_to_PEM_cert', lambda x: 'PEM')
     monkeypatch.setattr('ssl._ssl._test_decode_cert', lambda p: (_ for _ in ()).throw(OSError('fail')))
-    res = _sslmod._decode_cert(DummySock())
+    res = _sslmod._decode_cert(cast(Any, DummySock()))
     assert 'subject' in res or res == {}
 
 
@@ -667,7 +667,7 @@ def test_decode_cert_binary_success(monkeypatch) -> None:
 
     monkeypatch.setattr(_ssl, 'DER_cert_to_PEM_cert', lambda x: 'PEM')
     monkeypatch.setattr('ssl._ssl._test_decode_cert', lambda p: {'subject': ((('commonName', 'ok.com'),),)})
-    res = _sslmod._decode_cert(DummySock())
+    res = _sslmod._decode_cert(cast(Any, DummySock()))
     assert res.get('subject') is not None
 
 
@@ -678,7 +678,7 @@ def test_decode_cert_no_binary(monkeypatch) -> None:
             if binary:
                 return None
             return {'subject': ((('commonName', 'nb.com'),),)}
-    res = _sslmod._decode_cert(DummySock())
+    res = _sslmod._decode_cert(cast(Any, DummySock()))
     assert res.get('subject') is not None
 
 
@@ -813,7 +813,7 @@ def test_decode_cert_fallback_private_api(monkeypatch, tmp_path) -> None:
 
     sock = FakeSock()
     from ethscan import ssl as sslmod
-    out = sslmod._decode_cert(sock)
+    out = sslmod._decode_cert(cast(Any, sock))
     assert isinstance(out, dict)
 
 
