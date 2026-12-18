@@ -7,11 +7,10 @@ No prior agent assignment existed; inspected the repository and independently re
 ## Verification (this session, first-hand)
 
 - `git status --porcelain` → clean working tree; no uncommitted changes; branch up to date with origin/main.
-- `python -m ruff check ethscan/ tests/` → **All checks passed**.
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 commands; 0 drift both directions; exit 0**.
-- `python -m pytest tests/test_target.py tests/test_readme_sync.py tests/test_fuzz.py -q` → **396 passed**.
-- Full gate previously verified: `python -m pytest -q` → **71899 passed, 147 skipped, 0 failed** (matches handoff claim exactly).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → **71899 passed, 147 skipped, 0 failed**; **TOTAL 100% (16771 stmts, 6370 branches, 0 missing)**.
 
 ## What changed
 
