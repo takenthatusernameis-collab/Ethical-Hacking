@@ -3294,3 +3294,45 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository is fully green (71899 passed, 100% coverage, mypy/ruff clean, clean-venv sdist focused tests pass). If future work is needed, the only remaining oracle gaps are the thin pure helpers in `fuzz` (`_normalize_base_url`, `_join_url`, `_is_finding_status`, `load_wordlist`), `subdomains` (`load_subdomain_wordlist`, `_normalize_domain`), `resolve` (`_normalize_target`, `_is_ip_address`, `_as_dict`), and `trace` (`_fmt_rtt`, `_extract_hop_ips`); these modules are network-I/O excluded by convention, so extend only with a concrete reason and reproduce first. Do not fabricate work or re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Fri Dec 18 2026) - Independent baseline re-verification; no bounded task
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repository fully green". Independently re-verified the full gate first-hand rather than trusting the claim.
+- Baseline re-verified: `git status --porcelain` clean; branch `main` up to date with origin/main; `python -m pytest -q` -> 71899 passed, 147 skipped, 0 failed (matches handoff claim exactly, 424s); `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16771 stmts, 6370 branches, 0 missing); `python -m mypy ethscan/ tests/` -> Success: no issues found in 415 source files; `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
+- Fresh-angle negative probes (all ruled out / no defect reproduced):
+  - `config --set` invalid values (timeout notanumber, workers -5, format bogus, output_fmt bogus, wordlist 123, per-command timeout [1,2], per-command config.format bogus) all exit 2 at `--set` or exit 1 under `config --validate` with in-band warnings; bare `config` with bogus format falls back to json with an embedded warning (exit 0). Prior `--validate` value-check fix holds.
+  - Completion install: commented/prefix-sharing RC lines no longer falsely match `already_installed` (stripped line-equality); same-prog re-run leaves script byte-identical (`script_updated: false`); changed prog-name regenerates (`script_updated: true`).
+  - `ethscan/trace.py` (`_normalize_host`, `_fmt_rtt`, `_extract_hop_ips`), `ethscan/fuzz.py` (`_normalize_base_url`, `_join_url`, `_is_finding_status`), `ethscan/resolve.py` (`_normalize_target` delegates to `normalize_host`), `ethscan/dns.py` (`_normalize_domain` delegates to `normalize_host`) — all pure helpers either delegate to the target helpers covered by `oracle_verify_target.py` or are trivial/fully property-tested; no independent gap.
+  - Protocol-parser fixed-length/NUL class (`_parse_handshake` already fixed in mysql.py; mongodb buildinfo, smb1/smb2, ldap BER, mssql prelogin all length-prefixed with bounds checks; 80k-iteration hostile/truncation sweep: 0 crashes/mismatches; internal-NUL preservation confirmed).
+## What changed
+- None (verification/gap-probing session; no source or test modifications).
+## What remains unresolved
+- None. No bounded, high-value task remains. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+## Approaches already tried / ruled out (do not re-probe unchanged)
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql).
+## Next task
+- **None pending.** Repository fully green with 100 overage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
+
+
+# Session (Fri Dec 18 2026) - Independent baseline re-verification; no bounded task
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repository fully green". Independently re-verified the full gate first-hand rather than trusting the claim.
+- Baseline re-verified: `git status --porcelain` clean; branch `main` up to date with origin/main; `python -m pytest -q` -> 71899 passed, 147 skipped, 0 failed (matches handoff claim exactly, 424s); `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (16771 stmts, 6370 branches, 0 missing); `python -m mypy ethscan/ tests/` -> Success: no issues found in 415 source files; `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed; `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions, exit 0.
+- Fresh-angle negative probes (all ruled out / no defect reproduced):
+  - `config --set` invalid values (timeout notanumber, workers -5, format bogus, output_fmt bogus, wordlist 123, per-command timeout [1,2], per-command config.format bogus) all exit 2 at `--set` or exit 1 under `config --validate` with in-band warnings; bare `config` with bogus format falls back to json with an embedded warning (exit 0). Prior `--validate` value-check fix holds.
+  - Completion install: commented/prefix-sharing RC lines no longer falsely match `already_installed` (stripped line-equality); same-prog re-run leaves script byte-identical (`script_updated: false`); changed prog-name regenerates (`script_updated: true`).
+  - `ethscan/trace.py` (`_normalize_host`, `_fmt_rtt`, `_extract_hop_ips`), `ethscan/fuzz.py` (`_normalize_base_url`, `_join_url`, `_is_finding_status`), `ethscan/resolve.py` (`_normalize_target` delegates to `normalize_host`), `ethscan/dns.py` (`_normalize_domain` delegates to `normalize_host`) — all pure helpers either delegate to the target helpers covered by `oracle_verify_target.py` or are trivial/fully property-tested; no independent gap.
+  - Protocol-parser fixed-length/NUL class (`_parse_handshake` already fixed in mysql.py; mongodb buildinfo, smb1/smb2, ldap BER, mssql prelogin all length-prefixed with bounds checks; 80k-iteration hostile/truncation sweep: 0 crashes/mismatches; internal-NUL preservation confirmed).
+
+## What changed
+- None (verification/gap-probing session; no source or test modifications).
+
+## What remains unresolved
+- None. No bounded, high-value task remains. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+## Approaches already tried / ruled out (do not re-probe unchanged)
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql).
+
+## Next task
+- **None pending.** Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
