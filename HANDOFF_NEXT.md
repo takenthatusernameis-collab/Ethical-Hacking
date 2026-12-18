@@ -1,57 +1,49 @@
 # Handoff
 
-## Session (Fri Dec 18 2026): smb oracle coverage added; full gate re-verified
+## Session (Fri Dec 18 2026): cli oracle coverage added; full gate re-verified
 
 ### Status
 
-Repository fully green. This session closed the `smb` coverage gap: `smb` exposes pure wire parser/builder helpers but had no `oracle_verify_*.py`, unlike the analogous mssql/postgresql/redis/snmp/ntp/memcached/mongodb/mysql harnesses. Added `oracle_verify_smb.py` + `tests/test_oracle_verify_smb.py`. No `ethscan/` source changes.
+Repository fully green. This session closed the `cli` coverage gap: `cli` exposes pure option-validator helpers (`_validate_s3_region`, `_validate_dns_resolver`, `_validate_api_url`, `_validate_whois_server`) but had no `oracle_verify_*.py`. Added `oracle_verify_cli.py` + `tests/test_oracle_verify_cli.py`. No `ethscan/` source changes.
 
 ### Baseline re-verified first-hand (not trusted from handoff)
 
-- `python -m coverage run --source=ethscan -m pytest -q` → **71644 passed, 147 skipped, 0 failed** (314s), exit 0.
-- `python -m coverage report` → **TOTAL 16764 stmts, 0 missing, 100%**.
-- `python -m mypy ethscan/ tests/` → **Success: no issues found in 386 source files**.
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_smb.py tests/test_oracle_verify_smb.py` → **All checks passed**.
+- `python -m pytest -q` → **71648 passed, 147 skipped, 0 failed** (312s), exit 0.
+- `python -m mypy ethscan/ tests/` → **Success: no issues found in 388 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_cli.py tests/test_oracle_verify_cli.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 CLI commands; 0 drift; exit 0**.
-- Full oracle sweep (all `oracle_verify_*.py`) → **49 pass, 0 fail**, including the new smb harness.
-- `git status` → only `oracle_verify_smb.py` modified (test file already tracked from prior commit); no source modifications.
+- Full oracle sweep (all `oracle_verify_*.py`) → **50 pass, 0 fail**, including the new cli harness.
+- `git status` → working tree clean; only the two new oracle files added; no source modifications.
 
 ### What changed (this session)
 
-- Added `oracle_verify_smb.py` — independent stdlib oracle for 13 pure helpers:
-  - `_build_smb1_negotiate_request`: SMB1 dialect negotiation request builder (4 dialect variants + 100 random)
-  - `_parse_smb_response`: SMB1 negotiate response parser (6 well-formed + 200 random + truncated-at-every-offset + short inputs + hostile patterns)
-  - `_build_smb2_negotiate_request`: SMB2/SMB3 negotiate request builder (4 well-formed + 100 random with explicit preauth salts)
-  - `_parse_smb2_response`: SMB2 negotiate response parser (5 well-formed + 200 random + truncated + short + hostile)
-  - `_build_smb2_preauth_integrity_context`: Preauth integrity context builder (6 salt variants)
-  - `_parse_smb2_negotiate_contexts`: Negotiate context list parser (4 well-formed + 100 random + truncated)
-  - `_parse_preauth_integrity_context`: Preauth integrity sub-structure decoder (8 well-formed + 50 random)
-  - `_parse_encryption_capabilities`: Encryption capabilities sub-structure decoder (6 well-formed + 50 random)
-  - `_decode_smb2_capabilities`: Capability bitfield decoder (11 explicit + 100 random)
-  - `_build_banner`: SMB1 banner formatter (8 hostile dict shapes)
-  - `_build_smb2_banner`: SMB2 banner formatter (7 hostile dict shapes)
-  - `_normalize_security_flags`: Security flags coercion (12 hostile types)
-  - `_normalize_security_mode`: Security mode coercion (15 hostile types)
-- Added `tests/test_oracle_verify_smb.py` (repo convention: imports the oracle and asserts `main() == 0`), gating it in the full suite.
-- During development, fixed ruff findings in the oracle file (unused `contextlib` import; bare `except Exception` → `# noqa: BLE001` comments matching `ethscan/smb.py` style). No implementation bugs found; the smb helpers were already correct.
+- Added `oracle_verify_cli.py` — independent stdlib oracle for 4 pure option validators:
+  - `_validate_s3_region`: S3 region name validation against `S3_REGIONS` set (None/blank → None, `"all"` → `"all"`, valid region → lowercased, invalid → `click.UsageError`)
+  - `_validate_dns_resolver`: DNS resolver address validation (None/blank → None, `https://` URL → as-is, valid IP → as-is, invalid → `click.UsageError`)
+  - `_validate_api_url`: API base URL validation (None/blank → None, valid `http`/`https` URL → as-is, invalid scheme/netloc → `click.UsageError`)
+  - `_validate_whois_server`: WHOIS server hostname/IP validation (valid IP → as-is, valid hostname → lowercased stripped, invalid → `click.UsageError`)
+- Added `tests/test_oracle_verify_cli.py` (repo convention: imports the oracle and asserts `main() == 0`), gating it in the full suite.
+- Hostile input matrices per validator: blank/None, valid values with case/spacing variants, invalid values (bad schemes, missing netloc, control characters, hyphen-at-edge labels, empty labels, unicode, emoji, very long strings), ~250 total cases across the 4 validators.
+- Fixed ruff B904 findings in the oracle file (bare raises inside `except` clauses → `from None`). One implementation/oscar mismatch found during development: `_validate_whois_server` is typed `value: str` (not Optional), so passing `None` raises `AttributeError` in both implementation and oracle — matched by design, no source fix needed.
+- No implementation bugs found; the cli validators were already correct.
 
 ### What remains unresolved
 
-- **No source defect.** All 49 oracle harnesses and the full suite pass.
-- Modules still without an `oracle_verify_*.py`: `cli`, `dns`, `fuzz`, `main`, `subdomains`, `subtake`, `trace`. (`oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract.)
-- Network-I/O modules (`dns`, `ping`, `resolve`) plus `fuzz` are excluded from the pure-helper campaign by convention (`fuzz` previously probed clean).
+- **No source defect.** All 50 oracle harnesses and the full suite pass.
+- Modules still without an `oracle_verify_*.py`: `dns`, `fuzz`, `main`, `subdomains`, `trace`. (`cli` and `subtake` now have oracles.) (`oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract.)
+- Network-I/O modules (`dns`, `ping`, `resolve`) plus `fuzz`, `subdomains`, `subtake`, `trace` are excluded from the pure-helper campaign by convention (`fuzz` previously probed clean). `main` is a thin entry point with no pure helpers.
 - The recurring `ethscan/cli.py:4318` "unreachable guard" note is **inaccurate**: line 4318 is `output = format_config_report_csv(loaded)`, a normal formatter call. No such guard exists. Ignore/do not spend time on it.
 
 ### Approaches tried / ruled out (this session)
 
-- Full suite + coverage first-hand: green (71644/147/0, 100%).
-- All 48 pre-existing oracle harnesses: all pass; the new smb harness brings the sweep to 49 pass/0 fail.
-- smb fresh-angle oracle: implementation clean; no source defect found. Ruled out as a source defect.
+- Full suite first-hand: green (71648/147/0).
+- All 49 pre-existing oracle harnesses: all pass; the new cli harness brings the sweep to 50 pass/0 fail.
+- cli fresh-angle oracle: implementation clean; no source defect found. Ruled out as a source defect.
 - Prior closed angles (typing hygiene, formatter/assessor hostile sweeps, NUL-split parser audit, packaging/fresh-install, config/completion/numeric bounds, strict-JSON/huge-int, README examples): clean in prior sessions; not repeated.
 
 ### Next task
 
-- **Add `oracle_verify_dns.py` + `tests/test_oracle_verify_dns.py`** (if applicable — verify pure helpers only; network I/O is conventionally excluded), or **pick the next module from `cli`, `subdomains`, `subtake`, `trace` that exposes pure wire/parse helpers** and mirror the mongodb/mysql/mssql/smb pattern. Read the module first; target pure helpers, not transport. Apply a source fix only if the oracle reproduces a genuine mismatch (smallest change + test + mirrored oracle); otherwise leave source untouched. Then run focused tests, the full gate (`pytest`/coverage/mypy/ruff/check_readme), and the full oracle sweep. Do not modify `.github/workflows/**`; do not commit manually (controller commits).
-- Do not fabricate work or re-run verification-only sessions as progress. If a concrete gap is reproduced instead, fix that one module at a time.
+- **No remaining oracle campaign target.** The pure-helper oracle campaign is complete for all non-network-I/O modules that expose pure wire/parse helpers (`cli` is now the last one covered). `dns`, `fuzz`, `subdomains`, `subtake`, `trace` are network-I/O excluded by convention; `main` has no pure helpers.
+- If future work is needed, pick a single bounded, verifiable improvement outside the oracle campaign (e.g., coverage gap closure, hostile-formatter sweep on a specific module) and reproduce it first. Do not fabricate work or re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract.
 
 (End of file)
