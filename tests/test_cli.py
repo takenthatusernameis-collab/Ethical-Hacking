@@ -21091,6 +21091,43 @@ def test_config_format_csv_alias(tmp_path) -> None:
     assert "defaults,timeout,5.0" in result.output
 
 
+def test_config_output_format_json() -> None:
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config", "--output-format", "json"])
+    assert result.exit_code == 0
+    parsed = json.loads(result.output)
+    assert "config_file" in parsed
+    assert "defaults" in parsed
+    assert "commands" in parsed
+
+
+def test_config_output_format_markdown() -> None:
+    runner = CliRunner()
+    result = runner.invoke(cli, ["config", "--output-format", "markdown"])
+    assert result.exit_code == 0
+    assert "# ethscan Configuration" in result.output
+
+
+def test_config_format_json_alias(tmp_path) -> None:
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  timeout: 5.0\n")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--format", "json"])
+    assert result.exit_code == 0
+    parsed = json.loads(result.output)
+    assert parsed["defaults"] == {"timeout": 5.0}
+
+
+def test_config_format_markdown_alias(tmp_path) -> None:
+    cfg = tmp_path / "ethscan.yaml"
+    cfg.write_text("defaults:\n  timeout: 5.0\n")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["--config", str(cfg), "config", "--format", "markdown"])
+    assert result.exit_code == 0
+    assert "# ethscan Configuration" in result.output
+    assert "timeout" in result.output
+
+
 def test_completion_output_format_csv() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["completion", "--shell", "bash", "--output-format", "csv"])
