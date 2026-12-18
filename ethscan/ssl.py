@@ -7,6 +7,7 @@ import io
 import json
 import socket
 import ssl
+from typing import Any
 
 from ethscan.target import normalize_host
 
@@ -26,7 +27,7 @@ def _normalize_host(target: str) -> str:
     return normalize_host(target)
 
 
-def _rdn_to_str(rdn: dict) -> str:
+def _rdn_to_str(rdn: dict[str, str]) -> str:
     """Render an RDN dict as a comma-separated string."""
     parts = []
     for key, value in rdn.items():
@@ -34,7 +35,7 @@ def _rdn_to_str(rdn: dict) -> str:
     return ", ".join(parts)
 
 
-def _estimate_key_size(public_key_info) -> int | None:
+def _estimate_key_size(public_key_info: dict[str, Any] | None) -> int | None:
     """Best-effort estimate of the public key size in bits."""
     try:
         if isinstance(public_key_info, dict):
@@ -50,7 +51,7 @@ def _estimate_key_size(public_key_info) -> int | None:
         return None
 
 
-def _parse_cert(cert: object) -> dict:
+def _parse_cert(cert: object) -> dict[str, Any]:
     """Parse a dict-form certificate into a structured dictionary.
 
     Args:
@@ -120,7 +121,7 @@ def _parse_cert(cert: object) -> dict:
     }
 
 
-def _wrap_socket(context, host, port, timeout):
+def _wrap_socket(context: ssl.SSLContext, host: str, port: int, timeout: float) -> tuple[socket.socket, dict[str, Any] | None, int]:
     """Wrap a TCP connection with the given SSL context and return the socket.
 
     Args:
@@ -138,7 +139,7 @@ def _wrap_socket(context, host, port, timeout):
         return ssock, cert, len(chain) if chain else 0
 
 
-def _decode_cert(ssock) -> dict:
+def _decode_cert(ssock: ssl.SSLSocket) -> dict[str, Any]:
     """Decode the peer certificate from an SSL socket into a dict.
 
     Falls back to ``getpeercert()`` when DER decoding is unavailable.
@@ -156,10 +157,10 @@ def _decode_cert(ssock) -> dict:
             # Try internal API if available (not guaranteed across Python versions)
             ssl_mod = getattr(ssl, "_ssl", None)
             if ssl_mod is not None and hasattr(ssl_mod, "_test_decode_cert"):
-                return ssl_mod._test_decode_cert(cert_path)
+                return ssl_mod._test_decode_cert(cert_path)  # type: ignore[no-any-return]
             # Fallback to parsing via standard library if possible
             try:
-                return ssl._ssl._test_decode_cert(cert_path)  # type: ignore[attr-defined]
+                return ssl._ssl._test_decode_cert(cert_path)  # type: ignore[attr-defined,no-any-return]
             except Exception:  # noqa: BLE001 -- defensive fallback for a private C API
                 return ssock.getpeercert() or {}
         except (ValueError, OSError, ssl.SSLError):
@@ -169,7 +170,7 @@ def _decode_cert(ssock) -> dict:
     return ssock.getpeercert() or {}
 
 
-def _get_chain(ssock) -> list:
+def _get_chain(ssock: ssl.SSLSocket) -> list[Any]:
     """Return the verified certificate chain if available, else an empty list."""
     for method_name in ("get_verified_chain", "get_unverified_chain"):
         method = getattr(ssock, method_name, None)
@@ -177,11 +178,11 @@ def _get_chain(ssock) -> list:
             with contextlib.suppress(Exception):  # pragma: no cover - defensive
                 chain = method()
                 if chain:
-                    return chain
+                    return chain  # type: ignore[no-any-return]
     return []
 
 
-def _build_context(verify: bool):
+def _build_context(verify: bool) -> ssl.SSLContext:
     """Build an SSL context, optionally skipping certificate verification."""
     if verify:
         return ssl.create_default_context()
@@ -195,7 +196,7 @@ def inspect_certificate(
     host: str,
     port: int = DEFAULT_PORT,
     timeout: float = DEFAULT_TIMEOUT,
-) -> dict:
+) -> dict[str, Any]:
     """Connect to ``host``:``port`` over TLS and inspect the certificate.
 
     Args:
@@ -207,7 +208,7 @@ def inspect_certificate(
         Structured results with target, port, parsed certificate fields,
         chain length, validity status, and any error encountered.
     """
-    result: dict = {
+    result: dict[str, Any] = {
         "target": host,
         "port": port,
         "timeout": timeout,
@@ -278,7 +279,7 @@ def run_ssl(
     target: str,
     port: int = DEFAULT_PORT,
     timeout: float = DEFAULT_TIMEOUT,
-) -> dict:
+) -> dict[str, Any]:
     """Inspect the SSL/TLS certificate for ``target``.
 
     Args:

@@ -49,7 +49,7 @@ def _fmt_rtt(rtt_ms: float | None) -> str:
     return "N/A"
 
 
-def _probe_once(dst: str | tuple, port: int, ttl: int, timeout: float,
+def _probe_once(dst: str | tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes], port: int, ttl: int, timeout: float,
                 family: int = socket.AF_INET) -> dict[str, Any]:
     """Probe a single hop with a TTL-limited TCP connect.
 
@@ -282,7 +282,7 @@ def run_trace(
     max_hops: int = DEFAULT_MAX_HOPS,
     timeout: float = DEFAULT_TIMEOUT,
     probes_per_hop: int = DEFAULT_PROBES_PER_HOP,
-    raw_socket=None,
+    raw_socket: object = None,
     recursive: bool = False,
     max_depth: int = DEFAULT_MAX_DEPTH,
 ) -> dict[str, Any]:
