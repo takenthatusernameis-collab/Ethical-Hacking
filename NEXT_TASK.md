@@ -11,7 +11,9 @@ No prior agent assignment existed; inspected the repository and independently re
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → **All checks passed**.
 - `python3 check_readme.py` → **54 commands; 0 drift both directions; exit 0**.
+- Focused pytest subset (this session): `tests/test_target.py test_config.py test_version.py test_cidr.py` → **608 passed**.
 - CLI robustness sweep: all 54 commands with `--help` and `--bogus-flag` → **0 tracebacks**; bogus flags exit 2.
+- Empty-top-level-dict sweep of all 342 `format_*` functions (this session, new angle): **0 real defects**; 9 signature-misuse artifacts (`format_audit_report_*` need a `results` argument; `format_host_header*` expect a host string) — by design, not crashes.
 
 ## What changed
 
