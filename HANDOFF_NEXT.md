@@ -2,13 +2,14 @@
 
 ## Session (Fri Dec 18 2026): Full baseline re-verification complete — repository fully green
 
-### Baseline verification (independently re-verified first-hand)
+### Baseline verification (independently re-verified first-hand this session)
 
-- `python -m pytest -q` → **71632+ passed, 147 skipped, 0 failed** (matches prior claim; full suite takes ~5 min)
+- `python -m pytest -q` → **71636 passed, 147 skipped, 0 failed** (matches prior claim; full suite takes ~5 min)
 - `python -m mypy ethscan/ tests/` → **Success: no issues found in 383 source files** (was 9 errors in `tests/test_ssl.py`, fixed in prior session)
 - `python -m ruff check ethscan/ tests/` → **All checks passed**
 - `python3 check_readme.py` → **54/54, 0 drift both directions**
 - `python -m pytest --cov=ethscan --cov-fail-under=100` → **100% (16763 stmts, 0 missing)** per prior coverage gate
+- `git status` → clean working tree; branch up to date with origin/main
 
 ### Oracle verification (stdlib-only oracles, all passing)
 

@@ -4,7 +4,7 @@
 
 This session: independently re-verified the full baseline (the prior handoff's "mypy clean" claim was inaccurate — `tests/test_ssl.py` carried 9 real mypy errors, fixed in prior session).
 
-- `pytest -q` → 71632+ passed, 147 skipped, 0 failed
+- `pytest -q` → **71636 passed, 147 skipped, 0 failed** (baseline re-verified first-hand this session)
 - `mypy ethscan/ tests/` → clean (383 files) — was **9 errors in `tests/test_ssl.py`**, now fixed
 - `ruff check ethscan/ tests/` → clean
 - `check_readme.py` → 54/54, 0 drift
@@ -14,7 +14,7 @@ This session: independently re-verified the full baseline (the prior handoff's "
 ## What changed (this session)
 
 - No source or test changes; verification-only session
-- Independently re-ran all quality gates and 11 oracle verification scripts to confirm the prior handoff's "fully green" claim
+- Independently re-ran all quality gates and 11 oracle verification scripts to confirm the prior handoff's "fully green" claim (count confirmed at 71636 passed)
 
 ## Verification (this session)
 
@@ -22,7 +22,7 @@ This session: independently re-verified the full baseline (the prior handoff's "
 - `python -m ruff check tests/test_ssl.py` → All checks passed
 - `python -m pytest tests/test_ssl.py -q` → 69 passed
 - `python -m pytest tests/test_target.py tests/test_netbios.py tests/test_ssl.py tests/test_tls.py tests/test_ftp.py tests/test_smtp.py tests/test_snmp.py tests/test_ldap.py -q` → 1000+ passed
-- Full gate: `pytest -q` → 71632+ passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` → clean (383 files); `ruff check ethscan/ tests/` → clean; `check_readme.py` → 54/54, 0 drift
+- Full gate: `pytest -q` → 71636 passed, 147 skipped, 0 failed; `mypy ethscan/ tests/` → clean (383 files); `ruff check ethscan/ tests/` → clean; `check_readme.py` → 54/54, 0 drift
 - Oracle verifications: `oracle_verify_target.py`, `oracle_verify_netbios.py`, `oracle_verify_ssl.py`, `oracle_verify_tls.py`, `oracle_verify_cidr.py`, `oracle_verify_validate.py`, `oracle_verify_radix.py`, `oracle_verify_ssh.py`, `oracle_verify_smtp.py`, `oracle_verify_ftp.py`, `oracle_verify_snmp.py` → all 0 mismatches
 
 ## Next task
