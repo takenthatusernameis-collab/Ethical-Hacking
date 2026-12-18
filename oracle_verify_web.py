@@ -18,7 +18,7 @@ from __future__ import annotations
 import random
 import re
 import sys
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from ethscan.web import (
     _assess_web_server_version,
@@ -305,7 +305,7 @@ def generate_check_security_headers_inputs() -> list[CheckSecurityHeadersCase]:
         "x-content-type-options": 123,  # int
         "x-frame-options": None,  # None
     }
-    cases.append(CheckSecurityHeadersCase(non_string, "non_string_values"))
+    cases.append(CheckSecurityHeadersCase(cast(dict[str, str], non_string), "non_string_values"))
 
     # Hostile: control characters in keys/values
     controls = ["\x00", "\x01", "\x09", "\x0a", "\x0d", "\x1f", "\x7f"]

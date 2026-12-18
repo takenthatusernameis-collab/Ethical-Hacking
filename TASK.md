@@ -3256,3 +3256,41 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repository fully green with all 12 oracle verifications passing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. If future work is needed, other modules missing oracle verification include: `s3`, `trace`, `scan`, `service`, `subdomains`, `subtake`, `ping`, `fuzz`, `dns`, `mongodb`, `mysql`, `resolve`, `smb`, `subtake`. Pick one, reproduce a concrete gap first (focused failing check vs independent stdlib oracle), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+# Session (Fri Dec 18 2026) - ping pure-helper oracle added; 13 pre-existing mypy errors fixed
+## This session
+- No pending task existed; the repo was green. Per the task instruction, inspected the repository and selected the last real oracle gap: `ethscan/ping.py` had unit tests but no independent stdlib oracle, while every other non-network module did. The prior handoff's "missing modules" list was stale (it still listed s3/service/mongodb/mysql/smb, which now have oracles); the actual missing pure-helper gaps were dns/fuzz/main/ping/resolve/subdomains/trace.
+- Added `oracle_verify_ping.py` verifying 5 pure helpers against independent stdlib oracles: `_checksum` (RFC 1071 fully-folded oracle; exhaustive two-word sums 0..0x1FFFF plus sampled 4/6-word sums, random/odd/large inputs), `_build_icmp_echo_request`, `_parse_icmp_reply`, `_build_icmpv6_echo_request`, `_parse_icmpv6_reply`.
+- Coverage includes: valid IPv4 packets with IP options (ihl 5-9), arbitrary src/dst/protocol/payload, total_length=0, wrong IP checksum; truncations at every length; non-IPv4/ihl 0-4/type/code/id mismatches; ~1,500 random + ~800 structured near-valid fuzz cases per parser. IPv6 builders include pseudo-header checksum validation and arbitrary addresses/payloads; parsers include wrong-checksum valid packets (not validated by design), truncations, type/code/id mismatches, and ~1,200 random + ~700 structured fuzz cases.
+- Added `tests/test_oracle_verify_ping.py` with 5 gated tests (one per verified function).
+- Negative-tested the oracle by injecting mutations in-process: zero checksum, swapped v4 IDs, dropped payload, wrong v6 next header, swapped v6 seq/id — all 5 detected (133,395 / 209 / 405 / 207 / 20 mismatches respectively).
+- Fixed 13 pre-existing mypy errors in 4 root oracle harnesses (typing/doc-only; no `ethscan/` source changes):
+  - `oracle_verify_fileio.py`: corrected `generate_hostile_files` return annotation/docstring (it returns temp paths, not `(path, bytes)` pairs; callers iterate paths).
+  - `oracle_verify_web.py`: cast the intentional non-string header-value hostile case to the case type.
+  - `oracle_verify_headers.py`: typed the hostile value lists once (behavior identical; `_hostile_values()` was previously called twice).
+  - `oracle_verify_recon.py`: cast in `oracle_normalize_domain`, annotate `a`/`b` as object, rename the hostile loop variable to avoid mypy loop-variable reuse, annotate `hostile_reports` as `list[Mapping[str, object]]`.
+
+## Verification
+- `python oracle_verify_ping.py` → all 5 OK, exit 0.
+- Negative mutation tests → all 5 injected bugs detected.
+- `python -m pytest tests/test_oracle_verify_ping.py tests/test_ping.py -q` → 91 passed.
+- `python -m pytest tests/test_oracle_verify_ping.py tests/test_oracle_verify_fileio.py tests/test_oracle_verify_web.py tests/test_oracle_verify_headers.py tests/test_oracle_verify_recon.py -q` → 9 passed.
+- `python -m pytest -q` (full, with coverage) → **71899 passed, 147 skipped, 0 failed** (431.96s); the 5 new tests are included. The prior handoff's 71636/71673 predates current HEAD commits (current HEAD baseline before the new tests is 71894).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 16771 stmts, 6370 branches, 0 missing, 100%**.
+- `python -m mypy ethscan/ tests/` → **Success: no issues found in 415 source files** (was 13 errors in 4 root oracle files before the typing fixes).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_ping.py ...` → all passed.
+- `python3 check_readme.py` → 54 commands, 0 drift.
+- Clean-venv sdist install: `python -m build --sdist` includes `oracle_verify_ping.py` and `tests/test_oracle_verify_ping.py` (MANIFEST.in `oracle_verify_*.py`); installed in `/tmp/venv_ping` and ran the focused tests from the extracted sdist → **95 passed**.
+- `git diff --check` → clean.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Checked `_checksum` for a large-input folding bug: exhaustive word sums and adversarial fills (0xFF/0x55/0x00 up to 300KB) → **no bug**; the two-fold + mask is correct for the low 16 bits.
+- Verified the new oracle is not vacuous via injected mutations — all detected.
+- Re-ran the full suite and clean-venv sdist install after the typing fixes → green.
+- Network paths (`probe_icmp`, `run_ping`, `_resolve_host`, `_try_create_raw_socket`) remain intentionally unverified (sockets/raw privileges).
+
+## Next task
+- **None pending.** Repository is fully green (71899 passed, 100% coverage, mypy/ruff clean, clean-venv sdist focused tests pass). If future work is needed, the only remaining oracle gaps are the thin pure helpers in `fuzz` (`_normalize_base_url`, `_join_url`, `_is_finding_status`, `load_wordlist`), `subdomains` (`load_subdomain_wordlist`, `_normalize_domain`), `resolve` (`_normalize_target`, `_is_ip_address`, `_as_dict`), and `trace` (`_fmt_rtt`, `_extract_hop_ips`); these modules are network-I/O excluded by convention, so extend only with a concrete reason and reproduce first. Do not fabricate work or re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.

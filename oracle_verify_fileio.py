@@ -203,8 +203,8 @@ def _make_tmp_file(content: bytes) -> str:
     return name
 
 
-def generate_hostile_files() -> list[tuple[str, bytes]]:
-    """Hostile (path, bytes) pairs for the file-reading helpers."""
+def generate_hostile_files() -> list[str]:
+    """Write hostile temp files and return their paths."""
     files: list[tuple[str, bytes]] = [
         ("clean", b"hello\nworld\n"),
         ("empty", b""),

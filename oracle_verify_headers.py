@@ -200,7 +200,8 @@ def generate_headers_inputs() -> list[HeadersCase]:
     cases: list[HeadersCase] = []
 
     # Non-dict top-level data
-    for value in [None, "", 0, [], "text", True]:
+    top_level_values: list[object] = [None, "", 0, [], "text", True]
+    for value in top_level_values:
         cases.append(HeadersCase(value, f"top_level_{type(value).__name__}"))
 
     # Empty / minimal dict
@@ -234,12 +235,13 @@ def generate_headers_inputs() -> list[HeadersCase]:
     }, "minimal_target_only"))
 
     # Hostile top-level scalar fields
+    hostile_values: list[object] = _hostile_values()
     for key in ("target", "host", "port", "error"):
-        for value in _hostile_values():
+        for value in hostile_values:
             cases.append(HeadersCase({key: value}, f"{key}_{repr(value)[:24]}"))
 
     # secure / status hostile
-    for value in _hostile_values():
+    for value in hostile_values:
         cases.append(HeadersCase({"secure": value}, f"secure_{repr(value)[:24]}"))
         cases.append(HeadersCase({"status": value}, f"status_{repr(value)[:24]}"))
 

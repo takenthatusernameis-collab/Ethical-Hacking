@@ -27,7 +27,8 @@ import io
 import json
 import random
 import sys
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, cast
 
 from ethscan.recon import (
     _as_dict,
@@ -42,7 +43,7 @@ from ethscan.target import normalize_host
 
 
 def oracle_normalize_domain(target: object) -> str:
-    return normalize_host(target) if isinstance(target, str) else normalize_host(target)
+    return normalize_host(cast(str, target))
 
 
 def oracle_markdown_escape(text: object) -> str:
@@ -315,13 +316,15 @@ def main() -> int:
         if not check("_normalize_domain", _normalize_domain(t), oracle_normalize_domain(t)):
             failures += 1
     # hostile
-    for t in [None, 123, "", "http://[::1]:8080/x"]:
+    a: object
+    b: object
+    for bad_t in [None, 123, "", "http://[::1]:8080/x"]:
         try:
-            a = _normalize_domain(t)  # type: ignore[arg-type]
+            a = _normalize_domain(bad_t)  # type: ignore[arg-type]
         except Exception as e:  # noqa
             a = ("EXC", type(e).__name__, str(e))
         try:
-            b = oracle_normalize_domain(t)  # type: ignore[arg-type]
+            b = oracle_normalize_domain(bad_t)  # type: ignore[arg-type]
         except Exception as e:  # noqa
             b = ("EXC", type(e).__name__, str(e))
         if not check("_normalize_domain hostile", a, b):
@@ -340,7 +343,7 @@ def main() -> int:
             failures += 1
 
     # formatters over hostile matrix
-    hostile_reports = []
+    hostile_reports: list[Mapping[str, object]] = []
     hostile_reports.append({})
     hostile_reports.append({"target": "t", "domain": "d", "modules_run": ["dns"], "dns": {"records": {"A": "1.2.3.4"}}})
     hostile_reports.append({"target": "t", "domain": "d", "modules_run": [1, 2], "dns": {"records": {"A": ["1.2.3.4", "5.6.7.8"]}}})
