@@ -5,6 +5,7 @@ import contextlib
 import importlib
 import inspect
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -105,6 +106,26 @@ def test_python_m_ethscan_main_help_runs() -> None:
         sys.argv = saved_argv
 
     assert called["n"] == 1, "cli() should be invoked exactly once by the __main__ guard"
+
+
+def test_ethscan_main_direct_script_runs() -> None:
+    """Running ``python ethscan/main.py`` directly must work as an entry point.
+
+    The interpreter puts the script's directory (``ethscan/``) on ``sys.path``,
+    which shadows the stdlib ``ssl`` module and hides the ``ethscan`` package;
+    ``ethscan/main.py`` must repair ``sys.path`` before importing ``ethscan.cli``.
+    """
+    main_path = os.path.normpath(
+        os.path.join(os.path.dirname(__file__), "..", "ethscan", "main.py")
+    )
+    result = subprocess.run(
+        [sys.executable, main_path, "--version"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert __version__ in result.stdout
 
 
 def test_python_m_ethscan_dunder_main_help_runs() -> None:
