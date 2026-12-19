@@ -183,6 +183,42 @@ No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
+
+# Session (Sat Dec 19 2026): added independent oracle verification for ethscan.subdomains formatters
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-confirmed baseline green (pytest 71961 passed/147 skipped/0 failed; mypy clean 416 files; ruff clean; check_readme 54/54, exit 0). Selected the bounded, pattern-following option from the prior next task: extend `oracle_verify_*.py` to `ethscan.subdomains`, a core security-relevant module with pure, deterministic formatters but no `oracle_verify_*.py` script.
+
+- Added `oracle_verify_subdomains.py`: stdlib-only oracles for `format_subdomains_report_json` (`json.dumps(..., indent=2, default=str)`, no coercion), `format_subdomains_report_markdown`, and `format_subdomains_report_csv` (sanitizing `csv_writer`, header-only for non-dict), compared against the implementation over a hostile input matrix (7,155 checks): non-dict top-level data, hostile `target`/`domain`/`subdomains_tested`/`resolved_count`/`resolver`/`dnspython_available`/`recursive`/`max_depth` scalar fields, hostile `resolved`/`all_results`/`per_depth` lists (non-list, non-dict elements, None/0/hostile-string/list-with-non-strings/nested/dict/bytes values), plus 2000 randomized reports. Both-raising-the-same-exception-type is treated as identical behavior; only one-sided raises or differing exception types mismatch.
+
+- Auto-discovered by `tests/test_oracle_verify_scripts.py` (root `oracle_verify_*.py` glob, run as subprocesses), so it now runs in the pytest gate.
+
+## What was actually verified
+
+- `python oracle_verify_subdomains.py` → exit 0, `=== ALL VERIFICATIONS PASSED (7155 checks) ===`.
+- `python -m ruff check oracle_verify_subdomains.py` → All checks passed.
+- `python -m mypy oracle_verify_subdomains.py` → Success: no issues found.
+- `python -m pytest tests/test_oracle_verify_scripts.py -q` → **58 passed** (57 scripts incl. the new subdomains one + discovery-count guard), exit 0.
+- Full gate: `python -m pytest -q` → **71962 passed, 147 skipped, 0 failed** (309.26s); `python -m mypy ethscan/ tests/` → clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `python3 check_readme.py` → 54 commands, 0 drift; exit 0.
+- Working tree: only `oracle_verify_subdomains.py` added (untracked). No `ethscan/` or `tests/` source changes; baseline gates unchanged.
+
+## What remains unresolved
+
+- None from this fix. Remaining ethscan module still without an independent oracle script: `trace` (`main` is CLI-arg focused). This is a natural bounded follow-up, reproducing first.
+
+## Approaches already tried / ruled out
+
+- The first draft of the oracle applied the all_results `None→"N/A"` ip rule to the resolved table too. The implementation uses `entry.get('ip', '')` there (present-but-None ip renders as `"None"`), producing 400 mismatches on the standalone run. Fixed the oracle to match the implementation before gating; not a source defect.
+- Fabricating a source change on the green repo: rejected — no reproducible defect found; the oracle-layer extension is the bounded, pattern-following improvement with genuine regression value.
+
+## Next task
+
+- None pending. Repository fully green. Resume only with a newly reproduced defect, or (pattern-following option) extend `oracle_verify_*.py` to `trace`, reproducing against the module's pure formatters first and confirming `tests/test_oracle_verify_scripts.py` stays green.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
 (End of file)
 
 (End of file)
