@@ -242,7 +242,7 @@ def verify_spec_vectors() -> list[tuple[str, str, str]]:
     for name, expected_service in vectors:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -265,7 +265,7 @@ def verify_seeded_fuzz() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -281,7 +281,7 @@ def verify_case_folding() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -297,7 +297,7 @@ def verify_hostile_fuzz() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -313,7 +313,7 @@ def verify_ordering() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -329,7 +329,7 @@ def verify_overlapping() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)
@@ -345,7 +345,7 @@ def verify_edge_cases() -> list[tuple[str, str, str]]:
     for name in names:
         try:
             our_result = check_takeover_signature(name)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             mismatches.append((name, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
         oracle_result = oracle_check_takeover_signature(name)

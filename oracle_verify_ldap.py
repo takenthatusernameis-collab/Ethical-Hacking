@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import random
 import re
-import struct
 import sys
 from typing import Any
 
@@ -47,13 +46,10 @@ from ethscan.ldap import (
     _build_banner,
     _build_bind_request,
     _build_root_dse_search,
-    _int_bytes,
     _is_ldaps_target,
     _normalize_root_dse,
     _normalize_target,
     _parse_ldap_response,
-    _read_length,
-    _read_tlv,
 )
 from ethscan.target import TargetSpecError
 
@@ -138,10 +134,10 @@ def oracle_normalize_target(target: str) -> tuple[str, int] | None:
             port_str = ""
             if parsed.netloc and ":" in parsed.netloc:
                 _, _, port_str = parsed.netloc.rpartition(":")
-            try:
-                port = _oracle_check_port(port_str)
-            except ValueError:
-                raise ValueError(f"Invalid port {port_str!r}")
+                try:
+                    port = _oracle_check_port(port_str)
+                except ValueError as exc:
+                    raise ValueError(f"Invalid port {port_str!r}") from exc
         scheme = (parsed.scheme or "").lower()
     else:
         host = normalized
@@ -197,8 +193,8 @@ def _oracle_check_port(port: int | str) -> int | None:
             value = int(port)
         else:
             value = port
-    except ValueError:
-        raise ValueError(f"Invalid port {port!r}")
+    except ValueError as exc:
+        raise ValueError(f"Invalid port {port!r}") from exc
     if value < 0 or value > 65535:
         raise ValueError(f"Invalid port {port!r}")
     return value

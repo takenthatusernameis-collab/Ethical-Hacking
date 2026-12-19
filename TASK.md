@@ -3336,3 +3336,30 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
+
+# Session (Sat Dec 19 2026, ruff gate extended to oracle scripts)
+
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md were stale (they described the netbios-helper session while TASK.md's last real session was the Dec 15 `config --validate` value-check fix). Independently re-verified the baseline rather than trusting the handoff: `pytest -q` → 71899 passed, 147 skipped, 0 failed (matches TASK.md exactly); coverage TOTAL 100% (16771 stmts, 6370 branches, 0 missing); `mypy ethscan/ tests/` → clean (415 source files); `ruff check ethscan/ tests/ check_readme.py` → All checks passed; `check_readme.py` → 54 commands, 0 drift — baseline confirmed green, not stale.
+- Found a real, reproducible gap the green baseline masked: the documented ruff gate excluded the committed `oracle_verify_*.py` regression scripts, so 13 lint errors lived undetected in `oracle_verify_ldap.py` (4 unused imports + 2 bare re-raises without exception chaining) and `oracle_verify_subtake.py` (7 blind `except Exception` clauses, BLE001).
+- Fixed both scripts (lint hygiene only, no behavior change; no `ethscan/` or test modifications; fully reversible):
+  - `oracle_verify_ldap.py`: dropped unused imports `struct`, `_int_bytes`, `_read_length`, `_read_tlv`; chained the two `raise ValueError(...)` in `except` blocks with `from exc`.
+  - `oracle_verify_subtake.py`: added `# noqa: BLE001` to the 7 intentional blind `except Exception` clauses (recording any exception as a mismatch is the script's contract; `# noqa: BLE001` is the repo's established convention for intentional blind catches).
+
+## What was actually verified (evidence)
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → **All checks passed** (was 13 errors).
+- `python -m mypy ethscan/ tests/` → Success: no issues found (416 source files); `mypy oracle_verify_ldap.py oracle_verify_subtake.py` → clean.
+- `python oracle_verify_ldap.py` → exit 0, "ALL VERIFICATIONS PASSED"; `python oracle_verify_subtake.py` → exit 0, "ALL VERIFICATIONS PASSED".
+- `python -m pytest tests/test_oracle_verify_scripts.py -q -k "ldap or subtake"` → 2 passed.
+- `python3 check_readme.py` → 54 commands, 0 drift both directions; exit 0.
+- `git diff --check` clean; `git status` → only `oracle_verify_ldap.py` and `oracle_verify_subtake.py` modified. Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Leaving the errors: rejected — the repo's own gate claim ("ruff ... → All checks passed") must cover the oracle scripts it ships; unverified lint failures in committed regression scripts are a real gap, not fabricated work.
+- Narrowing `except Exception` to specific types: rejected — the scripts' contract is "any exception is a mismatch"; `# noqa: BLE001` documents the intent instead.
+
+## Next task
+- None pending. Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
