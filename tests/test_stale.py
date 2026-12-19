@@ -319,6 +319,54 @@ class TestRunStale:
         assert results["results"][0]["stale"] is True
         assert "thread boom" in results["results"][0]["stale_reasons"][0]
 
+    def test_results_sorted_by_domain_regardless_of_completion_order(self, monkeypatch) -> None:
+        import ethscan.stale as stale_module
+
+        class _FakeFuture:
+            def __init__(self, value: Any) -> None:
+                self._value = value
+
+            def result(self) -> Any:
+                return self._value
+
+        class _FakeExecutor:
+            def __init__(self, max_workers: int) -> None:
+                self._max_workers = max_workers
+
+            def __enter__(self) -> "_FakeExecutor":
+                return self
+
+            def __exit__(self, *exc: Any) -> None:
+                return None
+
+            def submit(self, fn: Any, *args: Any) -> _FakeFuture:
+                return _FakeFuture(fn(*args))
+
+        monkeypatch.setattr(stale_module, "ThreadPoolExecutor", _FakeExecutor)
+        monkeypatch.setattr(
+            stale_module,
+            "as_completed",
+            lambda futures: iter(reversed(list(futures))),
+        )
+
+        entries = {
+            "a.com": {"domain": "a.com", "A": ["1.1.1.1"], "AAAA": [], "CNAME": None, "stale": False, "stale_reasons": []},
+            "b.com": {"domain": "b.com", "A": [], "AAAA": [], "CNAME": None, "stale": True, "stale_reasons": ["No DNS records resolved"]},
+            "c.com": {"domain": "c.com", "A": [], "AAAA": [], "CNAME": None, "stale": True, "stale_reasons": ["IP 1.1.1.1 unreachable"]},
+        }
+        monkeypatch.setattr(
+            stale_module,
+            "resolve_domain_all",
+            lambda domain, timeout: entries[domain],
+        )
+
+        results = run_stale(["b.com", "a.com", "c.com"], timeout=1.0, max_workers=2)
+
+        assert [r["domain"] for r in results["results"]] == ["a.com", "b.com", "c.com"]
+        assert [r["domain"] for r in results["stale_results"]] == ["b.com", "c.com"]
+        assert results["fresh_count"] == 1
+        assert results["stale_count"] == 2
+
 
 class TestFormatters:
     def test_json_format(self) -> None:

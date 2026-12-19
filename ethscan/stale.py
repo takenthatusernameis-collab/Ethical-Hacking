@@ -204,6 +204,8 @@ def run_stale(
                     }
                 )
 
+    results.sort(key=lambda entry: str(entry.get("domain", "")))
+
     stale_results = [r for r in results if r.get("stale")]
     fresh_results = [r for r in results if not r.get("stale")]
 
