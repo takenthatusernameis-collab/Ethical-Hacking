@@ -23,3 +23,10 @@ No `ethscan/` or `tests/` source behavior changes; fully reversible. All 61 test
 None pending. Repository fully green with 100% branch coverage and every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a 7-line CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
+## Session (Sat Dec 19 2026): extended oracle coverage for the audit report formatters
+
+Added independent stdlib oracles for `format_audit_report_json/markdown/csv` in `oracle_verify_passwords.py` (63,222 checks across 21,074 hostile/randomized cases; mutation-verified against three deliberate implementation deviations). No `ethscan/` or `tests/` changes. Full gate green: 71965 passed, 147 skipped, 0 failed; coverage 100% (16770/6368); mypy clean (416 source + 58 oracle files); ruff clean; `check_readme.py` 54/54; `git diff --check` clean. Working tree: only `oracle_verify_passwords.py` modified (uncommitted; controller commits).
+
+Next task: none pending; repository fully green. Resume only with a newly reproduced defect.
