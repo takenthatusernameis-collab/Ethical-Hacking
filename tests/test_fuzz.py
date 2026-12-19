@@ -299,6 +299,28 @@ def test_run_fuzz_workers_maintains_order() -> None:
     assert result_paths == paths  # Order preserved
 
 
+def test_run_fuzz_duplicate_paths_preserve_input_order(monkeypatch) -> None:
+    """Duplicate paths must not be reordered by the result ordering.
+
+    Regression: results were sorted with a path -> last-index map, so a repeated
+    path took the index of its final occurrence and unrelated entries moved
+    before it (["/a", "/b", "/a", "/c"] came back as ["/b", "/a", "/a", "/c"]).
+    Results are now collected by submission index, so input order (including
+    duplicates) is preserved even under concurrency.
+    """
+    wordlist = ["/a", "/b", "/a", "/c"]
+
+    def fake_fuzz_path(base_url, path, timeout=5.0):
+        return {"path": path, "status_code": 200 if path == "/b" else 404, "error": None}
+
+    monkeypatch.setitem(run_fuzz.__globals__, "fuzz_path", fake_fuzz_path)
+    results = run_fuzz("https://example.test", wordlist=wordlist, workers=4)
+    paths = [cast("str", r["path"]) for r in cast("list[dict[str, object]]", results["all_results"])]
+    assert paths == wordlist
+    findings = cast("list[dict[str, object]]", results["findings"])
+    assert [r["path"] for r in findings] == ["/b"]
+
+
 def test_run_fuzz_workers_zero_defaults_to_one(monkeypatch) -> None:
     """Test that workers=0 is treated as 1 (no concurrency)."""
     # Mock fuzz_path to track calls

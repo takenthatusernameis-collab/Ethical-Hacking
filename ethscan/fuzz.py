@@ -161,7 +161,7 @@ def run_fuzz(
             if isinstance(p, str)
         ]
 
-    results: list[dict[str, object]] = []
+    results: list[dict[str, object]]
 
     try:
         workers = int(workers)
@@ -169,21 +169,21 @@ def run_fuzz(
         workers = 1
     workers = max(1, min(MAX_WORKERS, workers))
     if workers <= 1:
-        for path in paths:
-            result = fuzz_path(base_url, path, timeout=timeout)
-            results.append(result)
+        results = [fuzz_path(base_url, path, timeout=timeout) for path in paths]
     else:
+        # Collect by submission index, not completion order: a stable sort by
+        # path would collapse duplicate paths onto the last occurrence's index
+        # and reorder the other entries (e.g. ["/a", "/b", "/a", "/c"]).
+        indexed: list[tuple[int, dict[str, object]]] = []
         with ThreadPoolExecutor(max_workers=workers) as executor:
-            future_to_path = {
-                executor.submit(fuzz_path, base_url, path, timeout=timeout): path
-                for path in paths
+            future_to_index = {
+                executor.submit(fuzz_path, base_url, path, timeout=timeout): i
+                for i, path in enumerate(paths)
             }
-            for future in as_completed(future_to_path):
-                results.append(future.result())
-
-    # Sort results to maintain consistent order (by original path order)
-    path_to_index = {path: i for i, path in enumerate(paths)}
-    results.sort(key=lambda r: path_to_index.get(cast("str", r.get("path", "")), 0))
+            for future in as_completed(future_to_index):
+                indexed.append((future_to_index[future], future.result()))
+        indexed.sort(key=lambda pair: pair[0])
+        results = [result for _, result in indexed]
 
     findings = [r for r in results if _is_finding_status(r.get("status_code"))]
 
