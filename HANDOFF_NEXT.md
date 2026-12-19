@@ -119,6 +119,44 @@ No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
 
+# Session (Sat Dec 19 2026): added oracle-layer completeness guard; full gate re-verified green
+
+## Status
+
+No prior agent assignment with a concrete task existed; the previous session added `oracle_verify_trace.py` and committed it (e1cf0d9). Independently re-verified the true baseline rather than trusting the handoff.
+
+## What changed
+
+Added two executable regression guards to `tests/test_oracle_verify_scripts.py` protecting the oracle-layer completeness invariant:
+
+- `test_every_ethscan_module_has_an_oracle_script`: every `ethscan/` module (excluding `__init__`, `__main__`, and the `main` CLI entry point re-export) has a matching root `oracle_verify_<module>.py` script.
+- `test_oracle_scripts_map_to_ethscan_modules`: every `oracle_verify_*.py` script maps to an `ethscan/` module except the documented `netbios_helpers` shared parser oracle.
+
+No `ethscan/` source or test-behavior changes; fully reversible.
+
+## What was actually verified
+
+- `tests/test_oracle_verify_scripts.py` → **61 passed** (58 oracle scripts + 2 guards + discovery-count guard), exit 0.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → **71965 passed, 147 skipped, 0 failed** (303.73s).
+- `coverage report --fail-under=100` → **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` → Success: no issues found (416 source files); `python -m mypy oracle_verify_*.py` → clean (58 files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all checks passed.
+- `python3 check_readme.py` → **54 commands, 0 drift both directions; exit 0**.
+- `git diff --check` clean; working tree: only `tests/test_oracle_verify_scripts.py` modified. Not committed (controller commits).
+
+## What remains unresolved
+
+- None. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation (leave uncovered; do not add `# pragma: no cover` or delete it). Do not modify `.github/workflows/**`.
+
+## Approaches already tried / ruled out
+
+- Fabricating a source change on the green repo: rejected — no reproducible defect found after full-gate + oracle-layer + module/coverage/TODO scan; making speculative changes to a fully green repo violates rules 5/6.
+- Verification-only session without a guard: rejected — the completeness guard is a durable executable invariant preventing future module/oracle drift (reliability rule 7).
+
+## Next task
+
+- None pending. Repository fully green with 100% branch coverage (71965 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
 # Session (Sat Dec 19 2026): added independent oracle verification for ethscan.dns formatters
 
 ## Status

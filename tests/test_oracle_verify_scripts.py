@@ -29,6 +29,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _SCRIPTS = sorted(REPO_ROOT.glob("oracle_verify_*.py"))
 
+_SOURCE_MODULES = {
+    path.stem
+    for path in (REPO_ROOT / "ethscan").glob("*.py")
+    if path.stem not in {"__init__", "__main__", "main"}
+}
+
+_ORACLE_SCRIPTS = {path.stem.removeprefix("oracle_verify_") for path in _SCRIPTS}
+
+# netbios_helpers is the shared parser oracle used by oracle_verify_netbios.py.
+_HELPER_ORACLE_SCRIPTS = {"netbios_helpers"}
+
 
 def _script_id(script: Path) -> str:
     return script.stem
@@ -55,4 +66,22 @@ def test_oracle_verify_script_discovery_finds_plausible_count() -> None:
     assert len(_SCRIPTS) >= 40, (
         "oracle_verify_*.py discovery found too few scripts "
         f"({len(_SCRIPTS)}); the repo-root glob may have regressed"
+    )
+
+
+def test_every_ethscan_module_has_an_oracle_script() -> None:
+    """Guard against adding an ethscan module without an independent oracle."""
+    missing = sorted(_SOURCE_MODULES - _ORACLE_SCRIPTS)
+    assert not missing, (
+        "ethscan modules without an independent oracle_verify_<module>.py "
+        f"script: {missing}"
+    )
+
+
+def test_oracle_scripts_map_to_ethscan_modules() -> None:
+    """Guard against orphan oracle scripts, except the shared helper oracle."""
+    orphans = sorted(_ORACLE_SCRIPTS - _SOURCE_MODULES - _HELPER_ORACLE_SCRIPTS)
+    assert not orphans, (
+        "oracle_verify_*.py scripts with no matching ethscan module "
+        f"(and not a documented helper): {orphans}"
     )
