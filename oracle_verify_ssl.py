@@ -72,7 +72,7 @@ def o_estimate_key_size(info):
 
 
 def _o_dict_from_items(items):
-    result = {}
+    result: dict[object, object] = {}
     if not isinstance(items, (tuple, list)):
         return result
     for item in items:

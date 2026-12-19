@@ -108,7 +108,7 @@ def main():
         beh = {
             "response": rng.choice(["RST", "NO-RESPONSE", "ACK", ""]),
             "probe_type": rng.choice(["FIN", "SYN", "", "FIN-ACK"]),
-            "extra": rng.randint(0, 5),
+            "extra": rng.randint(0, 5),  # type: ignore[dict-item]
         }
         a = _match_os_from_behavior(beh)
         c = o_behavior(beh)

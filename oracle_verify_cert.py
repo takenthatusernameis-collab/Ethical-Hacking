@@ -122,7 +122,7 @@ def main():
     ]
     for entry, ttl in cache_cases:
         cases += 1
-        a = _is_cache_valid(entry, ttl) if ttl is not None else _is_cache_valid(entry)
+        a = _is_cache_valid(entry, ttl) if ttl is not None else _is_cache_valid(entry)  # type: ignore[assignment, arg-type]
         b = o_is_cache_valid(entry, ttl if ttl is not None else 3600)
         if a != b:
             mism += 1
@@ -135,7 +135,7 @@ def main():
         else:
             entry = "notdict"
         ttl = rng.choice([1, 3600, 0, -5])
-        a = _is_cache_valid(entry, ttl)
+        a = _is_cache_valid(entry, ttl)  # type: ignore[assignment, arg-type]
         b = o_is_cache_valid(entry, ttl)
         if a != b:
             mism += 1
@@ -156,7 +156,7 @@ def main():
     ]
     for cd in hostile:
         cases += 1
-        a = _extract_subdomains(cd)
+        a = _extract_subdomains(cd)  # type: ignore[assignment, arg-type]
         b = o_extract_subdomains(cd)
         if a != b:
             mism += 1
@@ -166,7 +166,7 @@ def main():
     for _ in range(2000):
         cases += 1
         n = rng.randint(0, 6)
-        entries = []
+        entries: list[object] = []
         for _ in range(n):
             if rng.random() < 0.3:
                 entries.append(rng.choice([None, 42, "str", {}]))
@@ -175,7 +175,7 @@ def main():
                 cn = rng.choice(["", "d.com", None])
                 entries.append({"name_value": nv, "common_name": cn})
         cd = {"entries": entries} if rng.random() < 0.8 else {}
-        a = _extract_subdomains(cd)
+        a = _extract_subdomains(cd)  # type: ignore[assignment, arg-type]
         b = o_extract_subdomains(cd)
         if a != b:
             mism += 1
@@ -209,7 +209,7 @@ def main():
     ]
     for cd in depth_cases:
         cases += 1
-        a = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        a = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type, assignment]
         b = oracle_exceeds_max_fetch_depth(cd)
         if a != b:
             mism += 1

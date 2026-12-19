@@ -119,13 +119,13 @@ def oracle_exceeds_max_fetch_depth(value: object) -> bool:
 
 
 def gen_inputs():
-    cases = []
+    cases: list[object] = []
     for _ in range(2000):
         cases.append(None)
         cases.append(random.choice([{}, {"vulnerabilities": []}, {"vulnerabilities": "x"}, 42, "str", [1, 2]]))
     # random nested dicts
     for _ in range(3000):
-        d = {}
+        d: dict[str, Any] = {}
         if random.random() < 0.5:
             d["vulnerabilities"] = []
             if random.random() < 0.5:
