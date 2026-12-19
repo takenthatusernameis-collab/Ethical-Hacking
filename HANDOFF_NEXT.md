@@ -85,6 +85,40 @@ All gates above green first-hand in this session. No source or test changes were
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
+# Session (Sat Dec 19 2026): added independent oracle verification for ethscan.trace formatters
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-confirmed baseline green (pytest 71962 passed/147 skipped/0 failed; mypy clean 416 files; ruff clean; check_readme 54/54, exit 0). Selected the bounded, pattern-following option from the prior next task: extend `oracle_verify_*.py` to `ethscan.trace`, the last ethscan module with pure, deterministic formatters but no `oracle_verify_*.py` script (`main` is CLI-arg focused; `audit` has no report formatters).
+
+- Added `oracle_verify_trace.py`: stdlib-only oracles for `format_trace_report_json` (`json.dumps(..., indent=2, default=str)`, no coercion), `format_trace_report_markdown` (target/dst_ip/port/max_hops/timeout/probes_per_hop/recursive/error/notes rendering, hop table with `_fmt_rtt`-equivalent RTT formatting, recursive trace sections), and `format_trace_report_csv` (independent `csv.writer` + `oracle_sanitize_csv_cell` CWE-1236 sanitizer mirroring `ethscan.fileio.SanitizingCSVWriter`), compared against the implementation over a hostile input matrix (7,311 checks): non-dict top-level data, hostile `target`/`host`/`ip`/`dst_ip`/`port`/`max_hops`/`timeout`/`probes_per_hop`/`raw_socket_available`/`hop_count`/`error`/`notes`/`recursive`/`max_depth` scalar fields, hostile `hops` lists (non-list, non-dict elements, hostile hop fields incl. `None`/`"=cmd"`/bool/bytes), hostile `recursive_traces` lists, plus 2000 randomized reports. Both-raising-the-same-exception-type is treated as identical behavior; only one-sided raises or differing exception types mismatch.
+
+- Auto-discovered by `tests/test_oracle_verify_scripts.py` (root `oracle_verify_*.py` glob, run as subprocesses), so it now runs in the pytest gate.
+
+## What was actually verified
+
+- `python oracle_verify_trace.py` → exit 0, `=== ALL VERIFICATIONS PASSED (7311 checks) ===`.
+- `python -m ruff check oracle_verify_trace.py` → All checks passed.
+- `python -m mypy oracle_verify_trace.py` → Success: no issues found.
+- `python -m pytest tests/test_oracle_verify_scripts.py -q` → **59 passed** (58 scripts incl. the new trace one + discovery-count guard), exit 0.
+- Full gate: `python -m pytest -q` → **71963 passed, 147 skipped, 0 failed** (301.52s; +1 vs baseline is the new trace oracle test case); `python -m mypy ethscan/ tests/` → clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `python3 check_readme.py` → 54 commands, 0 drift; exit 0.
+- Working tree: only `oracle_verify_trace.py` added (untracked). No `ethscan/` or `tests/` source changes; baseline gates unchanged. Not committed (controller commits).
+
+## What remains unresolved
+
+- None from this fix. Every ethscan module with pure report formatters now has an independent `oracle_verify_*.py` script; `main` (CLI-arg focused) and `audit` (no report formatters) are intentionally out of scope. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation (leave uncovered; do not add `# pragma: no cover` or delete it).
+
+## Approaches already tried / ruled out
+
+- Fabricating a source change on the green repo: rejected — no reproducible defect found; the oracle-layer extension is the bounded, pattern-following improvement with genuine regression value (independent stdlib cross-checks that mocked pytest tests do not provide).
+
+## Next task
+
+- None pending. Repository fully green. All formatter-modules now have independent oracle coverage. Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
 # Session (Sat Dec 19 2026): added independent oracle verification for ethscan.dns formatters
 
 ## Status
