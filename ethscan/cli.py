@@ -3705,7 +3705,7 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     "--algorithm",
     default=None,
     type=click.Choice(["md5", "sha1", "sha224", "sha256", "sha384", "sha512", "sha3_224", "sha3_256", "sha3_384", "sha3_512", "blake2s", "blake2b", "ntlm", "md4"]),
-    help="Hash algorithm (default: md5). In --check mode, infers from digest length when omitted.",
+    help="Hash algorithm (default: md5). In --check mode, infers from digest length when omitted (trying all algorithms with that length).",
 )
 @click.option(
     "--salt",

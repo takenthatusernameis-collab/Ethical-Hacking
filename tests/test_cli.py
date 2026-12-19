@@ -16814,6 +16814,24 @@ def test_hash_check_infers_algorithm_from_length() -> None:
     assert parsed["algorithm"] == "sha1"
 
 
+def test_hash_check_infers_md4_and_ntlm_from_length() -> None:
+    # CLI regression: implicit inference must resolve ambiguous 32-char
+    # digests to MD4/NTLM instead of always preferring MD5.
+    runner = CliRunner()
+    for digest, expected in (
+        ("8a9d093f14f8701df17732b2bb182c74", "md4"),
+        ("8846f7eaee8fb117ad06bdd830b7586c", "ntlm"),
+    ):
+        result = runner.invoke(
+            cli,
+            ["hash", "--password", "password", "--check", digest, "--format", "json"],
+        )
+        assert result.exit_code == 0
+        parsed = json.loads(result.output)
+        assert parsed["match"] is True
+        assert parsed["algorithm"] == expected
+
+
 def test_hash_check_unknown_length_error() -> None:
     runner = CliRunner()
     result = runner.invoke(

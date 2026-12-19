@@ -522,6 +522,22 @@ _DIGEST_LENGTHS: dict[str, int] = {
 }
 
 
+def _candidate_algorithms(digest: str) -> list[str]:
+    """Return every canonical algorithm whose hex digest length matches.
+
+    Unlike :func:`_infer_algorithm`, which prefers MD5 for the ambiguous
+    32/64/128-character lengths, this returns all candidates in canonical
+    order so ``run_check`` can verify a digest against each of them when the
+    algorithm is not supplied.
+    """
+    candidate = digest.strip().lower()
+    if not candidate:
+        return []
+    if any(char not in string.hexdigits for char in candidate):
+        return []
+    return [name for name, length in _DIGEST_LENGTHS.items() if len(candidate) == length]
+
+
 def _infer_algorithm(digest: str) -> str | None:
     """Infer the algorithm from a hex digest's length.
 
@@ -541,7 +557,8 @@ def _infer_algorithm(digest: str) -> str | None:
     if any(char not in string.hexdigits for char in candidate):
         return None
     # NTLM and MD4 share the 32-char length with MD5; prefer MD5 as the
-    # most common guess but allow callers to disambiguate via --algorithm.
+    # most common guess. run_check tries the remaining candidates when the
+    # preferred algorithm does not match, so disambiguation is not required.
     matches = [name for name, length in _DIGEST_LENGTHS.items() if len(candidate) == length]
     if not matches:
         return None
@@ -567,7 +584,10 @@ def run_check(
         password: Plaintext password to check.
         digest: Expected hex digest to compare against.
         algorithm: Optional algorithm key (md5, sha1, sha256, sha512, ntlm,
-            md4). When omitted, inferred from the digest length.
+            md4). When omitted, inferred from the digest length; all
+            algorithms with that length are tried so ambiguous lengths
+            (MD5/NTLM/MD4, SHA-256/SHA3-256/BLAKE2s, SHA-512/SHA3-512/
+            BLAKE2b) still verify a valid digest.
         salt: Optional salt prepended to the password before hashing (needed to
             verify a salted digest).
         pepper: Optional pepper used as the HMAC key (needed to verify a
@@ -605,6 +625,30 @@ def run_check(
                 iterations=iterations,
             )
             match = computed.lower() == digest.strip().lower()
+            if not match and not algorithm:
+                # MD5/NTLM/MD4 share the 32-character length, SHA-256,
+                # SHA3-256 and BLAKE2s share 64, and SHA-512, SHA3-512 and
+                # BLAKE2b share 128. Try the remaining candidates so a valid
+                # digest is not reported as a mismatch merely because the
+                # preferred algorithm differs.
+                for candidate in _candidate_algorithms(digest):
+                    if candidate == chosen_algorithm:
+                        continue
+                    try:
+                        candidate_computed = _compute_password_hash(
+                            password,
+                            candidate,
+                            salt=salt,
+                            pepper=pepper,
+                            iterations=iterations,
+                        )
+                    except ValueError:
+                        continue
+                    if candidate_computed.lower() == digest.strip().lower():
+                        chosen_algorithm = candidate
+                        computed = candidate_computed
+                        match = True
+                        break
     except ValueError as exc:
         error = str(exc)
 

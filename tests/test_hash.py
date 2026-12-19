@@ -622,6 +622,90 @@ def test_run_check_md4_explicit_digest() -> None:
     assert result["error"] is None
 
 
+def test_run_check_infers_md4_from_length() -> None:
+    # MD4 and MD5 share the 32-character length; implicit inference must
+    # try MD4 and report MATCH instead of preferring MD5 blindly.
+    result = run_check("password", "8a9d093f14f8701df17732b2bb182c74")
+    assert result["match"] is True
+    assert result["algorithm"] == "md4"
+    assert result["computed"] == "8a9d093f14f8701df17732b2bb182c74"
+    assert result["error"] is None
+
+
+def test_run_check_infers_ntlm_from_length() -> None:
+    # NTLM also shares the 32-character length with MD5.
+    result = run_check("password", "8846f7eaee8fb117ad06bdd830b7586c")
+    assert result["match"] is True
+    assert result["algorithm"] == "ntlm"
+    assert result["error"] is None
+
+
+def test_run_check_infers_sha3_256_from_length() -> None:
+    # SHA3-256, SHA-256 and BLAKE2s share the 64-character length.
+    digest = hashlib.sha3_256(b"password").hexdigest()
+    result = run_check("password", digest)
+    assert result["match"] is True
+    assert result["algorithm"] == "sha3_256"
+    assert result["error"] is None
+
+
+def test_run_check_infers_blake2s_from_length() -> None:
+    digest = hashlib.blake2s(b"password").hexdigest()
+    result = run_check("password", digest)
+    assert result["match"] is True
+    assert result["algorithm"] == "blake2s"
+    assert result["error"] is None
+
+
+def test_run_check_infers_blake2b_from_length() -> None:
+    # BLAKE2b, SHA-512 and SHA3-512 share the 128-character length.
+    digest = hashlib.blake2b(b"password").hexdigest()
+    result = run_check("password", digest)
+    assert result["match"] is True
+    assert result["algorithm"] == "blake2b"
+    assert result["error"] is None
+
+
+def test_run_check_infers_md4_pbkdf2_from_length() -> None:
+    # PBKDF2-HMAC-MD4("password", "saltvalue", 1000), verified against PHP.
+    # Implicit inference must try MD4 (and skip NTLM, which cannot be
+    # iterated) and report MATCH.
+    result = run_check(
+        "password",
+        "1a87747a9ec8f83f194a7b279d89e593",
+        salt="saltvalue",
+        iterations=1000,
+    )
+    assert result["match"] is True
+    assert result["algorithm"] == "md4"
+    assert result["error"] is None
+
+
+def test_run_check_implicit_mismatch_skips_unsupported_candidate() -> None:
+    # With a pepper, NTLM cannot be computed and must be skipped; the
+    # preferred MD5 candidate still yields a deterministic mismatch.
+    result = run_check(
+        "wrongpass",
+        "5f4dcc3b5aa765d61d8327deb882cf99",
+        pepper="pepper",
+    )
+    assert result["match"] is False
+    assert result["algorithm"] == "md5"
+    assert result["error"] is None
+
+
+def test_run_check_explicit_algorithm_mismatch_does_not_fall_back() -> None:
+    # An explicit --algorithm is authoritative: no implicit fallback.
+    result = run_check(
+        "wrongpass",
+        "5f4dcc3b5aa765d61d8327deb882cf99",
+        algorithm="md5",
+    )
+    assert result["match"] is False
+    assert result["algorithm"] == "md5"
+    assert result["error"] is None
+
+
 # ---------------------------------------------------------------------------
 # Check formatters
 # ---------------------------------------------------------------------------
