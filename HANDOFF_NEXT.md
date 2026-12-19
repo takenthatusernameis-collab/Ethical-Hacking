@@ -85,6 +85,36 @@ All gates above green first-hand in this session. No source or test changes were
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
+# Session (Sat Dec 19 2026): added independent oracle verification for ethscan.dns formatters
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-confirmed baseline green (pytest 71958 passed/147 skipped/0 failed; mypy clean 416 files; ruff clean; check_readme 54/54, exit 0). Selected a bounded, high-value task following the established independent-oracle regression pattern: `ethscan.dns` was a core security-relevant module with pure, deterministic formatters but no `oracle_verify_*.py` script.
+
+- Added `oracle_verify_dns.py`: stdlib-only oracles for `format_dns_report_json` (`json.dumps(..., default=str)`), `format_dns_report_markdown`, and `format_dns_report_csv` (independent `csv.writer` + `oracle_sanitize_csv_cell` CWE-1236 sanitizer), compared against the implementation over a hostile input matrix (~6,471 checks): non-dict top-level data, hostile `target`/`domain`/`record_types_queried`/`dnspython_available`/scalar fields, hostile `records` dicts (non-dict, bytes/tuple keys, None/42/hostile-string/list-with-non-strings/nested/dict/bytes values), plus 2000 randomized reports. Both-raising-the-same-exception-type is treated as identical behavior (matching the netbios oracle "matching exception class" semantics); only one-sided raises or differing exception types mismatch.
+- Auto-discovered by `tests/test_oracle_verify_scripts.py` (root `oracle_verify_*.py` glob, run as subprocesses), so it now runs in the pytest gate.
+
+## What was actually verified
+
+- `python oracle_verify_dns.py` → exit 0, `=== ALL VERIFICATIONS PASSED (6471 checks) ===`.
+- `python -m ruff check oracle_verify_dns.py` → All checks passed.
+- `python -m pytest tests/test_oracle_verify_scripts.py -q` → **55 passed** (54 scripts incl. the new dns one + discovery-count guard), exit 0.
+- Working tree: only `oracle_verify_dns.py` added (untracked). No `ethscan/` or `tests/` source changes; baseline gates unchanged.
+
+## What remains unresolved
+
+- None from this fix. Remaining ethscan modules still without an independent oracle script: `fuzz`, `main`, `resolve`, `subdomains`, `trace` (`main` is CLI-arg focused; the other four have pure formatters). These are a natural bounded follow-up, one module per session, reproducing first.
+
+## Approaches already tried / ruled out
+
+- Fabricating a source change on the green repo: rejected — no reproducible defect found; the oracle-layer extension is the bounded, pattern-following improvement with genuine regression value (independent stdlib cross-checks that mocked pytest tests do not provide).
+
+## Next task
+
+- None pending. Repository fully green. Resume only with a newly reproduced defect, or (pattern-following option) extend `oracle_verify_*.py` to one of `fuzz`/`resolve`/`subdomains`/`trace`, reproducing against the module's pure formatters first and confirming `tests/test_oracle_verify_scripts.py` stays green.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
 (End of file)
 
 (End of file)
