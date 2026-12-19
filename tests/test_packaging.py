@@ -5,11 +5,15 @@ pyproject.toml), so a packaging defect -- a broken console-script entry
 point, a version that disagrees between pyproject.toml and
 ``ethscan.__version__``, a dev-only dependency leaking into the runtime
 requirements, or ``py.typed`` missing from the wheel -- would be invisible
-to every other test. A fresh-install probe (build a wheel, install it into
-a clean venv without the dev extras, run the installed ``ethscan`` script
-and ``python -m ethscan`` from outside the repo) confirmed the current
-metadata is correct; this module turns those invariants into permanent,
-deterministic tests so they fail loudly instead of silently regressing.
+to every other test. An automated test below builds a wheel offline from a
+clean copy and inspects the artifact (every module, ``py.typed``, the
+console-script entry point, and METADATA), so a build that loses a module
+or metadata is caught without needing a venv. A fresh-install probe (build
+a wheel, install it into a clean venv without the dev extras, run the
+installed ``ethscan`` script and ``python -m ethscan`` from outside the
+repo) confirmed the current runtime surface; the metadata and artifact
+checks here turn those invariants into permanent, deterministic tests so
+they fail loudly instead of silently regressing.
 
 The TOML is parsed with a real parser (``tomllib`` on Python 3.11+,
 ``tomli`` otherwise) rather than scraped with regexes, so only the values
@@ -87,6 +91,10 @@ from __future__ import annotations
 
 import fnmatch
 import re
+import shutil
+import subprocess
+import sys
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +145,42 @@ def _normalized_name(requirement: str) -> str:
 def _distribution_names(requirements: object) -> set[str]:
     assert isinstance(requirements, list), f"expected a list of requirements, got {requirements!r}"
     return {_normalized_name(item) for item in requirements if isinstance(item, str)}
+
+
+def _build_wheel(tmp_path: Path) -> Path:
+    """Build a wheel offline from a clean copy of the source tree.
+
+    Building in a temporary copy keeps generated ``build/`` and ``*.egg-info``
+    artifacts out of the working tree, and invoking the declared backend
+    directly (no build isolation) means the test needs no network or extra
+    build tooling: setuptools is already a declared build requirement.
+    """
+    build_tree = tmp_path / "build-tree"
+    build_tree.mkdir()
+    shutil.copytree(
+        REPO_ROOT / "ethscan",
+        build_tree / "ethscan",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+    )
+    for name in ("pyproject.toml", "README.md", "LICENSE"):
+        shutil.copy2(REPO_ROOT / name, build_tree / name)
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    build = (
+        "from setuptools import build_meta; "
+        f"build_meta.build_wheel(r'{dist_dir.as_posix()}')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", build],
+        cwd=build_tree,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"wheel build failed:\n{result.stderr}"
+    wheels = list(dist_dir.glob("*.whl"))
+    assert len(wheels) == 1, f"expected exactly one wheel, found {wheels}"
+    return wheels[0]
 
 
 def test_pyproject_parser_is_not_vacuous() -> None:
@@ -217,6 +261,61 @@ def test_py_typed_is_declared_package_data_and_exists() -> None:
         f"[tool.setuptools.package-data] ethscan is {declared!r}, expected it to include 'py.typed'"
     )
     assert (REPO_ROOT / "ethscan" / "py.typed").is_file(), "ethscan/py.typed does not exist"
+
+
+def test_built_wheel_contains_full_package_and_correct_metadata(tmp_path: Path) -> None:
+    """A real wheel build must ship every module, py.typed, and the entry point.
+
+    The metadata-only tests above read pyproject.toml, so they cannot detect
+    a build configuration that excludes a module or py.typed while still
+    looking correct, nor a build that accidentally bundles tests/oracle
+    scripts. Building offline and inspecting the artifact closes that gap.
+    """
+    wheel = _build_wheel(tmp_path)
+    source_modules = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in (REPO_ROOT / "ethscan").rglob("*.py")
+    }
+    with zipfile.ZipFile(wheel) as archive:
+        names = set(archive.namelist())
+        entry_points_name = next(
+            (name for name in names if name.endswith("entry_points.txt")), None
+        )
+        metadata_name = next(
+            (name for name in names if name.endswith(".dist-info/METADATA")), None
+        )
+        assert entry_points_name is not None, "wheel has no entry_points.txt"
+        assert metadata_name is not None, "wheel has no dist-info/METADATA"
+        entry_points = archive.read(entry_points_name).decode("utf-8")
+        metadata = archive.read(metadata_name).decode("utf-8")
+
+    assert f"ethscan-{__version__}-" in wheel.name, (
+        f"wheel filename {wheel.name!r} does not carry version {__version__!r}"
+    )
+    missing = sorted(source_modules - names)
+    assert not missing, f"wheel is missing ethscan modules: {missing}"
+    assert "ethscan/py.typed" in names, "wheel does not ship ethscan/py.typed"
+    assert not any(name == "tests" or name.startswith("tests/") for name in names), (
+        "wheel accidentally ships the tests directory"
+    )
+    assert not any(name.startswith("oracle_verify_") for name in names), (
+        "wheel accidentally ships root oracle verification scripts"
+    )
+    assert "ethscan = ethscan.cli:cli" in entry_points, (
+        f"wheel console entry points are:\n{entry_points}"
+    )
+    assert f"Version: {__version__}" in metadata, (
+        f"wheel METADATA version is not {__version__!r}"
+    )
+    core_requires: set[str] = set()
+    for line in metadata.splitlines():
+        if not line.startswith("Requires-Dist:") or "; extra" in line:
+            continue
+        requirement = line.split(":", 1)[1].split(";", 1)[0].strip()
+        core_requires.add(_normalized_name(requirement))
+    assert core_requires == {"click", "pyyaml"}, (
+        f"wheel runtime dependencies are {sorted(core_requires)}, expected click and pyyaml"
+    )
 
 
 def test_build_system_is_setuptools_build_meta() -> None:

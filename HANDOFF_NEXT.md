@@ -449,13 +449,52 @@ No source or test changes were made. This was a verification-only session.
 
 ## Approaches already tried / ruled out
 
-- Fabricating a bounded task: rejected — no reproducible defect found after full-gate + module/oracle completeness scan; making speculative changes to a fully green repo violates rules 5/6.
+- Fabricating a bounded task: rejected — no reproducible defect found after full-gate + gap scan; making speculative changes to a fully green repo violates reliability rules 5/6.
 
 ## Next task
 
 - None pending. Repository fully green with 100% branch coverage and every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a 7-line CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
+# Session (Sat Dec 19 2026): automated offline wheel build/content guard
+
+## Status
+
+Bounded gap closed in `tests/test_packaging.py`: the module inspected pyproject metadata and MANIFEST but never built an artifact, despite the docstring claiming `py.typed`/entry-point loss would be invisible to the suite. Added an offline wheel build from a clean temporary copy plus artifact assertions: every `ethscan/*.py`, `py.typed`, the console-script entry point, METADATA version, core runtime deps (click/pyyaml only), and no tests/oracle leakage. No `ethscan/` source changes; one test file modified (+104/-5 net). Working tree has only `tests/test_packaging.py` modified; not committed (controller commits).
+
+## What was actually verified (first-hand)
+
+- Focused: `python -m pytest tests/test_packaging.py -q` -> **11 passed**.
+- New test is non-vacuous: temporarily moved `ethscan/py.typed` out of the tree -> new test fails with `AssertionError: wheel does not ship ethscan/py.typed`; restored -> passes. Note: removing the `pyproject.toml` package-data entry alone does NOT fail, because setuptools auto-includes `py.typed`; the assertion guards the artifact/source file.
+- Full plain suite: `python -m pytest -q` -> **71966 passed, 147 skipped, 0 failed** (332.74s), exit 0 (was 71965 before the +1 test).
+- Full gated coverage: `python -m coverage run --branch --source=ethscan -m pytest -q && python -m coverage report --fail-under=100` -> exit 0; **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed (including the new test); `python3 check_readme.py` -> 54 commands, 0 drift, exit 0; `git diff --check` clean.
+- Fresh-install smoke (this session, temp venv, non-editable `pip install .`): `ethscan --version`, `python -m ethscan --version`, package imports, and installed `scan`/`fuzz`/`report --help` run from outside the repo all OK; built wheel contains 60 py modules, `py.typed`, `entry_points.txt` (`ethscan = ethscan.cli:cli`), and correct METADATA (core click/pyyaml; dev/dns extras present).
+- Baseline independently confirmed green before the change (71965 passed; mypy/ruff/check_readme clean).
+
+## What remains unresolved
+
+- None from this change. Known intentional out-of-scope unchanged: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and the `ethscan/cli.py:4318` unreachable defensive guard (leave uncovered; do not add `# pragma: no cover` or delete it). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+## Approaches already tried / ruled out
+
+- Metadata-only packaging tests as sufficient: rejected — they read `pyproject.toml`, not the built artifact, so a build config could exclude a module or `py.typed` while metadata still looked right. (Caveat: setuptools auto-includes `py.typed`, so the new assertion guards the source file/artifact, not the pyproject entry alone.)
+- Full venv runtime-install test inside CI: deferred — offline venv/ensurepip availability and suite time make it environment-fragile; the runtime install was already verified manually this session (fresh venv, non-editable install, CLI and `python -m` from outside the repo). The deterministic offline wheel-content guard covers build/metadata invariants.
+- Changing `pyproject.toml`/`MANIFEST.in`: none needed — the wheel built correctly; the gap was test coverage of the artifact, not packaging configuration.
+
+## Next task
+
+- None pending. Repository fully green (71966 passed, 147 skipped, 0 failed; 100% branch coverage). Optional, non-blocking follow-up only if a future session wants it: automate the documented fresh-install runtime probe (temp venv + `pip install --no-deps <wheel>` + `ethscan --version` / `python -m ethscan --version` from outside the repo), but only if CI guarantees offline venv/ensurepip and the suite budget; it was manually verified and is not a defect. Otherwise resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, and rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserving safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+## Gap scan (evidence, first-hand)
+
+- `tests/test_packaging.py` now builds and inspects a real wheel offline (clean temp copy, declared backend, no build isolation/network), asserting module completeness, `py.typed`, entry point, METADATA version/core deps, and absence of tests/oracle leakage.
+- Every `ethscan/` module (excluding `__init__`, `__main__`, `main`) still has a matching `tests/test_*.py` and root `oracle_verify_<module>.py`; the only unmapped oracle is the documented `netbios_helpers` shared parser oracle.
+- CLI commands and README bullets remain in sync (54 each, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`.
 
 
 # Session (Sat Dec 19 2026): independent re-verification of fully green baseline
