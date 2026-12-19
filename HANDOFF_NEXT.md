@@ -149,6 +149,40 @@ No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
+
+# Session (Sat Dec 19 2026): added independent oracle verification for ethscan.fuzz formatters
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-confirmed baseline green (pytest 71960 passed/147 skipped/0 failed; mypy clean 416 files; ruff clean; check_readme 54/54, exit 0). Selected the pattern-following option from the prior next task: extend `oracle_verify_*.py` to `ethscan.fuzz`, a core security-relevant module with pure, deterministic formatters but no `oracle_verify_*.py` script.
+
+- Added `oracle_verify_fuzz.py`: stdlib-only oracles for `format_fuzz_report_json` (`json.dumps(..., indent=2, default=str)`, no coercion), `format_fuzz_report_markdown` (target/base_url/paths_tested/findings/all_results rendering with `_is_finding_status` semantics), and `format_fuzz_report_csv` (independent `csv.writer` + `oracle_sanitize_csv_cell` CWE-1236 sanitizer mirroring `ethscan.fileio.SanitizingCSVWriter`), compared against the implementation over a hostile input matrix (6,600 checks): non-dict top-level data, hostile `target`/`base_url`/`paths_tested` scalar fields, hostile `findings` lists (non-list, non-dict elements, hostile path/status_code), hostile `all_results` lists (non-list, non-dict elements, hostile path/status_code/error), plus 2000 randomized reports. Both-raising-the-same-exception-type is treated as identical behaviour; only one-sided raises or differing exception types mismatch.
+
+- Auto-discovered by `tests/test_oracle_verify_scripts.py` (root `oracle_verify_*.py` glob, run as subprocesses), so it now runs in the pytest gate.
+
+## What was actually verified
+
+- `python oracle_verify_fuzz.py` → exit 0, `=== ALL VERIFICATIONS PASSED (6600 checks) ===`.
+- `python -m ruff check oracle_verify_fuzz.py` → All checks passed.
+- `python -m mypy oracle_verify_fuzz.py` → Success: no issues found.
+- `python -m pytest tests/test_oracle_verify_scripts.py -q` → **57 passed** (56 scripts incl. the new fuzz one + discovery-count guard), exit 0.
+- Full gate: `python -m pytest -q` → **71961 passed, 147 skipped, 0 failed** (306.38s); `python -m mypy ethscan/ tests/` → clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `python3 check_readme.py` → 54 commands, 0 drift; exit 0.
+- Working tree: only `oracle_verify_fuzz.py` added (untracked). No `ethscan/` or `tests/` source changes; baseline gates unchanged. Not committed (controller commits).
+
+## What remains unresolved
+
+- None from this fix. Remaining ethscan modules still without an independent oracle script: `subdomains`, `trace` (`main` is CLI-arg focused). These are a natural bounded follow-up, one module per session, reproducing first.
+
+## Approaches already tried / ruled out
+
+- Fabricating a source change on the green repo: rejected — no reproducible defect found; the oracle-layer extension is the bounded, pattern-following improvement with genuine regression value (independent stdlib cross-checks that mocked pytest tests do not provide).
+
+## Next task
+
+- None pending. Repository fully green. Resume only with a newly reproduced defect, or (pattern-following option) extend `oracle_verify_*.py` to one of `subdomains`/`trace`, reproducing against the module's pure formatters first and confirming `tests/test_oracle_verify_scripts.py` stays green.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
 (End of file)
 
 (End of file)
