@@ -1,16 +1,8 @@
 # Next task
 
-## Status: session complete; 100% branch coverage restored
+## Status: session complete; 100% branch coverage verified
 
-Independently re-verified baseline green: `pytest -q` -> 71977 passed, 147 skipped, 0 failed. The coverage gate had regressed to 99% (`ethscan/hash.py:535,537`, `_candidate_algorithms` empty/non-hex early returns), breaking the documented 100% invariant. Fixed with a test-only change (`tests/test_hash.py`, +36 lines): added unit tests for `_candidate_algorithms` covering the empty-digest branch, the non-hex branch, the known-length candidate path, and the unknown-length empty path. No `ethscan/` source change; fully reversible.
-
-### Verification (first-hand, this session)
-
-- `tests/test_hash.py` -> 181 passed (+4 new).
-- Coverage-gated full suite -> all passed; `coverage report --fail-under=100` -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)**.
-- Full plain suite -> 71977 passed, 147 skipped, 0 failed.
-- `mypy ethscan/ tests/` -> clean (416 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed; `check_readme.py` -> 54 commands, 0 drift both directions; exit 0; `git diff --check` clean.
-- Working tree: only `tests/test_hash.py` modified (+36). Not committed (controller commits).
+Independently re-verified baseline green: `pytest -q` -> **71981 passed, 147 skipped, 0 failed** (334.63s); coverage-gated suite -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)**; `mypy ethscan/ tests/` -> clean (416 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed; `check_readme.py` -> 54 commands, 0 drift both directions; exit: 0; `git status --short` empty (verification-only session, no source/test changes).
 
 ## Next task (for the next agent)
 
