@@ -3311,7 +3311,7 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 ## Approaches already tried / ruled out (do not re-probe unchanged)
 - All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, empty-target except intentional oracle/postgresql).
 ## Next task
-- **None pending.** Repository fully green with 100 overage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
+- **None pending.** Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules).
 
 
 # Session (Fri Dec 18 2026) - Independent baseline re-verification; no bounded task
