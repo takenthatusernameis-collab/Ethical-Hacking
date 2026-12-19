@@ -1,19 +1,16 @@
 # Next task
 
-## Status: session complete; repository green (one packaging regression guard added)
+## Status: session complete; repository green (verification-only; no source/test changes)
 
-Independently re-confirmed the baseline before changing anything: `python -m pytest -q` -> **71965 passed, 147 skipped, 0 failed**; `python -m mypy ethscan/ tests/` -> clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed; `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+Independently re-confirmed the baseline before concluding anything:
+- `python -m pytest -q` -> **71966 passed, 147 skipped, 0 failed** (matches HANDOFF_NEXT.md baseline of 71966).
+- `python -m mypy ethscan/ tests/` -> clean (416 source files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
 
 ## This session
 
-Closed a bounded packaging gap: `tests/test_packaging.py` inspected pyproject metadata and MANIFEST but never built an artifact, despite its docstring claiming `py.typed`/entry-point loss would be invisible. Added an offline wheel build from a clean temporary copy (declared backend, no build isolation/network) and assertions for every `ethscan/*.py`, `py.typed`, the console-script entry point, METADATA version, core runtime deps (click/pyyaml only), and absence of tests/oracle leakage. No `ethscan/` source changes; only `tests/test_packaging.py` modified (+104/-5 net). Not committed (controller commits).
-
-- Focused: `python -m pytest tests/test_packaging.py -q` -> **11 passed**.
-- Non-vacuity check: temporarily moved `ethscan/py.typed` out of the tree -> new test fails with `AssertionError: wheel does not ship ethscan/py.typed`; restored -> passes. (Removing only the pyproject package-data entry does not fail, because setuptools auto-includes `py.typed`; the assertion guards the source file/artifact.)
-- Full plain suite: `python -m pytest -q` -> **71966 passed, 147 skipped, 0 failed** (332.74s), exit 0 (71965 baseline + 1 new test).
-- Full gated coverage: `python -m coverage run --branch --source=ethscan -m pytest -q && python -m coverage report --fail-under=100` -> exit 0; **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
-- `python -m mypy ethscan/ tests/` -> clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed; `python3 check_readme.py` -> 54 commands, 0 drift, exit 0; `git diff --check` clean.
-- Fresh-install smoke (temp venv, non-editable `pip install .`): `ethscan --version`, `python -m ethscan --version`, imports, and installed `scan`/`fuzz`/`report --help` from outside the repo all OK; built wheel has 60 py modules, `py.typed`, `entry_points.txt` (`ethscan = ethscan.cli:cli`), and correct METADATA (core click/pyyaml; dev/dns extras present).
+No prior agent assignment with a concrete task existed (HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green"). Independently re-verified the true baseline rather than trusting the handoff. No source or test changes were made; working tree clean. Per reliability rules 5/6, no speculative work was fabricated on the green repo.
 
 ## Next task (for the next agent)
 
