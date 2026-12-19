@@ -25,6 +25,7 @@ from ethscan.hash import (
     _compute_sha3_384,
     _compute_sha3_512,
     _compute_sha512,
+    _candidate_algorithms,
     _hashlib_name,
     _infer_algorithm,
     _normalize_algorithm,
@@ -1604,3 +1605,38 @@ def test_infer_algorithm_multiple_matches_without_md5(monkeypatch) -> None:
     # "prefer md5" branch is skipped and matches[0] is returned.
     monkeypatch.setattr(ethscan.hash, "_DIGEST_LENGTHS", {"foo": 8, "bar": 8})
     assert _infer_algorithm("aabbccdd") == "foo"
+
+
+# ---------------------------------------------------------------------------
+# Candidate algorithm enumeration
+# ---------------------------------------------------------------------------
+
+
+def test_candidate_algorithms_empty_digest() -> None:
+    assert _candidate_algorithms("") == []
+    assert _candidate_algorithms("   ") == []
+
+
+def test_candidate_algorithms_rejects_non_hex_digests() -> None:
+    for length in (32, 40, 64, 128):
+        assert _candidate_algorithms("z" * length) == []
+
+
+def test_candidate_algorithms_known_length_returns_candidates() -> None:
+    assert _candidate_algorithms("a" * 32) == ["md5", "ntlm", "md4"]
+    assert _candidate_algorithms("a" * 40) == ["sha1"]
+    assert _candidate_algorithms("a" * 64) == [
+        "sha256",
+        "sha3_256",
+        "blake2s",
+    ]
+    assert _candidate_algorithms("a" * 128) == [
+        "sha512",
+        "sha3_512",
+        "blake2b",
+    ]
+
+
+def test_candidate_algorithms_unknown_length_returns_empty() -> None:
+    assert _candidate_algorithms("a" * 33) == []
+    assert _candidate_algorithms("a" * 100) == []

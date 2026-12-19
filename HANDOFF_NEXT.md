@@ -1,5 +1,38 @@
 # Handoff
 
+## Session (Sat Dec 19 2026): restored 100% branch coverage (ethscan/hash.py early-return branches)
+
+### Status
+
+Independently re-verified the true baseline rather than trusting the handoff: `pytest -q` -> **71977 passed, 147 skipped, 0 failed**; mypy/ruff/check_readme clean. The coverage gate had regressed to **99%** (2 missing statements, 2 missing branches) vs the documented 100% invariant: `ethscan/hash.py:535,537` (`_candidate_algorithms` early-return `[]` for empty/non-hex digests) were uncovered. Those branches are unreachable via `run_check` (which only calls `_candidate_algorithms` with a valid inferred digest), so they required direct unit tests.
+
+### What changed
+
+- `tests/test_hash.py`: imported `_candidate_algorithms` and added 4 tests covering the empty-digest branch (line 535), the non-hex branch (line 537), the known-length candidate-list path (line 538), and the unknown-length empty path (line 538). Test-only change, +36 lines, no `ethscan/` source change, fully reversible.
+
+### What was actually verified
+
+- Focused: `tests/test_hash.py` -> **181 passed** (+4 new).
+- Coverage-gated full suite: `python -m coverage run --branch --source=ethscan -m pytest -q` -> all passed; `coverage report --fail-under=100` -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)** (was 99% with 2 missing).
+- Full plain suite: `pytest -q` -> **71977 passed, 147 skipped, 0 failed**.
+- `python -m mypy ethscan/ tests/` -> clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed; `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0; `git diff --check` clean.
+- Working tree: only `tests/test_hash.py` modified (+36). Not committed (controller commits).
+
+### What remains unresolved
+
+- None from this change. Known intentional out-of-scope unchanged: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and the `ethscan/cli.py:4318` unreachable defensive guard. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out
+
+- Source-side fix to make the branches reachable: rejected — the branches are defensive early returns on invalid input; forcing reachability would weaken the function's contract. Direct unit tests are the smallest safe change preserving 100% coverage.
+
+### Next task
+
+- None pending. Repository fully green (100% branch coverage restored). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
 ## Session (Sat Dec 19 2026): fixed `ethscan/main.py` direct-script entry point
 
 ### Status
