@@ -1,17 +1,20 @@
 # Next task
 
-## Status: Repository fully green; ruff gate extended to all oracle_verify_*.py scripts (13 lint errors fixed)
+## Status: Repository fully green; independent re-verification confirmed (no stale-handoff trust)
 
-No concrete prior assignment existed; the last real work was the Dec 15 `config --validate` value-check fix, followed by a green verification/gap-probing session (71899 passed, 100% coverage). This session closed the remaining gate gap: 13 ruff errors in `oracle_verify_ldap.py` and `oracle_verify_subtake.py` that the documented `ruff check ethscan/ tests/ check_readme.py` gate never covered.
+No concrete prior assignment existed; the last real work was the Dec 19 ruff-gate extension to all `oracle_verify_*.py` scripts (13 lint errors fixed). This session independently re-verified the true baseline rather than trusting the handoff claim:
 
-## Verification (this session, first-hand)
+- `python -m pytest -q` → **71904 passed, 147 skipped, 0 failed** (handoff claimed 71899 — minor count variance, green either way).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16771 stmts, 6370 branches, 0 missing)** — matches handoff exactly.
+- `python -m mypy ethscan/ tests/` → Success: no issues found (416 source files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions; exit 0.
+- `git status` → clean working tree.
 
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed (was 13 errors).
-- `python -m mypy ethscan/ tests/` → clean; `mypy oracle_verify_ldap.py oracle_verify_subtake.py` → clean.
-- `python oracle_verify_ldap.py` → exit 0; `python oracle_verify_subtake.py` → exit 0; both "ALL VERIFICATIONS PASSED".
-- `python -m pytest tests/test_oracle_verify_scripts.py -q -k "ldap or subtake"` → 2 passed.
-- `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+No reproducible defect found; no source or test changes made (per reliability rules 6/8 — do not fabricate work or repeat verification-only sessions as progress).
 
 ## Next task
 
-- **None pending.** Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+- **None pending.** Repository fully green with 100% coverage (71904 passed). `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). `ethscan/cli.py` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
