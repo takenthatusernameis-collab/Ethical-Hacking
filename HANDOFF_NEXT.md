@@ -1,5 +1,45 @@
 # Handoff
 
+## Session (Sat Dec 19 2026): wheel install probe — module-subcommand parity
+
+### Status
+
+Closed a small claim/behavior mismatch in the assigned wheel install/runtime probe: its docstring said both the console script and `python -m ethscan` run an offline `cidr` command, but only the console script did (`python -m ethscan` was exercised with `--version` only). Extended `test_built_wheel_installs_and_runs_from_outside_repo` to run `python -m ethscan cidr --cidr 10.0.0.0/8 --output-format json` from outside the repo and assert its parsed JSON equals the console script's JSON. No `ethscan/` source changes; the only diff is `tests/test_packaging.py` (+20/-10).
+
+Non-vacuity of the new assertion was proven first-hand: temporarily replacing `ethscan/__main__.py` with a version that exits 1 for any non-`--version` argument made only the new module-cidr assertion fail (console `--version`/cidr still passed); restoring the file made the test pass. The earlier `run_cidr` mutation check still holds for the console path.
+
+### What was actually verified
+
+- Focused: `python -m pytest tests/test_packaging.py tests/test_cidr.py -q` -> 117 passed.
+- Full plain suite: `python -m pytest -q` -> **71967 passed, 147 skipped, 0 failed** (336.30s).
+- Coverage-gated full suite: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **71967 passed, 147 skipped, 0 failed** (335.66s); `coverage report --fail-under=100` -> **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> clean (416 source files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed (including the modified test).
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git diff --check` clean; working tree only `tests/test_packaging.py` modified (not committed; controller commits).
+
+### What remains unresolved
+
+- None from this change. Known intentional out-of-scope unchanged: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and the `ethscan/cli.py:4318` unreachable defensive guard. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out
+
+- Adding the assertion without a mutation check: rejected — the probe had already passed with the console-only cidr, so the new module path needed first-hand proof it is not vacuous (the `__main__` mutation above provides it).
+- Broader changes to packaging config or the wheel build: none needed — the wheel builds, installs, and runs correctly; the gap was a missing assertion, not a defect.
+- Relying on `--version` for `python -m ethscan`: rejected — it does not exercise the installed module's subcommand dispatch, which is the part the probe is meant to guard.
+
+### Gap scan (evidence, first-hand)
+
+- The probe now builds/installs a real wheel offline and runs both entry points from outside the repo with a real `cidr` command, asserting identical JSON; the earlier artifact/content assertions (module completeness, `py.typed`, entry point, METADATA version/core deps, no tests/oracle leakage) are unchanged.
+- Every `ethscan/` module (excluding `__init__`, `__main__`, and the `main` CLI re-export) still has a matching `tests/test_*.py` and root `oracle_verify_<module>.py`; the only unmapped oracle is the documented `netbios_helpers` shared parser oracle.
+- CLI commands and README bullets remain in sync (54 each, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+
+### Next task
+
+- None pending. Repository fully green (71967 passed, 147 skipped, 0 failed; 100% branch coverage) with the wheel install/runtime probe now covering both entry points with a real command. Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
 ## Session (Sat Dec 19 2026): automated offline wheel install/runtime probe
 
 ### Status

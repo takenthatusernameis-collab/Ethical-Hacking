@@ -386,8 +386,8 @@ def test_built_wheel_installs_and_runs_from_outside_repo(tmp_path: Path) -> None
     the wheel into an isolated target directory, then runs the generated
     console script and ``python -m ethscan`` from a cwd outside the repo and
     asserts both report the package version, the import resolves inside the
-    install target rather than the source tree, and an offline ``cidr``
-    command executes with the expected output.
+    install target rather than the source tree, and both entry points run an
+    offline ``cidr`` command that produces identical JSON.
     """
     wheel = _build_wheel(tmp_path)
     target = _install_wheel_target(tmp_path, wheel)
@@ -436,16 +436,26 @@ def test_built_wheel_installs_and_runs_from_outside_repo(tmp_path: Path) -> None
         f"target {target.resolve()}; the source tree may be shadowing the install"
     )
 
-    cidr = _run_outside_repo(
-        [str(console), "cidr", "--cidr", "10.0.0.0/8", "--output-format", "json"],
-        run_dir,
-        env,
+    cidr_args = ["cidr", "--cidr", "10.0.0.0/8", "--output-format", "json"]
+
+    console_cidr = _run_outside_repo([str(console), *cidr_args], run_dir, env)
+    assert console_cidr.returncode == 0, (
+        f"installed console script command failed:\n{console_cidr.stderr}"
     )
-    assert cidr.returncode == 0, (
-        f"installed console script command failed:\n{cidr.stderr}"
-    )
-    payload = json.loads(cidr.stdout)
+    payload = json.loads(console_cidr.stdout)
     assert payload["cidr"] == "10.0.0.0/8"
+
+    module_cidr = _run_outside_repo(
+        [sys.executable, "-m", "ethscan", *cidr_args], run_dir, env
+    )
+    assert module_cidr.returncode == 0, (
+        f"installed python -m ethscan command failed:\n{module_cidr.stderr}"
+    )
+    module_payload = json.loads(module_cidr.stdout)
+    assert module_payload == payload, (
+        "installed console script and `python -m ethscan` returned different "
+        f"cidr results: {payload!r} != {module_payload!r}"
+    )
 
 
 def test_build_system_is_setuptools_build_meta() -> None:
