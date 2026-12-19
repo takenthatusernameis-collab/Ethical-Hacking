@@ -115,6 +115,40 @@ No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
+
+# Session (Sat Dec 19 2026): added independent oracle verification for ethscan.resolve formatters
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-confirmed baseline green (pytest 71958 passed/147 skipped/0 failed; mypy/ruff/check_readme clean). Selected the bounded, pattern-following option from the prior next task: extend `oracle_verify_*.py` to `ethscan.resolve`, a core security-relevant module with pure, deterministic formatters but no `oracle_verify_*.py` script.
+
+- Added `oracle_verify_resolve.py`: stdlib-only oracles for `format_resolve_report_json` (`json.dumps(..., indent=2, default=str)`, no coercion), `format_resolve_report_markdown` (`_as_dict` coercion, pipe escaping, `Custom Resolver` line), and `format_resolve_report_csv` (sanitizing `csv_writer`, header-only for non-dict), compared against the implementation over a hostile input matrix (6,609 checks): non-dict top-level data, hostile `target`/`normalized`/`is_ip`/`dnspython_available`/`server`/`record_types_queried` fields, hostile `records` dicts (non-dict, bytes/tuple keys, None/42/hostile-string/list-with-non-strings/nested/dict/bytes values), plus 2000 randomized reports. Both-raising-the-same-exception-type is treated as identical behavior; only one-sided raises or differing exception types mismatch.
+
+- Auto-discovered by `tests/test_oracle_verify_scripts.py` (root `oracle_verify_*.py` glob, run as subprocesses), so it now runs in the pytest gate.
+
+## What was actually verified
+
+- `python oracle_verify_resolve.py` → exit 0, `=== ALL VERIFICATIONS PASSED (6609 checks) ===`.
+- `python -m ruff check oracle_verify_resolve.py` → All checks passed.
+- `python -m mypy oracle_verify_resolve.py` → Success: no issues found.
+- `python -m pytest tests/test_oracle_verify_scripts.py -q` → **56 passed** (55 scripts incl. the new resolve one + discovery-count guard), exit 0.
+- Full gate: `python -m pytest -q` → **71960 passed, 147 skipped, 0 failed** (313.02s); `python -m mypy ethscan/ tests/` → clean (416 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `python3 check_readme.py` → 54 commands, 0 drift; exit 0.
+- Working tree: only `oracle_verify_resolve.py` added (untracked). No `ethscan/` or `tests/` source changes; baseline gates unchanged.
+
+## What remains unresolved
+
+- None from this fix. Remaining ethscan modules still without an independent oracle script: `fuzz`, `subdomains`, `trace` (`main` is CLI-arg focused). These are a natural bounded follow-up, one module per session, reproducing first.
+
+## Approaches already tried / ruled out
+
+- Fabricating a source change on the green repo: rejected — no reproducible defect found; the oracle-layer extension is the bounded, pattern-following improvement with genuine regression value.
+
+## Next task
+
+- None pending. Repository fully green. Resume only with a newly reproduced defect, or (pattern-following option) extend `oracle_verify_*.py` to one of `fuzz`/`subdomains`/`trace`, reproducing against the module's pure formatters first and confirming `tests/test_oracle_verify_scripts.py` stays green.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
 (End of file)
 
 (End of file)
