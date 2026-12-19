@@ -324,23 +324,24 @@ No source or test changes were made. This was a verification-only session.
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
 
-# Session (Sat Dec 19 2026): independent re-verification of fully green baseline (dev tooling installed from scratch)
+# Session (Sat Dec 19 2026): independent re-verification of fully green baseline (final pre-handoff)
 
 ## Status
 
-No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline rather than trusting the handoff. Dev tooling (pytest, coverage, mypy, ruff, dnspython) was absent from the environment and installed from `pyproject.toml` dev dependencies via `pip`; environment setup only, no repo change.
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline rather than trusting the handoff.
 
 ## What changed
 
-No source or test changes were made. This was a verification-only session. Working tree clean (git status clean, single commit `4fe6a2c`).
+No source or test changes were made. This was a verification-only session. Working tree clean (single commit `d8f31fa`).
 
 ## What was actually verified (first-hand)
 
-- `python -m pytest -q` → **71965 passed, 147 skipped, 0 failed** (341.69s; matches NEXT_TASK.md baseline exactly).
-- `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` → **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
-- `python -m mypy ethscan/ tests/` → **Success: no issues found in 416 source files**.
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → **All checks passed**.
-- `python3 check_readme.py` → **54 CLI commands, 0 drift both directions; exit 0**.
+- `python -m pytest -q` -> **71965 passed, 147 skipped, 0 failed** (332.13s; matches NEXT_TASK.md baseline).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` -> **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
+- Gap scan: every `ethscan/` module (excluding `__init__`, `__main__`, and `main`) has a matching `oracle_verify_*.py` script; the only unmapped oracle script is the documented `netbios_helpers` shared parser oracle; no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
 
 ## What remains unresolved
 
@@ -348,12 +349,11 @@ No source or test changes were made. This was a verification-only session. Worki
 
 ## Approaches already tried / ruled out
 
-- Fabricating a bounded task: rejected — no reproducible defect found after full-gate verification; making speculative changes to a fully green repo violates reliability rules 5/6.
+- Fabricating a bounded task: rejected — no reproducible defect found after full-gate + gap scan; making speculative changes to a fully green repo violates reliability rules 5/6.
 
 ## Next task
 
 - None pending. Repository fully green with 100% branch coverage and every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a 7-line CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
-
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
 
 
