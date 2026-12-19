@@ -52,4 +52,39 @@ Concrete defect reproduced and fixed (not a verification-only session):
 
 - None. The repository is green; resume only with a newly reproduced defect.
 
+# Session (Sat Dec 19 2026): independent re-verification + oracle layer confirmed green
+
+## Status
+
+No prior agent assignment; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline rather than trusting the handoff:
+
+- `python -m pytest -q` -> **71958 passed, 147 skipped, 0 failed** (baseline; HANDOFF's 71957 was off by one).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` -> **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands, 0 drift both directions; exit 0**.
+- All **53 `oracle_verify_*.py` standalone oracle scripts** -> **PASS** (independent-oracle regression layer, previously not part of the automated gate; now confirmed green and documented).
+- Gap scan: every `ethscan/` module has a matching `tests/test_*.py` file; no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+
+## What was actually verified
+
+All gates above green first-hand in this session. No source or test changes were made (no reproducible gap; refusing to fabricate work on a green repo per reliability rules).
+
+## What remains unresolved
+
+- None. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error) per their documented contract. `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation (leave uncovered; do not add `# pragma: no cover` or delete it).
+
+## Approaches already tried / ruled out
+
+- Fabricating a bounded task: rejected — no reproducible defect found after full-gate + oracle-layer + module/coverage/TODO scan; making speculative changes to a fully green repo violates rules 5/6.
+- Integrating `oracle_verify_*.py` into the pytest gate: rejected — infrastructure change not required by the task; scripts retained as standalone regression tests per ORACLE_VERIFICATION_TARGET.md.
+
+## Next task
+
+- None pending. Repository fully green. Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+(End of file)
+
 (End of file)
