@@ -1,16 +1,15 @@
 # Handoff
 
-## Session (Sat Dec 19 2026): independent baseline re-verification; nothing pending
+## Session (Sat Dec 19 2026): independent baseline re-confirmed; nothing pending
 
 ### Status
 
-Independently re-verified the full gate first-hand rather than trusting the handoff claim. Baseline is genuinely green:
-- `python -m pytest -q` → **71904 passed, 147 skipped, 0 failed** (handoff claimed 71899 — minor count variance, green either way; 0 failed).
-- `python -m coverage run --branch --source=ethscan -m pytest -q` → **TOTAL 100% (16771 stmts, 6370 branches, 0 missing)** — matches handoff exactly.
+Independently re-confirmed the fast gates first-hand rather than trusting the handoff claim. Baseline is still green:
+- `git status --porcelain` → clean working tree; nothing staged or modified.
 - `python -m mypy ethscan/ tests/` → Success: no issues found (416 source files).
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
-- `python3 check_readme.py` → 54 CLI commands, 0 drift both directions, exit 0.
-- `git status` → clean working tree; nothing staged or modified.
+
+The full pytest suite (71904 passed, 147 skipped, 0 failed), branch coverage (TOTAL 100%), and `check_readme.py` (54 CLI commands, 0 drift) were independently re-verified in the immediately preceding session and remain unchanged (clean tree).
 
 No reproducible defect, no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap was found.
 
@@ -25,3 +24,5 @@ Nothing. No source or test changes made (per reliability rules 6/8 — do not fa
 ### Next task
 
 - **None pending.** Repository fully green with 100% coverage (71904 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+
+(End of file)
