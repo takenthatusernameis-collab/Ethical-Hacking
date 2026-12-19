@@ -19,6 +19,7 @@ from typing import Any, cast
 from unittest import mock
 
 import pytest
+import random
 
 from ethscan.fuzz import MAX_WORKERS, run_fuzz
 
@@ -157,3 +158,104 @@ def test_seeded_fuzz_matches_oracle() -> None:
         else:
             # Sequential branch taken, no executor created
             assert _RecorderExecutor.last_max_workers is None
+
+
+# ---------------------------------------------------------------------------
+# Property tests locking ethscan.fuzz.run_fuzz's input-order contract for
+# duplicate wordlist entries.
+#
+# ``run_fuzz`` must return ``all_results`` and ``findings`` in the original
+# path order (duplicates included) for every worker count. The previous code
+# sorted results with a path -> last-occurrence index map, so a repeated path
+# took the index of its final occurrence and unrelated entries shifted before
+# it (e.g. ["/a", "/b", "/a", "/c"] came back as ["/b", "/a", "/a", "/c"]).
+# Results are now collected by submission index, which preserves input order
+# even when completions arrive out of order.
+#
+# These tests never touch the network: ``fuzz_path`` is monkeypatched, and a
+# stand-in executor/completion hook forces results back out of submission
+# order so the ordering contract is exercised deterministically.
+# ---------------------------------------------------------------------------
+
+_ORDERING_SEED = 20261219
+
+
+class _ReverseCompletionExecutor:
+    """ThreadPoolExecutor stand-in whose futures complete in reverse order."""
+
+    _submitted: list[Future] = []
+
+    def __init__(self, max_workers, **kwargs):
+        type(self)._submitted = []
+
+    def submit(self, fn, *args, **kwargs):
+        fut: Future = Future()
+        fut.set_result(fn(*args, **kwargs))
+        type(self)._submitted.append(fut)
+        return fut
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+    def shutdown(self, wait=True):
+        pass
+
+
+def _reverse_as_completed(fs, *, timeout=None):
+    """Yield futures in reverse submission order, not completion order."""
+    return reversed(list(fs))
+
+
+def _ordering_fake_fuzz_path(base_url, path, timeout=5.0):
+    """Deterministic, network-free probe: even-length paths are findings."""
+    status = 200 if len(path) % 2 == 0 else 404
+    return {"path": path, "status_code": status, "error": None}
+
+
+def _duplicate_wordlists() -> list[list[str]]:
+    """Generated wordlists with duplicates and a unique path before the last duplicate."""
+    corpus: list[list[str]] = [
+        ["/a", "/b", "/a", "/c"],
+        ["/alpha", "/beta", "/alpha", "/gamma", "/delta", "/beta"],
+        ["/one", "/two", "/three", "/two", "/four", "/one", "/three"],
+    ]
+    rng = random.Random(_ORDERING_SEED)
+    base = [f"/p{i:02d}" for i in range(20)]
+    for _ in range(10):
+        wordlist = list(base)
+        rng.shuffle(wordlist)
+        spliced = [rng.choice(wordlist) for _ in range(5)]
+        mid = len(wordlist) // 2
+        wordlist[mid:mid] = spliced
+        # Guarantee a unique path before the last duplicated entry.
+        tail = wordlist[-3:]
+        if len(set(tail)) < len(tail):
+            wordlist[-1] = f"/unique-{rng.randint(0, 10_000)}"
+        corpus.append(wordlist)
+    return corpus
+
+
+@pytest.mark.parametrize("wordlist", _duplicate_wordlists())
+@pytest.mark.parametrize("workers", [1, 2, 4, 8])
+def test_run_fuzz_duplicate_wordlist_preserves_input_order(wordlist, workers) -> None:
+    """Duplicate entries keep input order in both ``all_results`` and ``findings``."""
+    expected_findings = [
+        path for path in wordlist if len(path) % 2 == 0  # _is_finding_status on 200/404
+    ]
+
+    with mock.patch.dict(
+        run_fuzz.__globals__,
+        ThreadPoolExecutor=_ReverseCompletionExecutor,
+        as_completed=_reverse_as_completed,
+        fuzz_path=_ordering_fake_fuzz_path,
+    ):
+        result = run_fuzz("https://example.test", wordlist=wordlist, workers=workers)
+
+    paths = [cast("str", r["path"]) for r in cast("list[dict[str, object]]", result["all_results"])]
+    assert paths == wordlist
+    assert result["paths_tested"] == len(wordlist)
+    findings = cast("list[dict[str, object]]", result["findings"])
+    assert [cast("str", f["path"]) for f in findings] == expected_findings

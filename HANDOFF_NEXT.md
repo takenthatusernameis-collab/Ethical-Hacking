@@ -29,9 +29,27 @@ Concrete defect reproduced and fixed (not a verification-only session):
 - Deduplicating the wordlist instead: rejected — `paths_tested`/results intentionally count every entry and callers may rely on duplicates; ordering is the actual contract.
 - Dropping the sort entirely for `workers > 1`: rejected — it would reintroduce completion-order dependence for unique paths.
 
+## Session (Sat Dec 19 2026): added duplicate-wordlist ordering property test
+
+### Status
+
+- Added `tests/test_fuzz_run_property.py::test_run_fuzz_duplicate_wordlist_preserves_input_order`: generated wordlists with duplicates (unique path before the last duplicate guaranteed) × workers {1, 2, 4, 8}; fake `fuzz_path` (deterministic 200/404, no network); a reverse-completion executor stand-in plus reversed `as_completed` force out-of-order completion; asserts `all_results` and `findings` paths equal input order.
+- Confirmed it fails against the pre-fix last-index sort (39/52 cases fail at workers 2/4/8 via reversible scratch patch; scratch reverted, `ethscan/fuzz.py` identical to fixed version) and passes with the current fix (74 passed).
+- Full gate: coverage-enabled `pytest -q` → **71957 passed, 147 skipped, 0 failed**; `coverage report --fail-under=100` → **100% (16769 stmts, 6368 branches, 0 missing)**; mypy clean (416 source files); ruff clean (including `oracle_verify_*.py`); `check_readme.py` 0 drift; `git diff --check` clean.
+- Working tree: only `tests/test_fuzz_run_property.py` modified. Not committed (controller commits).
+
+### What remains unresolved
+
+- None. Known intentional out-of-scope: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and the `ethscan/cli.py:4318` unreachable defensive guard. Do not modify `.github/workflows/**`. Do not commit manually.
+
+### Approaches already tried / ruled out
+
+- Leaving the reorder: rejected — violates the function's ordering contract, deterministically observable with duplicates.
+- Deduplicating the wordlist: rejected — `paths_tested`/results intentionally count every entry.
+- Dropping the sort for `workers > 1`: rejected — reintroduces completion-order dependence for unique paths.
+
 ### Next task
 
-- Add a deterministic ordering property test in `tests/test_fuzz_run_property.py`: for generated wordlists containing duplicates (with at least one unique path before the last duplicate) and workers in {1, 2, 4, 8}, assert `all_results` and `findings` paths equal the input order, using a fake `fuzz_path` with per-path delays/controlled completion and no network. Confirm it fails with the old last-index sort (reversible scratch patch/worktree) and passes with the current fix, then rerun the full gate (coverage-enabled pytest, `coverage report --fail-under=100`, mypy, ruff including `oracle_verify_*.py`, `check_readme.py`, `git diff --check`).
-- No other pending work; the repository is green. Resume only with a newly reproduced defect.
+- None. The repository is green; resume only with a newly reproduced defect.
 
 (End of file)
