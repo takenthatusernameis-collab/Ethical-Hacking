@@ -1,5 +1,48 @@
 # Handoff
 
+## Session (Sat Dec 19 2026): automated offline wheel install/runtime probe
+
+### Status
+
+Closed the last unautomated packaging gap flagged in the prior handoff. The suite previously built a wheel and inspected its contents but never installed it or ran the installed entry point; a build valid as a file but not installable/usable (broken script generation, runtime import failure, source tree shadowing the install) was only caught by manual probes. Added `test_built_wheel_installs_and_runs_from_outside_repo` to `tests/test_packaging.py`:
+
+- Reuses `_build_wheel` (offline clean-copy build via the declared setuptools backend).
+- Installs the wheel with `pip install --no-index --no-deps --target <tmp>` (no network, no venv/ensurepip dependency; `--no-deps` because dependency resolution is already guarded by the METADATA/requirements.txt tests, and the test process itself imports `ethscan.cli`, so click/PyYAML are present in the ambient interpreter).
+- Runs the generated console script and `python -m ethscan --version` from a cwd outside the repo with `PYTHONPATH=<target>`; asserts exit 0 and the expected version.
+- Asserts `import ethscan; ethscan.__file__` resolves inside the install target, not the source tree.
+- Runs an offline `cidr --cidr 10.0.0.0/8 --output-format json` through the console script and asserts the JSON cidr.
+- Non-vacuity mutation check: temporarily added `raise RuntimeError("mutation-probe")` to `run_cidr` in `ethscan/cidr.py`; the new test failed with that exact RuntimeError, and restoring the source made it pass. The content-only tests still passed, confirming the new test covers install/runtime behavior the archive inspection misses.
+
+No `ethscan/` source changes; one test file modified plus this handoff/NEXT_TASK update. Fully reversible.
+
+### What was actually verified
+
+- Focused: `python -m pytest tests/test_packaging.py tests/test_cidr.py -q` -> 117 passed.
+- Mutation check (first-hand): with the temporary `run_cidr` raise, only the new test failed (`RuntimeError: mutation-probe`); restored source -> passes.
+- Full plain suite: `python -m pytest -q` -> **71967 passed, 147 skipped, 0 failed** (336.88s; +1 vs the 71966 baseline is the new test).
+- Coverage-gated full suite: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **71967 passed, 147 skipped, 0 failed** (334.64s); `coverage report --fail-under=100` -> **TOTAL 100% (16770 stmts, 6368 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> clean (416 source files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `git diff --check` clean; working tree: only `tests/test_packaging.py` code changes (+130) plus this handoff/NEXT_TASK update. Not committed (controller commits).
+
+### What remains unresolved
+
+- None from this change. Known intentional out-of-scope unchanged: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and the `ethscan/cli.py:4318` unreachable defensive guard (leave uncovered; do not add `# pragma: no cover` or delete it). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out
+
+- A temp-venv + `pip install <wheel>` runtime test: deferred — it depends on offline ensurepip/venv availability and adds suite time for little extra coverage, and the prior handoff made it conditional; `--target` is offline, fast, deterministic, and still exercises wheel installation, script generation, entry-point execution, import resolution, and a real command. Dependency resolution is separately guarded, so the probe's `--no-deps` is not a gap.
+- Relying on the wheel-content test alone: rejected — it never installs or executes, so it cannot catch install/script/runtime defects (proven by the mutation check).
+- Changing packaging config: none needed — the wheel builds, installs, and runs correctly; the gap was test coverage of the artifact's runtime, not packaging configuration.
+
+### Next task
+
+- None pending. Repository fully green (71967 passed, 147 skipped, 0 failed; 100% branch coverage) with the wheel install/runtime probe automated. Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
 ## Session (Sat Dec 19 2026): fixed `run_fuzz` duplicate-path reordering
 
 ### Status

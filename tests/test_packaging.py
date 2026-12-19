@@ -86,10 +86,23 @@ The extracted ``ethscan/`` and ``tests/`` trees are byte-identical to the
 source tree; the only shipped-file differences remain the intentionally
 unshipped docs/``check_readme.py`` plus generated PKG-INFO/``setup.cfg``/
 egg-info. No packaging defect reproduced, so no ``MANIFEST.in`` change.
+
+An automated install/runtime probe now closes the last gap in that
+paragraph: ``test_built_wheel_installs_and_runs_from_outside_repo`` installs
+the built wheel into an isolated target directory with pip
+(``--no-index --no-deps``; dependency resolution is already guarded by the
+METADATA/requirements tests), then runs the generated console script and
+``python -m ethscan`` from a cwd outside the repo and asserts both report
+``ethscan.__version__``, the import resolves inside the install target
+rather than the source tree, and an offline ``cidr`` command executes. The
+wheel is built by the same helper as the content test, so this probes the
+artifact rather than a fresh source tree.
 """
 from __future__ import annotations
 
 import fnmatch
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -316,6 +329,123 @@ def test_built_wheel_contains_full_package_and_correct_metadata(tmp_path: Path) 
     assert core_requires == {"click", "pyyaml"}, (
         f"wheel runtime dependencies are {sorted(core_requires)}, expected click and pyyaml"
     )
+
+
+def _install_wheel_target(tmp_path: Path, wheel: Path) -> Path:
+    """Install a built wheel into an isolated target directory (offline).
+
+    ``--no-index`` keeps pip off the network and ``--no-deps`` means the probe
+    tests the wheel's own install/runtime surface; dependency resolution is
+    already asserted separately by the METADATA and requirements.txt tests.
+    The current interpreter supplies click/PyYAML at runtime, as the test
+    process itself requires them to import ``ethscan.cli``.
+    """
+    target = tmp_path / "installed"
+    target.mkdir()
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--no-index",
+            "--no-deps",
+            "--target",
+            str(target),
+            str(wheel),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"wheel install failed:\n{result.stderr}"
+    return target
+
+
+def _run_outside_repo(
+    args: list[str], cwd: Path, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    """Run a command from a cwd outside the repo with the given environment."""
+    return subprocess.run(
+        args,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_built_wheel_installs_and_runs_from_outside_repo(tmp_path: Path) -> None:
+    """A built wheel must install and run from outside the source tree.
+
+    The wheel-content test inspects the archive but never installs it, so it
+    cannot catch a build that is valid as a file but not installable/usable
+    (broken script generation, runtime import failure, or a package that
+    resolves to the source tree instead of the install). This probe installs
+    the wheel into an isolated target directory, then runs the generated
+    console script and ``python -m ethscan`` from a cwd outside the repo and
+    asserts both report the package version, the import resolves inside the
+    install target rather than the source tree, and an offline ``cidr``
+    command executes with the expected output.
+    """
+    wheel = _build_wheel(tmp_path)
+    target = _install_wheel_target(tmp_path, wheel)
+
+    scripts_dir = target / ("Scripts" if os.name == "nt" else "bin")
+    console = scripts_dir / ("ethscan.exe" if os.name == "nt" else "ethscan")
+    assert console.is_file(), f"wheel install did not create the console script at {console}"
+    assert os.access(console, os.X_OK), f"console script is not executable: {console}"
+
+    run_dir = tmp_path / "outside"
+    run_dir.mkdir()
+    env = os.environ.copy()
+    existing_pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = (
+        str(target)
+        if not existing_pythonpath
+        else str(target) + os.pathsep + existing_pythonpath
+    )
+
+    console_version = _run_outside_repo([str(console), "--version"], run_dir, env)
+    assert console_version.returncode == 0, (
+        f"installed console script failed:\n{console_version.stderr}"
+    )
+    assert __version__ in console_version.stdout, (
+        f"installed console script printed {console_version.stdout!r}, "
+        f"expected version {__version__!r}"
+    )
+
+    module_version = _run_outside_repo(
+        [sys.executable, "-m", "ethscan", "--version"], run_dir, env
+    )
+    assert module_version.returncode == 0, (
+        f"installed python -m ethscan failed:\n{module_version.stderr}"
+    )
+    assert __version__ in module_version.stdout
+
+    resolved = _run_outside_repo(
+        [sys.executable, "-c", "import ethscan; print(ethscan.__file__)"],
+        run_dir,
+        env,
+    )
+    assert resolved.returncode == 0, f"installed import failed:\n{resolved.stderr}"
+    installed_path = Path(resolved.stdout.strip()).resolve()
+    assert installed_path.is_relative_to(target.resolve()), (
+        f"installed import resolved to {installed_path}, outside the wheel "
+        f"target {target.resolve()}; the source tree may be shadowing the install"
+    )
+
+    cidr = _run_outside_repo(
+        [str(console), "cidr", "--cidr", "10.0.0.0/8", "--output-format", "json"],
+        run_dir,
+        env,
+    )
+    assert cidr.returncode == 0, (
+        f"installed console script command failed:\n{cidr.stderr}"
+    )
+    payload = json.loads(cidr.stdout)
+    assert payload["cidr"] == "10.0.0.0/8"
 
 
 def test_build_system_is_setuptools_build_meta() -> None:
