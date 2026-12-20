@@ -1289,3 +1289,37 @@ No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "non
 - None pending. Repository fully green (71988 passed, 147 skipped, 0 failed; 100% branch coverage on 3.14.4; 3.10–3.14 cross-version verification complete) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
+# Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session)
+
+## Status
+
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green" and the cross-version verification (3.10–3.14) is complete per NEXT_TASK.md. Independently re-verified the true baseline on the default interpreter first-hand rather than trusting prior handoffs. No source or test changes made — this was a verification-only session. Working tree clean (`git status --short` empty).
+
+## What changed
+
+None. Verification-only session; no reproducible defect found, so making speculative changes to a fully green repo was rejected per reliability rules 5/6 and the handoff's explicit "resume only with a newly reproduced defect" guidance.
+
+## What was actually verified (first-hand)
+
+- `git status --short` -> clean; working tree clean, no uncommitted changes.
+- `python -m pytest -q` -> **71988 passed, 147 skipped, 0 failed** (340.53s; matches NEXT_TASK.md/3.14.4 baseline exactly).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
+- Independent gap scan: all 57 `ethscan/` modules (excluding `__init__`, `__main__`, `main`) have a matching `tests/test_*.py` and root `oracle_verify_*.py` script; only extra oracle is the documented `netbios_helpers` shared parser; CLI commands and README bullets in sync (54/54, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+
+## What remains unresolved
+
+- None. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation (leave uncovered; do not add `# pragma: no cover` or delete it). Do not modify `.github/workflows/**`.
+
+## Approaches already tried / ruled out
+
+- Fabricating a bounded task: rejected — no reproducible defect found after full-gate + gap scan; making speculative changes to a fully green repo violates reliability rules 5/6.
+
+## Next task
+
+- None pending. Repository fully green (71988 passed, 147 skipped, 0 failed; 100% branch coverage on 3.14.4; 3.10–3.14 cross-version verification complete) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
