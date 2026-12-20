@@ -2,6 +2,13 @@
 
 ## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
 
+- `git status --short` -> clean.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- No source or test changes made; no reproducible defect found. Fabricating work on a fully green repo rejected per reliability rules 5/6. Working tree clean; nothing committed (controller commits).
+
+## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
+
 - `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (269.28s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
