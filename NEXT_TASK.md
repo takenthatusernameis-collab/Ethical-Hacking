@@ -4,7 +4,8 @@
 
 Independently re-verified the true baseline rather than trusting the handoff:
 - `git status --short` -> clean.
-- `python -m pytest -q` -> **71982 passed, 147 skipped, 0 failed** (270.43s).
+- `pip install -e ".[dev,dns]"` -> dev deps (pytest/mypy/ruff/coverage/dnspython) installed; not a repo change.
+- `python -m pytest -q` -> **71982 passed, 147 skipped, 0 failed** (351.80s).
 - `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)**.
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.

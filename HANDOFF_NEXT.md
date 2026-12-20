@@ -14,6 +14,19 @@ No source or test changes made; no reproducible defect found. Fabricating work o
 ## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
 
 - `git status --short` -> clean; working tree clean, no uncommitted changes.
+- `pip install -e ".[dev,dns]"` -> dev deps (pytest/mypy/ruff/coverage/dnspython) installed; not a repo change.
+- `python -m pytest -q` -> **71982 passed, 147 skipped, 0 failed** (351.80s).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
+- Gap scan re-confirmed: every `ethscan/` module (excluding `__init__`, `__main__`, `main`) has a matching `tests/test_*.py` and root `oracle_verify_*.py` script; only extra oracle is `netbios_helpers`; CLI commands and README bullets in sync (54/54, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+
+No source or test changes made; no reproducible defect found. Fabricating work on a fully green repo rejected per reliability rules 5/6. Nothing committed (controller commits).
+
+## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
+
+- `git status --short` -> clean; working tree clean, no uncommitted changes.
 - `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (267.58s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
