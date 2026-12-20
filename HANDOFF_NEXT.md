@@ -4,15 +4,15 @@
 
 ## Status
 
-No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline rather than trusting the handoff. Dev dependencies present (pytest/mypy/ruff installed).
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the handoff. No source or test changes made — no reproducible defect found, so making speculative changes to a fully green repo was rejected per reliability rules 5/6. Working tree clean; nothing committed (controller commits).
 
 ## What was actually verified (first-hand)
 
-- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (265.29s).
+- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (265.88s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
-- Gap scan (re-confirmed): every `ethscan/` module (excluding `__init__`, `__main__`, and `main`) has a matching `tests/test_*.py` file and a matching root `oracle_verify_<module>.py` script; the only unmapped oracle script is the documented `netbios_helpers` shared parser oracle; CLI commands and README command bullets are in sync (54 each, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+- `git status --short` -> clean; gap scan re-confirmed no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
 
 ## What remains unresolved
 
