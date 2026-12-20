@@ -1025,7 +1025,7 @@ Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`post
 
 ## Status
 
-No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline rather than trusting the handoff. No source or test changes made; this was a verification-only session. Working tree clean (`git status --short` empty).
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending". Independently re-verified the true baseline rather than trusting the handoff. No source or test changes made; this was a verification-only session. Working tree clean (`git status --short` empty).
 
 ## What changed
 
@@ -1033,11 +1033,11 @@ None. Verification-only session; no reproducible defect found, so making specula
 
 ## What was actually verified (first-hand)
 
-- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (277.14s).
+- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (~270s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
-- Gap scan (re-confirmed): every `ethscan/` module (excluding `__init__`, `__main__`, and `main`) has a matching `tests/test_*.py` file and a matching root `oracle_verify_<module>.py` script; the only unmapped oracle script is the documented `netbios_helpers` shared parser oracle; CLI commands and README command bullets are in sync (54 each, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
+- Independent gap scan: all 57 `ethscan/` modules (excluding `__init__`, `__main__`, `main`) have a matching `tests/test_*.py` and a matching root `oracle_verify_*.py` script; the only extra oracle is the documented `netbios_helpers` shared parser; CLI commands and README bullets in sync (54/54, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
 
 ## What remains unresolved
 
