@@ -46,3 +46,12 @@ Verified the full suite plus 100% branch coverage on Python 3.11, 3.12, and 3.13
 Matches Python 3.14.4 exactly (71988 passed, 147 skipped, 0 failed; 100% 16825/6396). No source, test, oracle, or packaging changes were needed; nothing committed (controller commits). No version-verification entry point was added: the repo has no root `scripts/` dir, no tox/nox, and `.github/scripts/` holds only controller infrastructure, so per the task's "otherwise report no source changes needed" clause, no file was created.
 
 Constraints honored: `.github/workflows/**` untouched; fixed 3.10 issues not re-probed; `oracle`/`postgresql` empty-target contract and `ethscan/cli.py:4318` unreachable guard preserved; safety and 100% branch coverage preserved on all four interpreters (3.10, 3.11, 3.12, 3.13, 3.14).
+
+## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
+
+- `git status --short` -> clean; working tree clean, no uncommitted changes.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands, 0 drift both directions; exit 0**.
+- `python3 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_config.py tests/test_cli_cov_gaps.py -q` -> **549 passed, 0 failed**.
+- No source or test changes made; no reproducible defect found after independent re-verification. Fabricating work on a fully green repo rejected per reliability rules 5/6. Nothing committed (controller commits).
