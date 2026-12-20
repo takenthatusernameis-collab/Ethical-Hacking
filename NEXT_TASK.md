@@ -3,7 +3,7 @@
 ## Status: session complete; baseline re-verified green first-hand (this session)
 
 Independently re-verified baseline rather than trusting the handoff:
-- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (277.14s)
+- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (269.28s)
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**
