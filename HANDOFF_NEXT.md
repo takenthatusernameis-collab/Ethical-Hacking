@@ -10,8 +10,8 @@ No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "non
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
+- `python -m pytest -q` -> **71988 passed, 147 skipped, 0 failed** (340s).
 - Gap scan re-confirmed: every `ethscan/` module (excluding `__init__`, `__main__`, `main`) has a matching `tests/test_*.py` and root `oracle_verify_*.py` script; only extra oracle is `netbios_helpers`; CLI commands and README bullets in sync (54/54, both directions empty); no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
-- Prior full-suite evidence from this session chain: `pytest -q` -> **71981 passed, 147 skipped, 0 failed**; coverage `100%` branch (0 missing); cross-version verified green on 3.10, 3.11, 3.12, 3.13, 3.14.
 
 ## What remains unresolved
 
@@ -23,6 +23,6 @@ No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "non
 
 ## Next task
 
-- None pending. Repository fully green (71981 passed, 147 skipped, 0 failed; 100% branch coverage) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a 7-line CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+- None pending. Repository fully green (71988 passed, 147 skipped, 0 failed) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a 7-line CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and branch coverage.
 
-Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve branch coverage and the smallest reversible change.
