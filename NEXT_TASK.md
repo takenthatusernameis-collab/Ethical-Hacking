@@ -31,10 +31,18 @@ Working tree changes (uncommitted; the controller commits/pushes):
 
 ## Next task (for the next agent)
 
-Verify the full suite plus 100% branch coverage on Python **3.11, 3.12, and 3.13** using uv clean venvs, reproducing the 3.10 method:
-`uv venv --python 3.X` -> `uv pip install -e "<repo>[dev]"` (seed pip/setuptools if the packaging probes need them) -> `python -m coverage run --branch --source=ethscan -m pytest -q` -> `python -m coverage report --fail-under=100` -> `python -m mypy ethscan/ tests/` -> `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> `python3 check_readme.py`.
+None pending. The assigned cross-version verification is complete.
 
-- If any version fails: fix the root cause minimally (source + oracle mirror + tests), rerun focused then the full gate on that version and 3.14. Keep 100% branch coverage; do not add `# pragma: no cover` to hide gaps.
-- If all three are green at 100%: do not fabricate changes. Consider only a small durable version-verification entry point (e.g., `scripts/verify-python-versions.sh` using uv, or a tox/nox env) if it fits repo conventions, and run it; otherwise report "no source changes needed" with the green evidence.
+## Status: cross-version verification complete (Sun Dec 20 2026)
 
-Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); do not re-probe the fixed 3.10 issues (recursive sanitizer, TLS sentinel assertion, headers both-raise comparator, setuptools dev extra, depth-2000-only guard coverage); preserve the out-of-scope `oracle`/`postgresql` empty-target contract and the `ethscan/cli.py:4318` unreachable guard; preserve safety and 100% branch coverage.
+Verified the full suite plus 100% branch coverage on Python 3.11, 3.12, and 3.13 using uv clean venvs, reproducing the 3.10 method (`uv venv --python 3.X` -> `uv pip install -e ".[dev]"` with pip/setuptools seeded into each clean venv so the packaging probes' `python -m pip` works -> coverage-gated pytest -> mypy -> ruff -> check_readme).
+
+| Version | pytest | coverage (branch) | mypy | ruff | check_readme |
+|---------|--------|-------------------|------|------|--------------|
+| 3.11.18 | 71988 passed, 147 skipped, 0 failed | TOTAL 100% (16825 stmts, 6396 branches, 0 missing) | clean, 417 files | all passed | 54/54, exit 0 |
+| 3.12.16 | 71988 passed, 147 skipped, 0 failed | TOTAL 100% (16825 stmts, 6396 branches, 0 missing) | clean, 417 files | all passed | exit 0 |
+| 3.13.18 | 71988 passed, 147 skipped, 0 failed | TOTAL 100% (16825 stmts, 6396 branches, 0 missing) | clean, 417 files | all passed | exit 0 |
+
+Matches Python 3.14.4 exactly (71988 passed, 147 skipped, 0 failed; 100% 16825/6396). No source, test, oracle, or packaging changes were needed; nothing committed (controller commits). No version-verification entry point was added: the repo has no root `scripts/` dir, no tox/nox, and `.github/scripts/` holds only controller infrastructure, so per the task's "otherwise report no source changes needed" clause, no file was created.
+
+Constraints honored: `.github/workflows/**` untouched; fixed 3.10 issues not re-probed; `oracle`/`postgresql` empty-target contract and `ethscan/cli.py:4318` unreachable guard preserved; safety and 100% branch coverage preserved on all four interpreters (3.10, 3.11, 3.12, 3.13, 3.14).
