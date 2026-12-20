@@ -16,19 +16,19 @@ No source or test changes made; no reproducible defect found after full-gate + g
 
 No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the handoff. No source or test changes made — no reproducible defect found, so making speculative changes to a fully green repo was rejected per reliability rules 5/6. Working tree clean; nothing committed (controller commits).
 
-## Session (Sun Dec 20 2026): second independent re-verification (confirmation)
+## Session (Sun Dec 20 2026): independent re-verification of fully green baseline (this session — confirmed first-hand)
 
 ## Status
 
-Re-verified the baseline a second time in this session to confirm it is unchanged and stable. No source or test changes made. No reproducible defect found.
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the handoff. No source or test changes made — no reproducible defect found, so making speculative changes to a fully green repo was rejected per reliability rules 5/6. Working tree clean; nothing committed (controller commits).
 
 ## What was actually verified (first-hand)
 
-- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (~270s).
+- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (268.24s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
-- `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
-- `git status --short` -> clean; no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`.
+- `python3 check_readme.py` -> **54 commands, 0 drift both directions; exit 0**.
+- `git status --short` -> clean; gap scan re-confirmed no `TODO`/`FIXME`/`XXX`/`HACK` markers in `ethscan/`; no reproducible defect found.
 
 ## What remains unresolved
 
