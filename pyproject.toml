@@ -21,6 +21,7 @@ dev = [
     "mypy>=1.0",
     "pytest>=8.0",
     "coverage>=7.0",
+    "setuptools>=61",
 ]
 dns = [
     "dnspython>=2.0",

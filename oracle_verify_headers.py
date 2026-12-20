@@ -338,21 +338,49 @@ def _call(fn, data: object):
         return None, exc
 
 
+def _compare(
+    desc: str,
+    ours: object,
+    our_exc: Exception | None,
+    oracle: object,
+    oracle_exc: Exception | None,
+) -> tuple[str, str, str] | None:
+    """Return a mismatch tuple when the two implementations disagree.
+
+    Two implementations that both reject the same input with the same
+    exception type agree; only a difference in outcome or exception type is
+    a mismatch.
+    """
+    if our_exc is not None and oracle_exc is not None:
+        if type(our_exc) is type(oracle_exc):
+            return None
+        return (
+            desc,
+            f"EXCEPTION ours={type(our_exc).__name__} "
+            f"oracle={type(oracle_exc).__name__}",
+            "ORACLE_N/A",
+        )
+    if our_exc is not None or oracle_exc is not None:
+        return (
+            desc,
+            "EXCEPTION "
+            f"ours={type(our_exc).__name__ if our_exc else None} "
+            f"oracle={type(oracle_exc).__name__ if oracle_exc else None}",
+            "ORACLE_N/A",
+        )
+    if ours != oracle:
+        return (desc, str(ours), str(oracle))
+    return None
+
+
 def verify_json() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
     for case in generate_headers_inputs():
         our_out, our_exc = _call(format_headers_report_json, case.data)
         oracle_out, oracle_exc = _call(oracle_format_headers_report_json, case.data)
-        if our_exc is not None or oracle_exc is not None:
-            mismatches.append((
-                case.desc,
-                f"EXCEPTION ours={type(our_exc).__name__ if our_exc else None} "
-                f"oracle={type(oracle_exc).__name__ if oracle_exc else None}",
-                "ORACLE_N/A",
-            ))
-            continue
-        if our_out != oracle_out:
-            mismatches.append((case.desc, str(our_out), str(oracle_out)))
+        mismatch = _compare(case.desc, our_out, our_exc, oracle_out, oracle_exc)
+        if mismatch is not None:
+            mismatches.append(mismatch)
     return mismatches
 
 
@@ -361,16 +389,9 @@ def verify_markdown() -> list[tuple[str, str, str]]:
     for case in generate_headers_inputs():
         our_out, our_exc = _call(format_headers_report_markdown, case.data)
         oracle_out, oracle_exc = _call(oracle_format_headers_report_markdown, case.data)
-        if our_exc is not None or oracle_exc is not None:
-            mismatches.append((
-                case.desc,
-                f"EXCEPTION ours={type(our_exc).__name__ if our_exc else None} "
-                f"oracle={type(oracle_exc).__name__ if oracle_exc else None}",
-                "ORACLE_N/A",
-            ))
-            continue
-        if our_out != oracle_out:
-            mismatches.append((case.desc, str(our_out), str(oracle_out)))
+        mismatch = _compare(case.desc, our_out, our_exc, oracle_out, oracle_exc)
+        if mismatch is not None:
+            mismatches.append(mismatch)
     return mismatches
 
 
@@ -379,16 +400,9 @@ def verify_csv() -> list[tuple[str, str, str]]:
     for case in generate_headers_inputs():
         our_out, our_exc = _call(format_headers_report_csv, case.data)
         oracle_out, oracle_exc = _call(oracle_format_headers_report_csv, case.data)
-        if our_exc is not None or oracle_exc is not None:
-            mismatches.append((
-                case.desc,
-                f"EXCEPTION ours={type(our_exc).__name__ if our_exc else None} "
-                f"oracle={type(oracle_exc).__name__ if oracle_exc else None}",
-                "ORACLE_N/A",
-            ))
-            continue
-        if our_out != oracle_out:
-            mismatches.append((case.desc, str(our_out), str(oracle_out)))
+        mismatch = _compare(case.desc, our_out, our_exc, oracle_out, oracle_exc)
+        if mismatch is not None:
+            mismatches.append(mismatch)
     return mismatches
 
 

@@ -126,6 +126,20 @@ def load_json(path: str | Path) -> Any:
         ) from exc
 
 
+def _nonfinite_token(value: float) -> str:
+    if math.isnan(value):
+        return "NaN"
+    return "Infinity" if value > 0 else "-Infinity"
+
+
+def _sanitized_child(child: object, outputs: dict[int, object]) -> object:
+    if isinstance(child, float) and not math.isfinite(child):
+        return _nonfinite_token(child)
+    if isinstance(child, (Mapping, list, tuple)):
+        return outputs[id(child)]
+    return child
+
+
 def _sanitize_nonfinite(value: object) -> object:
     """Return a copy of ``value`` with non-finite floats replaced by strings.
 
@@ -138,16 +152,51 @@ def _sanitize_nonfinite(value: object) -> object:
     ``"-Infinity"``), which keeps the value visible while making the output
     parseable by any JSON reader. Finite values are returned unchanged; the
     input is never mutated.
+
+    The traversal is iterative (an explicit stack) rather than recursive so
+    reports nested up to the parser depth limits render on every supported
+    Python instead of raising ``RecursionError`` near the interpreter limit.
+    A container that reappears on its own path is a cycle and is rejected
+    with ``ValueError``.
     """
     if isinstance(value, float) and not math.isfinite(value):
-        if math.isnan(value):
-            return "NaN"
-        return "Infinity" if value > 0 else "-Infinity"
-    if isinstance(value, Mapping):
-        return {key: _sanitize_nonfinite(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_sanitize_nonfinite(item) for item in value]
-    return value
+        return _nonfinite_token(value)
+    if not isinstance(value, (Mapping, list, tuple)):
+        return value
+
+    outputs: dict[int, object] = {}
+    order: list[Mapping[object, object] | list[object] | tuple[object, ...]] = []
+    ancestors: set[int] = set()
+    stack: list[
+        tuple[Mapping[object, object] | list[object] | tuple[object, ...], bool]
+    ] = [(value, False)]
+    while stack:
+        node, expanded = stack.pop()
+        node_id = id(node)
+        if expanded:
+            ancestors.discard(node_id)
+            continue
+        if node_id in ancestors:
+            raise ValueError("the value contains a cycle")
+        ancestors.add(node_id)
+        order.append(node)
+        stack.append((node, True))
+        children = (
+            list(node.values()) if isinstance(node, Mapping) else list(node)
+        )
+        for child in reversed(children):
+            if isinstance(child, (Mapping, list, tuple)):
+                stack.append((child, False))
+
+    for node in reversed(order):
+        node_id = id(node)
+        if isinstance(node, Mapping):
+            outputs[node_id] = {
+                key: _sanitized_child(child, outputs) for key, child in node.items()
+            }
+        else:
+            outputs[node_id] = [_sanitized_child(child, outputs) for child in node]
+    return outputs[id(value)]
 
 
 def is_utf8(path: str | Path) -> bool:

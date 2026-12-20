@@ -1165,8 +1165,9 @@ def test_enumerate_tls_note_versions_without_ciphers(monkeypatch) -> None:
 
 def test_build_context_default_version_unchanged(monkeypatch) -> None:
     ctx = _build_context()
-    assert ctx.minimum_version == ssl.TLSVersion.MINIMUM_SUPPORTED
-    assert ctx.maximum_version == ssl.TLSVersion.MAXIMUM_SUPPORTED
+    default = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    assert ctx.minimum_version == default.minimum_version
+    assert ctx.maximum_version == default.maximum_version
 
 
 def test_format_tls_report_markdown_non_list_fields() -> None:

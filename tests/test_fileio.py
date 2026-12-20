@@ -5,6 +5,7 @@ import json
 import pytest
 
 from ethscan.fileio import (
+    _sanitize_nonfinite,
     is_utf8,
     load_json,
     read_lines,
@@ -318,6 +319,39 @@ def test_load_json_converts_a_parser_recursion_error_to_value_error(tmp_path, mo
 
     with pytest.raises(ValueError, match="nests too deeply"):
         load_json(str(path))
+
+
+def test_sanitize_nonfinite_handles_deep_nesting_without_recursion() -> None:
+    """Deeply nested reports render without hitting the interpreter recursion
+    limit, and the input is not mutated."""
+    node: object = {"value": float("inf")}
+    for _ in range(2000):
+        node = {"nested": node}
+
+    sanitized = _sanitize_nonfinite(node)
+
+    for _ in range(2000):
+        assert isinstance(sanitized, dict)
+        sanitized = sanitized["nested"]
+    assert sanitized == {"value": "Infinity"}
+
+    original: object = node
+    for _ in range(2000):
+        assert isinstance(original, dict)
+        original = original["nested"]
+    assert original == {"value": float("inf")}
+
+
+def test_sanitize_nonfinite_rejects_cycles() -> None:
+    cyclic: dict[str, object] = {}
+    cyclic["self"] = cyclic
+    with pytest.raises(ValueError, match="cycle"):
+        _sanitize_nonfinite(cyclic)
+
+
+def test_sanitize_nonfinite_converts_tuples_to_lists() -> None:
+    assert _sanitize_nonfinite((1, float("nan"), float("-inf"))) == [1, "NaN", "-Infinity"]
+    assert _sanitize_nonfinite({"a": (float("inf"),)}) == {"a": ["Infinity"]}
 
 
 def test_atomic_write_cleanup_swallows_unlink_error(tmp_path, monkeypatch) -> None:

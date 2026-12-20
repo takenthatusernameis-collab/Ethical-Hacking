@@ -1126,3 +1126,52 @@ None. `oracle`/`postgresql` empty-target handling remains intentionally out of s
 - None pending. Repository fully green with 100% branch coverage and every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
+
+
+# Session (Sun Dec 20 2026): Python 3.10 floor — seven real failures reproduced and fixed
+
+## Status
+
+No prior agent assignment with a concrete task; HANDOFF_NEXT/NEXT_TASK said "none pending". The prior "none pending" conclusions only ever ran the suite on the default Python 3.14, so the declared floor (`requires-python = ">=3.10"`) had never been runtime-verified. I selected that as the bounded task and reproduced seven real 3.10 failures first-hand, then fixed them. Real source/test changes are in the working tree (uncommitted; the controller commits/pushes). Files: `ethscan/fileio.py`, `oracle_verify_headers.py`, `pyproject.toml`, `tests/test_fileio.py`, `tests/test_tls.py`, `tests/test_fetch_depth_guard.py` (new).
+
+## Defects reproduced on CPython 3.10.22 (clean venv, `.[dev]`)
+
+1. `tests/test_jwt.py::test_parse_jwt_segment_nesting_at_max_depth_still_decodes` — RecursionError in the recursive `ethscan/fileio.py:_sanitize_nonfinite` while formatting an accepted 499-deep JWT payload. On 3.10 each nesting level costs a function frame plus a comprehension frame; 3.12+ inlines comprehensions, so the same input passed on 3.14. The JWT parser accepts depth 499 (`MAX_SEGMENT_DEPTH=500`), so accepted tokens crashed rendering on 3.10.
+2. `tests/test_oracle_verify_headers.py` + `oracle_verify_headers.py` — 58 false CSV mismatches on values containing NUL. On 3.10 `csv.writer` raises `csv.Error` for NUL; the independent oracle raised the same exception, but the harness flagged any exception from either side as a mismatch instead of requiring agreement. (3.14's csv writer allows NUL, so both produced output and the test passed there.)
+3. `tests/test_tls.py::test_build_context_default_version_unchanged` — asserted `minimum_version == ssl.TLSVersion.MINIMUM_SUPPORTED` (sentinel -2); on 3.10 the interpreter default is TLSv1_2, so the assertion was invalid for the floor.
+4-6. `tests/test_packaging.py` wheel/sdist install tests — failed in a clean uv 3.10 venv because it had no pip and no setuptools; the test builds via `setuptools.build_meta` directly and installs with `python -m pip`. (The 3.14 environment had both, masking this.) Not a product defect: a clean dev install must provide the build backend and pip.
+
+## Fixes (smallest reversible change each)
+
+- `ethscan/fileio.py`: replaced the recursive `_sanitize_nonfinite` with an explicit-stack post-order traversal (new `_nonfinite_token`/`_sanitized_child` helpers), preserving output semantics (Mapping→dict, list/tuple→list, non-finite floats→tokens, keys untouched, input not mutated); cyclic input now raises `ValueError` instead of RecursionError. Added `tests/test_fileio.py` cases: depth-2000 nesting (old recursive version raised RecursionError), cycle rejection, tuple→list conversion, non-mutation.
+- `oracle_verify_headers.py`: added `_compare()` and used it in all three verifiers. Both implementations rejecting with the same exception type is agreement; one-sided failure, differing exception types, or output differences are still mismatches. Negative-tested the comparator (same-type pass, different-type mismatch, one-sided mismatch, output mismatch, equal pass).
+- `tests/test_tls.py`: compare `_build_context()` versions to a fresh `ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)` instead of the `MINIMUM_SUPPORTED` sentinel — portable and still asserts "no override vs default".
+- `pyproject.toml`: added `setuptools>=61` to the `dev` extra so the packaging test's direct backend build and pip install work in clean dev venvs on the floor.
+- `tests/test_fetch_depth_guard.py` (new): three boundary tests (cert/geo depth 501 bare list; cve depth 500 nested in a dict = total 501) that parse on 3.10 but exceed `MAX_FETCH_DEPTH=500`, covering the guard rejection lines `cert.py:143`, `cve.py:144`, `geo.py:155` that the old depth-2000 probes reached on 3.10 only via the JSON parser RecursionError path.
+
+## What was actually verified (final, exact committed state)
+
+- CPython 3.10.22 clean venv (`uv venv --python 3.10`, `uv pip install -e ".[dev]"`, plus pip/setuptools for the packaging probes): full suite with coverage -> **71983 passed, 152 skipped, 0 failed**; `coverage report --fail-under=100` -> **TOTAL 100% (16825 stmts, 6396 branches, 0 missing)**. (Before the boundary tests: 71980 passed, 99%, with exactly cert.py:143/cve.py:144/geo.py:155 uncovered.)
+- CPython 3.14.4 (default env): full suite with coverage -> **71988 passed, 147 skipped, 0 failed**; **TOTAL 100% (16825/6396, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> Success, no issues in 417 source files (3.10 and 3.14).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed (both).
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
+- `git diff --check` clean.
+- Packaging tests on 3.10: 13 passed (after pip/setuptools present in the venv).
+- New depth-guard tests pass on 3.10 and 3.14; focused 3.10 run (fileio/jwt/tls/headers/oracle-scripts) 109 passed.
+- Differential check: new iterative sanitizer vs the old recursive implementation on 20,000 random nested structures (finite/non-finite floats, strings with control chars, nested lists/dicts, tuples) -> 0 mismatches.
+
+## What remains unresolved
+
+- Functionally none. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Python 3.11/3.12/3.13 are declared-supported (`>=3.10`, no upper bound) but not yet runtime-verified — next task.
+- The 3.10 verification venv needed `pip`/`setuptools` installed separately for the packaging install probes; the durable fix is the `setuptools>=61` dev extra (a clean `.[dev]` install now provides it). Re-running the packaging probes in a uv-created venv still requires seeding pip (uv venv does not include it); that is an environment-tool detail, not a repo defect.
+
+## Approaches already tried / ruled out
+
+- The prior "none pending" conclusion was incomplete: it only exercised 3.14. The 3.10 failures were real (except the packaging pip/setuptools environment detail, fixed in dev extras), not transient.
+- Do not re-probe the fixed 3.10 issues: recursive sanitizer, TLS sentinel assertion, headers both-raise comparator, missing setuptools dev extra, depth-2000-only guard coverage.
+- No speculative hardening was added; the sanitizer rewrite was differential-tested against the old behavior, and the oracle comparator change was negative-tested.
+
+## Next task
+
+Verify the full suite plus 100% branch coverage on Python 3.11, 3.12, and 3.13 using uv clean venvs (reproduce the 3.10 method: `uv venv --python 3.X`, `uv pip install -e ".[dev]"`, seed pip if the packaging probes need it, then `coverage run --branch --source=ethscan -m pytest -q` + `coverage report --fail-under=100`, plus mypy/ruff/check_readme). If any version fails, fix the root cause minimally (source + oracle mirror + tests), rerun focused then the full gate on that version and 3.14. If all three are green at 100%, do not fabricate changes; consider only a small durable version-verification entry point (e.g., a `scripts/verify-python-versions.sh` using uv, or a tox/nox env) if it fits repo conventions, and run it. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); do not re-probe the fixed 3.10 issues; preserve the out-of-scope `oracle`/`postgresql` empty-target contract and the `ethscan/cli.py:4318` unreachable guard; preserve safety and 100% branch coverage.
