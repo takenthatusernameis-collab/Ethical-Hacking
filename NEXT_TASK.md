@@ -4,7 +4,7 @@
 
 Independently re-verified the true baseline rather than trusting the handoff:
 - `git status --short` -> clean.
-- `python -m pytest -q` -> **71981 passed, 147 skipped, 0 failed** (267.58s).
+- `python -m pytest -q` -> **71982 passed, 147 skipped, 0 failed** (270.43s).
 - `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report --fail-under=100` -> **TOTAL 100% (16795 stmts, 6380 branches, 0 missing)**.
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 416 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
@@ -15,6 +15,6 @@ Verification-only session; no source or test changes made. No reproducible defec
 
 ## Next task (for the next agent)
 
-None pending. Repository fully green (71981 passed, 147 skipped, 0 failed; 100% branch coverage per this session) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
+None pending. Repository fully green (71982 passed, 147 skipped, 0 failed; 100% branch coverage per this session) with every `ethscan/` module covered by an independent `oracle_verify_*.py` script (`main` is a CLI entry point re-export). Resume only with a newly reproduced defect (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix, rerun focused then broader gates (pytest/coverage/mypy/ruff/check_readme), preserve safety and 100% branch coverage.
 
 Constraints: do not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits). Preserve 100% branch coverage and the smallest reversible change.
