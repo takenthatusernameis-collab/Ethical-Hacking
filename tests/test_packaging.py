@@ -97,6 +97,16 @@ METADATA/requirements tests), then runs the generated console script and
 rather than the source tree, and an offline ``cidr`` command executes. The
 wheel is built by the same helper as the content test, so this probes the
 artifact rather than a fresh source tree.
+
+The wheel probe has a direct sdist counterpart:
+``test_built_sdist_installs_and_runs_from_outside_repo`` builds an sdist
+from a clean copy, installs it with pip into an isolated target offline,
+and runs the generated console script and ``python -m ethscan`` from
+outside the repo, asserting module and ``py.typed`` completeness, import
+resolution, version parity, and identical offline ``cidr`` JSON. That
+closes the last unautomated packaging path (build/install/run from the
+sdist) and keeps the manual extracted-tree probes from above from being
+the only coverage of that artifact.
 """
 from __future__ import annotations
 
@@ -433,6 +443,194 @@ def test_built_wheel_installs_and_runs_from_outside_repo(tmp_path: Path) -> None
     installed_path = Path(resolved.stdout.strip()).resolve()
     assert installed_path.is_relative_to(target.resolve()), (
         f"installed import resolved to {installed_path}, outside the wheel "
+        f"target {target.resolve()}; the source tree may be shadowing the install"
+    )
+
+    cidr_args = ["cidr", "--cidr", "10.0.0.0/8", "--output-format", "json"]
+
+    console_cidr = _run_outside_repo([str(console), *cidr_args], run_dir, env)
+    assert console_cidr.returncode == 0, (
+        f"installed console script command failed:\n{console_cidr.stderr}"
+    )
+    payload = json.loads(console_cidr.stdout)
+    assert payload["cidr"] == "10.0.0.0/8"
+
+    module_cidr = _run_outside_repo(
+        [sys.executable, "-m", "ethscan", *cidr_args], run_dir, env
+    )
+    assert module_cidr.returncode == 0, (
+        f"installed python -m ethscan command failed:\n{module_cidr.stderr}"
+    )
+    module_payload = json.loads(module_cidr.stdout)
+    assert module_payload == payload, (
+        "installed console script and `python -m ethscan` returned different "
+        f"cidr results: {payload!r} != {module_payload!r}"
+    )
+
+
+def _install_sdist_target(tmp_path: Path, sdist: Path) -> Path:
+    """Install a built sdist into an isolated target directory (offline).
+
+    ``--no-build-isolation`` reuses the ambient setuptools (already required
+    to build any artifact by this module) so pip never needs the network for
+    build requirements, and ``--no-deps`` keeps the probe on the sdist's own
+    install/runtime surface; dependency resolution is guarded by the METADATA
+    and requirements.txt tests. The current interpreter supplies click/PyYAML
+    at runtime, as the test process itself requires them to import
+    ``ethscan.cli``.
+    """
+    target = tmp_path / "installed"
+    target.mkdir()
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--no-index",
+            "--no-deps",
+            "--no-build-isolation",
+            "--target",
+            str(target),
+            str(sdist),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"sdist install failed:\n{result.stderr}"
+    return target
+
+
+def _build_sdist(tmp_path: Path) -> Path:
+    """Build an sdist offline from a clean copy of the source tree.
+
+    Building in a temporary copy keeps generated ``build/``, egg-info, and
+    cache artifacts out of the working tree and mirrors the clean-copy wheel
+    probe, so the sdist reflects the committed sources rather than local
+    build state. The copy excludes only VCS, cache, and generated build
+    directories; the shipped tests, oracle scripts, and MANIFEST.in inputs
+    are included, as a real sdist would be.
+    """
+    build_tree = tmp_path / "sdist-tree"
+    shutil.copytree(
+        REPO_ROOT,
+        build_tree,
+        ignore=shutil.ignore_patterns(
+            ".git",
+            "__pycache__",
+            "*.pyc",
+            "*.pyo",
+            ".pytest_cache",
+            ".mypy_cache",
+            ".ruff_cache",
+            ".coverage",
+            "build",
+            "dist",
+            "htmlcov",
+            "*.egg-info",
+        ),
+    )
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    build = (
+        "from setuptools import build_meta; "
+        f"build_meta.build_sdist(r'{dist_dir.as_posix()}')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", build],
+        cwd=build_tree,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, f"sdist build failed:\n{result.stderr}"
+    sdists = list(dist_dir.glob("*.tar.gz"))
+    assert len(sdists) == 1, f"expected exactly one sdist, found {sdists}"
+    return sdists[0]
+
+
+def test_built_sdist_installs_and_runs_from_outside_repo(tmp_path: Path) -> None:
+    """A built sdist must install and run from outside the source tree.
+
+    The wheel install probe never exercises the sdist, so a manifest or
+    build-backend regression that produced a valid sdist but a broken install
+    (missing module or ``py.typed``, broken generated console script, or a
+    package that resolves to the source tree) would go uncaught. This probe
+    builds the sdist from a clean copy, installs it with pip into an isolated
+    target offline, then runs the generated console script and
+    ``python -m ethscan`` from a cwd outside the repo and asserts both report
+    the package version, every source module and ``py.typed`` are present in
+    the install, the import resolves inside the install target rather than
+    the source tree, and both entry points run an offline ``cidr`` command
+    with identical JSON.
+    """
+    sdist = _build_sdist(tmp_path)
+    assert f"ethscan-{__version__}" in sdist.name, (
+        f"sdist filename {sdist.name!r} does not carry version {__version__!r}"
+    )
+    target = _install_sdist_target(tmp_path, sdist)
+
+    scripts_dir = target / ("Scripts" if os.name == "nt" else "bin")
+    console = scripts_dir / ("ethscan.exe" if os.name == "nt" else "ethscan")
+    assert console.is_file(), (
+        f"sdist install did not create the console script at {console}"
+    )
+    assert os.access(console, os.X_OK), f"console script is not executable: {console}"
+
+    source_modules = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in (REPO_ROOT / "ethscan").rglob("*.py")
+    }
+    installed_modules = {
+        path.relative_to(target).as_posix()
+        for path in (target / "ethscan").rglob("*.py")
+    }
+    missing = sorted(source_modules - installed_modules)
+    assert not missing, f"sdist install is missing ethscan modules: {missing}"
+    assert (target / "ethscan" / "py.typed").is_file(), (
+        "sdist install does not include ethscan/py.typed"
+    )
+    assert not (target / "tests").exists(), (
+        "sdist install accidentally ships the tests directory"
+    )
+
+    run_dir = tmp_path / "outside"
+    run_dir.mkdir()
+    env = os.environ.copy()
+    existing_pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = (
+        str(target)
+        if not existing_pythonpath
+        else str(target) + os.pathsep + existing_pythonpath
+    )
+
+    console_version = _run_outside_repo([str(console), "--version"], run_dir, env)
+    assert console_version.returncode == 0, (
+        f"installed console script failed:\n{console_version.stderr}"
+    )
+    assert __version__ in console_version.stdout, (
+        f"installed console script printed {console_version.stdout!r}, "
+        f"expected version {__version__!r}"
+    )
+
+    module_version = _run_outside_repo(
+        [sys.executable, "-m", "ethscan", "--version"], run_dir, env
+    )
+    assert module_version.returncode == 0, (
+        f"installed python -m ethscan failed:\n{module_version.stderr}"
+    )
+    assert __version__ in module_version.stdout
+
+    resolved = _run_outside_repo(
+        [sys.executable, "-c", "import ethscan; print(ethscan.__file__)"],
+        run_dir,
+        env,
+    )
+    assert resolved.returncode == 0, f"installed import failed:\n{resolved.stderr}"
+    installed_path = Path(resolved.stdout.strip()).resolve()
+    assert installed_path.is_relative_to(target.resolve()), (
+        f"installed import resolved to {installed_path}, outside the sdist "
         f"target {target.resolve()}; the source tree may be shadowing the install"
     )
 
