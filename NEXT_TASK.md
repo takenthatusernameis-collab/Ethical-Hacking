@@ -1,29 +1,46 @@
 # Next task
 
-## Status: Two real CSV data-loss fixes landed; cross-version re-run pending (Mon Dec 21 2026)
+## Status: Complete (Mon Dec 21 2026)
 
-The 00:42 handoff said no pending task. I audited the pre-expansion snapshot suite and found/fixed two real data-loss bugs that the current suite did not cover:
+### What changed
 
-- **FTP CSV:** `format_ftp_report_csv` zeroed the collected banner/anonymous_login/anonymous_message when a later anonymous-login step failed, hiding a successful banner. Fixed in `ethscan/ftp.py`; regression tests in `tests/test_ftp.py`.
-- **SMTP CSV:** `format_smtp_report_csv` returned early on a top-level error and hid VRFY users collected before a later relay-check failure. Fixed in `ethscan/smtp.py`; regression tests in `tests/test_smtp.py`.
+The two CSV data-loss fixes from the prior session landed in commit `488b836` (controller commit; working tree clean, branch `main` up to date with `origin/main`):
 
-### Verification
+- **FTP CSV:** `ethscan/ftp.py` `format_ftp_report_csv` keeps collected banner/anonymous_login/anonymous_message when a later anonymous-login step fails (regression tests in `tests/test_ftp.py`).
+- **SMTP CSV:** `ethscan/smtp.py` `format_smtp_report_csv` emits VRFY user rows plus a trailing error row when a later relay-check failure sets the top-level error (regression tests in `tests/test_smtp.py`).
 
-- Full suite with branch coverage: **71992 passed, 147 skipped, 0 failed** (319.70s); coverage **100%** (16820 stmts, 6394 branches, 0 missing).
-- `mypy ethscan/` clean (60 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` all passed; `check_readme.py` 54 commands, 0 drift.
-- Focused: `tests/test_ftp.py` 64 passed; `tests/test_smtp.py` 112 passed (4 new regression tests); old snapshot `test_ftp.py` 38 passed; old snapshot `test_smtp.py` 68 passed.
-- Pre-expansion snapshot suite: 181 failures (down from 182 after the FTP fix; the SMTP bug was not covered by it). These are intentional/outdated/mock/environment artifacts, not current-suite failures; do not use the snapshot suite as a pass/fail gate. Only treat a failure as actionable if it contradicts README/current tests.
-- Working tree: 4 modified files (+161/-35), `git diff --check` clean. **Not committed** (controller commits).
+### What was actually verified (this session)
 
-### Next task
+- Cross-version suite re-run on the tree with the fixes, using `/tmp/ethscan-venv-3.10|3.11|3.12|3.13|3.14` (Python 3.10.22–3.14.4) via `/tmp/matrix2.sh` (parallel `-P 2`, `-p no:cacheprovider`): all **exit 0**.
+  - PY3.10: 71983 passed, 156 skipped (453.01s)
+  - PY3.11: 71988 passed, 151 skipped (347.99s)
+  - PY3.12: 71988 passed, 151 skipped (329.02s)
+  - PY3.13: 71988 passed, 151 skipped (326.84s)
+  - PY3.14: 71988 passed, 151 skipped (316.69s)
+- Logs retained: `/tmp/matrix2-summary.txt` and `/tmp/matrix2-3.1{0,1,2,3,4}.log`.
+- 3.10 count (5 fewer passed / 5 more skipped vs 3.14) is version-specific skips, not failures; no version failed.
+- Pre-existing matrix blockers fixed this session (venv-only, off-repo): missing `setuptools`/`wheel`/`pip` in matrix venvs, installed via `~/.local/bin/uv pip install --python ...`. No repo changes required.
+- Prior gates (from previous session, tree unchanged since): `pytest -q` 71992 passed/147 skipped/0 failed with 100% branch coverage on 3.14; `mypy ethscan/` clean; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` all passed; `check_readme.py` 54 commands, 0 drift; all 58 `oracle_verify_*.py` scripts exit 0.
+- Supported contract `requires-python >=3.10` re-verified green on 3.10–3.14.
 
-**Re-run the cross-version suite (Python 3.10–3.14) on the tree with the FTP/SMTP fixes and record the matrix.** The prior matrix predates these fixes; they are version-independent string/CSV logic, but the supported contract (`requires-python >=3.10`) should be re-verified. Use uv/venvs if present; if unavailable, install uv + Python 3.10–3.13 (the prior session did) or record that the fixes are version-independent and rely on the 3.14 full-suite/coverage evidence. If any version fails, fix the cause and rerun. Do not use the pre-expansion snapshot suite as a gate.
+### What remains unresolved
+
+- Nothing from the assigned task. No failing check, no reproducible defect, no uncommitted source change.
+- The pre-expansion snapshot suite (`origin/fix/dnspython-requirements`, 5461 tests) still reports ~181 failures; triaged in HANDOFF_NEXT.md as intentional/outdated/mock/environment artifacts — not a gate.
+
+### Approaches that failed (do not repeat)
+
+- Matrix run 1 (`/tmp/matrix.sh`, `-P 4`): packaging tests failed with `ModuleNotFoundError: No module named 'setuptools'` (wheel/sdist build) on all versions; one 3.10 `recon` hostile-content timeout under parallel load. Root cause: matrix venvs lacked setuptools/wheel/pip. Fixed by installing build tooling into the venvs only; rerun at `-P 2` passed clean.
+
+### Next task (for the next agent)
+
+None pending. Repository is fully green: cross-version matrix 3.10–3.14 all exit 0, 3.14 full suite 71992/147/0 with 100% coverage, mypy/ruff/check_readme/oracle scripts clean. Resume only on a concrete issue; per reliability rule 8, any future session must inspect `/tmp/matrix2-*.log` plus current `git status` before repeating verification work.
 
 ### Constraints honored
 
 - Did not touch `.github/workflows/**`.
 - Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `cli.py` unreachable-guard limitation.
-- Did not weaken coverage/skips or safety controls; added regression tests for the two fixes only.
+- Did not weaken coverage/skips or safety controls; added regression tests for the two fixes only (already committed).
 - Did not commit manually (controller commits).
 
 (End of file)

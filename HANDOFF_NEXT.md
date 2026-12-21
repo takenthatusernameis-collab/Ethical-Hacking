@@ -1,8 +1,30 @@
 # Handoff
 
-## New this session (Mon Dec 21 2026, after the 00:42 handoff)
+## New this session (Mon Dec 21 2026): cross-version matrix complete
 
-The 00:42 handoff said no pending task and no source changes. I did not repeat verification-only work; I audited the pre-expansion snapshot suite (`origin/fix/dnspython-requirements`, 5461 tests) against main, triaged its failures, and found/fixed two real CSV data-loss bugs that the current suite did not cover:
+The cross-version suite re-run (next task from the prior handoff) is complete and green:
+
+- `python3.10–python3.14` full suite via `/tmp/matrix2.sh` (matrix venvs at `/tmp/ethscan-venv-<v>`, `-P 2`, `-p no:cacheprovider`): **all exit 0**.
+  - PY3.10: 71983 passed, 156 skipped (453.01s)
+  - PY3.11: 71988 passed, 151 skipped (347.99s)
+  - PY3.12: 71988 passed, 151 skipped (329.02s)
+  - PY3.13: 71988 passed, 151 skipped (326.84s)
+  - PY3.14: 71988 passed, 151 skipped (316.69s)
+- Logs retained: `/tmp/matrix2-summary.txt` and `/tmp/matrix2-3.1{0,1,2,3,4}.log`.
+- Supported contract `requires-python >=3.10` re-verified green on 3.10–3.14.
+- Matrix-blocker fixes this session (venv-only, off-repo): missing `setuptools`/`wheel`/`pip` in matrix venvs (caused wheel/sdist build failures on all versions plus one 3.10 hostile-content timeout under `-P 4` load); installed via `~/.local/bin/uv pip install --python ...`. No repo changes required.
+- Prior gates still hold (tree unchanged since): `pytest -q` 71992 passed/147 skipped/0 failed with 100% branch coverage on 3.14; `mypy ethscan/` clean; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` all passed; `check_readme.py` 54 commands, 0 drift; all 58 `oracle_verify_*.py` scripts exit 0.
+
+### What remains unresolved
+
+- Nothing from the assigned task. No failing check, no reproducible defect, no uncommitted source change.
+- The pre-expansion snapshot suite (`origin/fix/dnspython-requirements`) still reports ~181 failures; triaged in prior handoff sections as intentional/outdated/mock/environment artifacts — not a gate.
+
+### Next task (for the next agent)
+
+None pending. Resume only on a concrete issue; inspect `/tmp/matrix2-*.log` and current `git status` before repeating verification work.
+
+(End of file)
 
 1. **FTP CSV error row dropped collected data.** When the banner was read successfully but a later anonymous-login step failed, `format_ftp_report_csv` emitted an error row with empty banner/anonymous_login/anonymous_message, hiding the banner. It now keeps those collected fields in the error row (docstring updated). Regression tests: formatter-level plus end-to-end `test_run_ftp_login_failure_csv_keeps_banner`.
 2. **SMTP CSV error row dropped collected users.** When VRFY users were collected but a later relay-check failure set the top-level error, `format_smtp_report_csv` returned early with only an error row, hiding the users. It now emits the user rows plus a trailing error row. Regression tests: formatter-level plus end-to-end `test_run_smtp_relay_failure_keeps_users_in_csv`.
