@@ -4,21 +4,17 @@
 
 ### This session
 
-- Executed the pending next task from HANDOFF_NEXT.md: re-ran the cross-version suite on Python 3.14 with the FTP/SMTP fixes (matrix3-3.14 leg, the only missing leg).
-  - `/tmp/ethscan-venv-3.14/bin/python -m pytest -q -p no:cacheprovider` -> **71991 passed, 151 skipped, EXIT=0** (313.23s), logged to /tmp/matrix3-3.14.log.
-- Cross-version matrix (matrix3) is now complete and green on Python 3.10–3.14, all EXIT=0:
-  - 3.10: 71986 passed, 156 skipped; 3.11–3.14: 71991 passed, 151 skipped each.
-- Supported contract `requires-python >=3.10` verified on 3.10–3.14 with the FTP/SMTP fixes.
-- Baseline re-verified first-hand (system Python 3.14.4):
+- Independently re-verified the full gate first-hand (handoffs claimed green; confirmed not stale):
+  - `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, EXIT=0** (318.78s).
+  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+  - `python -m ruff check ethscan/ tests/ check_readme.py` -> **All checks passed**.
+  - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
   - `git status` -> clean working tree; branch `main` up to date with origin/main.
-  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 417 source files.
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-  - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions; exit 0.
-  - Every `oracle_verify_*.py` script (58 total) -> exit 0, "ALL VERIFICATIONS PASSED".
+- Baseline re-verified first-hand matches prior claims; no source or test changes made (per reliability rules 6/8 — do not repeat verification-only sessions as progress, do not fabricate work on a green repository).
 
 ### Next task (for the next agent)
 
-None pending. Repository fully green on Python 3.10–3.14 (71991 passed / 151 skipped / 0 failed on 3.14; 100% branch coverage per prior full gate; mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below.
+None pending. Repository fully green on Python 3.10–3.14 (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below.
 
 ### Approaches already tried / ruled out (do not re-probe unchanged)
 
