@@ -85,16 +85,25 @@ None pending for that task; the new section above supersedes it with the orderin
 - The cross-version matrix (Python 3.10–3.14) was verified in a prior session but predates these two fixes. The fixes are pure string/CSV logic and version-independent, but re-run the matrix if the toolchain is available.
 - The formatter audit found FTP/SMTP were the only partial-error data-loss cases: NTP errors only when time data is invalid (no valid data to hide); SSH has no per-result data; other protocol CSV formatters include collected data fields. No other known real bug.
 
+### Next task (for the next agent) — COMPLETE
+
+Cross-version matrix re-run with the FTP/SMTP fixes is complete and green on Python 3.10–3.14:
+- matrix3-3.10: 71986 passed, 156 skipped, EXIT=0 (/tmp/matrix3-3.10.log)
+- matrix3-3.11: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.11.log)
+- matrix3-3.12: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.12.log)
+- matrix3-3.13: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.13.log)
+- matrix3-3.14: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.14.log, this session)
+
+All exit 0; the supported contract `requires-python >=3.10` is verified on 3.10–3.14 with the FTP/SMTP fixes. Logs retained under /tmp.
+
+### What remains unresolved
+
+- Nothing. No failing check, no reproducible defect, no uncommitted source change.
+- The pre-expansion snapshot suite (~181 failures) remains triaged as intentional/outdated/mock/environment artifacts, not a gate; do not chase it.
+
 ### Next task (for the next agent)
 
-**Re-run the cross-version suite (Python 3.10–3.14) on the tree with the FTP/SMTP fixes and record the matrix.** The prior cross-version run predates these fixes; verify the supported contract (`requires-python >=3.10`). Use uv/venvs if present; if unavailable, install uv + Python 3.10–3.13 (the prior session did) or record that the fixes are version-independent and rely on the 3.14 full-suite/coverage evidence. If any version fails, fix the cause and rerun. Do not use the pre-expansion snapshot suite as a gate. Confirm the controller commits the four-file diff; if not, coordinate/commit per the controller workflow.
-
-### Constraints honored
-
-- Did not touch `.github/workflows/**`.
-- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `cli.py` unreachable-guard limitation.
-- Did not weaken coverage/skips or safety controls; added regression tests for the two fixes only.
-- Did not commit manually (controller commits).
+None pending. The repository is green on Python 3.10–3.14, with 100% branch coverage on 3.14. Resume only on a concrete issue; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
 
 ## Previous session (Mon Dec 21 2026 00:42): independent baseline re-verification; no pending task
 
