@@ -136,9 +136,12 @@ def _parse_url(target: str) -> tuple[str, int, bool]:
     Returns:
         Tuple of (host, port, is_secure).
 
-    Raises:
-        TargetSpecError: If the target carries an unusable host or port.
+        Raises:
+            TargetSpecError: If the target carries an unusable host or port,
+                or if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     normalized = target.strip()
     if "://" not in normalized:
         normalized = "https://" + normalized

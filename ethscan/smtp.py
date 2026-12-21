@@ -105,6 +105,8 @@ def _parse_smtp_response(lines: list[str]) -> tuple[int, str, bool]:
     """
     if not lines:
         return 0, "", False
+    if not isinstance(lines, (list, tuple)):
+        raise ValueError("lines must be a list of strings")
     first = lines[0]
     code = _reply_code(first)
     sep = first[3:4] if len(first) > 3 else ""

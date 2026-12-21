@@ -310,6 +310,8 @@ def _parse_oid(value: bytes) -> str:
     consumed to recover the full first subidentifier before splitting it
     into the first two arcs.
     """
+    if not isinstance(value, (bytes, bytearray)):
+        raise ValueError("value must be bytes")
     if not value:
         return ""
     first_subidentifier = 0
@@ -354,8 +356,10 @@ def _parse_snmp_message(data: bytes) -> dict[str, Any]:
     Returns a dict with ``version``, ``community``, ``pdu_type``,
     ``request_id``, ``error_status``, ``error_index`` and ``varbinds``
     (a list of ``{oid, value, value_type}`` dicts). Raises ``ValueError``
-    when the packet is malformed.
+    when the packet is malformed or ``data`` is not bytes.
     """
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("data must be bytes")
     tag, value, offset = _parse_tlv(data, 0)
     if tag != TAG_SEQUENCE:
         raise ValueError("expected SEQUENCE at top level")

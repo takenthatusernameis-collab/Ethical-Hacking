@@ -565,6 +565,8 @@ def _parse_smb2_negotiate_contexts(data: bytes, ctx_offset: int) -> list[dict[st
 
 def _parse_preauth_integrity_context(ctx_data: bytes) -> dict[str, Any]:
     """Decode an SMB2_PREAUTH_INTEGRITY_CAPABILITIES sub-structure."""
+    if not isinstance(ctx_data, (bytes, bytearray)):
+        raise ValueError("ctx_data must be bytes")
     if len(ctx_data) < 4:
         return {}
     hash_count = struct.unpack("<H", ctx_data[0:2])[0]
@@ -580,6 +582,8 @@ def _parse_preauth_integrity_context(ctx_data: bytes) -> dict[str, Any]:
 
 def _parse_encryption_capabilities(ctx_data: bytes) -> dict[str, Any]:
     """Decode an SMB2_ENCRYPTION_CAPABILITIES sub-structure."""
+    if not isinstance(ctx_data, (bytes, bytearray)):
+        raise ValueError("ctx_data must be bytes")
     if len(ctx_data) < 2:
         return {}
     cipher_count = struct.unpack("<H", ctx_data[0:2])[0]

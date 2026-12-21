@@ -377,8 +377,11 @@ def normalize_host(target: str, default_scheme: str = "https://") -> str:
         Lowercased hostname without scheme, path, or port.
 
     Raises:
-        TargetSpecError: If the target does not contain a usable host.
+        TargetSpecError: If the target does not contain a usable host, or if
+            ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     normalized = target.strip()
     if "://" not in normalized:
         normalized = default_scheme + normalized

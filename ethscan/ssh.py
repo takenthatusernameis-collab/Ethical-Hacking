@@ -178,6 +178,8 @@ def _parse_ssh_banner(banner: str) -> dict[str, Any]:
     ``software_name``, and ``comments``; any field that could not be parsed
     is ``None``.
     """
+    if not isinstance(banner, str):
+        raise ValueError("banner must be a string")
     result: dict[str, Any] = {
         "protocol_version": None,
         "software_version": None,
@@ -367,6 +369,8 @@ def _read_packet(sock: socket.socket) -> bytes | None:
 
 def _parse_kexinit(payload: bytes) -> dict[str, list[str]]:
     """Parse SSH_MSG_KEXINIT payload and extract algorithm lists."""
+    if not isinstance(payload, (bytes, bytearray)):
+        raise ValueError("payload must be bytes")
     if len(payload) < 17:  # msg_type(1) + cookie(16)
         return {}
 
