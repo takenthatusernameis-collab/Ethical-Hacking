@@ -67,7 +67,17 @@ All prior closed angles stand: formatter/assessor/CLI hostile sweeps (formatter 
 - Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made.
 
 ## Next task (for the next agent)
-- None pending. Repository fully green (71995 passed / 147 skipped / 0 failed per full gate; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
+- None pending. Repository fully green on Python 3.14 (71995 passed / 147 skipped / 0 failed per full gate; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below.
+
+## Session (Mon Dec 21 2026): independent baseline re-verification; none pending
+
+### What was verified (this session)
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**
+- `python3 check_readme.py` -> **54 CLI commands; 0 drift both directions; exit 0**
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py tests/test_subdomains.py tests/test_subtake.py -q -p no:cacheprovider` -> **884 passed**
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`
+- No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
 
 ## Approaches already tried / ruled out (do not re-probe unchanged)
 
