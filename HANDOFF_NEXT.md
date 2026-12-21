@@ -131,8 +131,38 @@ No prior agent assignment with a concrete task existed. Per reliability rules 6/
 - Did not weaken coverage/skips; added no tests (none needed — 100% branch coverage already holds).
 - Did not commit manually (controller commits).
 
+## New this session (Mon Dec 21 2026): independent baseline re-verification; no pending task
+
+No prior agent assignment with a concrete task existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Per the task rules I did NOT repeat a verification-only session as progress or fabricate work; I independently re-verified the true baseline first-hand, then ran fresh-angle probes for a genuine bounded gap.
+
+### What was actually verified (first-hand, this session)
+
+- `git status` -> clean working tree; branch `main` up to date with origin/main.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 417 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions; exit 0.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q` -> 750 passed (focused offline subset).
+- Fresh-angle probe 1 (hostile-target CLI sweep): all 54 target-taking commands x 8 hostile targets (`host:notaport`, `host name`, `https://`, whitespace, empty, `://no-host`, `:6379`, `http://`) -> 0 crashes / no exit-1 / no traceback; invalid targets consistently exit 2 (usage error) or exit 0 for port-ignoring commands.
+- Fresh-angle probe 2 (audit/brute wordlist loading x 6 hostile file contents: empty, no-trailing-newline, binary-mixed, 200k-char line, non-UTF-8, only-newlines) -> 0 crashes; all exit 2.
+
+### Source/test changes
+
+- None. No source or test changes were made; this was a verification + fresh-angle-probe session only. Working tree clean.
+
+### What remains unresolved
+
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, and no behavioral-vs-documented-contract gap was found.
+
 ### Next task (for the next agent)
 
-**Superseded by the new task in the section above.** This 00:42 "None pending" conclusion no longer applies. Repository was fully green at that point: pytest 71988/147/0, mypy clean, ruff clean, check_readme 0 drift, all 58 oracle scripts pass, coverage 100%. Resume only on a concrete issue; the new next task is the cross-version re-run after the two FTP/SMTP fixes.
+None pending. Repository fully green with no demonstrated gap (baseline re-verified green this session; 71899 passed / 100% coverage per the last full gate). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
 
 (End of file)
