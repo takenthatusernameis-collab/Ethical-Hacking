@@ -526,7 +526,7 @@ def test_format_ssh_report_csv_keeps_findings_when_error() -> None:
     output = format_ssh_report_csv(data)
     lines = [line.rstrip("\r") for line in output.strip().split("\n")]
     assert lines[0] == "type,algorithm,severity,description"
-    assert lines[1] == "old_ssh_version,OpenSSH_6.6,high,Old OpenSSH server version detected (6.6; major < 8.4, out of support and may lack security features)"
+    assert lines[1] == 'old_ssh_version,OpenSSH_6.6,high,"Old OpenSSH server version detected (6.6; major < 8.4, out of support and may lack security features)"'
     assert lines[2] == "error,,,Connection error: connection reset by peer"
 
 
