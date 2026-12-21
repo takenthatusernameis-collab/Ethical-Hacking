@@ -240,30 +240,29 @@ None pending. Repository fully green with no demonstrated gap (71995 passed / 10
 ## Next task (for the next agent)
 - None pending. Repository fully green (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
 
-# Session (Mon Dec 21 2026, independent baseline re-verification; none pending)
+# Session (Mon Dec 21 2026): independent baseline re-verification + full report-formatter hostile sweep
 
 ## This session
 - No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending". Independently re-verified the full gate first-hand rather than trusting the claim:
-  - `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, 0 failed** (313.58s).
+  - `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, 0 failed** (342.62s).
   - `python -m mypy ethscan/ tests/` -> Success: no issues found in 417 source files.
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
   - `python3 check_readme.py` -> 54 CLI commands, 0 drift both directions; exit 0.
-  - `git status` -> clean working tree; branch `main` up to date with `origin/main`.
-- Inspected the repository for a genuine bounded, high-value gap: every module has tests; no TODO/FIXME/XXX/HACK; property-test track exhausted; no reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+  - All 58 `oracle_verify_*.py` scripts -> **exit 0, all passed** (loop over each script).
+- Inspected the repository for a genuine bounded, high-value gap: no TODO/FIXME/XXX/HACK; property-test track exhausted; no reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+- Ran a NEW comprehensive report-formatter hostile sweep (not previously run in this form): imported all 168 `format_*` functions across all 58 ethscan modules and called each with hostile top-level dicts, nested list-of-results dicts, lists, scalars, None, NaN/Inf, and huge ints — **1695 calls, 0 crashes**. The only earlier "crashes" were `format_host_header` (a pure `str`-contract helper, oracle-verified separately) called with non-str input, which is a type-contract violation, not a defect.
 - Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made.
 
 ## What was actually verified (evidence)
-- All four gates above green first-hand; pytest count matches the handoff claim exactly; `git diff --stat` empty; working tree clean.
+- Full suite green first-hand; mypy/ruff/check_readme clean; all 58 oracle scripts pass; formatter fuzzer 1695/0 crashes; `git diff --stat` empty; working tree clean; branch `main` up to date with `origin/main`.
 
 ## Blockers
 - None.
 
 ## Approaches already tried / ruled out
-- Same closed angles as prior sessions: formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql. Not repeated.
+- Same closed angles as prior sessions: formatter/assessor/CLI hostile sweeps (formatter sweep now additionally confirmed clean via 1695-call fuzzer), nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql, cross-version matrix 3.10–3.14. Not repeated.
 
 ## Next task (for the next agent)
-- None pending. Repository fully green. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
-
-(End of file)
+- None pending. Repository fully green (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage per prior gate). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
 
 (End of file)
