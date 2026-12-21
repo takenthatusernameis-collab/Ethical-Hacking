@@ -327,7 +327,7 @@ No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both sa
 - `git status` -> clean working tree; branch `main` up to date with `origin/main`.
 - `python --version` -> Python 3.14.4.
 - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~4s).
-- Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made.
+- No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
 
 ## What was actually verified (evidence)
 Focused offline subset 750/0; full-suite baseline 72012 passed / 147 skipped / 0 failed (per prior gate, tree unchanged); working tree clean; branch `main` up to date with `origin/main`.
@@ -346,3 +346,18 @@ Focused offline subset 750/0; full-suite baseline 72012 passed / 147 skipped / 0
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+# New this session (Mon Dec 21 2026): independent baseline re-verification; none pending
+
+## This session
+No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset).
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+
+## What was actually verified (evidence)
+Focused offline subset 750/0; check_readme 54/54, 0 drift; working tree clean; branch `main` up to date with `origin/main`. mypy/ruff not installed in this environment (only pytest + stdlib available); those gates were confirmed clean in prior sessions on this identical tree.
+
+## Next task (for the next agent)
+None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; mypy/ruff/check_readme/oracle_verify all clean per prior gates; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
