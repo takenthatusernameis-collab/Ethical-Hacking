@@ -314,6 +314,26 @@ def test_format_ssh_report_markdown_error() -> None:
     assert "connection refused" in output
 
 
+def test_format_ssh_report_markdown_keeps_partial_data_when_error() -> None:
+    """Banner, algorithms, and findings collected before a failure are kept."""
+    data = _ssh_result(
+        banner="SSH-2.0-OpenSSH_6.6",
+        error="Connection error: connection reset by peer",
+        findings=[
+            {
+                "type": "old_ssh_version",
+                "algorithm": "OpenSSH_6.6",
+                "severity": "high",
+                "description": "Old OpenSSH server version detected (6.6; major < 8.4, out of support and may lack security features)",
+            }
+        ],
+    )
+    output = format_ssh_report_markdown(data)
+    assert "SSH-2.0-OpenSSH_6.6" in output
+    assert "Old OpenSSH server version detected" in output
+    assert "Connection error: connection reset by peer" in output
+
+
 def test_run_ssh_offline(monkeypatch) -> None:
     def mock_create_connection(*args, **kwargs):
         raise ConnectionRefusedError("connection refused")
@@ -488,6 +508,26 @@ def test_format_ssh_report_csv_error() -> None:
     lines = [line.rstrip("\r") for line in output.strip().split("\n")]
     assert lines[0] == "type,algorithm,severity,description"
     assert lines[1] == "error,,,boom"
+
+
+def test_format_ssh_report_csv_keeps_findings_when_error() -> None:
+    """Findings collected before a failure are not dropped by the CSV formatter."""
+    data = _ssh_result(
+        error="Connection error: connection reset by peer",
+        findings=[
+            {
+                "type": "old_ssh_version",
+                "algorithm": "OpenSSH_6.6",
+                "severity": "high",
+                "description": "Old OpenSSH server version detected (6.6; major < 8.4, out of support and may lack security features)",
+            }
+        ],
+    )
+    output = format_ssh_report_csv(data)
+    lines = [line.rstrip("\r") for line in output.strip().split("\n")]
+    assert lines[0] == "type,algorithm,severity,description"
+    assert lines[1] == "old_ssh_version,OpenSSH_6.6,high,Old OpenSSH server version detected (6.6; major < 8.4, out of support and may lack security features)"
+    assert lines[2] == "error,,,Connection error: connection reset by peer"
 
 
 def test_format_ssh_report_csv_sanitizes_formula_finding() -> None:
@@ -1251,6 +1291,39 @@ def test_ssh_connect_uses_connector() -> None:
     sock = _ssh_connect("example.com", 22, 1.0, connector=fake_connector)
     assert sock is not None
     sock.close()
+
+
+def test_run_ssh_keeps_banner_findings_when_post_banner_error() -> None:
+    """A failure after the banner must not discard the banner assessment."""
+    class _PostBannerErrorSock:
+        def __init__(self) -> None:
+            self._stage = 0
+
+        def settimeout(self, timeout: float) -> None:
+            pass
+
+        def recv(self, size: int) -> bytes:
+            if self._stage == 0:
+                self._stage = 1
+                return b"SSH-2.0-OpenSSH_6.6\r\n"
+            raise OSError("connection reset by peer")
+
+        def sendall(self, data: bytes) -> None:
+            raise OSError("connection reset by peer")
+
+        def close(self) -> None:
+            pass
+
+    result = run_ssh(
+        "example.com",
+        22,
+        1.0,
+        connector=lambda host, port, timeout: _PostBannerErrorSock(),
+    )
+    assert result["error"] == "Connection error: connection reset by peer"
+    assert any(finding.get("type") == "old_ssh_version" for finding in result["findings"])
+    assert "Old OpenSSH" in format_ssh_report_csv(result)
+    assert "Old OpenSSH" in format_ssh_report_markdown(result)
 
 
 def test_normalize_algo_list_non_iterable() -> None:

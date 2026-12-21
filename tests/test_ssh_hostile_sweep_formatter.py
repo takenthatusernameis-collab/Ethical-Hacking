@@ -53,8 +53,8 @@ def test_ssh_formatters_hostile_nested_shapes_never_raise() -> None:
         assert isinstance(csv_text, str)
         assert "ethscan SSH Security Assessment Report" in md
         # A hostile host_key must not render a Host Key section from a
-        # non-dict value. The findings section is only rendered when there
-        # is no top-level error (the formatter returns early on error).
+        # non-dict value. Findings collected before an error are still
+        # rendered; a non-list findings value renders an empty findings section.
         if not isinstance(data.get("host_key"), dict):
             assert "## Host Key\n" not in md
         if not data.get("error") and not isinstance(data.get("findings"), (list, tuple)):

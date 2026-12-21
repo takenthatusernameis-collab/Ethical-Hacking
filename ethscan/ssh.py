@@ -658,11 +658,6 @@ def format_ssh_report_markdown(data: Mapping[str, object]) -> str:
     lines.append(f"- **Paramiko Available:** {'Yes' if data.get('paramiko_available') else 'No (stdlib only)'}")
     lines.append("")
 
-    if data.get("error"):
-        lines.append(f"- **Error:** {data.get('error')}")
-        lines.append("")
-        return "\n".join(lines)
-
     if data.get("banner"):
         lines.append(f"- **Server Banner:** `{data.get('banner')}`")
         lines.append("")
@@ -718,9 +713,17 @@ def format_ssh_report_markdown(data: Mapping[str, object]) -> str:
         lines.append("*No weak algorithms detected*")
         lines.append("")
 
+    if data.get("error"):
+        lines.append("")
+        lines.append(f"- **Error:** {data.get('error')}")
+
     return "\n".join(lines)
 def format_ssh_report_csv(data: Mapping[str, object]) -> str:
-    """Format SSH security assessment results as CSV."""
+    """Format SSH security assessment results as CSV.
+
+    Findings collected before a failure are still emitted; a non-empty error
+    is appended as a trailing row instead of replacing them.
+    """
     if not isinstance(data, Mapping):
         data = {}
     output = io.StringIO()
@@ -731,11 +734,6 @@ def format_ssh_report_csv(data: Mapping[str, object]) -> str:
         "severity",
         "description",
     ])
-
-    error = data.get("error")
-    if error:
-        writer.writerow(["error", "", "", str(error)])
-        return output.getvalue().rstrip("\r\n")
 
     findings = data.get("findings") or []
     if not isinstance(findings, list):
@@ -749,4 +747,9 @@ def format_ssh_report_csv(data: Mapping[str, object]) -> str:
             finding.get("severity", ""),
             finding.get("description", ""),
         ])
+
+    error = data.get("error")
+    if error:
+        writer.writerow(["error", "", "", str(error)])
+
     return output.getvalue().rstrip("\r\n")
