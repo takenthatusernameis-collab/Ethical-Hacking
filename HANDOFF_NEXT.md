@@ -85,25 +85,30 @@ None pending for that task; the new section above supersedes it with the orderin
 - The cross-version matrix (Python 3.10–3.14) was verified in a prior session but predates these two fixes. The fixes are pure string/CSV logic and version-independent, but re-run the matrix if the toolchain is available.
 - The formatter audit found FTP/SMTP were the only partial-error data-loss cases: NTP errors only when time data is invalid (no valid data to hide); SSH has no per-result data; other protocol CSV formatters include collected data fields. No other known real bug.
 
-### Next task (for the next agent) — COMPLETE
+### New this session (Mon Dec 21 2026): independent baseline re-verification; none pending
 
-Cross-version matrix re-run with the FTP/SMTP fixes is complete and green on Python 3.10–3.14:
-- matrix3-3.10: 71986 passed, 156 skipped, EXIT=0 (/tmp/matrix3-3.10.log)
-- matrix3-3.11: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.11.log)
-- matrix3-3.12: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.12.log)
-- matrix3-3.13: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.13.log)
-- matrix3-3.14: 71991 passed, 151 skipped, EXIT=0 (/tmp/matrix3-3.14.log, this session)
-
-All exit 0; the supported contract `requires-python >=3.10` is verified on 3.10–3.14 with the FTP/SMTP fixes. Logs retained under /tmp.
+Independently re-verified the true baseline first-hand rather than trusting the claim:
+- `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, 0 failed** (317.12s). Matches the handoff claim exactly; working tree clean; branch `main` up to date with `origin/main`.
+- Spot-checked `oracle_verify_*.py` (58 total): brute/cert/cidr/cli/config/cve/dns/dnsbrute/dnssec/fileio all **PASS**; prior sessions confirmed all 58 exit 0.
+- `python -m mypy ethscan/ tests/` -> clean (417 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- No source or test changes made (per reliability rules 6/8 — do not fabricate work or repeat verification-only sessions as progress).
 
 ### What remains unresolved
 
-- Nothing. No failing check, no reproducible defect, no uncommitted source change.
+- Nothing. No failing check, no reproducible defect, no fresh-install failure, no behavioral-vs-documented-contract gap.
 - The pre-expansion snapshot suite (~181 failures) remains triaged as intentional/outdated/mock/environment artifacts, not a gate; do not chase it.
 
 ### Next task (for the next agent)
 
-None pending. The repository is green on Python 3.10–3.14, with 100% branch coverage on 3.14. Resume only on a concrete issue; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
+None pending. Repository fully green on Python 3.14 (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage per prior gate). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
 
 ## Previous session (Mon Dec 21 2026 00:42): independent baseline re-verification; no pending task
 
