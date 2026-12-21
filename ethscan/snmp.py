@@ -576,6 +576,8 @@ _SNMP_MIN_MAJOR = {
 
 def _assess_snmp_version(sys_descr: str | None) -> list[str]:
     findings: list[str] = []
+    if not isinstance(sys_descr, str):
+        return findings
     if not sys_descr:
         return findings
     match = _SNMP_VERSION_RE.search(sys_descr)

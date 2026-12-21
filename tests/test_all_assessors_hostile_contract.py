@@ -58,7 +58,7 @@ HOSTILE_VALUES: list[Any] = [
 ]
 
 # Hostile string values for str-input assessors.
-HOSTILE_STRINGS: list[str | None] = [
+HOSTILE_STRINGS: list[Any] = [
     None,
     "",
     "x",
@@ -66,6 +66,7 @@ HOSTILE_STRINGS: list[str | None] = [
     "1.2.3",
     "a" * 1000,
     "\x00\x01\x02",
+    b"bytes",
 ]
 
 # A minimal valid dict input for dict-input assessors.
@@ -249,7 +250,7 @@ def test_list_assessor_survives_hostile_input(assessor: Assessor, value: Any) ->
 )
 @pytest.mark.parametrize(
     "value",
-    [None, "OpenSSH_9.3p1", "not a version"],
+    [None, "OpenSSH_9.3p1", "not a version", b"bytes"],
     ids=lambda v: f"hostile={type(v).__name__}",
 )
 def test_ssh_assessor_survives_hostile_input(assessor: Assessor, value: Any) -> None:

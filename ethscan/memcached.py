@@ -214,6 +214,8 @@ def _assess_stats(stats: dict[str, str]) -> list[str]:
 def _assess_version(version: str | None) -> list[str]:
     """Assess Memcached version and return findings."""
     findings: list[str] = []
+    if not isinstance(version, str):
+        return findings
     if not version:
         return findings
     findings.append(f"Memcached server version: {version}")

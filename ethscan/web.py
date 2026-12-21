@@ -64,6 +64,8 @@ _WEB_SERVER_VERSION_RE = re.compile(
 def _assess_web_server_version(server_header: str | None) -> list[str]:
     """Assess the Server header and return version-related findings."""
     findings: list[str] = []
+    if not isinstance(server_header, str):
+        return findings
     if not server_header:
         return findings
     match = _WEB_SERVER_VERSION_RE.search(server_header)

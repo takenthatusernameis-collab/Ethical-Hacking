@@ -101,6 +101,8 @@ def _assess_ftp_version(banner: str | None) -> list[str]:
     support.
     """
     findings: list[str] = []
+    if not isinstance(banner, str):
+        return findings
     if not banner:
         return findings
     match = re.search(

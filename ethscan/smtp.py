@@ -229,6 +229,8 @@ def _assess_smtp_version(banner: str | None) -> list[str]:
     server's minimum supported major version are treated as out of support.
     """
     findings: list[str] = []
+    if not isinstance(banner, str):
+        return findings
     if not banner:
         return findings
     match = _SMTP_VERSION_RE.search(banner)
