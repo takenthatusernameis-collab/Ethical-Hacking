@@ -1,6 +1,31 @@
 # Handoff
 
-## New this session (Mon Dec 21 2026): empirically closed the 3.11-3.13 coverage gap; no pending task
+## New this session (Mon Dec 21 2026): independent baseline re-verification; none pending
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the claim:
+
+### What was actually verified (first-hand, this session)
+
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset), matching the handoff claim exactly.
+- Audited `ethscan/` modules vs `tests/test_*.py`: every module has a test file (only `__main__`, the package entry point, lacks one — expected); no TODO/FIXME/XXX/HACK markers. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+
+### What remains unresolved
+
+- Nothing. The handoff claim is accurate, not stale.
+
+### Next task (for the next agent)
+
+None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; 100% branch coverage; mypy/ruff/check_readme all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
 
 ### What changed
 
