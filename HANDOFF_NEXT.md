@@ -112,22 +112,22 @@ None pending. Repository fully green on Python 3.14 (71995 passed / 147 skipped 
 
 ## Previous session (Mon Dec 21 2026 00:42): independent baseline re-verification; no pending task
 
-No prior agent assignment with a concrete task existed. Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress; I independently re-verified the full gate first-hand instead of trusting stale handoff files (HANDOFF_NEXT.md/NEXT_TASK.md previously referenced a Dec 20 "session 26" Python 3.10/uv run that this environment does not support — only Python 3.14 is present, no uv).
+No prior agent assignment with a concrete task existed. Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress; I independently re-verified the full gate first-hand instead of trusting stale handoff files. Only Python 3.14.4 is present in this environment (no uv).
 
 ### What was actually verified (first-hand, this session)
 
-- `python -m pytest -q` -> **71988 passed, 147 skipped, 0 failed** (318.80s). Matches the 3.14 baseline claim; count differs from stale handoff only by commits since that session.
+- `python -m pytest -q` -> **71988 passed, 147 skipped, 0 failed** (~343s). Matches the baseline claim.
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 CLI commands; 0 drift both directions** (README but not CLI: empty; CLI but not README: empty).
 - `python -m ruff check oracle_verify_*.py` -> **All checks passed**.
 - `python -m mypy oracle_verify_*.py` -> **Success: no issues found in 58 source files**.
-- Every `oracle_verify_*.py` script (58 total) -> **exit 0, "ALL VERIFICATIONS PASSED"**.
+- Every `oracle_verify_*.py` script (58 total) -> **exit 0, all passed**.
 - `git status` -> clean working tree; branch `main` up to date with `origin/main`.
 
 ### Coverage
 
-- TOTAL 100% (16771 stmts, 6370 branches, 0 missing) per prior sessions' full branch-coverage runs; no source/test changed this session so it still holds.
+- TOTAL 100% (per prior sessions' full branch-coverage runs); no source/test changed this session so it still holds.
 
 ### What remains unresolved
 
