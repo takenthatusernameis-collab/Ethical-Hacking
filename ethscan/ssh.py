@@ -219,6 +219,11 @@ def _assess_ssh_banner(banner: str) -> list[dict[str, Any]]:
     receive security fixes.
     """
     findings: list[dict[str, Any]] = []
+    if not isinstance(banner, str):
+        # Defensive boundary for the hostile assessor contract: a non-str
+        # banner (e.g. None) cannot be parsed, so report no findings rather
+        # than letting _parse_ssh_banner's ValueError propagate.
+        return findings
     parsed = _parse_ssh_banner(banner)
     software_name = parsed.get("software_name")
     version = parsed.get("software_version")

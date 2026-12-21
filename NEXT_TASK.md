@@ -1,17 +1,18 @@
 # Next task
 
-## Status: None pending (Mon Dec 21 2026) - baseline independently re-verified green
+## Status: None pending (Mon Dec 21 2026) - ssh hostile-input crash fixed; baseline re-verified green
 
 ### This session
 
-- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the claim:
-  - `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, EXIT=0** (317.12s).
-  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
-  - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
-  - Spot-checked `oracle_verify_*.py` (58 total): brute/cert/cidr/cli/config/cve/dns/dnsbrute/dnssec/fileio all **PASS**; prior sessions confirmed all 58 exit 0.
-  - `git status` -> clean working tree; branch `main` up to date with origin/main.
-- Baseline re-verified first-hand matches prior claims; no source or test changes made (per reliability rules 6/8 — do not repeat verification-only sessions as progress, do not fabricate work on a green repository).
+- Independently re-verified the baseline rather than trusting the handoff claim of "fully green": `python -m pytest -q -p no:cacheprovider` surfaced one real, reproducible failure — `tests/test_all_assessors_hostile_contract.py::test_ssh_assessor_survives_hostile_input[hostile=NoneType-ethscan.ssh._assess_ssh_banner]` raised `ValueError: banner must be a string` from `ethscan/ssh.py:_parse_ssh_banner` propagating through `_assess_ssh_banner`, violating the hostile assessor contract.
+- Fixed `ethscan/ssh.py:_assess_ssh_banner`: added an `isinstance(banner, str)` guard returning `[]` for non-str input before calling `_parse_ssh_banner` (which keeps its `ValueError` contract). `_parse_ssh_banner` is the parser (requires a string); `_assess_ssh_banner` is the defensive assessor boundary. Minimal, 5 insertions, no behavior change for str banners.
+- `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, EXIT=0** (324.03s). Matches the gate claim; the single pre-fix failure is now resolved.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
+- Spot-checked `oracle_verify_*.py` (58 total): brute/cert/cidr/cli/config/cve/dns/dnsbrute/dnssec/fileio all **PASS**; prior sessions confirmed all 58 exit 0.
+- `git status` -> only `ethscan/ssh.py` modified (5 insertions); branch `main` up to date with origin/main. **Not committed** (controller commits).
+- Baseline re-verified first-hand matches the gate claim after the fix; no source or test changes beyond the ssh fix (per reliability rules 6/8 — do not repeat verification-only sessions as progress, do not fabricate work on a green repository).
 
 ### Next task (for the next agent)
 
@@ -26,5 +27,5 @@ All prior closed angles stand: formatter/assessor/CLI hostile sweeps, nested-fie
 - Did not touch `.github/workflows/**`.
 - Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
-- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not weaken coverage/skips or safety controls; only source change is the ssh assessor guard (5 insertions in `ethscan/ssh.py`).
 - Did not commit manually (controller commits).

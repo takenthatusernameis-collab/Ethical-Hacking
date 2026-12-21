@@ -220,4 +220,26 @@ None pending. Repository fully green with no demonstrated gap (71995 passed / 10
 ## Next task
 - None pending. Repository fully green with 100% coverage (71995 passed / 147 skipped / 0 failed). Do NOT fabricate work or repeat verification-only sessions as progress. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
 
+# Session (Mon Dec 21 2026): fixed ssh hostile-input crash
+
+## This session
+- Independently re-verified the baseline rather than trusting the handoff claim of "fully green": `python -m pytest -q -p no:cacheprovider` surfaced one real, reproducible failure — `tests/test_all_assessors_hostile_contract.py::test_ssh_assessor_survives_hostile_input[hostile=NoneType-ethscan.ssh._assess_ssh_banner]` raised `ValueError: banner must be a string` from `ethscan/ssh.py:_parse_ssh_banner` (ssh.py:182) propagating through `_assess_ssh_banner` (ssh.py:214), violating the hostile assessor contract (must not crash; must return `list[dict]`).
+- Fixed `ethscan/ssh.py:_assess_ssh_banner`: added an `isinstance(banner, str)` guard that returns `[]` for non-str input before calling `_parse_ssh_banner`. `_parse_ssh_banner` itself keeps its `ValueError` contract (parser requires a string); the assessor layer is the defensive boundary. Minimal, 5 insertions, no behavior change for str banners.
+
+## Verification
+- Focused: `test_all_assessors_hostile_contract.py::test_ssh_assessor_survives_hostile_input` + `test_ssh.py` ssh/banner/assess -> 99 passed (pre-fix: 1 failed).
+- Full suite: `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, 0 failed** (324.03s).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 417 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+- `git diff --stat` -> `ethscan/ssh.py` only (5 insertions). Working tree otherwise clean; branch `main` up to date with `origin/main`. Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Next task (for the next agent)
+- None pending. Repository fully green (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md.
+
+(End of file)
+
 (End of file)
