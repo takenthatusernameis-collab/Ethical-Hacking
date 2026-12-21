@@ -2,6 +2,7 @@
 
 import socket
 import sys
+import threading
 import types
 from typing import Any, cast
 
@@ -241,6 +242,105 @@ def test_run_subdomains_recursive_stops_early_when_no_resolved(monkeypatch) -> N
     assert results["per_depth"][1]["subdomains_tested"] == 0
     assert results["per_depth"][2]["subdomains_tested"] == 0
     assert results["per_depth"][3]["subdomains_tested"] == 0
+
+
+def test_run_subdomains_results_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+    """``resolved``/``per_depth``/``all_results`` are hostname-ordered, not completion-ordered."""
+    fast_done = threading.Event()
+    release_slow = threading.Event()
+
+    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+        if domain == "example.com" and subdomain == "zzz":
+            fast_done.set()
+            return "zzz", "1.1.1.1"
+        if domain == "example.com" and subdomain == "aaa":
+            release_slow.wait(timeout=5.0)
+            return "aaa", "2.2.2.2"
+        return subdomain, None
+
+    monkeypatch.setattr("ethscan.subdomains.resolve_subdomain", mock_resolve_subdomain)
+
+    timer = threading.Timer(0.2, release_slow.set)
+    timer.daemon = True
+    timer.start()
+    try:
+        results = run_subdomains(
+            "example.com",
+            subdomains=["zzz", "aaa"],
+            timeout=1.0,
+            max_workers=2,
+        )
+    finally:
+        timer.cancel()
+
+    expected = ["aaa.example.com", "zzz.example.com"]
+    assert [entry["hostname"] for entry in cast("list[dict[str, Any]]", results["resolved"])] == expected
+    depth0 = cast("list[dict[str, Any]]", results["per_depth"][0]["results"])
+    assert [entry["hostname"] for entry in depth0] == expected
+    assert [entry["hostname"] for entry in cast("list[dict[str, Any]]", results["all_results"])] == expected
+
+    markdown = format_subdomains_report_markdown(cast("dict[str, Any]", results))
+    section = markdown.split("## Resolved Subdomains", 1)[1].split("## All Results", 1)[0]
+    assert section.index("aaa.example.com") < section.index("zzz.example.com")
+
+
+def test_run_subdomains_recursive_results_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+    """Recursive per-depth results and base-domain order are hostname-stable."""
+    fast_done = threading.Event()
+    release_slow = threading.Event()
+
+    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+        if domain == "example.com" and subdomain == "zzz":
+            fast_done.set()
+            return "zzz", "1.1.1.1"
+        if domain == "example.com" and subdomain == "aaa":
+            release_slow.wait(timeout=5.0)
+            return "aaa", "2.2.2.2"
+        if subdomain == "dev":
+            if domain == "example.com":
+                return "dev", None
+            return "dev", "3.3.3.3"
+        return subdomain, None
+
+    monkeypatch.setattr("ethscan.subdomains.resolve_subdomain", mock_resolve_subdomain)
+
+    timer = threading.Timer(0.2, release_slow.set)
+    timer.daemon = True
+    timer.start()
+    try:
+        results = run_subdomains(
+            "example.com",
+            subdomains=["zzz", "aaa", "dev"],
+            timeout=1.0,
+            recursive=True,
+            max_depth=1,
+            max_workers=2,
+        )
+    finally:
+        timer.cancel()
+
+    depth0 = cast("list[dict[str, Any]]", results["per_depth"][0]["results"])
+    assert [entry["hostname"] for entry in depth0] == [
+        "aaa.example.com",
+        "dev.example.com",
+        "zzz.example.com",
+    ]
+    depth1 = cast("list[dict[str, Any]]", results["per_depth"][1]["results"])
+    assert [entry["hostname"] for entry in depth1] == [
+        "aaa.aaa.example.com",
+        "aaa.zzz.example.com",
+        "dev.aaa.example.com",
+        "dev.zzz.example.com",
+        "zzz.aaa.example.com",
+        "zzz.zzz.example.com",
+    ]
+    resolved_hostnames = [entry["hostname"] for entry in cast("list[dict[str, Any]]", results["resolved"])]
+    assert resolved_hostnames == [
+        "aaa.example.com",
+        "dev.aaa.example.com",
+        "dev.zzz.example.com",
+        "zzz.example.com",
+    ]
 
 
 def test_format_subdomains_report_json() -> None:

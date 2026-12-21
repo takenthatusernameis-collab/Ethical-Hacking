@@ -568,6 +568,8 @@ def run_subtake(
                 seen_hostnames.add(hostname_res)
                 all_results.append(result)
 
+    vulnerable.sort(key=lambda entry: str(entry.get("hostname", "")))
+
     return {
         "target": target,
         "domain": domain,

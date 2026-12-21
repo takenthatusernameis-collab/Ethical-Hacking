@@ -365,6 +365,71 @@ def test_run_subtake_no_http_fingerprint(monkeypatch) -> None:
     assert "CNAME points to vulnerable service" in cast("str", takeover["evidence"])
 
 
+def test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+    """``vulnerable`` is reported in hostname order, not thread-completion order."""
+    fast_done = threading.Event()
+    release_slow = threading.Event()
+
+    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+        if hostname == "zzz.example.com":
+            fast_done.set()
+            return "mybucket.s3.amazonaws.com"
+        if hostname == "aaa.example.com":
+            release_slow.wait(timeout=5.0)
+            return "mybucket.s3.amazonaws.com"
+        return None
+
+    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+        return []
+
+    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+        return []
+
+    def mock_check_takeover(cname):
+        return {
+            "service": "AWS S3",
+            "cname": cname,
+            "fingerprint": "NoSuchBucket",
+            "description": "test",
+        }
+
+    def mock_check_http(hostname, timeout=5.0):
+        return None
+
+    monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
+    monkeypatch.setattr("ethscan.subtake.resolve_a_records", mock_resolve_a)
+    monkeypatch.setattr("ethscan.subtake.resolve_aaaa_records", mock_resolve_aaaa)
+    monkeypatch.setattr("ethscan.subtake.check_takeover_signature", mock_check_takeover)
+    monkeypatch.setattr("ethscan.subtake.check_http_fingerprint", mock_check_http)
+
+    timer = threading.Timer(0.2, release_slow.set)
+    timer.daemon = True
+    timer.start()
+    try:
+        results = run_subtake(
+            "example.com",
+            subdomains=["zzz", "aaa"],
+            timeout=1.0,
+            max_workers=2,
+        )
+    finally:
+        timer.cancel()
+
+    assert results["vulnerable_count"] == 2
+    vulnerable = cast("list[dict[str, object]]", results["vulnerable"])
+    assert [entry["hostname"] for entry in vulnerable] == [
+        "aaa.example.com",
+        "zzz.example.com",
+    ]
+    assert [entry["hostname"] for entry in cast("list[dict[str, object]]", results["all_results"])] == [
+        "aaa.example.com",
+        "zzz.example.com",
+    ]
+    markdown = format_subtake_report_markdown(cast("dict[str, object]", results))
+    section = markdown.split("## Vulnerable Subdomains", 1)[1].split("## All Results", 1)[0]
+    assert section.index("aaa.example.com") < section.index("zzz.example.com")
+
+
 def test_format_subtake_report_json() -> None:
     data = {
         "target": "example.com",

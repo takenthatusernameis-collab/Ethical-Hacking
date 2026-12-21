@@ -202,6 +202,7 @@ def run_subdomains(
                 depth_results.append(
                     {"subdomain": label, "hostname": hostname, "ip": None, "depth": depth}
                 )
+        depth_results.sort(key=lambda entry: str(entry.get("hostname", "")))
         return depth_results
 
     # Depth 0: enumerate against the base domain
@@ -224,11 +225,11 @@ def run_subdomains(
             # Find resolved subdomains from previous depth to use as base for next depth
             prev_depth = per_depth_results[depth - 1]
             prev_results = prev_depth.get("results") or []
-            base_domains = [
+            base_domains = sorted(
                 r["hostname"]
                 for r in prev_results
                 if isinstance(r, dict) and r.get("ip") is not None
-            ]
+            )
 
             if not base_domains:
                 # No resolved subdomains at previous depth, stop early
@@ -254,6 +255,7 @@ def run_subdomains(
                         depth_results.append(entry)
 
             all_results.extend(depth_results)
+            depth_results.sort(key=lambda entry: str(entry.get("hostname", "")))
             per_depth_results.append(
                 {
                     "depth": depth,
@@ -265,6 +267,7 @@ def run_subdomains(
 
     # Build resolved list (all results with IP, across all depths)
     resolved = [r for r in all_results if r.get("ip") is not None]
+    resolved.sort(key=lambda entry: str(entry.get("hostname", "")))
 
     # Build all_results without depth field for backward compatibility
     all_results_no_depth = [

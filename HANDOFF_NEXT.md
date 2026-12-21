@@ -1,5 +1,48 @@
 # Handoff
 
+## New this session (Mon Dec 21 2026): deterministic result ordering in subdomains/subtake
+
+A real defect was found by auditing concurrent result collection: `subdomains.run_subdomains` and `subtake.run_subtake` appended per-depth/vulnerable results in thread-completion order, so JSON/Markdown report ordering varied run-to-run whenever workers completed out of order. CSV was already stable (it uses the sorted `all_results`).
+
+### What changed
+
+- `ethscan/subdomains.py`:
+  - `_enumerate_depth` sorts its results by hostname before returning.
+  - Recursive base domains are sorted by hostname, and each depth's `depth_results` are sorted before being attached to `per_depth`.
+  - The top-level `resolved` list is sorted by hostname (it previously kept completion order and the `depth` field).
+- `ethscan/subtake.py`: `vulnerable` is sorted by hostname before return (`all_results` was already sorted; the CSV formatter already used `all_results`).
+- Regression tests (3; all fail on the unfixed source and pass with it):
+  - `tests/test_subdomains.py::test_run_subdomains_results_sorted_when_threads_complete_out_of_order` (depth 0, `resolved`, `per_depth[0]`, `all_results`, Markdown section).
+  - `tests/test_subdomains.py::test_run_subdomains_recursive_results_sorted_when_threads_complete_out_of_order` (depth 0, depth 1 including base-domain order and `resolved`).
+  - `tests/test_subtake.py::test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order` (`vulnerable`, `all_results`, Markdown vulnerable section).
+  - Tests use `threading.Event`/`threading.Timer` to force fast-completion-before-slow completion deterministically; no timing is involved in the assertion path beyond the 0.2 s slow-result release.
+
+### What was actually verified (first-hand)
+
+- Focused: `tests/test_subdomains.py tests/test_subtake.py` -> **134 passed** (131 baseline + 3 new).
+- Mutation check: stashed only `ethscan/subdomains.py`/`ethscan/subtake.py`, ran the 3 new tests -> **3 failed** (confirmed they catch the defect); restored via `git stash pop`.
+- Full suite with branch coverage on 3.14: **71995 passed, 147 skipped, 0 failed** (313.47s); TOTAL **100%** (16824 stmts, 6394 branches, 0 missing).
+- Full suite (plain, matrix venvs) with the new tests: 3.10 **71986 passed/156 skipped/0** (446.02s), 3.11 **71991/151/0** (344.20s), 3.12 **71991/151/0** (331.41s), 3.13 **71991/151/0** (323.71s). All exit 0. The +3 count vs the prior matrix is exactly the new regression tests; skip counts are version-specific and unchanged.
+- `python -m mypy ethscan/ tests/` -> clean (417 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `python3 check_readme.py` -> 54 commands, 0 drift; `git diff --check` clean.
+- `python oracle_verify_subdomains.py` -> 7155 checks, exit 0; `python oracle_verify_subtake.py` -> exit 0.
+- Diff (uncommitted; controller commits): `ethscan/subdomains.py`, `ethscan/subtake.py`, `tests/test_subdomains.py`, `tests/test_subtake.py` (172 insertions, 2 deletions).
+
+### What remains unresolved
+
+- Nothing from this task. No failing check and no reproducible defect other than the ordering bug now fixed and covered.
+- The pre-expansion snapshot suite (~181 failures) remains triaged as intentional/outdated/mock/environment artifacts, not a gate; do not chase it.
+
+### Next task (for the next agent)
+
+None pending. The repository is green on Python 3.10–3.14, with 100% branch coverage on 3.14. Resume only on a concrete issue; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. The ordering fix is committed only when the controller commits the four code/test files (plus these handoff notes).
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; added only deterministic ordering fixes and regression tests.
+- Did not commit manually (controller commits).
+
 ## New this session (Mon Dec 21 2026): cross-version matrix complete
 
 The cross-version suite re-run (next task from the prior handoff) is complete and green:
@@ -22,7 +65,7 @@ The cross-version suite re-run (next task from the prior handoff) is complete an
 
 ### Next task (for the next agent)
 
-None pending. Resume only on a concrete issue; inspect `/tmp/matrix2-*.log` and current `git status` before repeating verification work.
+None pending for that task; the new section above supersedes it with the ordering fix and its own next-task line. Resume only on a concrete issue; inspect `/tmp/matrix3-*.log`, `/tmp/matrix2-*.log`, and current `git status` before repeating verification work.
 
 (End of file)
 
