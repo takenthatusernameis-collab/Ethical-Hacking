@@ -7,13 +7,17 @@
 - No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the claim:
   - `git status` -> clean working tree; branch `main` up to date with `origin/main`.
   - `python --version` -> Python 3.14.4.
-  - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, 4.73s), matching the handoff claim.
+  - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset), matching the handoff claim.
+  - `python -m pytest -q -p no:cacheprovider` -> **72002 passed, 157 skipped, 0 failed** (~7m59s) full suite.
+  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+  - `python3 check_readme.py` -> **54 CLI commands; 0 drift both directions; exit 0**.
   - Audited `ethscan/` modules vs `tests/test_*.py`: every module has a test file (only `__main__`, the package entry point, lacks one — expected); no TODO/FIXME/XXX/HACK markers.
 - Per reliability rules 6/8 (do not fabricate work; do not repeat verification-only sessions as progress), no source or test changes were made.
 
 ## Next task (for the next agent)
 
-None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; 100% branch coverage; mypy/ruff/check_readme all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+None pending. Repository fully green on Python 3.14 (72002 passed / 157 skipped / 0 failed per full gate; 100% branch coverage per prior gates; mypy/ruff/check_readme all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
 
 ## This session (Mon Dec 21 2026): independent baseline re-verification; none pending
 - No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Per reliability rules 6/8 I did NOT fabricate work or repeat a verification-only session as progress; I independently re-verified the full gate first-hand rather than trusting the claim.
