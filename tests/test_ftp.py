@@ -770,6 +770,49 @@ def test_format_ftp_report_csv_comma_escaping() -> None:
     assert reader[1][5] == "530, no, way"
 
 
+def test_format_ftp_report_csv_error_keeps_collected_banner() -> None:
+    """A banner read before a later login failure must not be dropped."""
+    data = {
+        "target": "ftp.example.com",
+        "host": "ftp.example.com",
+        "port": 21,
+        "banner": "220 server, ready, for you",
+        "anonymous_login": False,
+        "anonymous_message": "530, no, way",
+        "error": "err, one, two",
+    }
+    output = format_ftp_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    assert reader[1][3] == "220 server, ready, for you"
+    assert reader[1][4] == "false"
+    assert reader[1][5] == "530, no, way"
+    assert reader[1][6] == "err, one, two"
+
+
+def test_run_ftp_login_failure_csv_keeps_banner() -> None:
+    """End-to-end: a successful banner survives a login failure in CSV output."""
+
+    class _LoginFailsAfterBanner:
+        def connect(self, host, port, timeout=30):
+            return "220 ready"
+
+        def getwelcome(self):
+            return "220 ready"
+
+        def login(self, user="anonymous", passwd="", account=""):
+            raise RuntimeError("hostile login transport")
+
+        def close(self):
+            pass
+
+    result = run_ftp("ftp.example.com", timeout=2.0, connector=_LoginFailsAfterBanner)
+    assert result["banner"] == "220 ready"
+    assert result["error"] == "login failed: hostile login transport"
+    reader = list(csv.reader(io.StringIO(format_ftp_report_csv(result))))
+    assert reader[1][3] == "220 ready"
+    assert reader[1][6] == "login failed: hostile login transport"
+
+
 def test_format_ftp_report_csv_sanitizes_formula_banner() -> None:
     data = {
         "target": "ftp.example.com",

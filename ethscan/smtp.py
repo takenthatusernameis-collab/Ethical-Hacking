@@ -499,7 +499,34 @@ def format_smtp_report_csv(data: dict[str, Any]) -> str:
     writer.writerow(["target", "host", "port", "user", "found", "code", "description"])
 
     error = data.get("error")
-    if error:
+    users = _normalize_users(data.get("users"))
+
+    if users:
+        for u in users:
+            found = u.get("found")
+            found_str = "true" if found is True else ("false" if found is False else "")
+            writer.writerow([
+                data.get("target", ""),
+                data.get("host", ""),
+                data.get("port", ""),
+                u.get("user", ""),
+                found_str,
+                u.get("code") or "",
+                u.get("description", "") or "",
+            ])
+        if error:
+            # Keep the collected users and surface the top-level failure in a
+            # trailing summary row instead of discarding the user results.
+            writer.writerow([
+                data.get("target", ""),
+                data.get("host", ""),
+                data.get("port", ""),
+                "",
+                "",
+                "",
+                str(error),
+            ])
+    elif error:
         writer.writerow([
             data.get("target", ""),
             data.get("host", ""),
@@ -509,16 +536,7 @@ def format_smtp_report_csv(data: dict[str, Any]) -> str:
             "",
             str(error),
         ])
-        findings = _normalize_findings(data.get("findings"))
-        if findings:
-            writer.writerow([])
-            writer.writerow(["finding"])
-            for finding in findings:
-                writer.writerow([finding])
-        return output.getvalue().rstrip("\r\n")
-
-    users = _normalize_users(data.get("users"))
-    if not users:
+    else:
         relay = data.get("open_relay")
         if relay is True:
             found_str, desc = "true", "open relay"
@@ -535,19 +553,6 @@ def format_smtp_report_csv(data: dict[str, Any]) -> str:
             "",
             desc,
         ])
-    else:
-        for u in users:
-            found = u.get("found")
-            found_str = "true" if found is True else ("false" if found is False else "")
-            writer.writerow([
-                data.get("target", ""),
-                data.get("host", ""),
-                data.get("port", ""),
-                u.get("user", ""),
-                found_str,
-                u.get("code") or "",
-                u.get("description", "") or "",
-            ])
 
     findings = _normalize_findings(data.get("findings"))
     if findings:

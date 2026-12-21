@@ -599,6 +599,27 @@ def test_format_smtp_report_csv_with_users() -> None:
     assert reader[2] == ["mail.example.com", "mail.example.com", "25", "root", "false", "550", "no such user"]
 
 
+def test_format_smtp_report_csv_error_keeps_collected_users() -> None:
+    """A relay-check failure after VRFY must not discard the collected users."""
+    data = {
+        "target": "mail.example.com",
+        "host": "mail.example.com",
+        "port": 25,
+        "users": [
+            {"user": "admin", "found": True, "code": 250, "description": "will accept"},
+            {"user": "root", "found": False, "code": 550, "description": "no such user"},
+        ],
+        "open_relay": None,
+        "error": "relay check failed: boom",
+    }
+    output = format_smtp_report_csv(data)
+    reader = list(csv.reader(io.StringIO(output)))
+    assert reader[1] == ["mail.example.com", "mail.example.com", "25", "admin", "true", "250", "will accept"]
+    assert reader[2] == ["mail.example.com", "mail.example.com", "25", "root", "false", "550", "no such user"]
+    assert reader[3][3] == ""
+    assert reader[3][6] == "relay check failed: boom"
+
+
 def test_format_smtp_report_csv_no_users_open_relay() -> None:
     data = {
         "target": "mail.example.com",
@@ -1014,6 +1035,59 @@ def test_run_smtp_relay_rcpt_exception_sets_open_relay_none_and_preserves_error(
         res = run_smtp("127.0.0.1:2525", timeout=0.1, check_relay=True, connector=lambda a, t: FakeSock())
         assert res["open_relay"] is None
         assert res["error"] == "relay check failed: rcpt timeout"
+    finally:
+        smtp_mod._send_command = orig_send
+        smtp_mod._read_response = orig_read
+
+
+def test_run_smtp_relay_failure_keeps_users_in_csv() -> None:
+    """Users probed before a relay-check failure must survive CSV formatting."""
+    import socket as _socket
+
+    import ethscan.smtp as smtp_mod
+
+    class FakeSock:
+        def settimeout(self, t):
+            pass
+
+        def close(self):
+            pass
+
+    orig_send = smtp_mod._send_command
+    orig_read = smtp_mod._read_response
+    try:
+        def read_banner(sock, timeout):
+            return ["220 hello"]
+
+        def send_cmd(sock, cmd, timeout):
+            if cmd.startswith("EHLO"):
+                return ["250-fake", "250 OK"]
+            if cmd.startswith("VRFY"):
+                return ["250 user exists"]
+            if cmd.startswith("MAIL FROM"):
+                return ["250 sender ok"]
+            if cmd.startswith("RCPT TO"):
+                raise _socket.timeout("rcpt timeout")
+            return []
+
+        smtp_mod._read_response = cast(Any, read_banner)
+        smtp_mod._send_command = cast(Any, send_cmd)
+        res = run_smtp(
+            "127.0.0.1:2525",
+            timeout=0.1,
+            users=["alice"],
+            check_relay=True,
+            connector=lambda a, t: FakeSock(),
+        )
+        assert len(res["users"]) == 1
+        assert res["users"][0]["code"] == 250
+        assert res["users"][0]["description"] == "user known"
+        assert res["error"] == "relay check failed: rcpt timeout"
+        reader = list(csv.reader(io.StringIO(format_smtp_report_csv(res))))
+        assert reader[1][3] == "alice"
+        assert reader[1][5] == "250"
+        assert reader[1][6] == "user known"
+        assert reader[2][6] == "relay check failed: rcpt timeout"
     finally:
         smtp_mod._send_command = orig_send
         smtp_mod._read_response = orig_read

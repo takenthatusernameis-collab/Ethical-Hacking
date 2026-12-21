@@ -1,6 +1,37 @@
 # Handoff
 
-## Session (Mon Dec 21 2026): independent baseline re-verification; no pending task
+## New this session (Mon Dec 21 2026, after the 00:42 handoff)
+
+The 00:42 handoff said no pending task and no source changes. I did not repeat verification-only work; I audited the pre-expansion snapshot suite (`origin/fix/dnspython-requirements`, 5461 tests) against main, triaged its failures, and found/fixed two real CSV data-loss bugs that the current suite did not cover:
+
+1. **FTP CSV error row dropped collected data.** When the banner was read successfully but a later anonymous-login step failed, `format_ftp_report_csv` emitted an error row with empty banner/anonymous_login/anonymous_message, hiding the banner. It now keeps those collected fields in the error row (docstring updated). Regression tests: formatter-level plus end-to-end `test_run_ftp_login_failure_csv_keeps_banner`.
+2. **SMTP CSV error row dropped collected users.** When VRFY users were collected but a later relay-check failure set the top-level error, `format_smtp_report_csv` returned early with only an error row, hiding the users. It now emits the user rows plus a trailing error row. Regression tests: formatter-level plus end-to-end `test_run_smtp_relay_failure_keeps_users_in_csv`.
+
+### What was actually verified (first-hand)
+
+- Full suite with branch coverage: **71992 passed, 147 skipped, 0 failed** (319.70s); coverage **100%** (16820 stmts, 6394 branches, 0 missing).
+- `python -m mypy ethscan/` -> clean (60 source files); `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `python check_readme.py` -> 54 commands, 0 drift.
+- Focused: `tests/test_ftp.py` 64 passed; `tests/test_smtp.py` 112 passed (including 4 new regression tests); old snapshot `test_ftp.py` 38 passed; old snapshot `test_smtp.py` 68 passed.
+- `git diff --check` clean; working tree has 4 modified files (+161/-35): `ethscan/ftp.py`, `ethscan/smtp.py`, `tests/test_ftp.py`, `tests/test_smtp.py`. **Not committed** (controller commits).
+
+### What remains unresolved
+
+- The pre-expansion snapshot suite still reports **181 failures** (down from 182 after the FTP fix; the SMTP bug was not covered by it). I triaged these as intentional/outdated/mock/environment artifacts, not current-suite failures: schema/format changes (hash CSV, scan Protocol column, version key/value, fuzz label, NTP error row), documented contract changes (mysql/mongodb/mssql unusable target exit 2; web/empty target rejection; redis non-numeric port; trace empty host), API/signature changes (ping `_resolve_host` triple, DNS DO bit, OUI 6 hex, TNS protocol vs server version, WHOIS priority, config fmt/output_fmt exception), and old mocks patching removed resolver/socket helpers (osdetect/ping/mongodb/s3/geo). Do not chase them as pass/fail; only treat a failure as actionable if it contradicts README/current tests. The current suite is authoritative and green.
+- The cross-version matrix (Python 3.10–3.14) was verified in a prior session but predates these two fixes. The fixes are pure string/CSV logic and version-independent, but re-run the matrix if the toolchain is available.
+- The formatter audit found FTP/SMTP were the only partial-error data-loss cases: NTP errors only when time data is invalid (no valid data to hide); SSH has no per-result data; other protocol CSV formatters include collected data fields. No other known real bug.
+
+### Next task (for the next agent)
+
+**Re-run the cross-version suite (Python 3.10–3.14) on the tree with the FTP/SMTP fixes and record the matrix.** The prior cross-version run predates these fixes; verify the supported contract (`requires-python >=3.10`). Use uv/venvs if present; if unavailable, install uv + Python 3.10–3.13 (the prior session did) or record that the fixes are version-independent and rely on the 3.14 full-suite/coverage evidence. If any version fails, fix the cause and rerun. Do not use the pre-expansion snapshot suite as a gate. Confirm the controller commits the four-file diff; if not, coordinate/commit per the controller workflow.
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; added regression tests for the two fixes only.
+- Did not commit manually (controller commits).
+
+## Previous session (Mon Dec 21 2026 00:42): independent baseline re-verification; no pending task
 
 No prior agent assignment with a concrete task existed. Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress; I independently re-verified the full gate first-hand instead of trusting stale handoff files (HANDOFF_NEXT.md/NEXT_TASK.md previously referenced a Dec 20 "session 26" Python 3.10/uv run that this environment does not support — only Python 3.14 is present, no uv).
 
@@ -37,6 +68,6 @@ No prior agent assignment with a concrete task existed. Per reliability rules 6/
 
 ### Next task (for the next agent)
 
-**None pending.** Repository is fully green: pytest 71988/147/0, mypy clean (417 files + 58 oracle scripts), ruff clean, check_readme 0 drift, all 58 oracle scripts pass, coverage 100%. Resume only if a concrete issue is reported; reproduce it concretely (focused failing check, fresh-install failure, or behavioral evidence vs documented contract) before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+**Superseded by the new task in the section above.** This 00:42 "None pending" conclusion no longer applies. Repository was fully green at that point: pytest 71988/147/0, mypy clean, ruff clean, check_readme 0 drift, all 58 oracle scripts pass, coverage 100%. Resume only on a concrete issue; the new next task is the cross-version re-run after the two FTP/SMTP fixes.
 
 (End of file)

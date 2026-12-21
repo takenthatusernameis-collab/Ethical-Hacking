@@ -288,7 +288,10 @@ def format_ftp_report_csv(data: dict[str, Any]) -> str:
     ``target,host,port,banner,anonymous_login,anonymous_message,error``.
     A top-level probe error is surfaced as a dedicated error row (mirroring
     the Markdown ``- **Error:**`` rendering and the ssh/smtp CSV pattern)
-    instead of being buried as the last field of a summary row.
+    instead of being buried as the last field of a summary row. Any banner
+    or anonymous-login fields already collected are kept in that row so a
+    successful banner read is not lost when a later step (for example the
+    anonymous login) fails.
     """
     if not isinstance(data, dict):
         data = {}
@@ -296,15 +299,23 @@ def format_ftp_report_csv(data: dict[str, Any]) -> str:
     writer = csv_writer(output)
     writer.writerow(["target", "host", "port", "banner", "anonymous_login", "anonymous_message", "error"])
 
+    anon = data.get("anonymous_login")
+    if anon is True:
+        anon_str = "true"
+    elif anon is False:
+        anon_str = "false"
+    else:
+        anon_str = ""
+
     error = data.get("error")
     if error:
         writer.writerow([
             data.get("target", ""),
             data.get("host", ""),
             data.get("port", ""),
-            "",  # banner
-            "",  # anonymous_login
-            "",  # anonymous_message
+            data.get("banner") or "",
+            anon_str,
+            data.get("anonymous_message") or "",
             str(error),
         ])
         findings = _normalize_findings(data.get("findings"))
@@ -315,13 +326,6 @@ def format_ftp_report_csv(data: dict[str, Any]) -> str:
                 writer.writerow([finding])
         return output.getvalue().rstrip("\r\n")
 
-    anon = data.get("anonymous_login")
-    if anon is True:
-        anon_str = "true"
-    elif anon is False:
-        anon_str = "false"
-    else:
-        anon_str = ""
     writer.writerow([
         data.get("target", ""),
         data.get("host", ""),
