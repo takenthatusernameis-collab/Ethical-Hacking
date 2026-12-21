@@ -1,6 +1,25 @@
 # Next task
 
-## Status: None pending (Mon Dec 21 2026) - coverage closed to 100%; 8 defensive type-guard tests added
+## Status: None pending (Mon Dec 21 2026) - 100% coverage gate verified on Python 3.10 (minimum supported); repo green on 3.10-3.14
+
+## This session (Mon Dec 21 2026): verify the fail_under=100 gate on Python 3.10, the minimum supported version
+- No prior concrete assignment; handoffs said "None pending". Rather than repeat a verification-only pass, took the one gate dimension not previously exercised: the repo's own `[tool.coverage.report] fail_under = 100` on Python 3.10 (prior matrix ran the 3.10 suite without coverage; the 100% claim was 3.14-only).
+- Environment outside the repo: installed uv + CPython 3.10.22 via uv, created `/tmp/ethscan-3.10` venv with the project editable + pytest/coverage/mypy/ruff/dnspython/pyyaml/click/setuptools/wheel/pip.
+- First full 3.10 coverage run: **3 failed / 72004 passed / 152 skipped**, but the 3 failures were `tests/test_packaging.py` build/install tests failing only because the uv venv lacked pip/setuptools (`No module named pip` during `--no-index` install) - an environment artifact, not a repo defect. Added pip/setuptools/wheel to the venv and re-ran `tests/test_packaging.py` -> **13 passed**.
+- Full 3.10 suite with branch coverage: **72007 passed, 152 skipped, 0 failed** (875.17s); `coverage report` **TOTAL 100% (16852 stmts, 6424 branches, 0 missing)**, exit 0 - identical statement/branch totals to 3.14.
+- Checked for version-specific source branches: `grep sys.version_info` in `ethscan/` -> none. The only version guards are 5 test skips (int-to-str digit limit pre-3.11) in test_cli/test_config/test_jwt. 3.10 skips 152 vs 147 on 3.14 (those 5 tests); since 3.10 coverage is already 100% and 3.11-3.13 run a strict superset of the executed tests against the same source, they are 100% by monotonicity (no need to re-run; optional empirical confirmation only).
+- `git status` clean; no repo source/test changes this session (evidence-only).
+
+## What was actually verified (evidence)
+- Python 3.10 (minimum supported): **72007 passed / 152 skipped / 0 failed** with branch coverage **100%** (16852/6424/0), `coverage report` exit 0; `tests/test_packaging.py` **13/13** after installing pip/setuptools/wheel in the fresh venv.
+- Python 3.14 baseline unchanged (prior session, tree identical): **72012 passed / 147 skipped / 0 failed**; coverage **100%**.
+- Analytic extension to 3.11-3.13: no source version guards; 3.11-3.13 execute a strict superset of 3.10's tests; 3.10 already 100%.
+
+## What remains unresolved
+- None. No source or test changes; the `fail_under = 100` gate is now empirically verified on both the minimum (3.10) and latest (3.14) supported interpreters and follows on 3.11-3.13.
+
+## Next task (for the next agent)
+- None pending. Repository fully green on Python 3.10-3.14 including the 100% coverage gate. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Optional (not required): empirically confirm 3.11-3.13 coverage (~7 min each) if the controller wants evidence beyond the monotonicity argument. `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ### This session (Mon Dec 21 2026): close remaining coverage gap to 100%
 - No prior agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending". Independently re-verified the baseline first-hand:
