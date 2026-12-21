@@ -2,6 +2,34 @@
 
 ## Status: None pending (Mon Dec 21 2026) - repo fully green; no assignment queued
 
+## This session (Mon Dec 21 2026): targeted empty-target contract verification; none pending
+
+No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a full verification-only session as progress. Instead I ran one targeted, first-hand contract check: the README's documented empty-target rejection contract (every target-taking command exits 2 on `--target ""`, except `oracle`/`postgresql` which keep the intentional in-band exit-0 contract).
+
+### What was actually verified (evidence, first-hand)
+
+- Enumerated all Click commands in `ethscan/cli.py`: 43 commands accept `--target`/`--targets` (incl. `stale`, dest `targets`).
+- Invoked each with `--target ""` via `CliRunner`: 41 exit 2 (usage error), 2 exit 0 (`oracle`, `postgresql`), 0 crashes / tracebacks / other exit codes.
+- Matches README.md lines 156-162 (41-command rejection list) and lines 228-231 (`oracle`/`postgresql` in-band exception) exactly. No README drift.
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD c236c5c.
+- No source or test changes made.
+
+### What remains unresolved
+
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+
+None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
 ## This session (Mon Dec 21 2026): independent baseline re-verification; none pending
 
 - No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting the claim:
