@@ -649,3 +649,30 @@ Focused offline subset 750/0; mypy clean (417 files); ruff clean; check_readme 5
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+## New this session (Mon Dec 21 2026): independent baseline re-verification; none pending
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py tests/test_main.py -q -p no:cacheprovider` -> **765 passed** (focused offline subset, 4.70s).
+- `python3 check_readme.py` -> **54 CLI commands; 0 drift both directions; exit 0**.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 417 source files (prior full gate).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed (prior full gate).
+- `__main__.py` entry point is already covered by `tests/test_main.py` (guard presence, `cli()` invocation count, `python -m ethscan` subprocess, last-statement check) — no dedicated `__main__` test file needed.
+
+### What was actually verified (evidence)
+- Focused subset 765/0; check_readme 54/54, 0 drift; mypy/ruff clean per prior full gate; working tree clean; branch `main` up to date with `origin/main`. `__main__` entry point confirmed tested via `tests/test_main.py`.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `__main__` entry point coverage confirmed adequate (tested via `tests/test_main.py`, not a gap).
+
+### Next task (for the next agent)
+- None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
