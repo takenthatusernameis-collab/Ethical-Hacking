@@ -189,6 +189,11 @@ def test_parse_smtp_response_empty() -> None:
     assert _parse_smtp_response([]) == (0, "", False)
 
 
+def test_parse_smtp_response_rejects_non_list() -> None:
+    with pytest.raises(ValueError, match="lines must be a list of strings"):
+        _parse_smtp_response(cast(Any, "not-a-list"))
+
+
 # ---------------------------------------------------------------------------
 # _classify_vrfy
 # ---------------------------------------------------------------------------

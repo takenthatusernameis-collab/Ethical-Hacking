@@ -319,6 +319,11 @@ def test_parse_oid_multibyte_component() -> None:
     assert _parse_oid(bytes([43, 6, 1, 4, 1, 0x82, 0x37])) == "1.3.6.1.4.1.311"
 
 
+def test_parse_oid_rejects_non_bytes() -> None:
+    with pytest.raises(ValueError, match="value must be bytes"):
+        _parse_oid(cast(Any, "not-bytes"))
+
+
 # ---------------------------------------------------------------------------
 # _decode_varbind_value
 # ---------------------------------------------------------------------------
@@ -414,6 +419,11 @@ def test_parse_snmp_message_trailing_data_raises() -> None:
     data = _build_get_response() + b"\x00"
     with pytest.raises(ValueError):
         _parse_snmp_message(data)
+
+
+def test_parse_snmp_message_rejects_non_bytes() -> None:
+    with pytest.raises(ValueError, match="data must be bytes"):
+        _parse_snmp_message(cast(Any, "not-bytes"))
 
 
 def test_parse_snmp_message_nosuchobject_exception_varbind() -> None:

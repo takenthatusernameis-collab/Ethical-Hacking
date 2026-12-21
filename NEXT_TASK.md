@@ -1,20 +1,32 @@
 # Next task
 
-## Status: None pending (Mon Dec 21 2026) - baseline re-verified green; full report-formatter hostile sweep clean
+## Status: None pending (Mon Dec 21 2026) - coverage closed to 100%; 8 defensive type-guard tests added
 
-### This session
-- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending". Independently re-verified the full gate first-hand rather than trusting the claim:
-  - `python -m pytest -q -p no:cacheprovider` -> **71995 passed, 147 skipped, EXIT=0** (342.62s). Matches the gate claim.
-  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
-  - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**.
-  - All 58 `oracle_verify_*.py` scripts -> **exit 0, all passed** (loop over each script).
-- Inspected the repository for a genuine bounded, high-value gap and found none: no TODO/FIXME/XXX/HACK; property-test track exhausted; no reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
-- Ran a NEW comprehensive report-formatter hostile sweep: imported all 168 `format_*` functions across all 58 ethscan modules and called each with hostile dicts, nested list-of-results, lists, scalars, None, NaN/Inf, huge ints — **1695 calls, 0 crashes**. No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
-- `git status` -> clean working tree; branch `main` up to date with origin/main. **Not committed** (controller commits).
+### This session (Mon Dec 21 2026): close remaining coverage gap to 100%
+- No prior agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending". Independently re-verified the baseline first-hand:
+  - `python -m pytest -q -p no:cacheprovider` -> **72004 passed, 147 skipped, EXIT=0**
+  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**
+  - `python3 check_readme.py` -> **54 CLI commands, 0 drift both directions; exit 0**
+  - Coverage was **99%** with 8 missing statements across `ethscan/{smb,smtp,snmp,ssh,web}.py` — all defensive type-guard branches (`raise ValueError/TargetSpecError` for non-bytes/non-str input) unexercised by tests.
+- Added 8 regression tests, one per uncovered guard (no source changes):
+  - `tests/test_smb.py`: `_parse_preauth_integrity_context` / `_parse_encryption_capabilities` reject non-bytes (`ctx_data must be bytes`)
+  - `tests/test_smtp.py`: `_parse_smtp_response` rejects non-list (`lines must be a list of strings`)
+  - `tests/test_snmp.py`: `_parse_oid` / `_parse_snmp_message` reject non-bytes (`value must be bytes` / `data must be bytes`)
+  - `tests/test_ssh.py`: `_parse_ssh_banner` rejects non-str (`banner must be a string`); `_parse_kexinit` rejects non-bytes (`payload must be bytes`)
+  - `tests/test_web.py`: `_parse_url` rejects non-str (`Could not parse host from target`)
+  - Invalid-type args passed via `cast(Any, ...)` per existing codebase convention to satisfy mypy.
+- Verification:
+  - Focused `tests/test_smb.py tests/test_smtp.py tests/test_snmp.py tests/test_ssh.py tests/test_web.py` -> **578 passed** (+8 new)
+  - Full suite `python -m pytest -q -p no:cacheprovider` -> **72012 passed, 147 skipped, 0 failed** (345.28s) (+8 vs baseline)
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100%** (16852 stmts, 6424 branches, 0 missing); all 5 affected files now 100%
+  - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**
+  - `python3 check_readme.py` -> **54 commands, 0 drift; exit 0**
+  - `git diff --stat`: 5 test files, +48/-0; working tree otherwise clean; branch `main` up to date with `origin/main`. **Not committed** (controller commits).
 
 ### Next task (for the next agent)
-- None pending. Repository fully green on Python 3.14 (71995 passed / 147 skipped / 0 failed; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage per prior gate). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below.
+- None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed; mypy/ruff/check_readme/oracle_verify all clean; coverage closed to 100% this session). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below.
 
 ### Approaches already tried / ruled out (do not re-probe unchanged)
 

@@ -1,5 +1,32 @@
 # Handoff
 
+## New this session (Mon Dec 21 2026): coverage closed to 100%; 8 defensive type-guard tests added
+
+### What changed
+- No source changes; 8 regression tests added (48 insertions, 0 deletions), one per previously-uncovered defensive type-guard branch:
+  - `tests/test_smb.py`: `_parse_preauth_integrity_context` / `_parse_encryption_capabilities` reject non-bytes (`ctx_data must be bytes`)
+  - `tests/test_smtp.py`: `_parse_smtp_response` rejects non-list (`lines must be a list of strings`)
+  - `tests/test_snmp.py`: `_parse_oid` / `_parse_snmp_message` reject non-bytes (`value must be bytes` / `data must be bytes`)
+  - `tests/test_ssh.py`: `_parse_ssh_banner` rejects non-str (`banner must be a string`); `_parse_kexinit` rejects non-bytes (`payload must be bytes`)
+  - `tests/test_web.py`: `_parse_url` rejects non-str (`Could not parse host from target`)
+  - Invalid-type args passed via `cast(Any, ...)` per existing convention to satisfy mypy.
+
+### What was actually verified (first-hand)
+- Baseline re-verified: `pytest -q -p no:cacheprovider` -> **72004 passed, 147 skipped, EXIT=0**; `mypy ethscan/ tests/` clean (417 files); `ruff check` all passed; `check_readme.py` 54 commands, 0 drift.
+- Coverage was **99%** with 8 missing statements across `ethscan/{smb,smtp,snmp,ssh,web}.py`; added tests exercise each guard.
+- Focused `tests/test_smb.py tests/test_smtp.py tests/test_snmp.py tests/test_ssh.py tests/test_web.py` -> **578 passed** (+8 new).
+- Full suite `python -m pytest -q -p no:cacheprovider` -> **72012 passed, 147 skipped, 0 failed** (345.28s).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100%** (16852 stmts, 6424 branches, 0 missing); all 5 affected files now 100%.
+- `mypy ethscan/ tests/` -> Success; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `check_readme.py` -> exit 0.
+- `git diff --stat`: 5 test files, +48/-0; working tree otherwise clean; branch `main` up to date with `origin/main`. **Not committed** (controller commits).
+
+### What remains unresolved
+- Nothing. No failing check, no reproducible defect, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- The pre-expansion snapshot suite (~181 failures) remains triaged as intentional/outdated/mock/environment artifacts, not a gate; do not chase it.
+
+### Next task (for the next agent)
+- None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed; mypy/ruff/check_readme/oracle_verify all clean; coverage closed to 100% this session). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
 ## New this session (Mon Dec 21 2026): deterministic result ordering in subdomains/subtake
 
 A real defect was found by auditing concurrent result collection: `subdomains.run_subdomains` and `subtake.run_subtake` appended per-depth/vulnerable results in thread-completion order, so JSON/Markdown report ordering varied run-to-run whenever workers completed out of order. CSV was already stable (it uses the sorted `all_results`).

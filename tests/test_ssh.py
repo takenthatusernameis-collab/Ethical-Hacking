@@ -759,6 +759,13 @@ def test_parse_kexinit_truncated_length_field() -> None:
     assert result["kex_algorithms"] == []
 
 
+def test_parse_kexinit_rejects_non_bytes() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="payload must be bytes"):
+        _parse_kexinit(cast(Any, "not-bytes"))
+
+
 # ---------------------------------------------------------------------------
 # _get_host_key_info_paramiko / _get_host_key_info_stdlib
 # ---------------------------------------------------------------------------
@@ -1200,6 +1207,13 @@ def test_parse_ssh_banner_malformed() -> None:
     parsed = _parse_ssh_banner("SSH-2.0")
     assert parsed["software_name"] is None
     assert parsed["software_version"] is None
+
+
+def test_parse_ssh_banner_rejects_non_str() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="banner must be a string"):
+        _parse_ssh_banner(cast(Any, 123))
 
 
 def test_assess_ssh_banner_old_version() -> None:

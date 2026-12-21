@@ -1702,6 +1702,15 @@ def test_parse_url_rejects_empty_target() -> None:
             _parse_url(bad)
 
 
+def test_parse_url_rejects_non_str() -> None:
+    import pytest
+
+    from ethscan.target import TargetSpecError
+
+    with pytest.raises(TargetSpecError, match="Could not parse host from target"):
+        _parse_url(cast(Any, 123))
+
+
 def test_parse_url_explicit_port_zero() -> None:
     """Explicit port 0 must be preserved, not replaced by default port (regression for GH-XXX)."""
     # HTTPS with explicit port 0

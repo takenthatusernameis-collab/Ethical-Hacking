@@ -1021,6 +1021,16 @@ def test_parse_encryption_capabilities_short() -> None:
     assert _parse_encryption_capabilities(b"\x00") == {}
 
 
+def test_parse_preauth_integrity_context_rejects_non_bytes() -> None:
+    with pytest.raises(ValueError, match="ctx_data must be bytes"):
+        _parse_preauth_integrity_context(cast(Any, "not-bytes"))
+
+
+def test_parse_encryption_capabilities_rejects_non_bytes() -> None:
+    with pytest.raises(ValueError, match="ctx_data must be bytes"):
+        _parse_encryption_capabilities(cast(Any, "not-bytes"))
+
+
 def test_parse_smb2_negotiate_contexts() -> None:
     preauth = _build_smb2_preauth_context()
     encryption = _build_smb2_encryption_context()
