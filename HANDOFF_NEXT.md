@@ -1,5 +1,37 @@
 # Handoff
 
+## New this session (Mon Dec 21 2026): empirically closed the 3.11-3.13 coverage gap; no pending task
+
+### What changed
+
+- No repo source/test changes (evidence-only). Installed CPython 3.11.18 / 3.12.16 / 3.13.18 via `uv` (`~/.local/bin/uv`, outside the repo) and created `/tmp/ethscan-v3.1X` venvs (editable install + pytest/coverage/dnspython/pyyaml/click/setuptools/wheel/pip) to run the repo's own branch-coverage gate on each interpreter.
+- Ran, per version: `coverage run --branch --source=ethscan -m pytest -q -p no:cacheprovider` then `coverage report`.
+
+### What was actually verified (first-hand)
+
+- Python 3.11.18: **72012 passed, 147 skipped, 0 failed** (744.97s); TOTAL **100%** (16852 stmts, 6424 branches, 0 missing), exit 0.
+- Python 3.12.16: **72012 passed, 147 skipped, 0 failed** (601.42s); TOTAL **100%** (16852/6424/0), exit 0.
+- Python 3.13.18: **72012 passed, 147 skipped, 0 failed** (564.23s); TOTAL **100%** (16852/6424/0), exit 0.
+- This empirically closes the handoff's optional analytic monotonicity argument for 3.11-3.13; statement/branch totals are identical to 3.10 and 3.14 (16852/6424/0).
+- Confirmed no code change was warranted: `tests/test_readme_sync.py` already enforces bidirectional README<->CLI command and option drift via Click introspection (not `--help` scraping), so a fresh option scan found 0 unknowns and extending `check_readme.py` would have been redundant/risky.
+- `git status` clean before/after; the only edits are this handoff document (no source/test changes).
+
+### What remains unresolved
+
+- None. The `fail_under = 100` gate is now empirically verified on every supported interpreter, Python 3.10-3.14.
+
+### Next task (for the next agent)
+
+- None pending. Repository fully green on Python 3.10-3.14 (72012 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme/tests/test_readme_sync.py clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+- If the controller explicitly wants one more bounded evidence item (not required): run the packaging install matrix (build wheel+sdist, clean-venv install, full suite) on Python 3.11-3.13, the one cross-version dimension not re-confirmed after the latest test additions. Only do it if requested; it is verification, not a fix.
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
 ## New this session (Mon Dec 21 2026): independent baseline re-verification; none pending
 
 No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress; I independently re-verified the full gate first-hand rather than trusting stale handoff claims.
