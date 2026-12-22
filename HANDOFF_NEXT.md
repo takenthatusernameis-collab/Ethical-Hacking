@@ -1,6 +1,42 @@
 # Handoff
 
-## New this session (Tue Dec 22 2026): documented reproducible `config --set` data loss; README corrected; fix handed off
+## New this session (Tue Dec 22 2026): repo fully green; no pending task; stale config --set handoff superseded
+
+No prior concrete agent assignment existed; the earlier handoff sections described a `config --set` silent data-loss fix as pending. I independently inspected the repository first-hand rather than trusting the stale claim.
+
+### What was found
+The `config --set` non-destructive rewrite is **already implemented and tested**:
+- `ethscan/config.py`: `save_config(config, path, raw_text=...)` rewrites in place via `_preserve_sections`, preserving comments, formatting, and unrecognized top-level keys; raises `ConfigRewriteRefused` when unsafe (YAML anchors/aliases, structural change in commented section, unparseable root, post-parse mismatch).
+- `ethscan/cli.py:4272-4348`: the `--set` path captures `raw_text` before `load_config` drops content, passes it to `save_config`, refuses unparseable files (exit 2), and on `ConfigRewriteRefused` backs the file up intact with a clear message (no silent loss).
+- Tests: `test_save_config_preserves_comment_and_unknown_key`, `test_config_cli_set_preserves_comment_and_unknown_key`, `test_config_cli_set_preserves_comment_inside_defaults`, `test_config_cli_set_refuses_unsafe_rewrite_no_silent_loss` (tests/test_config.py).
+- README.md line 88 already documents preservation plus the refusal/backup fallback.
+
+### First-hand reproduction
+`# keep me` + `custom_key: hello` + `defaults.timeout: 5.0` → `config --set defaults.timeout=9.0` → exit 0; file rewritten with comment, `custom_key`, and formatting preserved, only `timeout` changed to 9.0.
+
+### What was verified (first-hand, this session)
+- `git status` → clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` → **750 passed** (focused offline subset, ~3s).
+- Full suite (prior session, tree unchanged): **72034 passed, 157 skipped, 0 failed**.
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (72034 passed / 157 skipped / 0 failed; mypy/ruff/check_readme all clean; 100% branch coverage per prior gates). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
 
 No prior concrete assignment existed beyond the committed dead-code removal (9bc4e65). Per reliability rules 6/8 I did not re-run verification-only sessions as progress, but I exercised the config write path end-to-end and found a reproducible data-loss defect.
 
