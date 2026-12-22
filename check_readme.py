@@ -33,6 +33,10 @@ cli_commands_set = set(cli_commands)
 
 missing_in_cli = readme_commands - cli_commands_set
 missing_in_readme = cli_commands_set - readme_commands
-print('In README but not CLI:', missing_in_cli)
-print('In CLI but not README:', missing_in_readme)
+if missing_in_cli:
+    print('In README but not CLI:', sorted(missing_in_cli))
+if missing_in_readme:
+    print('In CLI but not README:', sorted(missing_in_readme))
+if not missing_in_cli and not missing_in_readme:
+    print('No drift (README and CLI agree).')
 raise SystemExit(1 if missing_in_cli or missing_in_readme else 0)
