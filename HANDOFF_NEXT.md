@@ -1,6 +1,35 @@
 # Handoff
 
-## New this session (Tue Dec 22 2026): baseline re-confirmed green; no pending task
+## New this session (Tue Dec 22 2026): deferred formatter hardening verified complete; none pending; repo fully green
+
+No prior concrete agent assignment existed; all prior handoff sections say "none pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Instead I reproduced the one concrete deferred task carried forward from session 118/119: harden the Markdown/CSV report formatters against hostile/non-iterable list fields (findings in ftp/ntp/oracle/smtp/snmp/memcached/mongodb/mssql/mysql/postgresql/redis; smb `security_flags`; ldap `root_dse`; vuln `recursive_findings`).
+
+### Reproduction (first-hand, this session)
+Probed every `format_*_report_(markdown|csv)` across those 14 modules (280 formatter calls) injecting hostile list-field values (`None`, `1`, `0`, `True`, `3.14`, `"x"`, `{}`, `[None]`, `[1]`, `["ok", None, 2.5, ["nested"]]`): **0 crashes / 0 TypeErrors**. All formatters already coerce non-list/tuple values to `[]`/`{}` before iterating (`_normalize_findings`, `_normalize_security_flags`, `_normalize_root_dse`, inline `isinstance` checks). The deferred task is already implemented; no source or test change was needed.
+
+### What was actually verified (evidence)
+- Hostile-shape probe: 280 formatter calls, 0 crashes.
+- `git status` → clean working tree; branch `main` up to date with `origin/main`; HEAD eedba14.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` → **750 passed** (focused offline subset, ~3s).
+- `python --version` → Python 3.14.4.
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (prior full gates: 72000+ passed / 147 skipped / 0 failed; mypy/ruff/check_readme all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
 
 No prior concrete agent assignment existed; all prior handoff sections say "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting stale claims:
 
