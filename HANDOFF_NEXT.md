@@ -1175,3 +1175,32 @@ None pending. Repository fully green (72012 passed / 147 skipped / 0 failed per 
 - Did not touch `.github/workflows/**`.
 - Did not touch the intentional `oracle`/`postgresql` empty-target handling or the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+
+## New this session (Tue Dec 22 2026): independent baseline re-verification; none pending
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently re-verified the full gate first-hand rather than trusting the claim:
+
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest -q -p no:cacheprovider` -> **72014 passed, 151 skipped, 0 failed** (~5 min). Full suite green first-hand.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands; 0 drift both directions; exit 0**.
+
+### What was actually verified (evidence)
+
+- Full suite 72014/0; mypy clean (417 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; no source or test changes made.
+
+### What remains unresolved
+
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+
+### Next task (for the next agent)
+
+None pending. Repository fully green on Python 3.14 (72014 passed / 151 skipped / 0 failed per full gate; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage per prior gates). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed above. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target handling or the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
