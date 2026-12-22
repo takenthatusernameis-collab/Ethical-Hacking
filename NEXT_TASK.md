@@ -1180,3 +1180,31 @@ The prior `config --set` preservation task was complete/committed (ce0c036, e414
 
 ### Constraints honored
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits). No new `# pragma: no cover`. Source (`ethscan/config.py`) + tests (`tests/test_config.py`) are in the working tree, **uncommitted** for the controller to commit.
+
+# Session (Tue Dec 22 2026): independent baseline confirmation; none pending
+
+## This session
+No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Independently confirmed the baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 0ab26f1.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~4s).
+- No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; `git status` clean; tree identical to last green handoff.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+
+### Next task (for the next agent)
+None pending. Repository fully green on Python 3.14 (72012 passed / 147 skipped / 0 failed per full gate; mypy/ruff/check_readme/oracle_verify all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+All prior closed angles stand: formatter/assessor/CLI hostile sweeps (formatter sweep additionally confirmed clean via 1695-call fuzzer), per-key formatter hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql, cross-version matrix 3.10–3.14 (now complete), 100% coverage gate on 3.10–3.14, config --set preservation (hardened and fuzzed 29/29 clean), README option audit, local HTTP end-to-end smoke.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
