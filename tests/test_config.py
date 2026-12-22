@@ -13,6 +13,7 @@ from ethscan import cli
 from ethscan.config import (
     CONFIG_CANDIDATES,
     DEFAULT_CONFIG,
+    ConfigRewriteRefused,
     _candidate_paths,
     _has_circular_reference,
     _merge,
@@ -1014,6 +1015,102 @@ def test_save_config_requires_yaml(tmp_path, monkeypatch) -> None:
         cfg.save_config({"defaults": {}, "commands": {}}, str(tmp_path / "x.yaml"))
 
 
+def test_save_config_preserves_comment_and_unknown_key(tmp_path) -> None:
+    """In-place rewrite keeps comments and unrecognized top-level keys."""
+    path = tmp_path / "ethscan.yaml"
+    raw = (
+        "# keep me\n"
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "custom_key: hello\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    path.write_text(raw)
+    save_config(
+        {"defaults": {"timeout": 9.0}, "commands": {"scan": {"ports": "common"}}},
+        str(path),
+        raw_text=raw,
+    )
+    text = path.read_text()
+    assert "# keep me" in text
+    assert "custom_key: hello" in text
+    assert "timeout: 9.0" in text
+    assert "ports: common" in text
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+    # The unknown key survives in the file text even though load_config only
+    # models the defaults/commands schema.
+    assert yaml.safe_load(text)["custom_key"] == "hello"
+
+
+def test_save_config_roundtrip_with_unknown_top_level_keys(tmp_path) -> None:
+    """Several unknown keys survive an in-place rewrite of defaults/commands."""
+    path = tmp_path / "ethscan.yaml"
+    raw = (
+        "# header\n"
+        "defaults:\n"
+        "  workers: 10\n"
+        "extra_one: 1\n"
+        "commands:\n"
+        "  scan:\n"
+        "    timeout: 1.0\n"
+        "extra_two:\n"
+        "  nested: value\n"
+    )
+    path.write_text(raw)
+    save_config(
+        {"defaults": {"workers": 20}, "commands": {"scan": {"timeout": 2.0}}},
+        str(path),
+        raw_text=raw,
+    )
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {"workers": 20}
+    assert loaded["commands"] == {"scan": {"timeout": 2.0}}
+    # Unknown top-level keys survive in the file text (load_config only models
+    # the defaults/commands schema).
+    persisted = yaml.safe_load(path.read_text())
+    assert persisted["extra_one"] == 1
+    assert persisted["extra_two"] == {"nested": "value"}
+    text = path.read_text()
+    assert "# header" in text
+    assert "extra_one: 1" in text
+    assert "extra_two:" in text
+
+
+def test_save_config_refuses_yaml_anchors(tmp_path) -> None:
+    """YAML anchors/aliases are refused rather than risk dangling references."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
+    path.write_text(raw)
+    original = path.read_text()
+    with pytest.raises(ConfigRewriteRefused, match="anchors or aliases"):
+        save_config(
+            {"defaults": {"timeout": 9.0}, "commands": {}},
+            str(path),
+            raw_text=raw,
+        )
+    # The file is left byte-for-byte intact.
+    assert path.read_text() == original
+
+
+def test_save_config_refuses_non_mapping_root(tmp_path) -> None:
+    """A config whose root is not a mapping is refused."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "- item one\n- item two\n"
+    path.write_text(raw)
+    original = path.read_text()
+    with pytest.raises(ConfigRewriteRefused):
+        save_config(
+            {"defaults": {}, "commands": {}},
+            str(path),
+            raw_text=raw,
+        )
+    assert path.read_text() == original
+
+
 # ---------------------------------------------------------------------------
 # ``config --set`` CLI behaviour
 # ---------------------------------------------------------------------------
@@ -1224,7 +1321,7 @@ def test_config_cli_set_reports_write_failure(monkeypatch, tmp_path) -> None:
     _isolate_config_home(monkeypatch, tmp_path)
     import ethscan.config as cfg
 
-    def boom(config: dict[str, Any], path: object) -> None:
+    def boom(config: dict[str, Any], path: object, raw_text: str | None = None) -> None:
         raise OSError("disk full")
 
     monkeypatch.setattr(cfg, "save_config", boom)
@@ -1284,6 +1381,60 @@ def test_config_cli_set_format_csv_reflects_new_value(tmp_path) -> None:
     )
     assert result.exit_code == 0, result.output
     assert "9" in result.output
+
+
+def test_config_cli_set_preserves_comment_and_unknown_key(monkeypatch, tmp_path) -> None:
+    """``--set`` keeps comments and unrecognized top-level keys (no silent loss)."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "# keep me\n"
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "custom_key: hello\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "# keep me" in text
+    assert "custom_key: hello" in text
+    assert "timeout: 9.0" in text
+    assert "ports: common" in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+    # The unknown key survives in the file text (load_config only models the
+    # defaults/commands schema).
+    assert yaml.safe_load(cfg_path.read_text())["custom_key"] == "hello"
+
+
+def test_config_cli_set_refuses_ambiguous_config(monkeypatch, tmp_path) -> None:
+    """``--set`` refuses to rewrite a file it cannot preserve safely (no silent loss).
+
+    YAML anchors/aliases are ambiguous for an in-place rewrite, so the command
+    fails as a usage error, leaves the file intact, and backs it up.
+    """
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 2, result.output
+    assert "cannot modify" in result.output
+    assert "anchors or aliases" in result.output
+    # The original file is left byte-for-byte intact.
+    assert cfg_path.read_text() == raw
+    # A backup was created.
+    backups = list(tmp_path.glob("ethscan.yaml.ethscan.bak*"))
+    assert backups, backups
+    assert backups[0].read_text() == raw
 
 
 def test_load_config_returns_isolated_copy() -> None:

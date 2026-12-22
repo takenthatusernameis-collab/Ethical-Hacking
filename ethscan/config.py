@@ -617,23 +617,185 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
     target[parts[-1]] = value
 
 
-def save_config(config: dict[str, Any], path: str | Path) -> None:
+class ConfigRewriteRefused(ValueError):
+    """Raised when ``save_config`` cannot safely rewrite a config file in place.
+
+    The original file is left byte-for-byte intact: comments, formatting, and
+    unrecognized top-level keys would otherwise be silently destroyed by a
+    blind rewrite. The caller is responsible for backing the file up and
+    reporting a clear message, so ``--set`` never causes silent data loss.
+    """
+
+
+def _serialize_section(data: dict[str, Any]) -> str:
+    """Serialize one config section's body, indented two spaces under its key.
+
+    Returns the indented body text (with a trailing newline), or an empty
+    string when ``data`` is empty. Values are dumped in sorted block style so
+    the output is deterministic.
+    """
+    if not data:
+        return ""
+    body = yaml.dump(data, default_flow_style=False, sort_keys=True)
+    return "".join("  " + line if line else line for line in body.splitlines(keepends=True))
+
+
+def _is_top_level_key(line: str) -> bool:
+    """Return True when ``line`` (at column 0) starts a YAML key entry."""
+    return bool(line) and line[0] not in " \t#" and ":" in line
+
+
+def _is_known_section(line: str) -> bool:
+    """Return True when ``line`` is the ``defaults`` or ``commands`` header."""
+    return line.startswith("defaults:") or line.startswith("commands:")
+
+
+def _preserve_sections(
+    raw_text: str,
+    new_defaults: dict[str, Any],
+    new_commands: dict[str, Any],
+) -> str:
+    """Rewrite the ``defaults``/``commands`` sections of ``raw_text`` in place.
+
+    Comments, blank lines, and every top-level key other than ``defaults`` and
+    ``commands`` are preserved verbatim. Only the ``defaults`` and ``commands``
+    sections are normalized (their values re-serialized in sorted block style).
+
+    Args:
+        raw_text: The original file content (a parseable YAML mapping).
+        new_defaults: The intended ``defaults`` section data.
+        new_commands: The intended ``commands`` section data.
+
+    Returns:
+        The rewritten file content.
+
+    Raises:
+        ConfigRewriteRefused: When the file cannot be safely rewritten
+            (non-mapping root, YAML anchors/aliases, or a post-parse
+            verification mismatch). The caller must leave the file intact.
+    """
+    if "&" in raw_text or "*" in raw_text:
+        # YAML anchors/aliases may be shared across the sections we rewrite;
+        # refuse rather than risk dangling references.
+        raise ConfigRewriteRefused("config contains YAML anchors or aliases")
+
+    try:
+        original = yaml.safe_load(raw_text)
+    except yaml.YAMLError as exc:
+        raise ConfigRewriteRefused(f"config cannot be parsed: {exc}") from exc
+    if not isinstance(original, dict):
+        raise ConfigRewriteRefused("config root must be a mapping")
+
+    unknown = {
+        key: value
+        for key, value in original.items()
+        if key not in ("defaults", "commands")
+    }
+
+    lines = raw_text.splitlines(keepends=True)
+    out: list[str] = []
+    i = 0
+    n = len(lines)
+
+    def is_blank_or_comment(line: str) -> bool:
+        stripped = line.strip()
+        return not stripped or stripped.startswith("#")
+
+    # Leading content before the first top-level key is preserved verbatim.
+    while i < n and not _is_top_level_key(lines[i]):
+        out.append(lines[i])
+        i += 1
+
+    while i < n:
+        line = lines[i]
+        if is_blank_or_comment(line):
+            # Separator line between sections: preserved verbatim.
+            out.append(line)
+            i += 1
+            continue
+        if _is_top_level_key(line):
+            if _is_known_section(line):
+                key = line.split(":", 1)[0]
+                new_values = new_defaults if key == "defaults" else new_commands
+                out.append(line.rstrip("\n") + "\n")
+                body = _serialize_section(new_values)
+                if body:
+                    out.append(body)
+                i += 1
+                # Skip the original indented body of this section.
+                while i < n and lines[i] and lines[i][0] in " \t":
+                    i += 1
+            else:
+                # Unknown top-level section: preserve header and body verbatim.
+                while i < n:
+                    out.append(lines[i])
+                    i += 1
+                    if i >= n:
+                        break
+                    if lines[i] and lines[i][0] not in " \t":
+                        break
+        else:
+            out.append(line)
+            i += 1
+
+    result = "".join(out)
+
+    # Post-parse verification: the rewritten file must load to the intended
+    # data, with every unrecognized top-level key intact.
+    try:
+        checked = yaml.safe_load(result)
+    except yaml.YAMLError as exc:
+        raise ConfigRewriteRefused(f"rewritten config cannot be parsed: {exc}") from exc
+    if not isinstance(checked, dict):
+        raise ConfigRewriteRefused("rewritten config root is not a mapping")
+    if (checked.get("defaults") or {}) != (new_defaults or {}):
+        raise ConfigRewriteRefused("rewritten defaults section did not verify")
+    if (checked.get("commands") or {}) != (new_commands or {}):
+        raise ConfigRewriteRefused("rewritten commands section did not verify")
+    for key, value in unknown.items():
+        if checked.get(key) != value:
+            raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")
+    return result
+
+
+def save_config(
+    config: dict[str, Any],
+    path: str | Path,
+    raw_text: str | None = None,
+) -> None:
     """Save a config dict to a YAML file.
 
     Only the 'defaults' and 'commands' sections are written. Metadata keys
     (_path, _parse_error, warnings) are excluded.
 
+    When ``raw_text`` (the original file content) is provided, the file is
+    rewritten in place: comments, formatting, and unrecognized top-level keys
+    are preserved, and only the ``defaults``/``commands`` sections are
+    updated. If the file cannot be rewritten safely, :class:`ConfigRewriteRefused`
+    is raised and the file is left byte-for-byte intact.
+
     Args:
         config: Config dict as returned by load_config (with 'defaults' and 'commands').
         path: Path to write the config file.
+        raw_text: Optional original file content for in-place preservation.
     """
     if yaml is None:
         raise RuntimeError("PyYAML is required to write configuration files")
 
-    data = {
-        "defaults": config.get("defaults") or {},
-        "commands": config.get("commands") or {},
-    }
-    # Remove empty sections
-    data = {k: v for k, v in data.items() if v}
-    write_text(path, yaml.dump(data, default_flow_style=False, sort_keys=True))
+    defaults = config.get("defaults") or {}
+    commands = config.get("commands") or {}
+
+    if raw_text is None:
+        # Legacy path: used for brand-new config files. Write only the known
+        # sections, dropping empty ones.
+        data = {k: v for k, v in (("defaults", defaults), ("commands", commands)) if v}
+        write_text(path, yaml.dump(data, default_flow_style=False, sort_keys=True))
+        return
+
+    try:
+        new_text = _preserve_sections(raw_text, defaults, commands)
+    except ConfigRewriteRefused:
+        raise
+    except (OSError, yaml.YAMLError) as exc:
+        raise ConfigRewriteRefused(f"config cannot be rewritten safely: {exc}") from exc
+    write_text(path, new_text)

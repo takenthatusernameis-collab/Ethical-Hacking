@@ -4101,6 +4101,31 @@ def mac(
         click.echo(output)
 
 
+def _back_up_config(path: str | Path) -> str:
+    """Back up an untouched config file, returning the backup path.
+
+    Best effort: if the backup cannot be written, the refusal still proceeds
+    (the file was never modified, so there is no silent loss).
+    """
+    from pathlib import Path as _Path
+
+    p = _Path(path)
+    backup = p.with_name(p.name + ".ethscan.bak")
+    counter = 0
+    while backup.exists():
+        counter += 1
+        backup = p.with_name(f"{p.name}.ethscan.bak.{counter}")
+    try:
+        content = ethscan.fileio.read_text(p)
+    except OSError:
+        return str(backup)
+    try:
+        ethscan.fileio.write_text(backup, content)
+    except OSError:
+        pass
+    return str(backup)
+
+
 @cli.command()
 @click.option(
     "--config",
@@ -4260,9 +4285,26 @@ def config(
             # No config file was found by load_config, so there is nothing to
             # update; create one at the default cwd location (ethscan.yaml).
             path = "ethscan.yaml"
+        # Capture the raw file text before load_config drops unmodeled content,
+        # so --set rewrites the file without destroying comments, formatting, or
+        # unrecognized top-level keys. A missing file (brand-new config) uses
+        # the legacy write path.
+        raw_text: str | None = None
+        if os.path.lexists(path):
+            try:
+                from ethscan.fileio import read_text
+
+                raw_text = read_text(path)
+            except OSError:
+                raw_text = None
         # Reload from the path we will write to so the base config matches it.
         loaded = load_config(path)
-        from ethscan.config import _parse_set_value, _set_nested, save_config
+        from ethscan.config import (
+            ConfigRewriteRefused,
+            _parse_set_value,
+            _set_nested,
+            save_config,
+        )
         for item in set_values:
             if "=" not in item:
                 raise click.BadParameter(
@@ -4285,9 +4327,20 @@ def config(
                     f"Invalid --set key '{key}': {exc}",
                     param_hint="--set",
                 ) from exc
-        # Write the updated config back
+        # Write the updated config back, preserving comments/unknown keys when
+        # the file can be rewritten safely.
         try:
-            save_config(loaded, path)
+            save_config(loaded, path, raw_text=raw_text)
+        except ConfigRewriteRefused as exc:
+            # Back up the untouched file so nothing is silently lost, then
+            # refuse with a clear message.
+            backup = _back_up_config(path)
+            raise click.BadParameter(
+                f"cannot modify {path}: {exc}; the file was left intact and "
+                f"backed up to {backup}. Edit the file directly or remove "
+                "unsupported content before retrying.",
+                param_hint="--set",
+            ) from exc
         except (OSError, ValueError, RuntimeError) as exc:
             raise click.BadParameter(
                 f"Failed to write config to {path}: {exc}",
