@@ -1261,3 +1261,36 @@ None pending. Repository fully green on Python 3.14 (prior full gate: 72014 pass
 - Did not touch the intentional `oracle`/`postgresql` empty-target handling or the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+# New this session (Tue Dec 22 2026): closed 4 uncovered resolve.py statements — coverage gate now 100%
+
+## This session
+
+No prior concrete assignment existed; the handoffs said "None pending; repo fully green". Per reliability rules 6/8 I did NOT repeat a verification-only session as progress, but I independently re-verified the gate the handoffs claimed was green and found a REAL gap: with the installed `coverage 7.18.0`, the repo's own `[tool.coverage.report] fail_under = 100` gate was **failing at 99%**, with **4 missing statements in `ethscan/resolve.py` (lines 81-82, 121-122)** — the two defensive `except Exception: return []` branches in `resolve_a_records` / `resolve_aaaa_records` when a custom dnspython resolver raises. (Earlier sessions' "100%" was measured with a different coverage version that did not include these branches in the missing set.)
+
+## What changed
+
+- `tests/test_resolve.py` only (+48 lines, 0 deletions; no source change, no behavior change — the branches already returned `[]` correctly, they were simply unexercised):
+  - `test_resolve_a_records_dnspython_server_failure_returns_empty` — forces `DNS_AVAILABLE=True` + a `FakeDns` whose resolver raises `_ResolveError`, then `resolve_a_records("example.com", server="1.1.1.1") == []` (covers lines 81-82).
+  - `test_resolve_aaaa_records_dnspython_server_failure_returns_empty` — same for AAAA (covers lines 121-122).
+  - Both reuse the existing `_ResolveError` test double and the `FakeDns`/`monkeypatch.setattr(resolve, "DNS_AVAILABLE"/"dns", ..., raising=False)` convention already defined earlier in the file.
+
+## What was actually verified (first-hand)
+
+- Focused: `tests/test_resolve.py` → **87 passed** (was 85; +2 new).
+- Focused coverage: `coverage run --branch --source=ethscan.resolve -m pytest tests/test_resolve.py` → `ethscan/resolve.py` **232 stmts / 0 miss / 70 branches / 0 brpart / 100%** (lines 81-82, 121-122 now covered).
+- Mutation check: temporarily made the A-records exception branch return a bogus value → the new A-records test **failed** (proving it is a real regression test, not vacuous); restored source → **2 passed**. `git diff ethscan/resolve.py` empty (source pristine).
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q -p no:cacheprovider` → **72020 passed / 147 skipped / 0 failed** (5m06s); `coverage report` **TOTAL 100% (16892 stmts, 6432 branches, 0 missing)**, no coverage failure — the `fail_under=100` gate now passes first-hand (it was 99% before).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 417 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
+- `git diff --stat` → `tests/test_resolve.py` only (+48/-0). Branch `main` up to date with `origin/main`. **Not committed** (controller commits).
+- Note: `coverage` was not installed in the base image; I installed it (`python -m pip install coverage`, 7.18.0) outside the repo to run the gate.
+
+### What remains unresolved
+
+- Nothing from this task. The repo's own 100% branch-coverage gate now passes first-hand on the installed toolchain. No source change was needed/justified; the branches were correct but unexercised. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+### Next task (for the next agent)
+
+- None pending for this task; the tree is green and the coverage gate passes on the installed toolchain. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

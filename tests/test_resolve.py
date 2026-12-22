@@ -438,6 +438,54 @@ def test_resolve_aaaa_records_success() -> None:
     assert isinstance(result, list)
 
 
+def test_resolve_a_records_dnspython_server_failure_returns_empty(monkeypatch) -> None:
+    """A dnspython custom-server A-record lookup that raises must return [].
+
+    Covers the defensive ``except Exception`` branch in ``resolve_a_records``;
+    the success path and the stdlib fallback are exercised elsewhere.
+    """
+    from ethscan import resolve
+
+    class FailingResolver:
+        def __init__(self) -> None:
+            self.timeout = None
+            self.lifetime = None
+            self.nameservers = None
+
+        def resolve(self, domain: str, rtype: str) -> list[object]:
+            raise _ResolveError("boom")
+
+    class FakeDns:
+        resolver = type("resolver", (), {"Resolver": FailingResolver})
+
+    monkeypatch.setattr(resolve, "DNS_AVAILABLE", True)
+    monkeypatch.setattr(resolve, "dns", FakeDns(), raising=False)
+
+    assert resolve.resolve_a_records("example.com", server="1.1.1.1") == []
+
+
+def test_resolve_aaaa_records_dnspython_server_failure_returns_empty(monkeypatch) -> None:
+    """A dnspython custom-server AAAA-record lookup that raises must return []."""
+    from ethscan import resolve
+
+    class FailingResolver:
+        def __init__(self) -> None:
+            self.timeout = None
+            self.lifetime = None
+            self.nameservers = None
+
+        def resolve(self, domain: str, rtype: str) -> list[object]:
+            raise _ResolveError("boom")
+
+    class FakeDns:
+        resolver = type("resolver", (), {"Resolver": FailingResolver})
+
+    monkeypatch.setattr(resolve, "DNS_AVAILABLE", True)
+    monkeypatch.setattr(resolve, "dns", FakeDns(), raising=False)
+
+    assert resolve.resolve_aaaa_records("example.com", server="1.1.1.1") == []
+
+
 def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
     """resolve_a_records restores the default socket timeout it temporarily set.
 
