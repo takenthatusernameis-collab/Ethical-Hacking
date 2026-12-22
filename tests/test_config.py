@@ -1491,6 +1491,184 @@ def test_config_cli_set_preserves_comment_and_unknown_key(monkeypatch, tmp_path)
     assert yaml.safe_load(cfg_path.read_text())["custom_key"] == "hello"
 
 
+def test_config_cli_set_preserves_comment_inside_defaults(monkeypatch, tmp_path) -> None:
+    """``--set`` replaces scalars in place and keeps comments inside the section."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  # timeout in seconds\n"
+        "  timeout: 5.0\n"
+        "  # retry count\n"
+        "  retries: 3\n"
+        "  # ports to scan\n"
+        "  ports: [80, 443]\n"
+        "commands:\n"
+        "  # scan command comment\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "# timeout in seconds" in text
+    assert "# retry count" in text
+    assert "# ports to scan" in text
+    assert "# scan command comment" in text
+    assert "timeout: 9.0" in text
+    assert "retries: 3" in text
+    assert "ports: [80, 443]" in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0, "retries": 3, "ports": [80, 443]}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_replaces_bool_and_null_scalars(monkeypatch, tmp_path) -> None:
+    """``--set`` replaces bool and null scalars in place."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  flag: yes\n"
+        "  nothing: x\n"
+        "  enabled: no\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli,
+        [
+            "config",
+            "--config",
+            str(cfg_path),
+            "--set",
+            "defaults.flag=false",
+            "--set",
+            "defaults.nothing=null",
+            "--set",
+            "defaults.enabled=true",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"flag": False, "nothing": None, "enabled": True}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_rebuilds_uncommented_section_on_structural_change(
+    monkeypatch, tmp_path
+) -> None:
+    """A structural change re-serializes an uncommented section safely."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  workers: 10\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli,
+        [
+            "config",
+            "--config",
+            str(cfg_path),
+            "--set",
+            "defaults.timeout=9.0",
+            "--set",
+            "defaults.newkey=x",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"workers": 10, "timeout": 9.0, "newkey": "x"}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_refuses_structural_change_with_comment(
+    monkeypatch, tmp_path
+) -> None:
+    """A structural change in a commented section is refused with a backup."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  # comment about workers\n"
+        "  workers: 10\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.newkey=x"]
+    )
+    assert result.exit_code == 2, result.output
+    assert "cannot modify" in result.output
+    assert "comments" in result.output
+    assert cfg_path.read_text() == raw
+    backups = list(tmp_path.glob("ethscan.yaml.ethscan.bak*"))
+    assert backups, backups
+    assert backups[0].read_text() == raw
+
+
+def test_config_cli_set_appends_missing_section(monkeypatch, tmp_path) -> None:
+    """``--set`` appends a missing managed section and keeps surrounding comments."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = "# top comment\ncommands:\n  scan:\n    ports: common\n# bottom comment\n"
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "# top comment" in text
+    assert "# bottom comment" in text
+    assert "defaults:\n  timeout: 9.0" in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_replaces_flow_style_scalar_in_place(monkeypatch, tmp_path) -> None:
+    """``--set`` replaces a scalar inside a flow-style section without re-serializing it."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = "defaults: {timeout: 5.0, retries: 3}\ncommands:\n  scan:\n    ports: common\n"
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert text.startswith("defaults: {timeout: 9.0, retries: 3}\n")
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0, "retries": 3}
+
+
+def test_config_cli_set_star_in_comment_is_not_an_alias(monkeypatch, tmp_path) -> None:
+    """A ``*`` in a comment is not treated as a YAML alias."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = "# use * for wildcards\ndefaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "# use * for wildcards" in text
+    assert "timeout: 9.0" in text
+
+
 def test_config_cli_set_refuses_ambiguous_config(monkeypatch, tmp_path) -> None:
     """``--set`` refuses to rewrite a file it cannot preserve safely (no silent loss).
 

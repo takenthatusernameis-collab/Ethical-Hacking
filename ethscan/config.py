@@ -645,9 +645,151 @@ def _is_top_level_key(line: str) -> bool:
     return bool(line) and line[0] not in " \t#" and ":" in line
 
 
-def _is_known_section(line: str) -> bool:
-    """Return True when ``line`` is the ``defaults`` or ``commands`` header."""
-    return line.startswith("defaults:") or line.startswith("commands:")
+def _mapping_child(node: Any, key: Any) -> Any:
+    """Return the value node for ``key`` in a composed mapping node."""
+    for key_node, value_node in node.value:
+        if key_node.value == key:
+            return value_node
+    return None  # pragma: no cover - data and node come from one parse
+
+
+def _collect_scalar_changes(
+    old_node: Any,
+    old_data: Any,
+    new_data: Any,
+) -> tuple[list[tuple[Any, Any]], bool]:
+    """Collect scalar replacements when a section changes value-only.
+
+    Returns ``(replacements, pure)``. ``replacements`` maps original YAML
+    scalar nodes to their new Python values; ``pure`` is True only when the
+    two data trees differ solely by scalar values at existing leaves, so the
+    update can be applied textually without re-serializing and without risk
+    to comments or formatting.
+    """
+    from yaml.nodes import ScalarNode
+
+    if isinstance(old_data, dict) and isinstance(new_data, dict):
+        if set(old_data) != set(new_data):
+            return [], False
+        replacements: list[tuple[Any, Any]] = []
+        pure = True
+        for key in old_data:
+            child = _mapping_child(old_node, key)
+            if child is None:  # pragma: no cover - data and node come from one parse
+                return [], False
+            sub, sub_pure = _collect_scalar_changes(child, old_data[key], new_data[key])
+            if not sub_pure:
+                pure = False
+            replacements.extend(sub)
+        return replacements, pure
+    if isinstance(old_data, list) and isinstance(new_data, list):
+        if len(old_data) != len(new_data):
+            return [], False
+        replacements = []
+        pure = True
+        for index, (old_item, new_item) in enumerate(zip(old_data, new_data, strict=False)):
+            sub, sub_pure = _collect_scalar_changes(old_node.value[index], old_item, new_item)
+            if not sub_pure:
+                pure = False
+            replacements.extend(sub)
+        return replacements, pure
+    if old_data == new_data:
+        return [], True
+    if (
+        (old_data is None or isinstance(old_data, (str, int, float, bool)))
+        and (new_data is None or isinstance(new_data, (str, int, float, bool)))
+        and isinstance(old_node, ScalarNode)
+    ):
+        return [(old_node, new_data)], True
+    return [], False
+
+
+def _scalar_text(value: Any) -> str:
+    """Render a scalar as a single-line YAML scalar for in-place replacement."""
+    if isinstance(value, str):
+        # JSON double-quoted strings are a valid YAML subset and stay single-line.
+        return json.dumps(value, ensure_ascii=False)
+    if value is None:
+        return "null"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return yaml.safe_dump(value, default_flow_style=False).removesuffix("\n...\n").rstrip("\n")
+
+
+def _apply_scalar_replacements(raw_text: str, replacements: list[tuple[Any, Any]]) -> str:
+    """Apply scalar value replacements to ``raw_text``, preserving all else."""
+    lines = raw_text.splitlines(keepends=True)
+
+    def offset(line: int, column: int) -> int:
+        return sum(len(raw_line) for raw_line in lines[:line]) + column
+
+    edits: list[tuple[int, int, str]] = []
+    for node, value in replacements:
+        start = offset(node.start_mark.line, node.start_mark.column)
+        end = offset(node.end_mark.line, node.end_mark.column)
+        edits.append((start, end, _scalar_text(value)))
+    edits.sort(key=lambda edit: edit[0])
+    for previous, current in zip(edits, edits[1:], strict=False):
+        if current[0] < previous[1]:  # pragma: no cover - leaves are distinct
+            raise ConfigRewriteRefused("overlapping scalar replacements")
+    result = raw_text
+    for start, end, text in reversed(edits):
+        result = result[:start] + text + result[end:]
+    return result
+
+
+def _section_end(lines: list[str], start: int) -> int:
+    """Return the index just past the section whose header is at ``lines[start]``."""
+    header = lines[start]
+    colon = header.find(":")
+    remainder = header[colon + 1:] if colon != -1 else ""
+    stripped = remainder.strip()
+    if stripped.startswith("{") or stripped.startswith("["):
+        # Flow-style value: complete on the header line.
+        return start + 1
+    index = start + 1
+    total = len(lines)
+    while index < total:
+        line = lines[index]
+        if line == "" or line.isspace() or line[0] in " \t":
+            index += 1
+        else:
+            break
+    return index
+
+
+def _section_value_node(slice_text: str) -> Any:
+    from yaml.nodes import MappingNode
+
+    root = yaml.compose(slice_text)
+    if not isinstance(root, MappingNode) or not root.value:  # pragma: no cover - slice is a known mapping section
+        raise ConfigRewriteRefused("section is not a mapping")
+    return root.value[0][1]
+
+
+def _contains_alias(node: Any) -> bool:
+    """Return True when the composed graph shares a node (YAML alias)."""
+    from yaml.nodes import MappingNode, SequenceNode
+
+    seen: set[int] = set()
+
+    def visit(current: Any) -> bool:
+        if id(current) in seen:
+            return True
+        seen.add(id(current))
+        if isinstance(current, MappingNode):
+            return any(visit(key) or visit(value) for key, value in current.value)
+        if isinstance(current, SequenceNode):
+            return any(visit(item) for item in current.value)
+        return False
+
+    return visit(node)
+
+
+def _serialize_section_text(key: str, data: dict[str, Any]) -> str:
+    return f"{key}:\n" + _serialize_section(data)
 
 
 def _preserve_sections(
@@ -658,8 +800,11 @@ def _preserve_sections(
     """Rewrite the ``defaults``/``commands`` sections of ``raw_text`` in place.
 
     Comments, blank lines, and every top-level key other than ``defaults`` and
-    ``commands`` are preserved verbatim. Only the ``defaults`` and ``commands``
-    sections are normalized (their values re-serialized in sorted block style).
+    ``commands`` are preserved verbatim. When a managed section only changes
+    scalar values, those values are replaced in place, preserving all comments
+    and formatting in that section. When a structural change is required, the
+    section is re-serialized only if it contains no comments; otherwise the
+    rewrite is refused so nothing is silently lost.
 
     Args:
         raw_text: The original file content (a parseable YAML mapping).
@@ -671,12 +816,17 @@ def _preserve_sections(
 
     Raises:
         ConfigRewriteRefused: When the file cannot be safely rewritten
-            (non-mapping root, YAML anchors/aliases, or a post-parse
-            verification mismatch). The caller must leave the file intact.
+            (non-mapping root, YAML anchors/aliases, a structural change in a
+            commented section, or a post-parse verification mismatch). The
+            caller must leave the file intact.
     """
-    if "&" in raw_text or "*" in raw_text:
-        # YAML anchors/aliases may be shared across the sections we rewrite;
-        # refuse rather than risk dangling references.
+    try:
+        root = yaml.compose(raw_text)
+    except yaml.YAMLError as exc:
+        raise ConfigRewriteRefused(f"config cannot be parsed: {exc}") from exc
+    if root is None:
+        raise ConfigRewriteRefused("config root is empty")
+    if _contains_alias(root):
         raise ConfigRewriteRefused("config contains YAML anchors or aliases")
 
     try:
@@ -694,51 +844,80 @@ def _preserve_sections(
 
     lines = raw_text.splitlines(keepends=True)
     out: list[str] = []
-    i = 0
-    n = len(lines)
+    index = 0
+    total = len(lines)
 
-    def is_blank_or_comment(line: str) -> bool:
+    def is_separator(line: str) -> bool:
         stripped = line.strip()
         return not stripped or stripped.startswith("#")
 
     # Leading content before the first top-level key is preserved verbatim.
-    while i < n and not _is_top_level_key(lines[i]):
-        out.append(lines[i])
-        i += 1
+    while index < total and not _is_top_level_key(lines[index]):
+        out.append(lines[index])
+        index += 1
 
-    while i < n:
-        line = lines[i]
-        if is_blank_or_comment(line):
+    missing: list[str] = []
+    for key in ("defaults", "commands"):
+        if key in original:
+            continue
+        new = new_defaults if key == "defaults" else new_commands
+        if new:
+            missing.append(key)
+
+    while index < total:
+        line = lines[index]
+        if is_separator(line):
             # Separator line between sections: preserved verbatim.
             out.append(line)
-            i += 1
+            index += 1
             continue
         if _is_top_level_key(line):
-            if _is_known_section(line):
-                key = line.split(":", 1)[0]
-                new_values = new_defaults if key == "defaults" else new_commands
-                out.append(line.rstrip("\n") + "\n")
-                body = _serialize_section(new_values)
-                if body:
-                    out.append(body)
-                i += 1
-                # Skip the original indented body of this section.
-                while i < n and lines[i] and lines[i][0] in " \t":
-                    i += 1
-            else:
-                # Unknown top-level section: preserve header and body verbatim.
-                while i < n:  # pragma: no cover - unreachable: loop always exits via break
-                    out.append(lines[i])
-                    i += 1
-                    if i >= n:
-                        break
-                    if lines[i] and lines[i][0] not in " \t":
-                        break
-        else:
-            out.append(line)  # pragma: no cover - unreachable via valid YAML
-            i += 1  # pragma: no cover - unreachable via valid YAML
+            key = line.split(":", 1)[0]
+            if key in ("defaults", "commands"):
+                end = _section_end(lines, index)
+                slice_text = "".join(lines[index:end])
+                old = original.get(key)
+                new = new_defaults if key == "defaults" else new_commands
+                if not isinstance(old, dict):
+                    if "#" in slice_text:
+                        raise ConfigRewriteRefused(
+                            f"the {key} section contains comments that cannot be "
+                            "preserved for this structural change"
+                        )
+                    out.append(_serialize_section_text(key, new))
+                elif old == new:
+                    out.append(slice_text)
+                else:
+                    node = _section_value_node(slice_text)
+                    replacements, pure = _collect_scalar_changes(node, old, new)
+                    if pure:
+                        out.append(_apply_scalar_replacements(slice_text, replacements))
+                    else:
+                        if "#" in slice_text:
+                            raise ConfigRewriteRefused(
+                                f"the {key} section contains comments that cannot be "
+                                "preserved for this structural change"
+                            )
+                        out.append(_serialize_section_text(key, new))
+                index = end
+                continue
+            # Unknown top-level section: preserve header and body verbatim.
+            end = _section_end(lines, index)
+            out.extend(lines[index:end])
+            index = end
+            continue
+        out.append(line)  # pragma: no cover - unreachable via valid YAML
+        index += 1  # pragma: no cover - unreachable via valid YAML
 
     result = "".join(out)
+
+    # Append managed sections that were absent from the original file.
+    if missing:
+        if not result.endswith("\n"):
+            result += "\n"
+        for key in missing:
+            new = new_defaults if key == "defaults" else new_commands
+            result += _serialize_section_text(key, new)
 
     # Post-parse verification: the rewritten file must load to the intended
     # data, with every unrecognized top-level key intact.
@@ -746,15 +925,15 @@ def _preserve_sections(
         checked = yaml.safe_load(result)
     except yaml.YAMLError as exc:
         raise ConfigRewriteRefused(f"rewritten config cannot be parsed: {exc}") from exc
-    if not isinstance(checked, dict):
-        raise ConfigRewriteRefused("rewritten config root is not a mapping")  # pragma: no cover - unreachable: result is built as a mapping
-    if (checked.get("defaults") or {}) != (new_defaults or {}):
-        raise ConfigRewriteRefused("rewritten defaults section did not verify")  # pragma: no cover - unreachable: round-trip is identity
-    if (checked.get("commands") or {}) != (new_commands or {}):
-        raise ConfigRewriteRefused("rewritten commands section did not verify")  # pragma: no cover - unreachable: round-trip is identity
+    if not isinstance(checked, dict):  # pragma: no cover - unreachable: result is built as a mapping
+        raise ConfigRewriteRefused("rewritten config root is not a mapping")
+    if (checked.get("defaults") or {}) != (new_defaults or {}):  # pragma: no cover - unreachable: round-trip is identity
+        raise ConfigRewriteRefused("rewritten defaults section did not verify")
+    if (checked.get("commands") or {}) != (new_commands or {}):  # pragma: no cover - unreachable: round-trip is identity
+        raise ConfigRewriteRefused("rewritten commands section did not verify")
     for key, value in unknown.items():
-        if checked.get(key) != value:
-            raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")  # pragma: no cover - unreachable: unknown keys are copied verbatim
+        if checked.get(key) != value:  # pragma: no cover - unreachable: unknown keys are copied verbatim
+            raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")
     return result
 
 
