@@ -1,5 +1,46 @@
 # Next task
 
+## New this session (Tue Dec 22 2026): next task = fix `config --set` silent data loss; README corrected
+
+Assigned next task (bounded, implementable + verifiable): make `config --set` non-destructive.
+
+### Exact reproduction (first-hand)
+Input:
+```
+# keep me
+defaults:
+  timeout: 5.0
+custom_key: hello
+commands:
+  scan:
+    ports: common
+```
+```
+python -m ethscan config --config <file> --validate                 # exit 0, no warning about custom_key
+python -m ethscan config --config <file> --set defaults.timeout=9.0 # exit 0
+cat <file>
+# comments gone, custom_key gone, file rewritten/sorted; defaults.timeout updated
+```
+Root cause: `ethscan/config.py:174` `load_config` keeps only `defaults`/`commands` (final return line 254), dropping other top-level keys; `ethscan/config.py:620` `save_config` writes only those with `yaml.dump(..., sort_keys=True)` (line 639). Comments, formatting, and unrecognized top-level keys are silently lost; `--validate` does not flag the unknown key.
+
+### Required outcome
+Either preserve comments/formatting/unrecognized keys, or refuse/backup with a clear message and no silent loss. Keep the existing unparseable-file refusal; keep exit 0 for normal documented configs.
+
+### Constraints
+- Do not weaken safety controls or coverage; add tests for the chosen contract (round-trip preservation OR refusal/backup).
+- If text-editing: unambiguous block mappings only; verify with `yaml.safe_load` that the result equals the intended data; fall back to refusal/backup rather than a blind rewrite.
+- If adding `ruamel.yaml` as a dependency, do it deliberately and keep a safe fallback (it is not installed today).
+- Update the README note (line 88) if the behavior changes.
+- Verify: focused config tests, full suite/coverage gate, mypy/ruff, check_readme.
+- Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Evidence / status this session
+- README corrected to document the lossy rewrite (line 88); no source/test code changed.
+- `check_readme.py` 54/54, exit 0; focused config 177 passed; ruff clean.
+- Full gate not re-run (docs-only; last full gate on commit 9bc4e65: 72025 passed / 147 skipped / 0 failed, 100% branch coverage).
+
+---
+
 ## New this session (Tue Dec 22 2026): removed dead code in config command; full gate green; none pending
 
 No prior concrete assignment existed; both handoffs said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Inspected `ethscan/cli.py` and found two dead no-op `loaded.get("_parse_error")` expression statements in the `config` command (cli.py:4245, cli.py:4302) that read and discard a dict value with no side effects; the real parse-error guard for `--set` remains at cli.py:4253 and is unchanged.

@@ -1,5 +1,68 @@
 # Handoff
 
+## New this session (Tue Dec 22 2026): documented reproducible `config --set` data loss; README corrected; fix handed off
+
+No prior concrete assignment existed beyond the committed dead-code removal (9bc4e65). Per reliability rules 6/8 I did not re-run verification-only sessions as progress, but I exercised the config write path end-to-end and found a reproducible data-loss defect.
+
+### Reproduction (first-hand)
+Input `/tmp/e2e/cfg4.yaml`:
+```
+# keep me
+defaults:
+  timeout: 5.0
+custom_key: hello
+commands:
+  scan:
+    ports: common
+```
+Commands/results:
+```
+python -m ethscan config --config /tmp/e2e/cfg4.yaml --validate
+# exit 0; no warning about the unrecognized top-level key custom_key
+python -m ethscan config --config /tmp/e2e/cfg4.yaml --set defaults.timeout=9.0
+# exit 0
+cat /tmp/e2e/cfg4.yaml
+# => comments gone, custom_key gone, file rewritten/sorted:
+commands:
+  scan:
+    ports: common
+defaults:
+  timeout: 9.0
+```
+Root cause: `load_config` (ethscan/config.py:174) returns only `defaults`/`commands` plus metadata (final return at line 254), dropping other top-level keys; `save_config` (ethscan/config.py:620) writes only those with `yaml.dump(..., sort_keys=True)` (line 639), so comments, formatting, and unrecognized top-level keys are silently destroyed. `--init` refuses to overwrite existing/unparseable files (data-loss awareness), but `--set` does not protect known-but-unmodeled content, and `--validate` does not flag unrecognized top-level keys.
+
+### What changed
+- `README.md` Configuration section (line 88): `--set` now documented as updating a value, with an explicit note that it rewrites the file from the parsed `defaults`/`commands` schema, so comments, formatting, and unrecognized top-level keys are not preserved; back up the file or edit it directly if those matter. No source/test behavior change (the behavior was already this way; the README previously implied in-place preservation only loosely).
+
+### What was actually verified (first-hand)
+- Reproduction above: exit 0, comments and `custom_key` removed from the file after `--set`.
+- `python3 check_readme.py` -> 54 commands; 0 drift both directions; exit 0 (after the README edit).
+- Focused config tests: `python -m pytest tests/test_config.py tests/test_config_hostile_sweep.py tests/test_config_option_is_known_property.py tests/test_config_normalize_format_key_property.py -q` -> 177 passed, 0 failed.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `git diff --stat` -> README.md only (1 insertion, 1 deletion; one long line).
+- Full suite/coverage gate NOT re-run: the only change is a README doc correction and no source/test code changed; the last full gate on commit 9bc4e65 was 72025 passed / 147 skipped / 0 failed with 100% branch coverage.
+
+### What remains unresolved
+- The data-loss defect is NOT fixed. `--set` still drops comments/formatting/unrecognized top-level keys. I deliberately stopped at an accurate docs note + handoff: a safe fix needs either a comment-preserving YAML dependency (ruamel.yaml is not a dependency and not installed) or a careful block-mapping text editor with unambiguous locating, post-parse verification, and fallback; that is not a small change and risks corrupting configs in a mature component. No blind speculative rewrite was made.
+
+### Next task (for the next agent)
+Implement safe preservation (or an equivalent non-destructive policy) for `config --set`, with this exact reproduction:
+- Repro: a config file containing a comment, an unrecognized top-level key (`custom_key`), and valid `defaults`/`commands`; run `config --set defaults.timeout=9.0`. Current behavior: exit 0 and all three (comment, formatting, `custom_key`) are lost.
+- Expected after the fix: either (a) comments/formatting and the unrecognized key are preserved, or (b) an explicit refusal/backup with a clear message and no silent loss. Do not silently drop them again.
+- Constraints/suggestions: keep the existing refusal for unparseable files; keep `--set` exit 0 for normal documented configs; if adding a comment-preserving YAML dependency, add it deliberately and keep a safe fallback; if using text editing, restrict to unambiguous block mappings, verify with `yaml.safe_load` that the result equals the intended data, and fall back to refusal/backup rather than a blind rewrite. Update the README note if the behavior changes.
+- Verify with focused config tests, the full suite/coverage gate, mypy/ruff, check_readme, and a round-trip test asserting comments/unknown keys survive (or the chosen refusal/backup contract).
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+All prior closed angles stand: formatter/assessor/CLI hostile sweeps (formatter sweep additionally confirmed clean via 1695-call fuzzer), per-key formatter hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql, cross-version matrix 3.10–3.14 (now complete), 100% coverage gate on 3.10–3.14. New this session: README option audit (54/54 command bullets match CLI help; 0 missing flags) and local HTTP end-to-end smoke (headers/web/fuzz/scan/urlcheck against 127.0.0.1:8099, exit 0, no tracebacks) plus the `config --set` data-loss reproduction.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not weaken coverage/skips or safety controls.
+- Did not implement a risky blind YAML rewrite; no source/test behavior changes.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Tue Dec 22 2026): removed dead code in config command; full gate green; none pending
 
 No prior concrete assignment existed; both handoffs said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Inspected `ethscan/cli.py` and found two dead no-op `loaded.get("_parse_error")` expression statements in the `config` command (cli.py:4245, cli.py:4302) that read and discard a dict value with no side effects; the real parse-error guard for `--set` remains at cli.py:4253 and is unchanged.
