@@ -4294,7 +4294,7 @@ def config(
             try:
                 from ethscan.fileio import read_text
 
-                raw_text = read_text(path)
+                raw_text = read_text(path, newline="")
             except OSError:  # pragma: no cover - unreachable: file validated readable at first load
                 raw_text = None  # pragma: no cover
         # Reload from the path we will write to so the base config matches it.

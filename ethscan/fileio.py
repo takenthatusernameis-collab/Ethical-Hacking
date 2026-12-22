@@ -21,7 +21,7 @@ from typing import IO, Any, Callable, Iterable
 MAX_JSON_DEPTH = 500
 
 
-def read_text(path: str | Path) -> str:
+def read_text(path: str | Path, *, newline: str | None = None) -> str:
     """Read a text file leniently.
 
     The bytes that are not valid UTF-8 are replaced instead of raising a
@@ -30,11 +30,15 @@ def read_text(path: str | Path) -> str:
 
     Args:
         path: Path to the file.
+        newline: Passed to :func:`open`. The default (``None``) enables
+            universal-newline translation; ``""`` preserves the file's exact
+            line endings, which callers that rewrite the content in place
+            need.
 
     Returns:
         The content of the file.
     """
-    with open(path, encoding="utf-8", errors="replace") as handle:
+    with open(path, encoding="utf-8", errors="replace", newline=newline) as handle:
         return handle.read()
 
 
@@ -229,6 +233,7 @@ def _atomic_write(
     write: Callable[[IO[str]], None],
     *,
     encoding: str = "utf-8",
+    newline: str | None = None,
 ) -> None:
     """Write to ``path`` atomically: temp file in the same directory, then rename.
 
@@ -245,6 +250,9 @@ def _atomic_write(
         write: A callable that receives an open text handle and writes the
             content to it.
         encoding: File encoding (defaults to utf-8).
+        newline: Passed to the temporary file's text handle. The default
+            (``None``) enables universal-newline translation; ``""`` writes
+            the content's line endings verbatim.
 
     Raises:
         OSError: The destination cannot be written (its parent does not exist
@@ -260,6 +268,7 @@ def _atomic_write(
         suffix=".tmp",
         delete=False,
         encoding=encoding,
+        newline=newline,
     )
     try:
         with tmp as handle:
@@ -274,7 +283,13 @@ def _atomic_write(
         raise
 
 
-def write_text(path: str | Path, content: str, *, encoding: str = "utf-8") -> None:
+def write_text(
+    path: str | Path,
+    content: str,
+    *,
+    encoding: str = "utf-8",
+    newline: str | None = None,
+) -> None:
     """Write text to a file atomically.
 
     The parent directory of ``path`` is created when it does not exist, the
@@ -290,16 +305,22 @@ def write_text(path: str | Path, content: str, *, encoding: str = "utf-8") -> No
     leaves the previous content intact.
 
     Args:
-        path: Path to the file.
+        path: Path to write the file.
         content: Text content to write.
         encoding: File encoding (defaults to utf-8).
+        newline: Line-ending mode (defaults to ``None``). The default enables
+            universal-newline translation; pass ``""`` to write the content's
+            line endings verbatim (used when preserving an existing file).
+
+    Returns:
+        None
     """
     p = Path(path)
 
     def _write(handle: IO[str]) -> None:
         handle.write(content)
 
-    _atomic_write(p, _write, encoding=encoding)
+    _atomic_write(p, _write, encoding=encoding, newline=newline)
 
 
 def write_json(path: str | Path, data: Any, *, indent: int = 2) -> None:

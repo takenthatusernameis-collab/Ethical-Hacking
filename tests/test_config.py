@@ -25,6 +25,9 @@ from ethscan.config import (
     format_config_report_csv,
     format_config_report_json,
     format_config_report_markdown,
+    _duplicate_root_keys,
+    _flow_section_end,
+    _section_end,
     load_config,
     save_config,
     validate_config,
@@ -1836,3 +1839,268 @@ def test_validate_config_command_not_in_known_options() -> None:
     assert not any("someopt" in w for w in warnings)
     # But unknowncmd itself is flagged as an unknown command
     assert any("unknowncmd" in w for w in warnings)
+
+
+# ---------------------------------------------------------------------------
+# ``config --set`` preservation edge cases
+# ---------------------------------------------------------------------------
+
+
+def test_config_cli_set_supports_multiline_flow_defaults(monkeypatch, tmp_path) -> None:
+    """A multi-line flow-style defaults section is updated in place."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults: {\n"
+        "  timeout: 5.0,\n"
+        "}\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "timeout: 9.0" in text
+    assert "ports: common" in text
+    assert text.startswith("defaults: {")
+
+
+def test_config_cli_set_supports_space_before_colon_key(monkeypatch, tmp_path) -> None:
+    """``defaults :`` (valid YAML) is recognized and updated."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults : \n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "defaults :" in text
+    assert "timeout: 9.0" in text
+
+
+def test_config_cli_set_refuses_duplicate_top_level_keys(monkeypatch, tmp_path) -> None:
+    """Duplicate top-level keys are refused instead of rewritten twice."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n  timeout: 5.0\ndefaults:\n  workers: 7\n"
+        "commands:\n  scan:\n    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "duplicate top-level key" in result.output
+    assert cfg_path.read_text() == original
+    backup = tmp_path / "ethscan.yaml.ethscan.bak"
+    assert backup.read_text() == original
+
+
+def test_config_cli_set_preserves_crlf_line_endings(monkeypatch, tmp_path) -> None:
+    """A CRLF config keeps its CRLF line endings after an in-place update."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\r\n  timeout: 5.0\r\n  # keep\r\n"
+        "commands:\r\n  scan:\r\n    ports: common\r\n"
+    )
+    cfg_path.write_bytes(original.encode())
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 0, result.output
+    data = cfg_path.read_bytes()
+    assert b"timeout: 9.0\r\n" in data
+    assert b"# keep\r\n" in data
+    assert b"\n" not in data.replace(b"\r\n", b"")
+
+
+def test_config_cli_set_preserves_non_string_top_level_keys(monkeypatch, tmp_path) -> None:
+    """A non-string top-level key is preserved and not mistaken for a duplicate."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "1: a\ndefaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "1: a" in text
+    assert "timeout: 9.0" in text
+
+
+def test_duplicate_root_keys_non_mapping_returns_empty() -> None:
+    assert _duplicate_root_keys([]) == []  # type: ignore[arg-type]
+
+
+def test_flow_section_end_single_line_and_multiline() -> None:
+    assert _flow_section_end(["defaults: {timeout: 5}\n", "commands: {}\n"], 0) == 1
+    assert (
+        _flow_section_end(
+            ["defaults: {\n", "  timeout: 5,\n", "}\n", "commands: {}\n"], 0
+        )
+        == 3
+    )
+
+
+def test_flow_section_end_non_mapping_returns_none() -> None:
+    assert _flow_section_end(["- a\n", "- b\n"], 0) is None
+
+
+def test_flow_section_end_non_flow_returns_none() -> None:
+    assert _flow_section_end(["defaults: 5\n", "commands: {}\n"], 0) is None
+
+
+def test_flow_section_end_multiple_root_entries_returns_none() -> None:
+    assert _flow_section_end(["{a: 1, b: 2}\n"], 0) is None
+
+
+def test_flow_section_end_unclosed_returns_none() -> None:
+    assert _flow_section_end(["defaults: {\n", "  timeout: 5\n"], 0) is None
+
+
+def test_section_end_falls_back_for_unresolved_flow_header() -> None:
+    # A flow header that never closes cannot be resolved; the section is
+    # treated as ending on the header line so the rewrite is refused rather
+    # than silently mis-sliced.
+    assert _section_end(["defaults: {\n", "commands: {}\n"], 0) == 1
+
+
+def test_duplicate_root_keys_skips_non_string_and_dedupes() -> None:
+    root = yaml.compose(
+        "? [a, b]\n: value\n"
+        "defaults:\n  timeout: 1\n"
+        "defaults:\n  workers: 2\n"
+    )
+    assert _duplicate_root_keys(root) == ["defaults"]
+
+
+def test_config_cli_set_changes_string_value(monkeypatch, tmp_path) -> None:
+    """Changing an existing string scalar rewrites it in place."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan.ports=http"],
+    )
+    assert result.exit_code == 0, result.output
+    assert load_config(str(cfg_path))["commands"]["scan"]["ports"] == "http"
+
+
+def test_config_cli_set_adds_nested_key(monkeypatch, tmp_path) -> None:
+    """Adding a key under an existing section is a structural, safe rewrite."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    )
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan.new_key=value"],
+    )
+    assert result.exit_code == 0, result.output
+    loaded = load_config(str(cfg_path))
+    assert loaded["commands"]["scan"]["new_key"] == "value"
+    assert loaded["commands"]["scan"]["ports"] == "common"
+
+
+def test_save_config_preserves_list_with_structural_element_change(tmp_path) -> None:
+    """A list element changing type is rewritten, not silently dropped."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults:\n  ports: [80, 900]\ncommands: {}\n"
+    path.write_text(raw)
+    new_config = {
+        "defaults": {"ports": [80, {"a": 1}]},
+        "commands": {},
+    }
+    save_config(new_config, path, raw_text=raw)
+    assert load_config(str(path))["defaults"]["ports"] == [80, {"a": 1}]
+
+
+def test_save_config_rewrites_list_length_change(tmp_path) -> None:
+    """A list changing length is rewritten structurally."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults:\n  ports: [80, 900]\ncommands: {}\n"
+    path.write_text(raw)
+    new_config = {"defaults": {"ports": [80, 900, 1000]}, "commands": {}}
+    save_config(new_config, path, raw_text=raw)
+    assert load_config(str(path))["defaults"]["ports"] == [80, 900, 1000]
+
+
+def test_save_config_empty_root_refused(tmp_path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    with pytest.raises(ConfigRewriteRefused):
+        save_config({"defaults": {"timeout": 1.0}, "commands": {}}, path, raw_text="")
+    assert not path.exists()
+
+
+def test_save_config_unparseable_raw_refused(tmp_path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults: [unclosed\n"
+    path.write_text(raw)
+    with pytest.raises(ConfigRewriteRefused):
+        save_config({"defaults": {"timeout": 1.0}, "commands": {}}, path, raw_text=raw)
+    assert path.read_text() == raw
+
+
+def test_save_config_unknown_tag_raw_refused(tmp_path) -> None:
+    # Composes but cannot be constructed by safe_load (unknown tag), which
+    # must be refused rather than silently dropped.
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults: !not-a-tag 5\ncommands: {}\n"
+    path.write_text(raw)
+    with pytest.raises(ConfigRewriteRefused):
+        save_config({"defaults": {"timeout": 1.0}, "commands": {}}, path, raw_text=raw)
+    assert path.read_text() == raw
+
+
+def test_config_cli_set_refuses_non_dict_section_with_comment(
+    monkeypatch, tmp_path
+) -> None:
+    """A non-mapping managed section with comments is refused, not truncated."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = "defaults: # keep\n  - a\ncommands:\n  scan:\n    ports: common\n"
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "comments" in result.output
+    assert cfg_path.read_text() == original
+
+
+def test_config_cli_set_appends_missing_section_without_trailing_newline(
+    monkeypatch, tmp_path
+) -> None:
+    """Appending a missing section still terminates the file with a newline."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text("defaults:\n  timeout: 5.0")  # no trailing newline
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan.ports=common"],
+    )
+    assert result.exit_code == 0, result.output
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"]["timeout"] == 5.0
+    assert loaded["commands"]["scan"]["ports"] == "common"
+    assert cfg_path.read_text().endswith("\n")

@@ -747,7 +747,11 @@ def _section_end(lines: list[str], start: int) -> int:
     remainder = header[colon + 1:] if colon != -1 else ""
     stripped = remainder.strip()
     if stripped.startswith("{") or stripped.startswith("["):
-        # Flow-style value: complete on the header line.
+        # A flow collection can span several lines; consuming only the
+        # header line would split the value and mis-parse the section.
+        flow_end = _flow_section_end(lines, start)
+        if flow_end is not None:
+            return flow_end
         return start + 1
     index = start + 1
     total = len(lines)
@@ -786,6 +790,57 @@ def _contains_alias(node: Any) -> bool:
         return False
 
     return visit(node)
+
+
+def _duplicate_root_keys(root: Any) -> list[str]:
+    """Return top-level keys that appear more than once in ``root``.
+
+    YAML mapping keys must be unique, but PyYAML silently keeps the last
+    value for duplicates, so the file is ambiguous for other parsers and an
+    in-place rewrite can emit a managed section more than once (each
+    occurrence is rewritten from the same merged data, duplicating the key).
+    Refusing the rewrite leaves the ambiguous file untouched instead of
+    producing a second, redundant mapping.
+    """
+    from yaml.nodes import MappingNode
+
+    if not isinstance(root, MappingNode):
+        return []
+    seen: set[str] = set()
+    duplicates: list[str] = []
+    for key_node, _ in root.value:
+        key = key_node.value
+        if not isinstance(key, str):
+            continue
+        if key in seen:
+            duplicates.append(key)
+        seen.add(key)
+    return list(dict.fromkeys(duplicates))
+
+
+def _flow_section_end(lines: list[str], start: int) -> int | None:
+    """Return the index just past a flow collection begun on ``lines[start]``.
+
+    A flow mapping or sequence may legitimately span several lines, while a
+    block-style section ends at the next column-0 key. The header line alone
+    is often incomplete (``defaults: {``), so compose progressively longer
+    prefixes and stop as soon as the header value is a complete flow node.
+    Returns None when the header value is not a flow collection.
+    """
+    from yaml.nodes import MappingNode, SequenceNode
+
+    for end in range(start + 1, len(lines) + 1):
+        try:
+            root = yaml.compose("".join(lines[start:end]))
+        except yaml.YAMLError:
+            continue
+        if not isinstance(root, MappingNode) or len(root.value) != 1:
+            return None
+        value = root.value[0][1]
+        if isinstance(value, (MappingNode, SequenceNode)) and value.flow_style:
+            return end
+        return None
+    return None
 
 
 def _serialize_section_text(key: str, data: dict[str, Any]) -> str:
@@ -828,6 +883,13 @@ def _preserve_sections(
         raise ConfigRewriteRefused("config root is empty")
     if _contains_alias(root):
         raise ConfigRewriteRefused("config contains YAML anchors or aliases")
+    duplicates = _duplicate_root_keys(root)
+    if duplicates:
+        raise ConfigRewriteRefused(
+            "config contains duplicate top-level key(s) "
+            + ", ".join(repr(key) for key in duplicates)
+            + "; refusing to rewrite ambiguous YAML"
+        )
 
     try:
         original = yaml.safe_load(raw_text)
@@ -872,7 +934,7 @@ def _preserve_sections(
             index += 1
             continue
         if _is_top_level_key(line):
-            key = line.split(":", 1)[0]
+            key = line.split(":", 1)[0].strip()
             if key in ("defaults", "commands"):
                 end = _section_end(lines, index)
                 slice_text = "".join(lines[index:end])
@@ -977,4 +1039,6 @@ def save_config(
         raise
     except (OSError, yaml.YAMLError) as exc:  # pragma: no cover - unreachable: _preserve_sections wraps these as ConfigRewriteRefused
         raise ConfigRewriteRefused(f"config cannot be rewritten safely: {exc}") from exc  # pragma: no cover
-    write_text(path, new_text)
+    # Write with newline translation disabled so the file's original line
+    # endings (e.g. CRLF) are preserved verbatim.
+    write_text(path, new_text, newline="")

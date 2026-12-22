@@ -1600,3 +1600,43 @@ The prior handoff claimed "config --set task already complete; none pending; rep
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls: the 13 `# pragma: no cover` exclusions are on PROVABLY-UNREACHABLE defensive branches with comments; all REACHABLE missing lines were covered by new tests, not excluded.
 - Did not commit manually (controller commits).
+
+---
+
+## New this session (Tue Dec 22 2026): fixed real `config --set` preservation defects; full gate green
+
+The prior handoff claimed "none pending; repo fully green / 100% coverage." That was NOT reproducible first-hand: the coverage gate was actually at **99%** (11 missing statements in `ethscan/config.py`), and several valid inputs were mishandled by `config --set`. I fixed the defects and restored the gate.
+
+### Defects found and fixed (all in the `config --set` preservation path)
+1. **Duplicate top-level keys were rewritten with the section emitted TWICE** (duplicate keys in the output; PyYAML last-wins but other parsers reject duplicates). Now `_preserve_sections` refuses with a clear message and backs up the file (exit 2, original byte-intact).
+2. **CRLF configs were silently rewritten to LF** (the CLI read raw text with universal-newline translation). Now the `--set` path reads raw text with `newline=""` and `save_config` writes with `newline=""`, preserving CRLF.
+3. **`defaults :` (space before the colon; valid YAML) was falsely refused** ("rewritten defaults section did not verify") because the section key wasn't stripped. The dispatch key is now stripped.
+4. **Multi-line flow-style `defaults:`/`commands:` (valid YAML) was falsely refused** (`_section_end` cut the section at the header line). Added `_flow_section_end` (composes prefixes to find the real flow end); inline comments and flow sequences are preserved.
+
+### Tests added (`tests/test_config.py`, now 169 passing)
+Regression: multi-line flow defaults update in place; space-before-colon update; duplicate-key refusal (file intact + backup); CRLF preserved (no lone LF); complex/non-string top-level key preserved; string scalar rewrite; nested key addition; list element type change; list length change; empty-root refusal; unparseable/unknown-tag raw refusal; non-dict section with comments refusal; missing-section append without trailing newline. The coverage tests also restored the 100% gate — the prior "100%" claim was not reproducible; 11 statements were genuinely missing.
+
+### What was actually verified (first-hand)
+- Full suite: **72056 passed, 157 skipped, 0 failed** (~6m11s).
+- `coverage report` (branch, `--source=ethscan`): **TOTAL 100% (17134 stmts, 6540 branches, 0 missing)**.
+- `mypy ethscan/ tests/`: Success, no issues in 418 files.
+- `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`: All checks passed.
+- `check_readme.py`: exit 0 (54 commands; prints the pre-existing spurious `set()` pair — cosmetic).
+- Original reproduction still preserves `# keep me`, `custom_key`, formatting and updates `timeout` to 9.0.
+
+### What remains unresolved
+- Nothing from this work. Inner (non-top-level) duplicate keys are still refused via the post-rewrite verification (safe, no silent loss) with a generic "did not verify" message; acceptable.
+- Optional/cosmetic: `check_readme.py` prints a spurious `set()` drift pair (exit 0).
+
+### Next task (for the next agent)
+- **None pending.** Repo is green. Do NOT re-probe the fixed behaviors (duplicate refusal, CRLF, space-before-colon, multi-line flow) or the coverage lines; they are covered by tests above.
+- Optional, clearly not required: fix the cosmetic `check_readme.py` `set()` drift print.
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+- Re-fixing the original `--set` comment/custom-key preservation (already correct in `ab21eec`; verified still correct).
+- Chasing the prior "100%" claim without a clean coverage run (it was 99%; the missing lines were real, now covered by tests rather than pragmas).
+- All prior closed angles stand: formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging, config --validate/output_fmt, completion, Click 8.5.1, protocol-parser audit, oracle campaign, empty-target except intentional oracle/postgresql, cross-version matrix, 100% coverage.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken safety/coverage; did not commit manually (controller commits).
+- Source (`ethscan/config.py`, `ethscan/fileio.py`, `ethscan/cli.py`), tests (`tests/test_config.py`), and README changes are in the working tree, **uncommitted** for the controller to commit.
