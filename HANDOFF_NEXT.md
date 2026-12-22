@@ -1005,3 +1005,27 @@ Focused offline subset 750/0; working tree clean; branch `main` up to date with 
 - Did not touch the intentional `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable-guard limitation.
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+
+## New this session (Tue Dec 22 2026): independent baseline re-verification; none pending
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand in this environment (Python 3.14.4; pytest/mypy/ruff installed fresh) rather than trusting the claim:
+
+### What was actually verified (evidence, first-hand)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 13a9073 (single commit).
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 417 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- Grep for TODO/FIXME/XXX/HACK in ethscan/ tests/ -> **none found**.
+- Module↔test symmetry audit -> every `ethscan/` module (except `__init__`/`__main__`) has a corresponding `tests/test_*.py`; no module lacks a test file.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- None pending. Repository fully green on Python 3.14 (prior full gate: 72012 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target handling or the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
