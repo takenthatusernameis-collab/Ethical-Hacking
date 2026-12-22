@@ -1325,3 +1325,61 @@ def test_format_resolve_report_csv_sanitizes_formula_record_value() -> None:
     reader = list(csv.reader(io.StringIO(output)))
     assert reader[1][3] == "'=cmd|' /C calc'!A0"
     assert reader[2][3] == "'@SUM(A1:A2)"
+
+
+class _FakeRdata:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class _FakeResolver:
+    """dnspython resolver double that fails unless the custom server is set."""
+
+    instances: list["_FakeResolver"] = []
+
+    def __init__(self) -> None:
+        self.nameservers: list[str] | None = None
+        self.timeout: float | None = None
+        self.lifetime: float | None = None
+        _FakeResolver.instances.append(self)
+
+    def resolve(self, name: str, rtype: str) -> list[_FakeRdata]:
+        assert self.nameservers == ["192.0.2.1"], (
+            f"custom resolver not used for {rtype}: {self.nameservers}"
+        )
+        value = "192.0.2.99" if rtype == "A" else "2001:db8::99"
+        return [_FakeRdata(value)]
+
+
+class _FakeResolverModule:
+    Resolver = _FakeResolver
+
+
+class _FakeDnsModule:
+    def __init__(self) -> None:
+        self.resolver = _FakeResolverModule()
+
+
+@pytest.mark.parametrize(
+    ("rtype", "expected"),
+    [("A", "192.0.2.99"), ("AAAA", "2001:db8::99")],
+)
+def test_run_resolve_uses_custom_server_for_a_records(
+    monkeypatch: pytest.MonkeyPatch, rtype: str, expected: str
+) -> None:
+    monkeypatch.setattr("ethscan.resolve.dns", _FakeDnsModule(), raising=False)
+    monkeypatch.setattr("ethscan.resolve.DNS_AVAILABLE", True)
+    _FakeResolver.instances.clear()
+
+    result = run_resolve(
+        "example.invalid",
+        record_types=[rtype],
+        server="192.0.2.1",
+        timeout=1.0,
+    )
+
+    assert result["records"][rtype] == [expected]
+    assert len(_FakeResolver.instances) == 1

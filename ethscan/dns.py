@@ -42,16 +42,37 @@ def _normalize_domain(target: str) -> str:
     return normalize_host(target)
 
 
-def resolve_a_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str]:
-    """Resolve A records (IPv4 addresses) for a domain using stdlib.
+def resolve_a_records(
+    domain: str,
+    timeout: float = DEFAULT_TIMEOUT,
+    server: str | None = None,
+) -> list[str]:
+    """Resolve A records (IPv4 addresses) for a domain.
+
+    When a custom ``server`` is given and dnspython is available the lookup
+    is sent to that resolver; otherwise the stdlib resolver is used. Without
+    dnspython the custom server cannot be honored, so the stdlib resolver is
+    used (the ``server`` option requires dnspython, as documented).
 
     Args:
         domain: Domain name to resolve.
         timeout: Resolution timeout in seconds.
+        server: Optional custom DNS resolver IP address.
 
     Returns:
         List of IPv4 addresses.
     """
+    if server and DNS_AVAILABLE:
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.timeout = timeout
+            resolver.lifetime = timeout
+            resolver.nameservers = [server]
+            answers = resolver.resolve(domain, "A")
+            return sorted({str(rdata) for rdata in answers})
+        except Exception:  # noqa: BLE001 - resolver can raise any type
+            return []
+
     try:
         previous = socket.getdefaulttimeout()
         try:
@@ -65,16 +86,37 @@ def resolve_a_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str
         return []
 
 
-def resolve_aaaa_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str]:
-    """Resolve AAAA records (IPv6 addresses) for a domain using stdlib.
+def resolve_aaaa_records(
+    domain: str,
+    timeout: float = DEFAULT_TIMEOUT,
+    server: str | None = None,
+) -> list[str]:
+    """Resolve AAAA records (IPv6 addresses) for a domain.
+
+    When a custom ``server`` is given and dnspython is available the lookup
+    is sent to that resolver; otherwise the stdlib resolver is used. Without
+    dnspython the custom server cannot be honored, so the stdlib resolver is
+    used (the ``server`` option requires dnspython, as documented).
 
     Args:
         domain: Domain name to resolve.
         timeout: Resolution timeout in seconds.
+        server: Optional custom DNS resolver IP address.
 
     Returns:
         List of IPv6 addresses.
     """
+    if server and DNS_AVAILABLE:
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.timeout = timeout
+            resolver.lifetime = timeout
+            resolver.nameservers = [server]
+            answers = resolver.resolve(domain, "AAAA")
+            return sorted({str(rdata) for rdata in answers})
+        except Exception:  # noqa: BLE001 - resolver can raise any type
+            return []
+
     try:
         previous = socket.getdefaulttimeout()
         try:
@@ -154,9 +196,17 @@ def run_dns(
         """Resolve a single record type, returning (rtype, results_list)."""
         try:
             if rtype == "A":
-                return rtype, resolve_a_records(domain, timeout)
+                return rtype, (
+                    resolve_a_records(domain, timeout, server)
+                    if server
+                    else resolve_a_records(domain, timeout)
+                )
             elif rtype == "AAAA":
-                return rtype, resolve_aaaa_records(domain, timeout)
+                return rtype, (
+                    resolve_aaaa_records(domain, timeout, server)
+                    if server
+                    else resolve_aaaa_records(domain, timeout)
+                )
             if server:
                 if DNS_AVAILABLE:
                     try:

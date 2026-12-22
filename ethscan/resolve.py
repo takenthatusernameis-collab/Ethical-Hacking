@@ -58,8 +58,29 @@ def _is_ip_address(value: str) -> bool:
         return True
 
 
-def resolve_a_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str]:
-    """Resolve A records (IPv4 addresses) for a domain using stdlib."""
+def resolve_a_records(
+    domain: str,
+    timeout: float = DEFAULT_TIMEOUT,
+    server: str | None = None,
+) -> list[str]:
+    """Resolve A records (IPv4 addresses) for a domain.
+
+    When a custom ``server`` is given and dnspython is available the lookup
+    is sent to that resolver; otherwise the stdlib resolver is used. Without
+    dnspython the custom server cannot be honored, so the stdlib resolver is
+    used (the ``server`` option requires dnspython, as documented).
+    """
+    if server and DNS_AVAILABLE:
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.timeout = timeout
+            resolver.lifetime = timeout
+            resolver.nameservers = [server]
+            answers = resolver.resolve(domain, "A")
+            return sorted({str(rdata) for rdata in answers})
+        except Exception:  # noqa: BLE001 - resolver can raise any type
+            return []
+
     try:
         previous = socket.getdefaulttimeout()
         try:
@@ -77,8 +98,29 @@ def resolve_a_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str
         return []
 
 
-def resolve_aaaa_records(domain: str, timeout: float = DEFAULT_TIMEOUT) -> list[str]:
-    """Resolve AAAA records (IPv6 addresses) for a domain using stdlib."""
+def resolve_aaaa_records(
+    domain: str,
+    timeout: float = DEFAULT_TIMEOUT,
+    server: str | None = None,
+) -> list[str]:
+    """Resolve AAAA records (IPv6 addresses) for a domain.
+
+    When a custom ``server`` is given and dnspython is available the lookup
+    is sent to that resolver; otherwise the stdlib resolver is used. Without
+    dnspython the custom server cannot be honored, so the stdlib resolver is
+    used (the ``server`` option requires dnspython, as documented).
+    """
+    if server and DNS_AVAILABLE:
+        try:
+            resolver = dns.resolver.Resolver()
+            resolver.timeout = timeout
+            resolver.lifetime = timeout
+            resolver.nameservers = [server]
+            answers = resolver.resolve(domain, "AAAA")
+            return sorted({str(rdata) for rdata in answers})
+        except Exception:  # noqa: BLE001 - resolver can raise any type
+            return []
+
     try:
         previous = socket.getdefaulttimeout()
         try:
@@ -212,12 +254,20 @@ def run_resolve(
 
         if rtype_upper == "A":
             try:
-                results["A"] = resolve_a_records(normalized, timeout)
+                results["A"] = (
+                    resolve_a_records(normalized, timeout, server)
+                    if server
+                    else resolve_a_records(normalized, timeout)
+                )
             except Exception:  # noqa: BLE001 - resolver can raise any type
                 results["A"] = []
         elif rtype_upper == "AAAA":
             try:
-                results["AAAA"] = resolve_aaaa_records(normalized, timeout)
+                results["AAAA"] = (
+                    resolve_aaaa_records(normalized, timeout, server)
+                    if server
+                    else resolve_aaaa_records(normalized, timeout)
+                )
             except Exception:  # noqa: BLE001 - resolver can raise any type
                 results["AAAA"] = []
         elif rtype_upper == "CNAME":

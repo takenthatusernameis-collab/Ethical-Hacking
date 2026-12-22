@@ -880,3 +880,111 @@ def test_format_dns_report_csv_sanitizes_formula_record_value() -> None:
     reader = list(_csv.reader(_io.StringIO(output)))
     assert reader[1][3] == "'=cmd|' /C calc'!A0"
     assert reader[2][3] == "'@SUM(A1:A2)"
+
+
+class _FakeRdata:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class _FakeResolver:
+    """dnspython resolver double that fails unless the custom server is set."""
+
+    instances: list["_FakeResolver"] = []
+
+    def __init__(self) -> None:
+        self.nameservers: list[str] | None = None
+        self.timeout: float | None = None
+        self.lifetime: float | None = None
+        _FakeResolver.instances.append(self)
+
+    def resolve(self, name: str, rtype: str) -> list[_FakeRdata]:
+        assert self.nameservers == ["192.0.2.1"], (
+            f"custom resolver not used for {rtype}: {self.nameservers}"
+        )
+        value = "192.0.2.99" if rtype == "A" else "2001:db8::99"
+        return [_FakeRdata(value)]
+
+
+class _FakeResolverModule:
+    Resolver = _FakeResolver
+
+
+class _FakeDnsModule:
+    def __init__(self) -> None:
+        self.resolver = _FakeResolverModule()
+
+
+@pytest.mark.parametrize(
+    ("rtype", "expected"),
+    [("A", "192.0.2.99"), ("AAAA", "2001:db8::99")],
+)
+def test_run_dns_uses_custom_server_for_a_records(
+    monkeypatch: pytest.MonkeyPatch, rtype: str, expected: str
+) -> None:
+    monkeypatch.setattr("ethscan.dns.dns", _FakeDnsModule(), raising=False)
+    monkeypatch.setattr("ethscan.dns.DNS_AVAILABLE", True)
+    _FakeResolver.instances.clear()
+
+    results = cast(
+        dict[str, Any],
+        run_dns(
+            "example.invalid",
+            record_types=[rtype],
+            server="192.0.2.1",
+            timeout=1.0,
+        ),
+    )
+
+    assert results["records"][rtype] == [expected]
+    assert len(_FakeResolver.instances) == 1
+
+
+class _BoomResolver:
+    """dnspython resolver double that raises, emulating an unreachable server."""
+
+    instances: list["_BoomResolver"] = []
+
+    def __init__(self) -> None:
+        self.nameservers: list[str] | None = None
+        self.timeout: float | None = None
+        self.lifetime: float | None = None
+        _BoomResolver.instances.append(self)
+
+    def resolve(self, name: str, rtype: str) -> list[_FakeRdata]:
+        assert self.nameservers == ["192.0.2.1"]
+        raise RuntimeError("resolver unavailable")
+
+
+class _BoomResolverModule:
+    Resolver = _BoomResolver
+
+
+class _BoomDnsModule:
+    def __init__(self) -> None:
+        self.resolver = _BoomResolverModule()
+
+
+@pytest.mark.parametrize("rtype", ["A", "AAAA"])
+def test_run_dns_custom_server_failure_returns_empty(
+    monkeypatch: pytest.MonkeyPatch, rtype: str
+) -> None:
+    monkeypatch.setattr("ethscan.dns.dns", _BoomDnsModule(), raising=False)
+    monkeypatch.setattr("ethscan.dns.DNS_AVAILABLE", True)
+    _BoomResolver.instances.clear()
+
+    results = cast(
+        dict[str, Any],
+        run_dns(
+            "example.invalid",
+            record_types=[rtype],
+            server="192.0.2.1",
+            timeout=1.0,
+        ),
+    )
+
+    assert results["records"][rtype] == []
+    assert len(_BoomResolver.instances) == 1
