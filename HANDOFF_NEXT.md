@@ -1,5 +1,35 @@
 # Handoff
 
+## New this session (Tue Dec 22 2026): baseline re-confirmed green; no pending task
+
+No prior concrete agent assignment existed; all prior handoff sections say "none pending; repo fully green". Independently re-verified the true baseline first-hand rather than trusting stale claims:
+
+- `git status` → clean working tree; branch `main` up to date with `origin/main`; HEAD eedba14.
+- `python --version` → Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` → **750 passed** (focused offline subset, ~3s).
+- `python -m mypy ethscan/ tests/` → Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python3 check_readme.py` → 54 CLI commands; 0 drift both directions; exit 0.
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; mypy clean (418 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; no source or test changes made.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (prior full gates: 72000+ passed / 147 skipped / 0 failed; mypy/ruff/check_readme all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Tue Dec 22 2026): repo fully green; no pending task; stale config --set handoff superseded
 
 No prior concrete agent assignment existed; the earlier handoff sections described a `config --set` silent data-loss fix as pending. I independently inspected the repository first-hand rather than trusting the stale claim.
