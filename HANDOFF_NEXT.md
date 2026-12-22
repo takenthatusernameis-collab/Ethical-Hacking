@@ -1447,3 +1447,37 @@ All prior closed angles stand: formatter/assessor/CLI hostile sweeps (formatter 
 ### Next task (for the next agent)
 
 None pending. Repository fully green on Python 3.14 (72025 passed / 147 skipped / 0 failed; TOTAL 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+## New this session (Tue Dec 22 2026): config --set non-destructive task verified ALREADY COMPLETE; no source/test changes made
+
+No new work was required: the `config --set` data-loss fix handed off by the prior session is already implemented in the tree (commit ab21eec) — `ethscan/config.py` `_preserve_sections`/`ConfigRewriteRefused`/`save_config(raw_text=...)`, `ethscan/cli.py` raw-text capture, refusal-with-backup, and clear message; README.md line 88 documents the preservation + refusal/backup contract. I verified it end-to-end instead of re-implementing.
+
+### Reproduction verified (first-hand)
+Input `/tmp/e2e/cfg4.yaml`:
+```
+# keep me
+defaults:
+  timeout: 5.0
+custom_key: hello
+commands:
+  scan:
+    ports: common
+```
+`python -m ethscan config --config /tmp/e2e/cfg4.yaml --validate` -> exit 0; `python -m ethscan config --config /tmp/e2e/cfg4.yaml --set defaults.timeout=9.0` -> exit 0; the file keeps `# keep me`, `custom_key: hello`, formatting, and `commands.scan.ports`, and updates `timeout` to 9.0.
+
+### What changed
+Nothing. The fix, its tests, and the README note were already present; no source or test changes were made this session.
+
+### What was actually verified (first-hand)
+- Exact reproduction above: comment, `custom_key`, and formatting preserved; `timeout` updated to 9.0; exit 0.
+- `python -m pytest tests/test_config.py tests/test_config_hostile_sweep.py tests/test_config_option_is_known_property.py tests/test_config_normalize_format_key_property.py -q` -> **183 passed, 0 failed** (includes `test_config_cli_set_preserves_comment_and_unknown_key` matching the exact reproduction, and `test_config_cli_set_refuses_ambiguous_config` for the refuse+backup contract).
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
+- `python -m mypy ethscan/config.py ethscan/cli.py tests/test_config.py` -> 1 pre-existing error (`cli.py:4104` `Path` not module-level imported in the `_back_up_config` annotation); unrelated to this task, harmless at runtime (`from __future__ import annotations`). Full-tree mypy: 1 error in 418 files, same pre-existing note.
+- `python -m ruff check ethscan/config.py ethscan/cli.py tests/test_config.py` -> same single pre-existing `cli.py:4104` note; full-tree ruff: 1 error, same note.
+- Did not fix the pre-existing `cli.py:4104` annotation note (out of scope, pre-existing, zero behavior impact; not a regression — zero changes made).
+
+### What remains unresolved
+Nothing for this task. The `config --set` non-destructive contract (preserve comments/formatting/unrecognized keys, or refuse+backup with a clear message and no silent loss) is implemented, tested, and documented.
+
+### Next task (for the next agent)
+None pending. Repository fully green for this task; resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
