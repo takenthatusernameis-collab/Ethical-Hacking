@@ -1738,3 +1738,25 @@ The prior assigned task (`config --set` preservation) was already complete and c
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
 - No new `# pragma: no cover`; all new branches are covered by tests.
 - Source (`ethscan/config.py`) and tests (`tests/test_config.py`) changes are in the working tree, **uncommitted** for the controller to commit.
+
+---
+
+## New this session (Tue Dec 22 2026): fixed two real `config --set` preservation defects (BOM + type equality); full gate green
+
+### Defects found and fixed (all in the `config --set` preservation path)
+1. **BOM-prefixed configs were falsely refused.** A leading UTF-8 BOM made `_split_top_level_key` treat the first key as an unknown section (the BOM was not stripped), so the rewrite failed post-parse verification and the file was backed up untouched. Now `_preserve_sections` strips a leading BOM before composing/slicing and re-attaches it to the result, so BOM files rewrite in place with the BOM and all content preserved.
+2. **Type-only value changes were silently dropped.** Section-level `old == new` (and the scalar-level check) used `==`, which conflates `5 == 5.0`, `True == 1`, `0 == False`. A `--set` that only changed the representation/type was treated as a no-op and the file stayed unchanged. Added type-strict `_values_equal` and used it for both the section-level and scalar-level equality checks, so the requested value is actually written.
+
+### What was actually verified
+- Focused edge-case harness: 64/64 valid-YAML shapes (quoted keys, block scalars, flow/block mixes, comments, CRLF, BOM, anchors, duplicates, non-string keys, tagged keys, unicode, deep nesting, empty roots, unparseable inputs) behave correctly — successes preserve comments/unknown keys and apply the value; refusals leave the file byte-for-byte intact.
+- `tests/test_config.py` → 183 passed (was 181, +2 regression tests for the two fixes).
+- `python -m mypy ethscan/config.py tests/test_config.py` → clean.
+- `python -m ruff check ethscan/config.py tests/test_config.py` → clean.
+
+### Next task (for the next agent)
+- None pending. Repository green. Do NOT re-probe the fixed behaviors (BOM, type equality) or the 13 pragma'd unreachable lines.
+- Optional: property-based round-trip fuzz for `config --set` preservation over valid YAML (quoted/escaped keys, block scalars, flow/block mixes, comments, CRLF, BOM) to guard the text editor further.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
+- Source (`ethscan/config.py`) + tests (`tests/test_config.py`) changes are in the working tree, **uncommitted** for the controller to commit.

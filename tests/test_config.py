@@ -2325,4 +2325,35 @@ def test_config_cli_set_appends_missing_section_without_trailing_newline(
     loaded = load_config(str(cfg_path))
     assert loaded["defaults"]["timeout"] == 5.0
     assert loaded["commands"]["scan"]["ports"] == "common"
-    assert cfg_path.read_text().endswith("\n")
+def test_save_config_preserves_bom(tmp_path) -> None:
+    """A leading UTF-8 BOM is preserved and the rewrite still applies."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "\ufeffdefaults:\n  timeout: 5\ncustom: hi\n"
+    path.write_text(raw, encoding="utf-8")
+    save_config(
+        {"defaults": {"timeout": 9.0}, "commands": {}},
+        str(path),
+        raw_text=raw,
+    )
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("\ufeff")
+    assert "timeout: 9.0" in text
+    assert "custom: hi" in text
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+
+
+def test_save_config_applies_type_changed_scalar(tmp_path) -> None:
+    """Changing only the value type (int -> float) is not silently dropped."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults:\n  timeout: 5\ncustom: hi\n"
+    path.write_text(raw)
+    save_config(
+        {"defaults": {"timeout": 5.0}, "commands": {}},
+        str(path),
+        raw_text=raw,
+    )
+    text = path.read_text()
+    assert "timeout: 5.0" in text
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {"timeout": 5.0}

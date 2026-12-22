@@ -694,6 +694,28 @@ def _mapping_child(node: Any, key: Any) -> Any:
     return None  # pragma: no cover - data and node come from one parse
 
 
+def _values_equal(old_data: Any, new_data: Any) -> bool:
+    """Type-strict equality used by ``_collect_scalar_changes``.
+
+    Plain ``==`` conflates distinct YAML scalar types (``5 == 5.0``,
+    ``True == 1``, ``0 == False``), so a ``--set`` that changes only the
+    representation of a value would be treated as a no-op and silently fail
+    to apply the requested value. Requiring the types to match keeps the
+    in-place replacement path from skipping a genuine change.
+    """
+    if type(old_data) is not type(new_data):
+        return False
+    if isinstance(old_data, dict):
+        if len(old_data) != len(new_data) or set(old_data) != set(new_data):
+            return False
+        return all(_values_equal(old_data[key], new_data[key]) for key in old_data)
+    if isinstance(old_data, list):
+        if len(old_data) != len(new_data):
+            return False
+        return all(_values_equal(a, b) for a, b in zip(old_data, new_data, strict=False))
+    return old_data == new_data
+
+
 def _collect_scalar_changes(
     old_node: Any,
     old_data: Any,
@@ -734,7 +756,7 @@ def _collect_scalar_changes(
                 pure = False
             replacements.extend(sub)
         return replacements, pure
-    if old_data == new_data:
+    if _values_equal(old_data, new_data):
         return [], True
     if (
         (old_data is None or isinstance(old_data, (str, int, float, bool)))
@@ -922,6 +944,13 @@ def _preserve_sections(
             commented section, or a post-parse verification mismatch). The
             caller must leave the file intact.
     """
+    # A leading UTF-8 BOM is part of the file but not part of its YAML
+    # content: strip it while composing/slicing, then re-attach it so the
+    # rewritten file keeps the same encoding signature.
+    bom = "\ufeff" if raw_text.startswith("\ufeff") else ""
+    if bom:
+        raw_text = raw_text[len(bom):]
+
     try:
         root = yaml.compose(raw_text)
     except yaml.YAMLError as exc:
@@ -995,7 +1024,7 @@ def _preserve_sections(
                             "preserved for this structural change"
                         )
                     out.append(_serialize_section_text(key, new))
-                elif old == new:
+                elif _values_equal(old, new):
                     out.append(slice_text)
                 else:
                     node = _section_value_node(slice_text)
@@ -1044,7 +1073,7 @@ def _preserve_sections(
     for key, value in unknown.items():
         if checked.get(key) != value:  # pragma: no cover - unreachable: unknown keys are copied verbatim
             raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")
-    return result
+    return bom + result
 
 
 def save_config(
