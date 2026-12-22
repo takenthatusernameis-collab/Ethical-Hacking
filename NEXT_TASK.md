@@ -1,5 +1,37 @@
 # Next task
 
+## New this session (Tue Dec 22 2026): independent baseline re-verification + config preservation fuzz; none pending; repo fully green
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand and ran an adversarial probe of the newest code (config --set preservation).
+
+### What was verified (first-hand, this session)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD cdeb912.
+- `python -m pytest -q` -> **72068 passed, 157 skipped, 0 failed**.
+- Full gate with coverage -> TOTAL 100% (17169 stmts, 6566 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+- Config preservation fuzz -> 29/29 tricky shapes clean (comments/unknown keys preserved; refusals leave the file byte-for-byte intact).
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope, plus the documented IPv6-transport and PBKDF2+NTLM limitations.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+All prior closed angles stand: formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql, cross-version matrix 3.10-3.14, 100% coverage gate on 3.10-3.14, config --set preservation (now hardened and fuzzed 29/29 clean), README option audit, local HTTP end-to-end smoke, IPv6 transport gaps, PBKDF2+NTLM, `cli.py` unreachable guard.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the documented `ethscan/cli.py` unreachable guard, or the documented IPv6/PBKDF2 limitations.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
+
 ## New this session (Tue Dec 22 2026): deferred formatter hardening verified complete; none pending; repo fully green
 
 No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "none pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Instead I reproduced the one concrete deferred task carried forward from session 118/119: harden the Markdown/CSV report formatters against hostile/non-iterable list fields (findings in ftp/ntp/oracle/smtp/snmp/memcached/mongodb/mssql/mysql/postgresql/redis; smb `security_flags`; ldap `root_dse`; vuln `recursive_findings`).

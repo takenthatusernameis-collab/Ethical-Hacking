@@ -1,5 +1,38 @@
 # Handoff
 
+## New this session (Tue Dec 22 2026): independent baseline re-verification + config preservation fuzz; none pending; repo fully green
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently re-verified the true baseline first-hand and ran a fresh adversarial probe on the newest code (config --set preservation), which is the highest-severity area most recently changed (commits ce0c036, f864be0).
+
+### Reproduction (config preservation, first-hand this session)
+Adversarial fuzz of `config --set` preservation across 29 tricky config shapes (comments, unknown top-level keys, quoted keys with colons, flow/multiline-flow defaults, block scalars, document markers, leading blanks, CRLF, anchors, duplicate keys, empty/non-mapping/unparseable roots, structural changes with/without comments, bool/null scalars, space-before-colon keys, tab-in-comments, many unknown sections, command keys, multi-set, values requiring quotes): **29/29 clean**. Successful rewrites preserved all comments and unknown keys and applied the intended values; refusals left the original file byte-for-byte intact (backup path). No data-loss or corruption found.
+
+### What was actually verified (evidence)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD cdeb912.
+- `python -m pytest -q` -> **72068 passed, 157 skipped, 0 failed**.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17169 stmts, 6566 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+- Config preservation fuzz -> 29/29 clean.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- Documented known limitations unchanged and intentionally out of scope: `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error), `ethscan/cli.py` unreachable defensive guard, IPv6 transport in ldap/memcached/redis/smb/snmp/dnssec/osdetect, PBKDF2+NTLM unsupported.
+- Did not modify `.github/workflows/**`.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (72068 passed / 157 skipped / 0 failed; mypy/ruff/check_readme all clean; 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the documented `ethscan/cli.py` unreachable guard, or the documented IPv6/PBKDF2 limitations.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
+
 ## New this session (Tue Dec 22 2026): deferred formatter hardening verified complete; none pending; repo fully green
 
 No prior concrete agent assignment existed; all prior handoff sections say "none pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Instead I reproduced the one concrete deferred task carried forward from session 118/119: harden the Markdown/CSV report formatters against hostile/non-iterable list fields (findings in ftp/ntp/oracle/smtp/snmp/memcached/mongodb/mssql/mysql/postgresql/redis; smb `security_flags`; ldap `root_dse`; vuln `recursive_findings`).
