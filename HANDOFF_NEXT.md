@@ -1,5 +1,28 @@
 # Handoff
 
+## New this session (Tue Dec 22 2026): removed dead code in config command; full gate green; none pending
+
+No prior concrete assignment existed; both handoffs said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Inspected `ethscan/cli.py` and found two dead no-op `loaded.get("_parse_error")` expression statements in the `config` command (cli.py:4245, cli.py:4302) that read and discard a dict value with no side effects; the real parse-error guard for `--set` remains at cli.py:4253 and is unchanged.
+
+### What changed
+- `ethscan/cli.py`: removed the two dead `loaded.get("_parse_error")` no-ops (-2 lines, 0 behavior change). The `--set` unparseable-config refusal (exit 2) and `--validate` exit-1 contract are intact.
+
+### What was actually verified (first-hand)
+- Full branch-coverage gate: `coverage run --branch --source=ethscan -m pytest -q` -> **72025 passed / 147 skipped / 0 failed**; `coverage report` **TOTAL 100% (16890 stmts, 6432 branches, 0 missing)**, `fail_under=100` passes.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 418 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+- Focused: `tests/test_config.py tests/test_config_hostile_sweep.py` -> **138 passed**.
+- `git diff --stat` -> `ethscan/cli.py` (-2). Branch `main` up to date with `origin/main`. **Not committed** (controller commits).
+
+### What remains unresolved
+- Nothing from this task. No reproducible defect remains; the tree is green and the coverage gate passes on the installed toolchain. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+### Next task (for the next agent)
+- None pending for this task; the tree is green and the coverage gate passes on the installed toolchain. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+---
+
 ## New this session (Tue Dec 22 2026): independent baseline confirmation; none pending
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:

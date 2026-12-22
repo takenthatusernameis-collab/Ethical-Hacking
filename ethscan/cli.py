@@ -4242,7 +4242,6 @@ def config(
         _check_config_path(config_path)
     loaded = load_config(config_path)
     path = loaded.get("_path")
-    loaded.get("_parse_error")
 
     # Handle --set: update config values and write back to file
     if set_values:
@@ -4297,9 +4296,6 @@ def config(
         click.echo(f"Config updated: {path}")
         # Reload to get the updated config with _path set
         loaded = load_config(path)
-        # The file was just rewritten, so refresh the parse error: any error
-        # captured before the write no longer describes the newly written file.
-        loaded.get("_parse_error")
         # path is already set correctly
 
     known_commands = sorted(cli.commands.keys())
