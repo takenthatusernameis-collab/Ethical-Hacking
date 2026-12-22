@@ -1094,3 +1094,26 @@ Added regression + coverage tests (`tests/test_config.py`, now 169 passing). The
 ### Next task (for the next agent)
 - **None pending.** Repo is green. Do NOT re-probe the fixed behaviors or the coverage lines. Optional/low-priority: fix the cosmetic `check_readme.py` `set()` drift print (exit 0).
 - Constraints: no `.github/workflows/**` changes; no weakening of safety/coverage; do not commit manually (controller commits). Working tree holds uncommitted source/test/README changes.
+
+---
+
+## New this session (Tue Dec 22 2026): fixed two more valid-YAML `config --set` defects (quoted keys, block scalars); full gate green
+
+The prior `config --set` preservation task was complete/committed (ce0c036, e4149e5). I re-verified the original repro, then found and fixed two more real defects in the recently-touched `_preserve_sections` editor:
+
+1. **Quoted top-level keys falsely refused / mis-split.** Naive `line.split(":", 1)` / `header.find(":")` failed on `"defaults":`, `'commands':`, and unknown keys with colons (`"a:b":`). Added quote-aware `_split_top_level_key(line) -> (key, colon_index) | None` (strips CR/LF, skips quoted scalars/escapes, separator colon must be followed by whitespace/EOL), used by the leading loop, main loop, and `_section_end`. Quoted managed keys update in place preserving quotes; quoted unknown keys with colons no longer swallow `defaults`.
+2. **Block-scalar value changes produced malformed output** (`timeout: 9.0commands:`). Block scalars (`|`/`>`) are now excluded from pure scalar replacement: comment-free sections re-serialize (data preserved, formatting normalized); commented sections refuse clearly. Untouched block scalars still update in place.
+
+### Verified first-hand
+- Original repro preserves comment/custom_key/formatting and updates the value.
+- Edge cases pass: quoted defaults/commands keys in place; quoted unknown key with colon preserved; block scalar change re-serializes cleanly; commented block scalar refuses (exit 2, bytes intact); untouched block scalar in place; `---`/leading blanks/CRLF preserved; bool/numeric/null top-level keys preserved; flow/unknown-flow handled.
+- 12 new tests in `tests/test_config.py` (181 passing).
+- Full suite: **72068 passed / 157 skipped / 0 failed**. Coverage **100%** (17169 stmts, 6566 branches, 0 missing; config.py 100%). mypy (418 files), ruff, check_readme (54/54, no drift) all clean. No new pragmas.
+
+### Next task (for the next agent)
+- **None pending — repo is green.** Do NOT re-probe the behaviors fixed here (quoted keys, block scalars, `_split_top_level_key`/`_section_end`) or the coverage lines.
+- Optional bounded follow-up (only if desired): property-based round-trip fuzz for `config --set` preservation over valid YAML shapes (quoted/escaped keys, block scalars, flow/block mixes, comments, CRLF).
+- Known out-of-scope limitations unchanged: `cli.py` unreachable guard; `oracle`/`postgresql` empty-target in-band contract; seven AF_INET-hardcoded transports (ldap/memcached/redis/smb/snmp/dnssec/osdetect) cannot transport IPv6 yet.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits). No new `# pragma: no cover`. Source (`ethscan/config.py`) + tests (`tests/test_config.py`) are in the working tree, **uncommitted** for the controller to commit.

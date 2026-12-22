@@ -28,6 +28,7 @@ from ethscan.config import (
     _duplicate_root_keys,
     _flow_section_end,
     _section_end,
+    _split_top_level_key,
     load_config,
     save_config,
     validate_config,
@@ -1494,6 +1495,192 @@ def test_config_cli_set_preserves_comment_and_unknown_key(monkeypatch, tmp_path)
     assert yaml.safe_load(cfg_path.read_text())["custom_key"] == "hello"
 
 
+def test_config_cli_set_updates_quoted_defaults_key(monkeypatch, tmp_path) -> None:
+    """``--set`` updates a quoted top-level ``defaults`` key in place."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "# keep me\n"
+        '"defaults":\n'
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert '"defaults":' in text
+    assert "# keep me" in text
+    assert "timeout: 9.0" in text
+    assert "ports: common" in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_updates_quoted_commands_key(monkeypatch, tmp_path) -> None:
+    """``--set`` updates a quoted top-level ``commands`` key in place."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "'commands':\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan.ports=high"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "'commands':" in text
+    assert "timeout: 5.0" in text
+    assert 'ports: "high"' in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 5.0}
+    assert loaded["commands"] == {"scan": {"ports": "high"}}
+
+
+def test_config_cli_set_updates_block_scalar_value(monkeypatch, tmp_path) -> None:
+    """``--set`` updates a block-scalar value without corrupting the file."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  timeout: |\n"
+        "    5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+    # The rewritten file must remain valid YAML with the intended data (the
+    # previous bug produced ``timeout: 9.0commands:`` and failed to parse).
+    assert yaml.safe_load(cfg_path.read_text())["defaults"] == {"timeout": 9.0}
+
+
+def test_config_cli_set_preserves_untouched_block_scalar(
+    monkeypatch, tmp_path
+) -> None:
+    """An untouched block scalar is preserved in place when another key changes."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "  note: |\n"
+        "    hello\n"
+        "    world\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "note: |\n    hello\n    world" in text
+    assert "timeout: 9.0" in text
+    loaded = load_config(str(cfg_path))
+    assert loaded["defaults"] == {"timeout": 9.0, "note": "hello\nworld\n"}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_refuses_block_scalar_with_comment_intact(
+    monkeypatch, tmp_path
+) -> None:
+    """A commented block-scalar change refuses cleanly instead of corrupting."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  # keep this comment\n"
+        "  timeout: |\n"
+        "    5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 2, result.output
+    # Original bytes preserved; no malformed rewrite was written.
+    assert cfg_path.read_text() == raw
+
+
+def test_config_cli_set_quoted_unknown_key_with_colon(monkeypatch, tmp_path) -> None:
+    """A quoted unknown key containing a colon does not swallow ``defaults``."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        '"a:b":\n'
+        "  nested: 1\n"
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert '"a:b":' in text
+    assert "nested: 1" in text
+    assert "timeout: 9.0" in text
+    loaded = yaml.safe_load(cfg_path.read_text())
+    assert loaded["a:b"] == {"nested": 1}
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_config_cli_set_preserves_leading_blank_and_document_marker(
+    monkeypatch, tmp_path
+) -> None:
+    """Leading blanks and a ``---`` document marker survive an in-place update."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    raw = (
+        "\n\n"
+        "---\n"
+        "# leading comment\n"
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(raw)
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert text.startswith("\n\n---\n# leading comment\n")
+    assert "timeout: 9.0" in text
+    assert load_config(str(cfg_path))["defaults"] == {"timeout": 9.0}
+
+
 def test_config_cli_set_preserves_comment_inside_defaults(monkeypatch, tmp_path) -> None:
     """``--set`` replaces scalars in place and keeps comments inside the section."""
     _isolate_config_home(monkeypatch, tmp_path)
@@ -1978,6 +2165,41 @@ def test_section_end_falls_back_for_unresolved_flow_header() -> None:
     # treated as ending on the header line so the rewrite is refused rather
     # than silently mis-sliced.
     assert _section_end(["defaults: {\n", "commands: {}\n"], 0) == 1
+
+
+def test_split_top_level_key_handles_plain_and_quoted_keys() -> None:
+    assert _split_top_level_key("defaults: 1\n") == ("defaults", 8)
+    assert _split_top_level_key("defaults :\n") == ("defaults", 9)
+    assert _split_top_level_key('"defaults":\n') == ("defaults", 10)
+    assert _split_top_level_key("'commands':\n") == ("commands", 10)
+    # A colon inside a quoted key is not the separator.
+    assert _split_top_level_key('"a:b": 1\n') == ("a:b", 5)
+
+
+def test_split_top_level_key_handles_escaped_quotes() -> None:
+    # Exercises the escape/uncross branches inside a double-quoted key.
+    assert _split_top_level_key('"a\\"b": 1\n') == ('a"b', 6)
+
+
+def test_split_top_level_key_rejects_non_separator_colon_and_blank() -> None:
+    # A colon not followed by whitespace/EOL is not a block key separator, and
+    # blank/whitespace/comment lines are not keys.
+    assert _split_top_level_key("http://x\n") is None
+    assert _split_top_level_key("\n") is None
+    assert _split_top_level_key("\r\n") is None
+    assert _split_top_level_key("  indented: 1\n") is None
+    assert _split_top_level_key("# comment\n") is None
+
+
+def test_split_top_level_key_defensive_invalid_escape() -> None:
+    # A quoted key token PyYAML rejects yields the raw token body instead of
+    # raising, so the caller can refuse the rewrite safely.
+    assert _split_top_level_key('"\\q": 1\n') == ("\\q", 4)
+
+
+def test_section_end_fallback_for_non_key_header() -> None:
+    # An unresolvable header falls back to a single line rather than slicing.
+    assert _section_end(["not a key\n", "x: 1\n"], 0) == 1
 
 
 def test_duplicate_root_keys_skips_non_string_and_dedupes() -> None:

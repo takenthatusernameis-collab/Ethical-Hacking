@@ -640,9 +640,50 @@ def _serialize_section(data: dict[str, Any]) -> str:
     return "".join("  " + line if line else line for line in body.splitlines(keepends=True))
 
 
-def _is_top_level_key(line: str) -> bool:
-    """Return True when ``line`` (at column 0) starts a YAML key entry."""
-    return bool(line) and line[0] not in " \t#" and ":" in line
+def _split_top_level_key(line: str) -> tuple[str, int] | None:
+    """Return ``(key, colon_index)`` for a column-0 block mapping key.
+
+    Returns None when the line is not a top-level mapping entry. The colon
+    that terminates a key must be followed by whitespace or end of line and
+    must not sit inside a quoted scalar, so quoted keys (``"defaults":``) and
+    keys containing colons (``"a:b":``) are split correctly.
+    """
+    if not line or line[0] in " \t#":
+        return None
+    content = line.rstrip("\r\n")
+    if not content:
+        return None
+    quote: str | None = None
+    escaped = False
+    for index, char in enumerate(content):
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif quote == '"' and char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in "\"'":
+            quote = char
+        elif char == ":":
+            remainder = content[index + 1:]
+            if remainder == "" or remainder[0] in " \t":
+                raw_key = content[:index].strip()
+                if (
+                    len(raw_key) >= 2
+                    and raw_key[0] == raw_key[-1]
+                    and raw_key[0] in "\"'"
+                ):
+                    try:
+                        value = yaml.safe_load(raw_key)
+                    except yaml.YAMLError:
+                        value = None
+                    if isinstance(value, str):
+                        return value, index
+                    return raw_key[1:-1], index
+                return raw_key, index
+    return None
 
 
 def _mapping_child(node: Any, key: Any) -> Any:
@@ -699,6 +740,7 @@ def _collect_scalar_changes(
         (old_data is None or isinstance(old_data, (str, int, float, bool)))
         and (new_data is None or isinstance(new_data, (str, int, float, bool)))
         and isinstance(old_node, ScalarNode)
+        and old_node.style not in ("|", ">")
     ):
         return [(old_node, new_data)], True
     return [], False
@@ -743,8 +785,13 @@ def _apply_scalar_replacements(raw_text: str, replacements: list[tuple[Any, Any]
 def _section_end(lines: list[str], start: int) -> int:
     """Return the index just past the section whose header is at ``lines[start]``."""
     header = lines[start]
-    colon = header.find(":")
-    remainder = header[colon + 1:] if colon != -1 else ""
+    split = _split_top_level_key(header)
+    if split is None:
+        # Not a resolvable block header; treat it as ending on this line so
+        # the rewrite is refused rather than silently mis-sliced.
+        return start + 1
+    _key, colon = split
+    remainder = header[colon + 1:]
     stripped = remainder.strip()
     if stripped.startswith("{") or stripped.startswith("["):
         # A flow collection can span several lines; consuming only the
@@ -914,7 +961,7 @@ def _preserve_sections(
         return not stripped or stripped.startswith("#")
 
     # Leading content before the first top-level key is preserved verbatim.
-    while index < total and not _is_top_level_key(lines[index]):
+    while index < total and _split_top_level_key(lines[index]) is None:
         out.append(lines[index])
         index += 1
 
@@ -933,8 +980,9 @@ def _preserve_sections(
             out.append(line)
             index += 1
             continue
-        if _is_top_level_key(line):
-            key = line.split(":", 1)[0].strip()
+        split = _split_top_level_key(line)
+        if split is not None:
+            key = split[0]
             if key in ("defaults", "commands"):
                 end = _section_end(lines, index)
                 slice_text = "".join(lines[index:end])

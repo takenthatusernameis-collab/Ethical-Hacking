@@ -1640,3 +1640,39 @@ Regression: multi-line flow defaults update in place; space-before-colon update;
 ### Constraints honored
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; did not commit manually (controller commits).
 - Source (`ethscan/config.py`, `ethscan/fileio.py`, `ethscan/cli.py`), tests (`tests/test_config.py`), and README changes are in the working tree, **uncommitted** for the controller to commit.
+
+---
+
+## New this session (Tue Dec 22 2026): fixed two more valid-YAML `config --set` defects (quoted keys, block scalars); full gate green
+
+The prior assigned task (`config --set` preservation) was already complete and committed (ce0c036 config fixes + e4149e5 check_readme). I re-verified the original reproduction first-hand, then probed the recently-touched `_preserve_sections` text editor and found/fixed two more real defects on valid YAML:
+
+1. **Quoted top-level keys were falsely refused / mis-split.** The editor used naive `line.split(":", 1)` and `header.find(":")`, so `"defaults":`, `'commands':`, and unknown keys containing colons (`"a:b":`) were not recognized as managed keys or were mis-sliced. Replaced with a quote-aware `_split_top_level_key(line) -> (key, colon_index) | None` that strips CR/LF, skips quoted scalars and backslash escapes, and treats a colon as the separator only when followed by whitespace/EOL. Used by the leading loop, the main loop, and `_section_end`. Quoted managed keys now update in place preserving their quotes; quoted unknown keys with colons no longer swallow `defaults`.
+2. **Block-scalar value changes produced malformed output.** `timeout: |` with a changed value was treated as a pure scalar replacement, yielding `timeout: 9.0commands:` (caught only by post-parse verification). Block scalars (`|`/`>`) are now excluded from pure scalar replacement: the section re-serializes when comment-free (data preserved, formatting normalized) and refuses with a clear message when it contains comments. Untouched block scalars still update in place.
+
+### What was verified (first-hand)
+- Original repro still preserves `# keep me`, `custom_key`, formatting and updates `timeout` to 9.0.
+- Edge cases pass: quoted `"defaults"`/`'commands'` keys updated in place; quoted unknown key with colon preserved while defaults update; block scalar changed (re-serializes cleanly, parses, data correct); commented block scalar refuses (exit 2, original bytes intact, no malformed output); untouched block scalar preserved in place; `---`/leading blanks/CRLF preserved; bool/numeric/null top-level keys preserved with defaults updated; multi-line flow and unknown-flow-before-defaults handled.
+- 12 new regression/guard tests in `tests/test_config.py` (file now 181 passing).
+- Full suite: **72068 passed / 157 skipped / 0 failed** (~6m11s).
+- Coverage (branch, `--source=ethscan`): **TOTAL 100% (17169 stmts, 6566 branches, 0 missing)**; `ethscan/config.py` **100%**. New branches covered by direct tests; no new pragmas.
+- `python -m mypy ethscan/ tests/`: clean (418 files). `ruff check`: clean. `check_readme.py`: exit 0, 54/54, no drift.
+
+### What remains unresolved
+- Nothing from this work. Tree is green with 100% branch coverage.
+- Known out-of-scope limitations unchanged: `cli.py` unreachable defensive guard; `oracle`/`postgresql` empty-target in-band contract (intentional); the seven AF_INET-hardcoded transports (ldap/memcached/redis/smb/snmp/dnssec/osdetect) accept IPv6 syntactically but cannot transport to it yet.
+
+### Next task (for the next agent)
+- **None pending — repo is green.** Do NOT re-probe the behaviors fixed here (quoted keys, block scalars, `_split_top_level_key`/`_section_end`) or the coverage lines; they are covered by the new tests.
+- Optional, clearly bounded follow-up (only if desired): add a property-based round-trip fuzz for `config --set` preservation over valid YAML shapes (quoted/escaped keys, block scalars, flow/block mixes, comments, CRLF) to guard the text editor; the targeted regressions above already cover the defects fixed this session.
+- If IPv6 transport is explicitly in scope later, the AF_INET-hardcoded modules above remain the only known transport gap.
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+- Re-fixing the original comment/custom-key preservation (correct in ab21eec) or the four prior defects (duplicates, CRLF, space-before-colon, multi-line flow — fixed in ce0c036).
+- Treating the block-scalar malformed output as acceptable because post-parse verification caught it — it did not, so the root cause was fixed instead.
+- All prior closed angles stand: formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging, config --validate/output_fmt, completion, Click 8.5.1, protocol-parser audit, oracle campaign, empty-target except intentional oracle/postgresql, cross-version matrix, 100% coverage.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
+- No new `# pragma: no cover`; all new branches are covered by tests.
+- Source (`ethscan/config.py`) and tests (`tests/test_config.py`) changes are in the working tree, **uncommitted** for the controller to commit.
