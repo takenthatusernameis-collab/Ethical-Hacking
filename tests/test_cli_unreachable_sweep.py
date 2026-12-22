@@ -138,6 +138,43 @@ def test_resolve_cli_reports_a_hostile_transport(monkeypatch) -> None:
     assert report["records"]["A"] == []
 
 
+def test_resolve_cli_reports_dnspython_server_failure_in_band(monkeypatch) -> None:
+    """A dnspython custom-server failure is reported in-band, never raised.
+
+    Pins the CLI contract for the dnspython custom-server path: a resolver
+    that raises must yield an empty record set with exit 0 and no traceback.
+    The defensive helper branches themselves are covered by the direct tests
+    in tests/test_resolve.py, and run_resolve also catches resolver errors.
+    """
+    from ethscan import resolve
+
+    class FailingResolver:
+        def __init__(self) -> None:
+            self.timeout = None
+            self.lifetime = None
+            self.nameservers = None
+
+        def resolve(self, domain: str, rtype: str) -> list[object]:
+            raise RuntimeError("dnspython server failure")
+
+    class FakeDns:
+        resolver = type("resolver", (), {"Resolver": FailingResolver})
+
+    monkeypatch.setattr(resolve, "DNS_AVAILABLE", True)
+    monkeypatch.setattr(resolve, "dns", FakeDns(), raising=False)
+
+    report = _run_cli([
+        "resolve",
+        "--target", "example.com",
+        "--server", "127.0.0.1",
+        "--types", "A",
+        "--format", "json",
+    ])
+
+    assert report["dnspython_available"] is True
+    assert report["records"]["A"] == []
+
+
 def test_dns_cli_reports_an_unresolvable_target(monkeypatch) -> None:
     """The dns command reports empty records and exits 0."""
 

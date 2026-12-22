@@ -1,5 +1,20 @@
 # Next task
 
+## New this session (Tue Dec 22 2026): verified prior coverage assignment; added CLI dnspython-failure regression; full gate green
+
+Executed the prior handoff's queued verification of the `tests/test_resolve.py` dnspython-server-failure regression tests first-hand, then ran the full gate:
+
+- `tests/test_resolve.py` → **87 passed** (the two new tests cover `ethscan/resolve.py` lines 81-82 / 121-122; coverage report `ethscan/resolve.py` 232 stmts / 0 miss / 70 branches / 100%).
+- Full branch-coverage gate → **72020 passed / 147 skipped / 0 failed**; TOTAL **100% (16892 stmts, 6432 branches, 0 missing)** with coverage 7.18.0 (`fail_under = 100` passes).
+- Fast gates clean: mypy (417 files), ruff (incl. oracle scripts), `check_readme.py` 54/54, 0 drift; `git status` clean.
+- Fresh probes clean: Python 3.10 `ast.parse(feature_version=(3,10))` over 476 files → 0 violations; CLI `resolve`/`dns --server 127.0.0.1` → exit 0, in-band empty records, no traceback.
+- **Added one offline CLI regression test** `tests/test_cli_unreachable_sweep.py::test_resolve_cli_reports_dnspython_server_failure_in_band` (+1 test) pinning exit 0 / in-band empty / no traceback for a failing dnspython custom server. No `ethscan/` source change.
+- Focused: sweep + resolve → **121 passed**, ruff/mypy clean. Full suite → **72021 passed / 147 skipped / 0 failed**.
+
+Nothing else changed; no source modifications. **Not committed** (controller commits).
+
+---
+
 ## Status: None pending (Tue Dec 22 2026) - repo fully green; coverage gate verified 100% first-hand
 
 ## New this session (Tue Dec 22 2026): closed 4 uncovered resolve.py statements — coverage gate now 100%

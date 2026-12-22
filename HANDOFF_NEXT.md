@@ -1294,3 +1294,32 @@ No prior concrete assignment existed; the handoffs said "None pending; repo full
 ### Next task (for the next agent)
 
 - None pending for this task; the tree is green and the coverage gate passes on the installed toolchain. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+# New this session (Tue Dec 22 2026): verified prior coverage assignment; added CLI dnspython-failure regression; full gate green
+
+## This session
+
+No prior concrete assignment was pending in HANDOFF_NEXT.md/NEXT_TASK.md; per reliability rule 6 I did not repeat a verification-only session as progress, but the prior handoff queued verification of the resolve coverage fix, which I executed first-hand:
+
+- Confirmed `tests/test_resolve.py` contains the two dnspython-server-failure regression tests (`test_resolve_a_records_dnspython_server_failure_returns_empty`, `test_resolve_aaaa_records_dnspython_server_failure_returns_empty`) covering `ethscan/resolve.py` lines 81-82 / 121-122; `tests/test_resolve.py` → **87 passed**.
+- Full branch-coverage gate: `coverage run --branch --source=ethscan -m pytest -q -p no:cacheprovider` → **72020 passed / 147 skipped / 0 failed**; `coverage report` **TOTAL 100% (16892 stmts, 6432 branches, 0 missing)** — the `fail_under = 100` gate passes with coverage 7.18.0.
+- Fast gates clean: `mypy ethscan/ tests/` → no issues in 417 files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `python3 check_readme.py` → 54 commands, 0 drift; `git status` clean, `git diff --check` clean.
+- Fresh-angle probes (all clean, no defect): `ast.parse(..., feature_version=(3,10))` over 476 source/test/root files → **0 violations** (declared Python floor intact); grep for 3.11+ stdlib APIs clean except the guarded `tomllib`/`tomli` in tests/test_packaging.py; CLI `resolve --target example.com --server 127.0.0.1` and `dns --target localhost --server 127.0.0.1` (dnspython available, closed port) → exit 0, in-band empty records, no traceback.
+- **Added one deterministic offline regression test** `tests/test_cli_unreachable_sweep.py::test_resolve_cli_reports_dnspython_server_failure_in_band` (+1 test) that drives a failing dnspython resolver through `resolve --server` and pins exit 0 / in-band empty / no traceback. No `ethscan/` source change; the helper branches are already directly covered and `run_resolve` independently catches resolver errors, so this pins the CLI contract rather than a new branch.
+
+## What was actually verified (evidence)
+
+- `tests/test_cli_unreachable_sweep.py` + `tests/test_resolve.py` → **121 passed**; ruff/mypy clean on the new test.
+- Full suite → **72021 passed / 147 skipped / 0 failed** (5m04s); source tree unchanged so coverage remains **TOTAL 100%**.
+
+## What changed
+
+- `tests/test_cli_unreachable_sweep.py` only (+1 test). No `ethscan/` source change. Handoff docs updated. **Not committed** (controller commits).
+
+## What remains unresolved
+
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+## Next task (for the next agent)
+
+None pending. Repository fully green on Python 3.14 (full suite 72021 passed / 147 skipped; TOTAL 100% branch coverage; mypy/ruff/check_readme clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
