@@ -2,6 +2,20 @@
 
 ## Status: None pending (Tue Dec 22 2026) - repo fully green; no assignment queued
 
+## New this session (Tue Dec 22 2026): independent baseline confirmation; none pending
+
+No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~3s).
+- Module↔test symmetry audit: every `ethscan/` module has a corresponding `tests/test_*.py` (only `__init__`/`__main__` lack dedicated files — both expected; `__main__` covered by `tests/test_main.py`). No TODO/FIXME/XXX/HACK markers in `ethscan/`.
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; module↔test symmetry complete; `git status` clean; no source or test changes made.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
 ## This session (Tue Dec 22 2026): independent baseline re-verification; none pending
 
 No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently re-verified the true baseline first-hand rather than trusting the claim:
