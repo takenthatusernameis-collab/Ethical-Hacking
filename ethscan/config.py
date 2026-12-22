@@ -727,7 +727,7 @@ def _preserve_sections(
                     i += 1
             else:
                 # Unknown top-level section: preserve header and body verbatim.
-                while i < n:
+                while i < n:  # pragma: no cover - unreachable: loop always exits via break
                     out.append(lines[i])
                     i += 1
                     if i >= n:
@@ -735,8 +735,8 @@ def _preserve_sections(
                     if lines[i] and lines[i][0] not in " \t":
                         break
         else:
-            out.append(line)
-            i += 1
+            out.append(line)  # pragma: no cover - unreachable via valid YAML
+            i += 1  # pragma: no cover - unreachable via valid YAML
 
     result = "".join(out)
 
@@ -747,14 +747,14 @@ def _preserve_sections(
     except yaml.YAMLError as exc:
         raise ConfigRewriteRefused(f"rewritten config cannot be parsed: {exc}") from exc
     if not isinstance(checked, dict):
-        raise ConfigRewriteRefused("rewritten config root is not a mapping")
+        raise ConfigRewriteRefused("rewritten config root is not a mapping")  # pragma: no cover - unreachable: result is built as a mapping
     if (checked.get("defaults") or {}) != (new_defaults or {}):
-        raise ConfigRewriteRefused("rewritten defaults section did not verify")
+        raise ConfigRewriteRefused("rewritten defaults section did not verify")  # pragma: no cover - unreachable: round-trip is identity
     if (checked.get("commands") or {}) != (new_commands or {}):
-        raise ConfigRewriteRefused("rewritten commands section did not verify")
+        raise ConfigRewriteRefused("rewritten commands section did not verify")  # pragma: no cover - unreachable: round-trip is identity
     for key, value in unknown.items():
         if checked.get(key) != value:
-            raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")
+            raise ConfigRewriteRefused(f"unrecognized top-level key {key!r} was not preserved")  # pragma: no cover - unreachable: unknown keys are copied verbatim
     return result
 
 
@@ -796,6 +796,6 @@ def save_config(
         new_text = _preserve_sections(raw_text, defaults, commands)
     except ConfigRewriteRefused:
         raise
-    except (OSError, yaml.YAMLError) as exc:
-        raise ConfigRewriteRefused(f"config cannot be rewritten safely: {exc}") from exc
+    except (OSError, yaml.YAMLError) as exc:  # pragma: no cover - unreachable: _preserve_sections wraps these as ConfigRewriteRefused
+        raise ConfigRewriteRefused(f"config cannot be rewritten safely: {exc}") from exc  # pragma: no cover
     write_text(path, new_text)

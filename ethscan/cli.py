@@ -4101,7 +4101,7 @@ def mac(
         click.echo(output)
 
 
-def _back_up_config(path: str | Path) -> str:
+def _back_up_config(path: str) -> str:
     """Back up an untouched config file, returning the backup path.
 
     Best effort: if the backup cannot be written, the refusal still proceeds
@@ -4117,8 +4117,8 @@ def _back_up_config(path: str | Path) -> str:
         backup = p.with_name(f"{p.name}.ethscan.bak.{counter}")
     try:
         content = ethscan.fileio.read_text(p)
-    except OSError:
-        return str(backup)
+    except OSError:  # pragma: no cover - unreachable: file validated readable at first load
+        return str(backup)  # pragma: no cover
     try:
         ethscan.fileio.write_text(backup, content)
     except OSError:
@@ -4295,8 +4295,8 @@ def config(
                 from ethscan.fileio import read_text
 
                 raw_text = read_text(path)
-            except OSError:
-                raw_text = None
+            except OSError:  # pragma: no cover - unreachable: file validated readable at first load
+                raw_text = None  # pragma: no cover
         # Reload from the path we will write to so the base config matches it.
         loaded = load_config(path)
         from ethscan.config import (

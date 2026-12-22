@@ -1111,6 +1111,84 @@ def test_save_config_refuses_non_mapping_root(tmp_path) -> None:
     assert path.read_text() == original
 
 
+def test_save_config_serializes_empty_section_header(tmp_path) -> None:
+    """An empty ``defaults:``/``commands:`` header round-trips through
+    ``_serialize_section``'s empty-body branch."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults:\ncommands:\n  scan:\n    ports: common\n"
+    path.write_text(raw)
+    save_config(
+        {"defaults": {}, "commands": {"scan": {"ports": "common"}}},
+        str(path),
+        raw_text=raw,
+    )
+    text = path.read_text()
+    assert text.startswith("defaults:\n")
+    assert "commands:\n  scan:\n    ports: common\n" in text
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_save_config_refuses_unparseable_without_anchors(tmp_path) -> None:
+    """Unparseable YAML without anchors/aliases hits the safe_load error path."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults: {a: 1\n"
+    path.write_text(raw)
+    original = path.read_text()
+    with pytest.raises(ConfigRewriteRefused, match="cannot be parsed"):
+        save_config(
+            {"defaults": {"timeout": 9.0}, "commands": {}},
+            str(path),
+            raw_text=raw,
+        )
+    # The file is left byte-for-byte intact.
+    assert path.read_text() == original
+
+
+def test_save_config_preserves_blank_line_between_sections(tmp_path) -> None:
+    """Blank/comment lines between sections are preserved in the main loop."""
+    path = tmp_path / "ethscan.yaml"
+    raw = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "\n"
+        "# separator\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    path.write_text(raw)
+    save_config(
+        {"defaults": {"timeout": 9.0}, "commands": {"scan": {"ports": "common"}}},
+        str(path),
+        raw_text=raw,
+    )
+    text = path.read_text()
+    assert "# separator" in text
+    assert "timeout: 9.0" in text
+    assert "ports: common" in text
+    loaded = load_config(str(path))
+    assert loaded["defaults"] == {"timeout": 9.0}
+    assert loaded["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_save_config_refuses_non_representable_value(tmp_path) -> None:
+    """A value PyYAML cannot represent is refused rather than silently dropped."""
+    path = tmp_path / "ethscan.yaml"
+    raw = "defaults:\ncommands:\n"
+    path.write_text(raw)
+    original = path.read_text()
+    with pytest.raises(ConfigRewriteRefused, match="rewritten config cannot be parsed"):
+        save_config(
+            {"defaults": {"answer": object()}, "commands": {}},
+            str(path),
+            raw_text=raw,
+        )
+    # The file is left byte-for-byte intact.
+    assert path.read_text() == original
+
+
 # ---------------------------------------------------------------------------
 # ``config --set`` CLI behaviour
 # ---------------------------------------------------------------------------
@@ -1435,6 +1513,47 @@ def test_config_cli_set_refuses_ambiguous_config(monkeypatch, tmp_path) -> None:
     backups = list(tmp_path.glob("ethscan.yaml.ethscan.bak*"))
     assert backups, backups
     assert backups[0].read_text() == raw
+
+
+def test_config_cli_set_backup_counter_branch(monkeypatch, tmp_path) -> None:
+    """A pre-existing backup file exercises the backup-counter branch."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
+    )
+    # Pre-create the first backup so the counter branch is taken.
+    (tmp_path / "ethscan.yaml.ethscan.bak").write_text("placeholder\n")
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+    )
+    assert result.exit_code == 2, result.output
+    assert "cannot modify" in result.output
+    assert cfg_path.read_text() == "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
+    # The numbered backup was written instead of overwriting the placeholder.
+    numbered = tmp_path / "ethscan.yaml.ethscan.bak.1"
+    assert numbered.read_text() == "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
+
+
+def test_config_cli_set_backup_write_failure(monkeypatch, tmp_path) -> None:
+    """If the backup file cannot be written, ``--set`` still refuses without
+    losing data, exercising the backup-write OSError branch."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text("defaults: &a\n  timeout: 5.0\ncustom_key: *a\n")
+    # Directory is read-only: reading the config works, creating the backup
+    # does not. Non-root user, so permission is genuinely enforced.
+    tmp_path.chmod(0o555)
+    try:
+        result = CliRunner().invoke(
+            cli.cli, ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"]
+        )
+    finally:
+        tmp_path.chmod(0o755)
+    assert result.exit_code == 2, result.output
+    assert "cannot modify" in result.output
+    # The original file is left byte-for-byte intact.
+    assert cfg_path.read_text() == "defaults: &a\n  timeout: 5.0\ncustom_key: *a\n"
 
 
 def test_load_config_returns_isolated_copy() -> None:
