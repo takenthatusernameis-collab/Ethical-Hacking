@@ -369,3 +369,67 @@ def test_config_set_preserves_crlf_when_appending_missing_section(monkeypatch, t
     assert b"\r" not in raw.replace(b"\r\n", b"")
     assert b"\n" not in raw.replace(b"\r\n", b"")
     assert yaml.safe_load(raw.decode())["commands"]["scan"]["ports"] == "common"
+
+@pytest.mark.parametrize("seed", range(40))
+def test_config_set_duplicate_key_refusal_tracks_formatting(seed, monkeypatch, tmp_path):
+    """Duplicates in the edited section refuse; duplicates elsewhere survive."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    monkeypatch.setenv("XDG_CONFIG_HOME", "")
+
+    rng = random.Random(seed)
+    crlf = rng.random() < 0.5
+    bom = rng.random() < 0.2
+    nl = "\r\n" if crlf else "\n"
+    dup_section = rng.choice(("defaults", "commands"))
+    other_section = "commands" if dup_section == "defaults" else "defaults"
+
+    lines = []
+    if rng.random() < 0.5:
+        lines.append(f"# header {seed}" + nl)
+    lines.append("defaults:" + nl)
+    lines.append("  timeout: 5" + nl)
+    if dup_section == "defaults":
+        lines.append("  workers: 2" + nl)
+        lines.append("  workers: 7" + nl)
+    lines.append("commands:" + nl)
+    lines.append("  scan:" + nl)
+    lines.append("    ports: common" + nl)
+    if dup_section == "commands":
+        lines.append("  workers: 2" + nl)
+        lines.append("  workers: 7" + nl)
+    text = "".join(lines)
+    if bom:
+        text = "\ufeff" + text
+    if crlf:
+        text = text.replace("\n", "\r\n")
+    original = text.encode("utf-8")
+    path = tmp_path / "ethscan.yaml"
+    path.write_bytes(original)
+
+    refusal = _run_set(path, f"{dup_section}.newkey", 9)
+    assert refusal.exit_code == 2, refusal.output
+    assert "duplicate key" in refusal.output
+    assert path.read_bytes() == original
+    backups = list(path.parent.glob(path.name + ".ethscan.bak*"))
+    assert backups, "expected a backup for a refused rewrite"
+    assert backups[0].read_bytes() == original
+
+    edit_key, edit_value = (
+        (f"{other_section}.timeout", 6)
+        if other_section == "defaults"
+        else ("commands.scan.ports", "http")
+    )
+    success = _run_set(path, edit_key, edit_value)
+    assert success.exit_code == 0, success.output
+    raw = path.read_bytes()
+    assert b"workers: 2" in raw
+    assert b"workers: 7" in raw
+    parsed = yaml.safe_load(raw.decode("utf-8-sig"))
+    assert parsed[dup_section]["workers"] == 7
+    if dup_section == "defaults":
+        assert parsed["defaults"]["timeout"] == 5
+        assert parsed["commands"]["scan"]["ports"] == "http"
+    else:
+        assert parsed["commands"]["workers"] == 7
+        assert parsed["defaults"]["timeout"] == 6

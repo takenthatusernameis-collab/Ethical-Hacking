@@ -881,6 +881,38 @@ def _contains_alias(node: Any) -> bool:
     return visit(node)
 
 
+def _duplicate_keys_in_node(node: Any) -> list[str]:
+    """Return duplicate scalar keys across every mapping in ``node``.
+
+    YAML mapping keys must be unique, but PyYAML silently keeps the last
+    value for duplicates, so an in-place re-serialization can drop earlier
+    duplicates without any signal. Refusing such a rewrite leaves the
+    ambiguous file untouched instead of losing entries.
+    """
+    from yaml.nodes import MappingNode, SequenceNode
+
+    duplicates: list[str] = []
+
+    def visit(current: Any) -> None:
+        if isinstance(current, MappingNode):
+            local: set[str] = set()
+            for key_node, value_node in current.value:
+                key = key_node.value
+                if isinstance(key, str):
+                    if key in local:
+                        if key not in duplicates:
+                            duplicates.append(key)
+                    else:
+                        local.add(key)
+                visit(value_node)
+        elif isinstance(current, SequenceNode):
+            for item in current.value:
+                visit(item)
+
+    visit(node)
+    return duplicates
+
+
 def _duplicate_root_keys(root: Any) -> list[str]:
     """Return top-level keys that appear more than once in ``root``.
 
@@ -1040,17 +1072,24 @@ def _preserve_sections(
                 slice_text = "".join(lines[index:end])
                 old = original.get(key)
                 new = new_defaults if key == "defaults" else new_commands
+                node = _section_value_node(slice_text)
                 if not isinstance(old, dict):
                     if re.search(r"(?<!\S)#", slice_text):
                         raise ConfigRewriteRefused(
                             f"the {key} section contains comments that cannot be "
                             "preserved for this structural change"
                         )
+                    dupes = _duplicate_keys_in_node(node)
+                    if dupes:
+                        raise ConfigRewriteRefused(
+                            f"the {key} section contains duplicate key(s) "
+                            + ", ".join(repr(d) for d in dupes)
+                            + "; refusing to rewrite ambiguous YAML"
+                        )
                     out.append(_serialize_section_text(key, new, newline))
                 elif _values_equal(old, new):
                     out.append(slice_text)
                 else:
-                    node = _section_value_node(slice_text)
                     replacements, pure = _collect_scalar_changes(node, old, new)
                     if pure:
                         out.append(_apply_scalar_replacements(slice_text, replacements))
@@ -1059,6 +1098,13 @@ def _preserve_sections(
                             raise ConfigRewriteRefused(
                                 f"the {key} section contains comments that cannot be "
                                 "preserved for this structural change"
+                            )
+                        dupes = _duplicate_keys_in_node(node)
+                        if dupes:
+                            raise ConfigRewriteRefused(
+                                f"the {key} section contains duplicate key(s) "
+                                + ", ".join(repr(d) for d in dupes)
+                                + "; refusing to rewrite ambiguous YAML"
                             )
                         out.append(_serialize_section_text(key, new, newline))
                 index = end

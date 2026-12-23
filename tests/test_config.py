@@ -26,6 +26,7 @@ from ethscan.config import (
     format_config_report_json,
     format_config_report_markdown,
     _duplicate_root_keys,
+    _duplicate_keys_in_node,
     _flow_section_end,
     _section_end,
     _split_top_level_key,
@@ -2093,6 +2094,187 @@ def test_config_cli_set_refuses_duplicate_top_level_keys(monkeypatch, tmp_path) 
     assert backup.read_text() == original
 
 
+def test_config_cli_set_refuses_duplicate_keys_in_managed_section(monkeypatch, tmp_path) -> None:
+    """Adding a key to a managed section with duplicate keys refuses instead of dropping them."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "  workers: 2\n"
+        "  workers: 7\n"
+        "  workers: 9\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.newkey=9"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "duplicate key" in result.output
+    assert cfg_path.read_text() == original
+    backups = list(tmp_path.glob("ethscan.yaml.ethscan.bak*"))
+    assert backups
+    assert backups[0].read_text() == original
+
+
+def test_config_cli_set_refuses_duplicate_keys_in_sequence_section(monkeypatch, tmp_path) -> None:
+    """A sequence section with a nested duplicate refuses a structural rewrite."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  - a: 1\n"
+        "    a: 2\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.newkey=9"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "duplicate key" in result.output
+    assert cfg_path.read_text() == original
+    backups = list(tmp_path.glob("ethscan.yaml.ethscan.bak*"))
+    assert backups
+    assert backups[0].read_text() == original
+
+
+def test_config_cli_set_preserves_non_string_keys_in_managed_section(monkeypatch, tmp_path) -> None:
+    """Non-string keys inside a managed section survive a structural rewrite."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  1: a\n"
+        "  timeout: 5\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.newkey=9"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    parsed = yaml.safe_load(text)
+    assert parsed["defaults"][1] == "a"
+    assert parsed["defaults"]["newkey"] == 9
+    assert "1: a" in text
+
+
+def test_config_cli_set_refuses_duplicate_keys_nested_in_managed_section(monkeypatch, tmp_path) -> None:
+    """Duplicates nested in a managed section are refused on a structural rewrite."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+        "    ports: http\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan.newkey=9"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "duplicate key" in result.output
+    assert cfg_path.read_text() == original
+    backup = tmp_path / "ethscan.yaml.ethscan.bak"
+    assert backup.read_text() == original
+
+
+def test_config_cli_set_refuses_replacing_duplicate_key_in_managed_section(monkeypatch, tmp_path) -> None:
+    """Replacing a duplicated key refuses and leaves the file intact."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "  workers: 2\n"
+        "  workers: 7\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.workers=9"],
+    )
+    assert result.exit_code == 2, result.output
+    assert cfg_path.read_text() == original
+    backup = tmp_path / "ethscan.yaml.ethscan.bak"
+    assert backup.read_text() == original
+
+
+def test_config_cli_set_preserves_duplicate_keys_in_untouched_section(monkeypatch, tmp_path) -> None:
+    """Duplicate keys in a section being left alone survive an edit elsewhere."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "  workers: 2\n"
+        "  workers: 7\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+        "    ports: http\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "timeout: 9" in text
+    assert "workers: 2" in text
+    assert "workers: 7" in text
+    assert "ports: common" in text
+    assert "ports: http" in text
+
+
+def test_config_cli_set_scalar_edit_preserves_duplicates_in_same_section(monkeypatch, tmp_path) -> None:
+    """A scalar edit to a unique key preserves duplicate keys in the same section."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "  workers: 2\n"
+        "  workers: 7\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9"],
+    )
+    assert result.exit_code == 0, result.output
+    text = cfg_path.read_text()
+    assert "timeout: 9" in text
+    assert "workers: 2" in text
+    assert "workers: 7" in text
+    parsed = yaml.safe_load(text)
+    assert parsed["defaults"]["timeout"] == 9
+    assert parsed["defaults"]["workers"] == 7
+
+
 def test_config_cli_set_preserves_crlf_line_endings(monkeypatch, tmp_path) -> None:
     """A CRLF config keeps its CRLF line endings after an in-place update."""
     _isolate_config_home(monkeypatch, tmp_path)
@@ -2209,6 +2391,17 @@ def test_duplicate_root_keys_skips_non_string_and_dedupes() -> None:
         "defaults:\n  workers: 2\n"
     )
     assert _duplicate_root_keys(root) == ["defaults"]
+
+
+def test_duplicate_keys_in_node_skips_non_string_keys() -> None:
+    root = yaml.compose(
+        "defaults:\n"
+        "  ? [a, b]\n"
+        "  : value\n"
+        "  workers: 2\n"
+        "  workers: 7\n"
+    )
+    assert _duplicate_keys_in_node(root.value[0][1]) == ["workers"]
 
 
 def test_config_cli_set_changes_string_value(monkeypatch, tmp_path) -> None:
