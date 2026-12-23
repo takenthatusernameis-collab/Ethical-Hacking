@@ -1,3 +1,31 @@
+## New this session (Wed Dec 23 2026): independent baseline + clean-wheel-install verification; none pending; repo fully green (no code changes)
+
+No prior concrete agent assignment existed; the handoffs said "None pending; repo fully green." I did not fabricate work or pass off a verification-only run as progress. I independently re-verified the true baseline first-hand and closed the last open questions (untested public functions, check_readme scope, spurious skips, distribution) — all clean. **No source or test changes were made:** the tree was already green and 100% branch-covered, and no safe, high-value, non-redundant improvement existed; touching the intentional out-of-scope contracts or weakening coverage/safety was ruled out.
+
+### What changed
+- None. No `ethscan/` source and no `tests/` edits; working tree left clean at HEAD 50492ac (this handoff-note edit is uncommitted for the controller).
+
+### What was actually verified (first-hand, this session)
+- `python -m pytest -q -p no:cacheprovider` -> **74530 passed, 147 skipped, 0 failed** (~7m39s) at HEAD 50492ac.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 425 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; no drift; exit 0. Option-level README/CLI parity is separately guarded by `tests/test_readme_sync.py` (every documented `--long` option vs Click metadata), so `check_readme.py`'s command-only scope is fully backed, not a gap.
+- dnspython 2.9.2 IS installed and its paths are genuinely exercised (`tests/test_dnssec.py` 140 passed, `tests/test_dnsbrute.py` 120 passed, 0 skips). The "dnspython not installed" skip strings are `try/except ImportError` guards that do not trigger — no spurious skips.
+- No untested public functions: the helpers "unreferenced by name" in tests (`parse_args`, `visit`, `is_separator`, `add_option`, `sort_key`, `render_algo_section`, `hash_cmd`) are all reached indirectly via their callers, consistent with the repo's standing 100% branch coverage (prior full gates; I did not re-run coverage this session).
+- `test_packaging.py` already covers the distribution dimension (wheel build, isolated install outside the repo, console script, `py.typed`, click+pyyaml-only runtime deps, dnspython optional extra, sdist). I additionally built the wheel and did a clean isolated-venv install from `/tmp` (no repo shadowing): `ethscan.__file__` resolved into the venv site-packages, `ethscan --help`/`version`/offline `validate` all worked, optional dnspython correctly not required. No duplicate test added (already covered).
+- dnssec `--port` is wired end-to-end over IPv6 with the dnspython backend on a custom high port (`tests/test_ipv6_transport_e2e.py::test_dnssec_cli_port_queries_local_ipv6_server`; CLI option at `ethscan/cli.py:3985`). The older "missing --port option" gap is closed.
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no coverage/contract gap. Intentional out-of-scope items preserved and untouched: `oracle`/`postgresql` empty-target in-band contract, `ethscan/cli.py:4318` unreachable guard, documented IPv6/PBKDF2 limitations.
+
+### Approaches that failed / not attempted
+- None failed — there was no reproducible defect. I did NOT fabricate a change, weaken coverage/safety, or re-run verification-only sessions as progress.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green at 50492ac. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress (the evidence above is captured so the full suite need not be re-run for confirmation). Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the `ethscan/cli.py:4318` unreachable guard, or the documented IPv6/PBKDF2 limitations. Do not commit manually (controller commits).
+
+---
+
 ## New this session (Wed Dec 23 2026): fixed 2 failing committed dnssec --port tests; full gate green
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green". Independently re-verified the baseline first-hand, which exposed 2 failures in the committed dnssec `--port` tests (commit 1d18697): `tests/test_dnssec.py::test_query_dnskey_dnspython_passes_port` and `test_query_ds_dnspython_passes_port` asserted `result["success"] is True`, but their fake UDP responses were malformed for dnspython 2.9:
