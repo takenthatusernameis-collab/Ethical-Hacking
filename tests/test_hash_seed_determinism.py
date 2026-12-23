@@ -20,6 +20,13 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SEEDS = ("0", "1", "2", "3", "4", "12345", "random")
+LOCALES = ("C", "C.UTF-8")
+TZS = ("UTC", "America/New_York")
+VARIANTS = []
+for seed in SEEDS:
+    for loc in LOCALES:
+        for tz in TZS:
+            VARIANTS.append((seed, loc, tz))
 
 JWT_TOKEN = (
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IjEiLCJ4LWZvbyI6MX0."
@@ -312,9 +319,11 @@ CASES: dict[str, Case] = {
 }
 
 
-def _run(args: list[str], *, seed: str) -> subprocess.CompletedProcess[str]:
+def _run(args: list[str], *, seed: str, locale: str, tz: str) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PYTHONHASHSEED"] = seed
+    env["LC_ALL"] = locale
+    env["TZ"] = tz
     env["PYTHONPATH"] = str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     return subprocess.run(
         [sys.executable, "-m", "ethscan", *args],
@@ -331,15 +340,15 @@ def _run(args: list[str], *, seed: str) -> subprocess.CompletedProcess[str]:
 def test_output_is_hash_seed_stable(case_name: str, fixtures: _Fixtures) -> None:
     args = CASES[case_name](fixtures)
     outputs: list[tuple[int, str, str]] = []
-    for seed in SEEDS:
-        proc = _run(args, seed=seed)
+    for seed, loc, tz in VARIANTS:
+        proc = _run(args, seed=seed, locale=loc, tz=tz)
         assert proc.returncode == 0, (
-            f"{case_name} failed under PYTHONHASHSEED={seed}: {proc.stderr}"
+            f"{case_name} failed under PYTHONHASHSEED={seed} LC_ALL={loc} TZ={tz}: {proc.stderr}"
         )
         outputs.append((proc.returncode, proc.stdout, proc.stderr))
 
     baseline = outputs[0]
-    for seed, output in zip(SEEDS, outputs, strict=True):
+    for (seed, loc, tz), output in zip(VARIANTS, outputs, strict=True):
         if output == baseline:
             continue
         parts = [f"{case_name} output differs under PYTHONHASHSEED={seed}"]
@@ -354,8 +363,8 @@ def test_output_is_hash_seed_stable(case_name: str, fixtures: _Fixtures) -> None
                         difflib.unified_diff(
                             baseline[1].splitlines(),
                             output[1].splitlines(),
-                            "PYTHONHASHSEED=0",
-                            f"PYTHONHASHSEED={seed}",
+                            "PYTHONHASHSEED=0 LC_ALL=C TZ=UTC",
+                            f"PYTHONHASHSEED={seed} LC_ALL={loc} TZ={tz}",
                             lineterm="",
                         )
                     )[:80]
