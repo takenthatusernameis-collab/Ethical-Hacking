@@ -1,5 +1,28 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+
+No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD ac1770a.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~5s).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 421 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands; no drift; exit 0**.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress). Full-suite baseline on this identical clean tree was previously verified green (72348 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean).
+
+Next task: **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+Constraints honored:
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Wed Dec 23 2026): added end-to-end hash-seed determinism guard; full gate green
 
 The prior static AST guard cannot see a set that flows through a helper and

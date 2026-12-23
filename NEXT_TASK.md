@@ -1,3 +1,18 @@
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+
+No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD ac1770a.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 421 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands; no drift; exit 0**.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
+
+Next task: **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+---
+
 ## New this session (Wed Dec 23 2026): added end-to-end hash-seed determinism guard; full gate green
 
 Added `tests/test_hash_seed_determinism.py` (untracked, ready to commit):
