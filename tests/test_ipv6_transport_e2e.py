@@ -1,0 +1,180 @@
+"""End-to-end IPv6 transport coverage over real loopback sockets.
+
+The module-level transport tests monkeypatch resolution and assert the socket
+family. These tests additionally prove that a real AF_INET6 connection works
+for the TCP text protocols and the connect-only OS fingerprint.
+"""
+
+from __future__ import annotations
+
+import json
+import socket
+import threading
+from contextlib import contextmanager
+from typing import Any, Iterator
+
+import pytest
+from click.testing import CliRunner
+
+from ethscan.cli import cli
+
+
+def _ipv6_available() -> bool:
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+            sock.bind(("::1", 0))
+    except OSError:
+        return False
+    return True
+
+
+requires_ipv6 = pytest.mark.skipif(
+    not _ipv6_available(), reason="IPv6 loopback is not available in this environment"
+)
+
+
+@contextmanager
+def _tcp_server(host: str, handler: Any) -> Iterator[tuple[socket.socket, int]]:
+    server = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((host, 0))
+    server.listen(8)
+    port = server.getsockname()[1]
+
+    def serve() -> None:
+        while True:
+            try:
+                conn, _ = server.accept()
+            except OSError:
+                return
+            threading.Thread(target=handler, args=(conn,), daemon=True).start()
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port
+    finally:
+        server.close()
+
+
+def _closed_port() -> int:
+    with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+        sock.bind(("::1", 0))
+        return sock.getsockname()[1]
+
+
+def _run_json(args: list[str]) -> dict[str, Any]:
+    runner = CliRunner()
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)
+
+
+@requires_ipv6
+def test_redis_ping_over_ipv6_loopback() -> None:
+    def handler(conn: socket.socket) -> None:
+        stream = conn.makefile("rwb")
+        while True:
+            line = stream.readline()
+            if not line:
+                return
+            if line.strip().upper() == b"PING":
+                stream.write(b"+PONG\r\n")
+                stream.flush()
+            elif line.strip().upper() == b"INFO":
+                body = b"# Server\r\nredis_version:7.0.0\r\ntcp_port:0\r\n\r\n"
+                stream.write(f"${len(body)}\r\n".encode() + body)
+                stream.flush()
+            else:
+                stream.write(b"+OK\r\n")
+                stream.flush()
+
+    with _tcp_server("::1", handler) as (_server, port):
+        data = _run_json(
+            [
+                "redis",
+                "--target",
+                "::1",
+                "--port",
+                str(port),
+                "--probes",
+                "ping,info",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["target"] == "::1"
+    assert data["port"] == port
+    assert data["accessible"] is True
+    assert data["ping"] == "OK"
+    assert data["info"]["redis_version"] == "7.0.0"
+    assert data["error"] is None
+
+
+@requires_ipv6
+def test_memcached_version_and_stats_over_ipv6_loopback() -> None:
+    def handler(conn: socket.socket) -> None:
+        stream = conn.makefile("rwb")
+        while True:
+            line = stream.readline()
+            if not line:
+                return
+            command = line.strip().lower()
+            if command.startswith(b"version"):
+                stream.write(b"VERSION 1.6.0\r\n")
+                stream.flush()
+            elif command.startswith(b"stats"):
+                stream.write(b"STAT uptime 100\r\nSTAT curr_connections 1\r\nEND\r\n")
+                stream.flush()
+            else:
+                stream.write(b"ERROR\r\n")
+                stream.flush()
+
+    with _tcp_server("::1", handler) as (_server, port):
+        data = _run_json(
+            [
+                "memcached",
+                "--target",
+                "::1",
+                "--port",
+                str(port),
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["target"] == "::1"
+    assert data["port"] == port
+    assert data["accessible"] is True
+    assert data["version"] == "1.6.0"
+    assert data["stats"]["uptime"] == "100"
+    assert data["error"] is None
+
+
+@requires_ipv6
+def test_osdetect_open_and_closed_ports_over_ipv6_loopback() -> None:
+    closed = _closed_port()
+
+    def handler(conn: socket.socket) -> None:
+        conn.close()
+
+    with _tcp_server("::1", handler) as (_server, open_port):
+        data = _run_json(
+            [
+                "osdetect",
+                "--target",
+                "::1",
+                "--ports",
+                f"{open_port},{closed}",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["target"] == "::1"
+    assert data["ports_probed"] == 2
+    by_port = {probe["port"]: probe for probe in data["probes"]}
+    assert by_port[open_port]["connected"] is True
+    assert by_port[open_port]["response"] == "SYN-ACK"
+    assert by_port[closed]["connected"] is False
