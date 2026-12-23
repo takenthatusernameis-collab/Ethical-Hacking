@@ -2498,8 +2498,8 @@ def test_query_dnskey_dnspython_passes_port(monkeypatch) -> None:
         captured["host"] = host
         captured["port"] = port
         response = dns.message.make_response(request)
-        rrset = dns.rrset.RRset(request.question[0].name, dns.rdatatype.DNSKEY, dns.rdataclass.IN)
-        rrset.add(dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DNSKEY, "257 3 8 AQIDBA=="))
+        rdata = dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DNSKEY, "257 3 8 AQIDBA==")
+        rrset = dns.rrset.from_rdata(request.question[0].name, 300, rdata)
         response.answer.append(rrset)
         return response
 
@@ -2521,8 +2521,8 @@ def test_query_ds_dnspython_passes_port(monkeypatch) -> None:
         captured["host"] = host
         captured["port"] = port
         response = dns.message.make_response(request)
-        rrset = dns.rrset.RRset(request.question[0].name, dns.rdatatype.DS, dns.rdataclass.IN)
-        rrset.add(dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DS, "4660 8 2 AABBCCDD"))
+        rdata = dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DS, "4660 8 2 " + "aabbccdd" * 8)
+        rrset = dns.rrset.from_rdata(request.question[0].name, 300, rdata)
         response.answer.append(rrset)
         return response
 

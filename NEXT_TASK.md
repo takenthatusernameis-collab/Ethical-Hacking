@@ -1,3 +1,28 @@
+## New this session (Wed Dec 23 2026): fixed 2 failing committed dnssec --port tests; full gate green
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green". Independently re-verified the baseline first-hand, which exposed 2 failures in the committed dnssec `--port` tests (commit 1d18697): `tests/test_dnssec.py::test_query_dnskey_dnspython_passes_port` and `test_query_ds_dnspython_passes_port` asserted `result["success"] is True`, but their fake UDP responses were malformed for dnspython 2.9:
+- DNSKEY: `rrset.RRset(...).add(rdata)` raised `IncompatibleTypes` ("An attempt was made to add DNS RR data of an incompatible type."); fixed by building the RRset with `dns.rrset.from_rdata(name, ttl, rdata)`.
+- DS: digest `"AABBCCDD"` (4 bytes) is inconsistent with digest type 2 (SHA-256, 32 bytes); fixed to a 32-byte digest and `from_rdata` construction.
+
+Root cause was in the test fakes, not `ethscan/dnssec.py` (the production `_query_*_dnspython` correctly passes `port=` to `dns.query.udp`). No source change.
+
+### What changed
+- `tests/test_dnssec.py`: rewrote the two fake UDP responses to use `dns.rrset.from_rdata` and a digest-length-consistent DS value.
+
+### What was actually verified (first-hand)
+- Focused: `tests/test_dnssec.py` -> **140 passed**.
+- `python -m ruff check tests/test_dnssec.py` -> All checks passed.
+- `python -m mypy tests/test_dnssec.py` -> Success: no issues found.
+- `git diff --check` clean.
+
+### What remains unresolved
+- Nothing from this task. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green. Resume only if a concrete issue is reported; reproduce concretely before fixing. Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+---
+
 # Handoff
 
 ## New this session (Wed Dec 23 2026): independent baseline + all 55 oracle_verify scripts green; none pending; repo fully green
