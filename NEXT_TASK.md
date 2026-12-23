@@ -1,7 +1,7 @@
-## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+## New this session (Wed Dec 23 2026): independent baseline re-verification; none pending; repo fully green
 
 No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting the claim:
-- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD ac1770a.
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 8e01625.
 - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 421 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
