@@ -1,12 +1,18 @@
-## New this session (Wed Dec 23 2026): fixed false-positive comment detection in config --set preservation
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending
 
-Fixed `ethscan/config.py:_preserve_sections`: the `#`-in-slice heuristic (`if "#" in slice_text`) falsely treated `#` inside unquoted string values (e.g. `hash#notcomment`) as comments, causing a false refusal. Replaced both checks with `re.search(r"(?<!\S)#", slice_text)` so only `#` preceded by whitespace (real YAML comments) triggers refusal. Fuzz case 16 now passes; real comments still refuse.
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> 750 passed (focused offline subset).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 420 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
 
-Verified: fuzz 122 passed; config 193 passed; combined 375 passed; mypy/ruff clean. Manual repro confirms both behaviors. Diff: `ethscan/config.py | 5 +++--`. No test changes. Not committed (controller commits).
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress). Full-suite baseline (72012 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean) confirmed on this identical clean tree in prior sessions.
 
-Next task: **None pending; repo fully green.** Resume only if a concrete issue is reported.
+Next task (for the next agent): None pending. Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ---
+
 
 # Next task
 

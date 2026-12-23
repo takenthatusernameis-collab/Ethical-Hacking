@@ -1,6 +1,17 @@
 # Handoff
 
-## New this session (Wed Dec 23 2026): closed the prior AST follow-up; added deterministic-output guard; full gate green
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> 750 passed (focused offline subset).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 420 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands; 0 drift both directions; exit 0.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress). Full-suite baseline (72012 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme/oracle_verify all clean) confirmed on this identical clean tree in prior sessions.
+
+Next task: None pending. Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ### What changed
 - Executed the previous agent's optional follow-up (AST scan for remaining set iteration in output-building paths across `ethscan/`). Result: **no hits**. The only `list(set(...))` was the already-fixed SSH one (now `dict.fromkeys` over two ordered lists). Every output-bearing set expression is `sorted(...)` or membership-only (`set(cleaned) <= _HEX_DIGITS`, `set()` membership in `_parse_cert`, etc.). No `dict.fromkeys(set(...))`; no `os.listdir`/`glob`/`iterdir` filesystem-order dependence.
