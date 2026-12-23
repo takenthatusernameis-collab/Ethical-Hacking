@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from ethscan.fileio import csv_writer
 import io
+import inspect
 import socket
 import struct
 
@@ -98,6 +99,36 @@ def _get_parent_zone(domain: str) -> str:
 _OPT_RR_TYPE = 41
 _OPT_UDP_PAYLOAD_SIZE = 4096
 _OPT_DO_FLAG = 0x8000  # DO is the top bit of the OPT 16-bit flags field
+
+
+def _accepts_parameter(fn: Callable[..., object], name: str) -> bool:
+    try:
+        return name in inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def _call_transport(
+    fn: Callable[..., bytes | None],
+    nameserver: str,
+    query: bytes,
+    timeout: float,
+    port: int,
+) -> bytes | None:
+    if _accepts_parameter(fn, "port"):
+        return fn(nameserver, query, timeout, port=port)
+    return fn(nameserver, query, timeout)
+
+
+def _call_with_port(
+    fn: Callable[..., dict[str, object]],
+    *args: object,
+    port: int,
+    **kwargs: object,
+) -> dict[str, object]:
+    if _accepts_parameter(fn, "port"):
+        return fn(*args, port=port, **kwargs)
+    return fn(*args, **kwargs)
 
 
 def _build_dns_query(name: str, qtype: int, want_dnssec: bool = True) -> bytes:
@@ -288,14 +319,15 @@ def _query_dnskey_raw(
     timeout: float = DEFAULT_TIMEOUT,
     udp_query=None,
     tcp_query=None,
+    port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DNSKEY records using raw UDP/TCP socket."""
     _udp = udp_query or _query_udp
     _tcp = tcp_query or _query_tcp
     query = _build_dns_query(domain, DNSKEY_QTYPE, want_dnssec=True)
-    response = _udp(nameserver, query, timeout)
+    response = _call_transport(_udp, nameserver, query, timeout, port)
     if response is None or len(response) > 512:
-        response = _tcp(nameserver, query, timeout)
+        response = _call_transport(_tcp, nameserver, query, timeout, port)
     if response is None:
         return {"success": False, "keys": [], "error": "no response"}
     return _parse_dnskey_response(response, domain)
@@ -307,14 +339,15 @@ def _query_ds_raw(
     timeout: float = DEFAULT_TIMEOUT,
     udp_query=None,
     tcp_query=None,
+    port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DS records using raw UDP/TCP socket."""
     _udp = udp_query or _query_udp
     _tcp = tcp_query or _query_tcp
     query = _build_dns_query(domain, DS_QTYPE, want_dnssec=True)
-    response = _udp(nameserver, query, timeout)
+    response = _call_transport(_udp, nameserver, query, timeout, port)
     if response is None or len(response) > 512:
-        response = _tcp(nameserver, query, timeout)
+        response = _call_transport(_tcp, nameserver, query, timeout, port)
     if response is None:
         return {"success": False, "records": [], "error": "no response"}
     return _parse_ds_response(response, domain)
@@ -327,18 +360,19 @@ def _query_raw_with_seams(
     timeout: float,
     udp_query,
     tcp_query,
+    port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Run a raw DNSSEC query, falling back for seams without keyword seams."""
+    kwargs: dict[str, object] = {"udp_query": udp_query, "tcp_query": tcp_query}
+    if _accepts_parameter(query_fn, "port"):
+        kwargs["port"] = port
     try:
-        return query_fn(
-            nameserver,
-            zone,
-            timeout,
-            udp_query=udp_query,
-            tcp_query=tcp_query,
-        )
+        return query_fn(nameserver, zone, timeout, **kwargs)
     except TypeError:
-        return query_fn(nameserver, zone, timeout)
+        fallback: dict[str, object] = {}
+        if _accepts_parameter(query_fn, "port"):
+            fallback["port"] = port
+        return query_fn(nameserver, zone, timeout, **fallback)
 
 
 def _parse_dnskey_response(data: bytes, domain: str) -> dict[str, object]:
@@ -475,6 +509,7 @@ def _query_dnskey_dnspython(
     domain: str,
     server: str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
+    port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DNSKEY records using dnspython."""
     try:
@@ -489,7 +524,7 @@ def _query_dnskey_dnspython(
             server_addr = server_addr.address
         if not isinstance(server_addr, str):
             server_addr = str(server_addr)
-        response = dns.query.udp(request, server_addr, timeout=timeout)
+        response = dns.query.udp(request, server_addr, timeout=timeout, port=port)
         keys = []
         for answer in response.answer:
             for rdata in answer:
@@ -513,6 +548,7 @@ def _query_ds_dnspython(
     domain: str,
     server: str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
+    port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DS records using dnspython."""
     try:
@@ -527,7 +563,7 @@ def _query_ds_dnspython(
             server_addr = server_addr.address
         if not isinstance(server_addr, str):
             server_addr = str(server_addr)
-        response = dns.query.udp(request, server_addr, timeout=timeout)
+        response = dns.query.udp(request, server_addr, timeout=timeout, port=port)
         records = []
         for answer in response.answer:
             for rdata in answer:
@@ -551,6 +587,7 @@ def run_dnssec(
     target: str,
     server: str | None = None,
     timeout: float = DEFAULT_TIMEOUT,
+    port: int = DNS_PORT,
     *,
     nameserver_resolver=None,
     udp_query=None,
@@ -564,6 +601,7 @@ def run_dnssec(
         target: Bare domain or URL (e.g. example.com or https://example.com).
         server: Custom DNS resolver IP address (used by both backends).
         timeout: Query timeout in seconds.
+        port: DNS server port (default: 53).
         nameserver_resolver: Optional resolver injection seam for testing.
         udp_query: Optional UDP query injection seam for testing.
         tcp_query: Optional TCP query injection seam for testing.
@@ -587,10 +625,10 @@ def run_dnssec(
 
     try:
         if DNS_AVAILABLE:
-            dnskey_result = _dk(domain, server, timeout)
+            dnskey_result = _call_with_port(_dk, domain, server, timeout, port=port)
             parent = _get_parent_zone(domain)
             if parent != ".":
-                ds_result = _ds(parent.rstrip("."), server, timeout)
+                ds_result = _call_with_port(_ds, parent.rstrip("."), server, timeout, port=port)
         else:
             if server:
                 dnskey_result = _query_raw_with_seams(
@@ -600,6 +638,7 @@ def run_dnssec(
                     timeout,
                     _udp,
                     _tcp,
+                    port,
                 )
                 parent = _get_parent_zone(domain)
                 if parent != ".":
@@ -610,6 +649,7 @@ def run_dnssec(
                         timeout,
                         _udp,
                         _tcp,
+                        port,
                     )
             else:
                 nameservers = _resolve(domain, timeout)
@@ -621,6 +661,7 @@ def run_dnssec(
                         timeout,
                         _udp,
                         _tcp,
+                        port,
                     )
                     parent = _get_parent_zone(domain)
                     if parent != ".":
@@ -633,6 +674,7 @@ def run_dnssec(
                                 timeout,
                                 _udp,
                                 _tcp,
+                                port,
                             )
                 else:
                     dnskey_result["error"] = "no nameservers found"

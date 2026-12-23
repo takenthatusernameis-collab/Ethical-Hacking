@@ -2416,3 +2416,115 @@ def test_format_dnssec_report_csv_non_dict() -> None:
     """A non-dict input to the CSV formatter is normalized to {} (ethscan/dnssec.py:822)."""
     output = format_dnssec_report_csv(cast(Any, ["not", "a", "dict"]))
     assert "target,domain,validated,record_type,name" in output
+
+
+def test_run_dnssec_forwards_port_to_dnspython(monkeypatch) -> None:
+    calls: dict[str, tuple[str | None, int]] = {}
+    module_globals = run_dnssec.__globals__
+
+    def fake_dk(domain, server=None, timeout=DEFAULT_TIMEOUT, port=53):
+        calls["dnskey"] = (server, port)
+        return {"success": True, "keys": [{"flags": 257}], "error": None}
+
+    def fake_ds(domain, server=None, timeout=DEFAULT_TIMEOUT, port=53):
+        calls["ds"] = (server, port)
+        return {"success": True, "records": [{"key_tag": 1}], "error": None}
+
+    monkeypatch.setitem(module_globals, "_query_dnskey_dnspython", fake_dk)
+    monkeypatch.setitem(module_globals, "_query_ds_dnspython", fake_ds)
+    monkeypatch.setitem(module_globals, "DNS_AVAILABLE", True)
+
+    results = run_dnssec("example.com", server="::1", timeout=1.0, port=12345)
+    assert calls == {"dnskey": ("::1", 12345), "ds": ("::1", 12345)}
+    assert results["validated"] is True
+
+
+def test_run_dnssec_3arg_dnspython_seams_still_work_with_port(monkeypatch) -> None:
+    calls: dict[str, tuple[str | None, float]] = {}
+    module_globals = run_dnssec.__globals__
+
+    def fake_dk(domain, server=None, timeout=DEFAULT_TIMEOUT):
+        calls["dnskey"] = (server, timeout)
+        return {"success": True, "keys": [{"flags": 257}], "error": None}
+
+    def fake_ds(domain, server=None, timeout=DEFAULT_TIMEOUT):
+        calls["ds"] = (server, timeout)
+        return {"success": True, "records": [{"key_tag": 1}], "error": None}
+
+    monkeypatch.setitem(module_globals, "_query_dnskey_dnspython", fake_dk)
+    monkeypatch.setitem(module_globals, "_query_ds_dnspython", fake_ds)
+    monkeypatch.setitem(module_globals, "DNS_AVAILABLE", True)
+
+    results = run_dnssec("example.com", server="::1", timeout=1.0, port=12345)
+    assert calls == {"dnskey": ("::1", 1.0), "ds": ("::1", 1.0)}
+    assert results["validated"] is True
+
+
+def test_run_dnssec_3arg_raw_seams_still_work_with_port(monkeypatch) -> None:
+    calls: list[tuple[str, str, str, float]] = []
+    module_globals = run_dnssec.__globals__
+
+    def fake_dk(nameserver, domain, timeout):
+        calls.append(("dnskey", nameserver, domain, timeout))
+        return {"success": True, "keys": [{"flags": 257}], "error": None}
+
+    def fake_ds(nameserver, domain, timeout):
+        calls.append(("ds", nameserver, domain, timeout))
+        return {"success": True, "records": [{"key_tag": 1}], "error": None}
+
+    monkeypatch.setitem(module_globals, "_query_dnskey_raw", fake_dk)
+    monkeypatch.setitem(module_globals, "_query_ds_raw", fake_ds)
+    monkeypatch.setitem(module_globals, "DNS_AVAILABLE", False)
+
+    results = run_dnssec("example.com", server="::1", timeout=1.0, port=12345)
+    assert results["validated"] is True
+    assert calls == [
+        ("dnskey", "::1", "example.com", 1.0),
+        ("ds", "::1", "com", 1.0),
+    ]
+
+
+def test_query_dnskey_dnspython_passes_port(monkeypatch) -> None:
+    dns = pytest.importorskip("dns")
+    from ethscan import dnssec
+
+    captured: dict[str, object] = {}
+
+    def fake_udp(request, host, port=53, timeout=None, **kwargs):
+        captured["host"] = host
+        captured["port"] = port
+        response = dns.message.make_response(request)
+        rrset = dns.rrset.RRset(request.question[0].name, dns.rdatatype.DNSKEY, dns.rdataclass.IN)
+        rrset.add(dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DNSKEY, "257 3 8 AQIDBA=="))
+        response.answer.append(rrset)
+        return response
+
+    monkeypatch.setattr(dnssec.dns.query, "udp", fake_udp)
+    result = _query_dnskey_dnspython("example.com", "::1", 1.0, port=12345)
+    assert captured["host"] == "::1"
+    assert captured["port"] == 12345
+    assert result["success"] is True
+    assert len(cast("list[object]", result["keys"])) == 1
+
+
+def test_query_ds_dnspython_passes_port(monkeypatch) -> None:
+    dns = pytest.importorskip("dns")
+    from ethscan import dnssec
+
+    captured: dict[str, object] = {}
+
+    def fake_udp(request, host, port=53, timeout=None, **kwargs):
+        captured["host"] = host
+        captured["port"] = port
+        response = dns.message.make_response(request)
+        rrset = dns.rrset.RRset(request.question[0].name, dns.rdatatype.DS, dns.rdataclass.IN)
+        rrset.add(dns.rdata.from_text(dns.rdataclass.IN, dns.rdatatype.DS, "4660 8 2 AABBCCDD"))
+        response.answer.append(rrset)
+        return response
+
+    monkeypatch.setattr(dnssec.dns.query, "udp", fake_udp)
+    result = _query_ds_dnspython("example.com", "::1", 1.0, port=12345)
+    assert captured["host"] == "::1"
+    assert captured["port"] == 12345
+    assert result["success"] is True
+    assert len(cast("list[object]", result["records"])) == 1

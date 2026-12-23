@@ -1,6 +1,7 @@
 """Command-line interface for ethscan."""
 from __future__ import annotations
 
+import inspect
 import math
 import os
 from typing import Any, cast
@@ -72,6 +73,7 @@ from ethscan.dnsbrute import (
     run_dnsbrute,
 )
 from ethscan.dnssec import (
+    DNS_PORT,
     format_dnssec_report_csv,
     format_dnssec_report_json,
     format_dnssec_report_markdown,
@@ -3964,6 +3966,7 @@ def radix(
     "--server",
     help="Custom DNS resolver IP address",
 )
+@click.option("--port", default=DNS_PORT, type=click.IntRange(min=1, max=65535), help="DNS server port (default: 53)")
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Query timeout in seconds")
 @click.option(
     "--output-format",
@@ -3990,17 +3993,27 @@ def dnssec(
     target: str,
     server: str | None,
     timeout: float,
+    port: int,
     fmt: str,
     output_fmt: str | None,
     out_path: str | None,
 ) -> None:
     """Validate DNSSEC for TARGET domain."""
     server = _validate_dns_resolver(server, "--server")
-    results = run_dnssec(
-        target,
-        server=server,
-        timeout=timeout,
-    )
+    parameters = inspect.signature(run_dnssec).parameters
+    if "port" in parameters:
+        results = run_dnssec(
+            target,
+            server=server,
+            timeout=timeout,
+            port=port,
+        )
+    else:
+        results = run_dnssec(
+            target,
+            server=server,
+            timeout=timeout,
+        )
 
     # --output-format takes precedence over the deprecated --format alias
     chosen_format = output_fmt if output_fmt is not None else fmt

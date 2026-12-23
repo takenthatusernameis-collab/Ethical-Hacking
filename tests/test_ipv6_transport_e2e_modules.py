@@ -338,3 +338,34 @@ def test_dnssec_tcp_over_ipv6_loopback() -> None:
 
     assert response is not None
     assert response == _dns_response(query, dnssec.DNSKEY_QTYPE, DNSKEY_RDATA)
+
+
+@requires_ipv6
+def test_dnssec_cli_port_over_ipv6_loopback(monkeypatch) -> None:
+    import ethscan.cli as cli_module
+
+    with _udp_server("::1", _dns_udp_handler) as (_server, port):
+        # Force the stdlib raw backend through the exact module object the CLI
+        # invokes, independent of optional dnspython availability/reloads.
+        monkeypatch.setitem(cli_module.run_dnssec.__globals__, "DNS_AVAILABLE", False)
+        data = _run_json(
+            [
+                "dnssec",
+                "--target",
+                "example.com",
+                "--server",
+                "::1",
+                "--port",
+                str(port),
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["validated"] is True
+    assert data["dnskey"]["success"] is True
+    assert len(data["dnskey"]["keys"]) == 1
+    assert data["ds"]["success"] is True
+    assert len(data["ds"]["records"]) == 1

@@ -15492,6 +15492,80 @@ def test_dnssec_timeout_option(monkeypatch) -> None:
     assert called_args["timeout"] == 10.0
 
 
+def test_dnssec_port_option_forwarded(monkeypatch) -> None:
+    called_args = {}
+
+    def mock_run_dnssec(target, server=None, timeout=5.0, port=53):
+        called_args.update(target=target, server=server, timeout=timeout, port=port)
+        return {
+            "target": target,
+            "domain": "example.com",
+            "validated": False,
+            "dnskey": {"success": False, "keys": [], "error": "no response"},
+            "ds": {"success": False, "records": [], "error": "no response"},
+            "chain": [],
+            "notes": [],
+            "dnspython_available": False,
+        }
+
+    monkeypatch.setattr("ethscan.cli.run_dnssec", mock_run_dnssec)
+
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "dnssec",
+            "--target",
+            "example.com",
+            "--server",
+            "8.8.8.8",
+            "--port",
+            "12345",
+            "--timeout",
+            "2.0",
+        ],
+    )
+    assert result.exit_code == 0
+    assert called_args == {
+        "target": "example.com",
+        "server": "8.8.8.8",
+        "timeout": 2.0,
+        "port": 12345,
+    }
+
+
+def test_dnssec_port_defaults_to_53(monkeypatch) -> None:
+    called_args = {}
+
+    def mock_run_dnssec(target, server=None, timeout=5.0, port=53):
+        called_args["port"] = port
+        return {
+            "target": target,
+            "domain": "example.com",
+            "validated": False,
+            "dnskey": {"success": False, "keys": [], "error": "no response"},
+            "ds": {"success": False, "records": [], "error": "no response"},
+            "chain": [],
+            "notes": [],
+            "dnspython_available": False,
+        }
+
+    monkeypatch.setattr("ethscan.cli.run_dnssec", mock_run_dnssec)
+
+    runner = CliRunner()
+    result = runner.invoke(cli, ["dnssec", "--target", "example.com"])
+    assert result.exit_code == 0
+    assert called_args["port"] == 53
+
+
+@pytest.mark.parametrize("port", ["0", "65536", "-1"])
+def test_dnssec_invalid_port_is_usage_error(port: str) -> None:
+    runner = CliRunner()
+    result = runner.invoke(cli, ["dnssec", "--target", "example.com", "--port", port])
+    assert result.exit_code == 2
+    assert "--port" in result.output
+
+
 def test_dnssec_out_option_json(tmp_path, monkeypatch) -> None:
     def mock_run_dnssec(target, server=None, timeout=5.0):
         return {
