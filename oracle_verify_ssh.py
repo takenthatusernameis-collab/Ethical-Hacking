@@ -216,8 +216,8 @@ def oracle_analyze_algorithms(algorithms: dict[str, list[str]]) -> dict[str, Any
     macs_c2s = algorithms.get("mac_algorithms_client_to_server", [])
     macs_s2c = algorithms.get("mac_algorithms_server_to_client", [])
 
-    all_ciphers = list(set(ciphers_c2s + ciphers_s2c))
-    all_macs = list(set(macs_c2s + macs_s2c))
+    all_ciphers = list(dict.fromkeys(ciphers_c2s + ciphers_s2c))
+    all_macs = list(dict.fromkeys(macs_c2s + macs_s2c))
 
     findings = {
         "kex_algorithms": {

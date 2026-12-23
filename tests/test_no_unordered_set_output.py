@@ -17,6 +17,11 @@ It parses every module under ``ethscan/`` and fails on:
   from one (directly or through an ordered conversion such as ``list(...)``),
   without wrapping it in ``sorted(...)``.
 
+A second test applies only the direct conversion checks to the shipped
+``oracle_verify_*.py`` scripts: several of them intentionally embed a bare
+set as a hostile fixture value, which the return analysis above would
+misclassify as serialized output.
+
 The checks are AST-based and therefore version independent (the package
 supports Python 3.10-3.14).
 """
@@ -195,12 +200,7 @@ def _return_violations(
     return violations
 
 
-def _scan_file(path: Path) -> list[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    parents: dict[ast.AST, ast.AST] = {}
-    for node in ast.walk(tree):
-        for child in ast.iter_child_nodes(node):
-            parents[child] = node
+def _direct_violations(path: Path, tree: ast.AST) -> list[str]:
     violations: list[str] = []
     for node in ast.walk(tree):
         if (
@@ -227,12 +227,30 @@ def _scan_file(path: Path) -> list[str]:
                 f"{path.name} line {node.lineno}: "
                 f"dict.fromkeys({ast.unparse(node.args[0])[:80]})"
             )
+    return violations
+
+
+def _return_violations_for_file(path: Path, tree: ast.AST) -> list[str]:
+    parents: dict[ast.AST, ast.AST] = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+    violations: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             violations.extend(
                 _return_violations(node, _assignment_map(node, parents), parents)
             )
     return violations
+
+
+def _scan_file(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return _direct_violations(path, tree) + _return_violations_for_file(path, tree)
+
+
+def _verifier_scripts() -> list[Path]:
+    return sorted(REPO_ROOT.glob("oracle_verify_*.py"))
 
 
 @pytest.mark.parametrize("path", _source_files(), ids=lambda p: p.name)
@@ -242,4 +260,14 @@ def test_no_unordered_set_in_output(path: Path) -> None:
         "Unordered set data could reach serialized output; wrap it in "
         "sorted(...) or build it from an ordered sequence:\n"
         + "\n".join(violations)
+    )
+
+
+@pytest.mark.parametrize("path", _verifier_scripts(), ids=lambda p: p.name)
+def test_no_unordered_set_conversion_in_verifier_scripts(path: Path) -> None:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    violations = _direct_violations(path, tree)
+    assert not violations, (
+        "Unordered set data could reach verifier output; build it from an "
+        "ordered sequence or sorted(...):\n" + "\n".join(violations)
     )
