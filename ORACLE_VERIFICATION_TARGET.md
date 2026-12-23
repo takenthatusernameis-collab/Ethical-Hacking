@@ -152,3 +152,81 @@ No defects found in `ethscan.netbios._parse_nbns_response`. The parser
 matches the independent RFC 1001/1002 oracle across 230,000 deterministic
 cases. The standalone verification script (`oracle_verify_netbios.py`) is
 retained for future regression testing.
+
+---
+
+# Oracle Verification Results: ethscan.cidr Pure Helpers
+
+**Date:** 2026-12-23
+**Python:** 3.14.4
+**Status:** ✅ ALL PASSED - 0 mismatches
+
+## Summary
+
+Extended independent-oracle verification to the `ethscan.cidr` pure helper
+functions using a stdlib-only oracle (`ipaddress`) over a hostile input
+matrix. All 4 functions verified with **0 mismatches**.
+
+## Functions Verified
+
+| Function | Test Cases | Result |
+|----------|------------|--------|
+| `normalize_cidr` | ~2,000+ | ✅ PASS |
+| `_contains_ip` | ~40,000+ | ✅ PASS |
+| `_subtract_networks` | ~4,000+ | ✅ PASS |
+| `run_cidr` | ~2,500+ | ✅ PASS |
+
+**Total cases:** ~48,000+ hostile inputs
+
+## Hostile Input Matrix Coverage
+
+### normalize_cidr / _contains_ip / _subtract_networks / run_cidr
+- Valid IPv4 CIDRs (incl. host-bits-set, /31, /32, /0)
+- Valid IPv6 CIDRs (incl. ::/0, ::1/128, link-local, multicast, /128)
+- Bare IPs (treated as /32 or /128)
+- Empty/whitespace-only targets
+- Invalid: non-CIDR garbage, bad octets, bad prefixes, missing parts
+- Control characters (NUL, tab, newline, CR, DEL) embedded/prefix/suffix
+- Very long inputs (5K-10K chars)
+- Non-ASCII / Unicode hosts and Devanagari digits
+- Randomly generated IPv4/IPv6 CIDR-like strings (deterministic seeds)
+
+### Membership testing (_contains_ip)
+- Valid IPs inside/outside each network, including IPv4/IPv6 cross-version
+- Invalid IPs, empty strings, percent-encoded forms, control chars
+
+### Set difference (_subtract_networks / run_cidr `--diff`)
+- Disjoint, overlapping, identical, and containment-related network pairs
+- Same-family vs cross-family (IPv4/IPv6) subtrahends skipped per spec
+- Invalid minuend/subtrahend CIDRs
+
+## Verification Methodology
+
+Each function was verified against a **stdlib-only oracle** that implements the
+same specification using only `ipaddress`. The oracle is independent of the
+implementation - it re-implements the spec from scratch. A mismatch indicates
+a genuine defect in either the implementation or the oracle.
+
+- `normalize_cidr`: canonical CIDR string vs `None` (invalid), matching
+  `CidrSpecError` raises.
+- `_contains_ip`: boolean membership via `ipaddress.ip_address` + `in network`.
+- `_subtract_networks`: sorted list of resulting CIDR strings via
+  `address_exclude`, mirroring the overlap/skip/dedupe logic.
+- `run_cidr`: full structured result dict (canonicalized for order-independent
+  difference comparison) vs `None` on any invalid input.
+
+## Baseline Re-verification
+
+- `python3 oracle_verify_cidr.py` → **0 mismatches, exit 0**
+- `python -m pytest tests/test_cidr.py -q` → **105 passed** (cidr test module)
+- `python -m pytest -q` → full suite green (72695 passed / 147 skipped / 0 failed)
+- `python -m mypy ethscan/ tests/` → clean (423 source files)
+- `python -m ruff check ethscan/ tests/ oracle_verify_*.py` → all checks passed
+- `python3 check_readme.py` → 54 CLI commands, 0 drift, exit 0
+- `coverage` → TOTAL 100% (17218 stmts, 6596 branches, 0 missing)
+
+## Conclusion
+
+No defects found in `ethscan.cidr` pure helpers. The implementation correctly
+handles all hostile inputs per specification. The standalone verification
+script (`oracle_verify_cidr.py`) is retained for future regression testing.
