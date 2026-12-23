@@ -13,6 +13,11 @@ It parses every module under ``ethscan/`` and fails on:
 * ``dict.fromkeys(...)`` wrapping a set/set comprehension/set() call --
   ``dict.fromkeys`` preserves the order of its input, and a set's order is
   hash-dependent, so this is just as unstable as ``list(set(...))``;
+* an ordered container (list/dict comprehension or generator expression)
+  whose source iterable is a set value, including ``list(x for x in s)``;
+* a loop that iterates a set value and accumulates into an ordered container
+  (``append``/``extend``/``insert``/subscript/``+=``), e.g.
+  ``result = []; for x in s: result.append(x); return result``;
 * returning a set/set comprehension/set() call, or returning a value built
   from one (directly or through an ordered conversion such as ``list(...)``),
   without wrapping it in ``sorted(...)``.
@@ -109,27 +114,136 @@ def _contains(container: ast.AST, target: ast.AST) -> bool:
     return any(item is target for item in ast.walk(container))
 
 
+def _container_generators(node: ast.AST) -> list[ast.comprehension] | None:
+    """The generators of an ordered container comprehension/generator, or
+    None when ``node`` is not an ordered container built from an iterable."""
+    if isinstance(node, (ast.ListComp, ast.DictComp, ast.GeneratorExp)):
+        return node.generators
+    return None
+
+
+def _iter_is_unordered(
+    node: ast.AST, entries: dict[str, list[tuple[int, ast.expr, bool]]], line: int
+) -> bool:
+    """True when iterating ``node`` consumes an unordered set value.
+
+    A direct set expression is unordered, as is a name last bound (earlier
+    in the function, before ``line``) to an unordered value.
+    """
+    if _is_set_expression(node):
+        return True
+    if isinstance(node, ast.Name):
+        return _last_assignment(entries, node.id, line) is True
+    return False
+
+
+def _empty_ordered_literal(node: ast.AST) -> bool:
+    """True for ``[]`` / ``()`` / ``{}`` / ``list()`` / ``tuple()`` / ``dict()``."""
+    if isinstance(node, ast.List) and not node.elts:
+        return True
+    if isinstance(node, ast.Tuple) and not node.elts:
+        return True
+    if isinstance(node, ast.Dict) and not node.keys and not node.values:
+        return True
+    if (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in {"list", "tuple", "dict"}
+        and not node.args
+        and not node.keywords
+    ):
+        return True
+    return False
+
+
+def _accumulated_ordered_names(
+    fn: ast.AST, found: dict[str, list[tuple[int, ast.expr, bool]]]
+) -> dict[str, int]:
+    """Names assigned an empty ordered literal that a loop over an unordered
+    set accumulates into, mapped to the earliest such loop line."""
+    accum: dict[str, int] = {}
+    for loop in ast.walk(fn):
+        if not isinstance(loop, (ast.For, ast.AsyncFor)):
+            continue
+        if not _iter_is_unordered(loop.iter, found, loop.lineno):
+            continue
+        mutated: set[str] = set()
+        for stmt in ast.walk(loop):
+            if isinstance(stmt, ast.AugAssign) and isinstance(stmt.target, ast.Name):
+                mutated.add(stmt.target.id)
+            elif (
+                isinstance(stmt, ast.Expr)
+                and isinstance(stmt.value, ast.Call)
+                and isinstance(stmt.value.func, ast.Attribute)
+                and stmt.value.func.attr in {"append", "extend", "insert"}
+                and isinstance(stmt.value.func.value, ast.Name)
+            ):
+                mutated.add(stmt.value.func.value.id)
+            elif (
+                isinstance(stmt, ast.Assign)
+                and stmt.targets
+                and isinstance(stmt.targets[0], ast.Subscript)
+                and isinstance(stmt.targets[0].value, ast.Name)
+            ):
+                mutated.add(stmt.targets[0].value.id)
+        for name in mutated:
+            if name not in accum or loop.lineno < accum[name]:
+                accum[name] = loop.lineno
+    return accum
+
+
 def _assignment_map(
     fn: ast.AST, parents: dict[ast.AST, ast.AST]
 ) -> dict[str, list[tuple[int, ast.expr, bool]]]:
-    """Map bound names to (line, value, bound to an unordered value)."""
+    """Map bound names to (line, value, bound to an unordered value).
+
+    A name is unordered when bound to a set expression, to an ordered
+    container (list/dict comprehension or generator) whose source iterable
+    is unordered, to an ordered conversion of an unordered value, or to an
+    empty ordered literal that a later loop over an unordered set accumulates
+    into.
+    """
     found: dict[str, list[tuple[int, ast.expr, bool]]] = {}
-    for node in ast.walk(fn):
+    assignment_nodes = [
+        node
+        for node in ast.walk(fn)
+        if isinstance(node, (ast.Assign, ast.AnnAssign))
+        and (isinstance(node, ast.Assign) or node.value is not None)
+    ]
+    assignment_nodes.sort(key=lambda node: node.lineno)
+    for node in assignment_nodes:
         if isinstance(node, ast.Assign):
             value = node.value
-            target_list: list[ast.expr] = list(node.targets)
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            target_list = list(node.targets)
+        else:
+            assert node.value is not None
             value = node.value
             target_list = [node.target]
-        else:
-            continue
         unordered = _contains_unsorted_set(value, parents)
+        if not unordered:
+            gens = _container_generators(value)
+            if gens:
+                for gen in gens:
+                    if _iter_is_unordered(gen.iter, found, node.lineno):
+                        unordered = True
+                        break
         for target in target_list:
             if isinstance(target, ast.Name):
                 found.setdefault(target.id, []).append(
                     (node.lineno, value, unordered)
                 )
-
+    # Mark empty ordered literals that a later unordered-set loop accumulates
+    # into (e.g. ``result = []; for x in s: result.append(x)``).
+    accumulators = _accumulated_ordered_names(fn, found)
+    for name, loop_line in accumulators.items():
+        entries = found.get(name)
+        if not entries:
+            continue
+        for index, (line, value, unordered) in enumerate(entries):
+            if unordered or line >= loop_line:
+                continue
+            if _empty_ordered_literal(value):
+                entries[index] = (line, value, True)
     # Propagate through ordered conversions of already-unordered values, e.g.
     # ``ips = sorted(ips_set)`` is fine but ``values = list(ips_set)`` is not.
     changed = True
@@ -140,16 +254,24 @@ def _assignment_map(
                 if unordered:
                     continue
                 arg = _conversion_arg(value)
-                if not isinstance(arg, ast.Name):
-                    continue
-                prior = [
-                    (entry_line, entry_unordered)
-                    for entry_line, _, entry_unordered in found.get(arg.id, [])
-                    if entry_line < line
-                ]
-                if prior and max(prior, key=lambda item: item[0])[1]:
-                    entries[index] = (line, value, True)
-                    changed = True
+                if isinstance(arg, ast.Name):
+                    prior = [
+                        (entry_line, entry_unordered)
+                        for entry_line, _, entry_unordered in found.get(arg.id, [])
+                        if entry_line < line
+                    ]
+                    if prior and max(prior, key=lambda item: item[0])[1]:
+                        entries[index] = (line, value, True)
+                        changed = True
+                        continue
+                if arg is not None:
+                    gens = _container_generators(arg)
+                    if gens:
+                        for gen in gens:
+                            if _iter_is_unordered(gen.iter, found, line):
+                                entries[index] = (line, value, True)
+                                changed = True
+                                break
     return found
 
 
@@ -270,4 +392,136 @@ def test_no_unordered_set_conversion_in_verifier_scripts(path: Path) -> None:
     assert not violations, (
         "Unordered set data could reach verifier output; build it from an "
         "ordered sequence or sorted(...):\n" + "\n".join(violations)
+    )
+
+
+# Synthetic snippets that reproduce the SSH hash-seed ordering defect through
+# constructions the original guard did not catch: ordered containers or
+# accumulators built by iterating an unordered set value.
+_VIOLATION_SNIPPETS = [
+    pytest.param(
+        "for_loop_append",
+        """
+def f(items):
+    s = set(items)
+    result = []
+    for x in s:
+        result.append(x)
+    return result
+""",
+        id="for_loop_append",
+    ),
+    pytest.param(
+        "listcomp_assign_return",
+        """
+def f(items):
+    s = set(items)
+    result = [x for x in s]
+    return result
+""",
+        id="listcomp_assign_return",
+    ),
+    pytest.param(
+        "dictcomp_assign_return",
+        """
+def f(items):
+    s = set(items)
+    result = {x: x for x in s}
+    return result
+""",
+        id="dictcomp_assign_return",
+    ),
+    pytest.param(
+        "genexp_list",
+        """
+def f(items):
+    s = set(items)
+    result = list(x for x in s)
+    return result
+""",
+        id="genexp_list",
+    ),
+    pytest.param(
+        "list_set_direct",
+        """
+def f(items):
+    return list(set(items))
+""",
+        id="list_set_direct",
+    ),
+]
+
+
+# Benign constructions that must not be flagged: ordered output produced from
+# an ordered source, sorted(...) wrapping, or a loop that does not build an
+# ordered container from a set.
+_SAFE_SNIPPETS = [
+    pytest.param(
+        "sorted_wrapper",
+        """
+def f(items):
+    return sorted(set(items))
+""",
+        id="sorted_wrapper",
+    ),
+    pytest.param(
+        "membership_loop_int",
+        """
+def f(items):
+    s = set(items)
+    n = 0
+    for x in s:
+        n += 1
+    return n
+""",
+        id="membership_loop_int",
+    ),
+    pytest.param(
+        "empty_list_no_loop",
+        """
+def f(items):
+    result = []
+    return result
+""",
+        id="empty_list_no_loop",
+    ),
+    pytest.param(
+        "list_over_ordered_source",
+        """
+def f(items):
+    result = [x for x in items]
+    return result
+""",
+        id="list_over_ordered_source",
+    ),
+]
+
+
+def _scan_source(source: str) -> list[str]:
+    import tempfile
+    from pathlib import Path
+
+    path = Path(tempfile.mkstemp(suffix=".py")[1])
+    try:
+        path.write_text(source, encoding="utf-8")
+        return _scan_file(path)
+    finally:
+        path.unlink()
+
+
+@pytest.mark.parametrize("name,source", _VIOLATION_SNIPPETS)
+def test_ordered_container_from_set_detected(name: str, source: str) -> None:
+    violations = _scan_source(source)
+    assert violations, (
+        f"expected {name!r} to be flagged as an unordered-set output path "
+        f"but no violation was reported"
+    )
+
+
+@pytest.mark.parametrize("name,source", _SAFE_SNIPPETS)
+def test_ordered_container_from_set_safe(name: str, source: str) -> None:
+    violations = _scan_source(source)
+    assert not violations, (
+        f"unexpected violation for safe snippet {name!r}:\n"
+        + "\n".join(violations)
     )
