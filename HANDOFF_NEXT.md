@@ -1,5 +1,37 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): completed Redis CONFIG IPv6 e2e + extended config fuzz seeds; full gate green
+
+No prior concrete assignment was pending (HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green"). I selected one of the handoff's explicit optional follow-ups and closed it with a real end-to-end test, plus a cheap durable fuzz-range extension. No source change; no reproducible defect found (the config --set fuzz survived 1200 seeds).
+
+### What changed
+- `tests/test_ipv6_transport_e2e.py`: added `_resp_bulk`/`_resp_array` RESP helpers and `test_redis_config_over_ipv6_loopback` (4 tests now). A real AF_INET6 loopback server answers `CONFIG GET *`; asserts the CLI parses bind/requirepass/dir/dbfilename and emits the four dangerous findings. Closes the last named IPv6 e2e gap (Redis CONFIG path over IPv6; previously only ping/info).
+- `tests/test_config_set_roundtrip_fuzz.py`: parametrize seeds 120 -> 400. A temporary probe ran seeds 120-1199 (1080 extra cases) and all passed, so 400 is a safe durable range; the generator covers comments/flow/block/quoted keys/BOM/CRLF/refusals/idempotence.
+- No `ethscan/` source change.
+
+### What was actually verified (first-hand)
+- Focused: `test_config_set_roundtrip_fuzz.py test_ipv6_transport_e2e.py test_ipv6_transport_e2e_modules.py` -> 452 passed.
+- Full suite with branch coverage: **72695 passed, 147 skipped, 0 failed** (530.58s); `coverage report` **TOTAL 100% (17218 stmts, 6596 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> Success, no issues in 423 files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+- `git diff --check` clean.
+
+### What remains unresolved
+- No reproducible defect. The new Redis test is a transport/parsing regression guard, not a fix; the fuzz range extension is extra randomized coverage.
+- Previously out-of-scope items unchanged: `oracle`/`postgresql` empty-target in-band contract, `cli.py` unreachable guard, PBKDF2+NTLM. The seven AF_INET IPv6 transports now all have real loopback e2e (redis, memcached, osdetect, ldap, smb, snmp, dnssec).
+
+### Next task (for the next agent)
+- **None pending; repo fully green** (72695 passed / 147 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme clean).
+- Optional precise follow-up (only if the controller wants more coverage): add a DNSsec e2e through the CLI path (`dnssec --target 'dnssec://[::1]:port'` or `--server ::1`) to exercise the CLI wiring over IPv6; or extend the config fuzz to seeds 400-1000. Do not re-run the unchanged matrix/suite as progress.
+- Do NOT re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits). The two test files are modified and uncommitted for the controller to commit.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken coverage/skips or safety controls; no new dependencies/pragmas.
+- No source net change; only the two test files. Did not commit manually.
+
+---
+
 ## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
 
 No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:

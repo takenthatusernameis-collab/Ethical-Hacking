@@ -71,6 +71,18 @@ def _run_json(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
+def _resp_bulk(value: bytes | None) -> bytes:
+    if value is None:
+        return b"$-1\r\n"
+    return f"${len(value)}\r\n".encode() + value + b"\r\n"
+
+
+def _resp_array(values: list[bytes | None]) -> bytes:
+    return f"*{len(values)}\r\n".encode() + b"".join(
+        _resp_bulk(value) for value in values
+    )
+
+
 def _read_command(stream: io.BufferedIOBase) -> list[bytes] | None:
     line = stream.readline()
     if not line:
@@ -131,6 +143,67 @@ def test_redis_ping_over_ipv6_loopback() -> None:
     assert data["accessible"] is True
     assert data["ping"] == "PONG"
     assert data["info"]["redis_version"] == "7.0.0"
+    assert data["error"] is None
+
+
+@requires_ipv6
+def test_redis_config_over_ipv6_loopback() -> None:
+    def handler(conn: socket.socket) -> None:
+        stream = conn.makefile("rwb")
+        while True:
+            command = _read_command(stream)
+            if command is None:
+                return
+            name = command[0].upper()
+            if (
+                name == b"CONFIG"
+                and len(command) >= 3
+                and command[1].upper() == b"GET"
+            ):
+                reply = _resp_array(
+                    [
+                        b"bind",
+                        b"0.0.0.0",
+                        b"requirepass",
+                        None,
+                        b"dir",
+                        b"/var/lib/redis",
+                        b"dbfilename",
+                        b"dump.rdb",
+                    ]
+                )
+                stream.write(reply)
+                stream.flush()
+            else:
+                stream.write(b"+OK\r\n")
+                stream.flush()
+
+    with _tcp_server("::1", handler) as (_server, port):
+        data = _run_json(
+            [
+                "redis",
+                "--target",
+                "::1",
+                "--port",
+                str(port),
+                "--probes",
+                "config",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["target"] == "::1"
+    assert data["port"] == port
+    assert data["accessible"] is True
+    assert data["config"]["bind"] == "0.0.0.0"
+    assert data["config"]["dir"] == "/var/lib/redis"
+    assert data["config"]["dbfilename"] == "dump.rdb"
+    assert data["config"]["requirepass"] == ""
+    assert "bind is set to 0.0.0.0 (exposed to network)" in data["dangerous_findings"]
+    assert "no authentication (requirepass not set)" in data["dangerous_findings"]
+    assert "writable dir configured: /var/lib/redis" in data["dangerous_findings"]
+    assert "dbfilename configured: dump.rdb" in data["dangerous_findings"]
     assert data["error"] is None
 
 

@@ -289,7 +289,7 @@ def _assert_intact(path, original_bytes):
     assert backups[0].read_bytes() == original_bytes
 
 
-@pytest.mark.parametrize("seed", range(120))
+@pytest.mark.parametrize("seed", range(400))
 def test_config_set_roundtrip_preserves_file(seed, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
