@@ -1784,3 +1784,21 @@ The prior assigned task (`config --set` preservation) was already complete and c
 ### Constraints honored
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
 - Source (`ethscan/config.py`) + tests (`tests/test_config.py`) changes are in the working tree, **uncommitted** for the controller to commit.
+
+---
+
+## New this session (Tue Dec 22 2026): baseline first-hand confirmation; none pending; repo fully green
+
+### What was verified (first-hand, this session)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed, 0 failed** (~4.7s).
+
+### What changed
+None (evidence-only confirmation; no source/test changes).
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. Full gate last measured green on this identical tree: **72068 passed / 157 skipped / 0 failed**; coverage **TOTAL 100%**; mypy/ruff/check_readme all clean. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
