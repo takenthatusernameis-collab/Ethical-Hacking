@@ -1,5 +1,15 @@
 # Next task
 
+## New this session (Wed Dec 23 2026): fixed nondeterministic SSH algorithm ordering (hash-seed); full gate green
+
+Defect: `ethscan/ssh.py:_analyze_algorithms` built combined encryption/MAC lists with `list(set(...))`, so JSON/CSV output order depended on `PYTHONHASHSEED`. Fixed with `dict.fromkeys` (first-seen order) and added regression tests (exact order including duplicates, subprocess hash-seed stability under 1/2/3, and property-based order assertions).
+
+Verified: new/strengthened tests fail on the old code and pass with the fix; focused SSH 114 passed; full suite **72082 passed / 147 skipped / 0 failed**; coverage **100%** (17184 stmts, 6578 branches, 0 missing); mypy 418 files clean; ruff clean; check_readme 54/54 no drift.
+
+Next task: none required — repo green. Optional bounded follow-up: AST-based scan for other set iteration in output-building paths (fix + regression test + full gate if a hit exists). Changes are uncommitted for the controller to commit. Do not modify `.github/workflows/**`; do not commit manually. Full details: HANDOFF_NEXT.md (newest section).
+
+---
+
 ## New this session (Tue Dec 22 2026): independent baseline re-verification + config preservation fuzz; none pending; repo fully green
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand and ran an adversarial probe of the newest code (config --set preservation).

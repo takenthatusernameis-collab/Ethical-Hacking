@@ -1,5 +1,43 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): fixed nondeterministic SSH algorithm ordering (hash-seed); full gate green
+
+### Defect found and fixed
+`ethscan/ssh.py:_analyze_algorithms` built the combined encryption/MAC lists with `list(set(...))` (lines 420-421 before the fix). Set iteration order depends on `PYTHONHASHSEED`, so JSON/CSV output order varied between processes for the same input. First-hand repro: identical input under `PYTHONHASHSEED=1/2/3` produced different `encryption_algorithms.supported` / `mac_algorithms.supported` orders (e.g. `['aes256-ctr','chacha20-poly1305@openssh.com','aes128-gcm@openssh.com']` vs `['aes128-gcm@openssh.com','chacha20-poly1305@openssh.com','aes256-ctr']`). The Markdown formatter sorted for display, but JSON/CSV exposed the raw order.
+
+### What changed
+- `ethscan/ssh.py:422-423`: replaced `list(set(...))` with `list(dict.fromkeys(...))`, preserving first-seen order (client-to-server entries, then new server-to-client entries). KEX/host-key lists were already order-preserving from input and are unchanged.
+- `tests/test_ssh.py`: added `test_analyze_algorithms_preserves_first_seen_order` (exact order incl. duplicates and order-consistent weak/strong) and `test_analyze_algorithms_output_is_hash_seed_stable` (subprocess under `PYTHONHASHSEED=1/2/3`, asserts identical JSON and first-seen order).
+- `tests/test_ssh_parser_property.py`: strengthened `test_analyze_algorithms_partitions_against_local_oracle` to assert exact first-seen order and order-consistent weak/strong lists (previously only set equality).
+
+### What was actually verified
+- New/strengthened tests fail on the old implementation (temporarily reverted: 3 failed) and pass with the fix.
+- Focused SSH tests (`tests/test_ssh.py tests/test_ssh_parser_property.py tests/test_oracle_verify_ssh.py`): 114 passed.
+- Full suite: **72082 passed, 147 skipped, 0 failed** (~7m24s).
+- Coverage gate: **TOTAL 100%** (17184 stmts, 6578 branches, 0 missing); `ethscan/ssh.py` 100%.
+- `python -m mypy ethscan/ tests/`: Success, no issues in 418 files (only pre-existing annotation-unchecked notes).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`: All checks passed.
+- `python3 check_readme.py`: 54 commands, 0 drift, exit 0.
+
+### What remains unresolved
+- Nothing from this task. No new limitation. The `oracle`/`postgresql` empty-target in-band contract, `cli.py` unreachable guard, IPv6 transport in seven modules, and PBKDF2+NTLM remain intentionally out of scope and unchanged.
+- A scan for other set-derived output lists found none: the only `list(set(...))` in `ethscan/` was this one; other sets are membership/dedupe (in order) or explicitly sorted (`dnsbrute._extract_ns_records`).
+
+### Next task (for the next agent)
+- None required; the repository is green and this fix is ready for the controller to commit (working tree, uncommitted).
+- If further work is authorized, the precise follow-up is an AST-based scan for any remaining set iteration in output-building paths across `ethscan/` (the SSH bug was found by grepping `list(set(`); fix + regression test + full gate if any hit exists.
+- Do NOT re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+- Treating a verification-only session as progress (this session produced a real fix plus regression tests instead).
+- Assuming the Markdown formatter sorted the underlying data so JSON was safe — it did not; JSON/CSV used the raw set order.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken coverage/skips or safety controls; no new pragma/no cover.
+- Source (`ethscan/ssh.py`) and test changes are in the working tree, uncommitted for the controller to commit.
+
+---
+
 ## New this session (Tue Dec 22 2026): independent baseline re-verification + config preservation fuzz; none pending; repo fully green
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently re-verified the true baseline first-hand and ran a fresh adversarial probe on the newest code (config --set preservation), which is the highest-severity area most recently changed (commits ce0c036, f864be0).

@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import csv
 import io
+import json
+import os
 import socket
+import subprocess
 import struct
+import sys
 import types
+from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -167,6 +172,86 @@ def test_analyze_algorithms() -> None:
     assert "hmac-sha2-256-etm@openssh.com" in result["mac_algorithms"]["strong"]
     assert "hmac-sha1" in result["mac_algorithms"]["weak"]
     assert "hmac-md5" in result["mac_algorithms"]["weak"]
+
+
+def test_analyze_algorithms_preserves_first_seen_order() -> None:
+    algorithms = {
+        "kex_algorithms": ["curve25519-sha256"],
+        "server_host_key_algorithms": ["ssh-ed25519"],
+        "encryption_algorithms_client_to_server": ["aes256-ctr", "aes128-cbc", "aes256-ctr"],
+        "encryption_algorithms_server_to_client": ["aes128-cbc", "arcfour", "aes256-ctr"],
+        "mac_algorithms_client_to_server": ["hmac-sha2-256", "hmac-md5"],
+        "mac_algorithms_server_to_client": ["hmac-md5", "hmac-sha2-512-etm@openssh.com", "hmac-sha1"],
+    }
+
+    result = _analyze_algorithms(algorithms)
+
+    # Combined lists keep first-seen order (client-to-server first, then new
+    # server-to-client entries) instead of an arbitrary set order. The old
+    # list(set(...)) implementation produced hash-seed-dependent order.
+    assert result["encryption_algorithms"]["supported"] == [
+        "aes256-ctr",
+        "aes128-cbc",
+        "arcfour",
+    ]
+    assert result["mac_algorithms"]["supported"] == [
+        "hmac-sha2-256",
+        "hmac-md5",
+        "hmac-sha2-512-etm@openssh.com",
+        "hmac-sha1",
+    ]
+    assert result["encryption_algorithms"]["weak"] == ["aes128-cbc", "arcfour"]
+    assert result["encryption_algorithms"]["strong"] == ["aes256-ctr"]
+    assert result["mac_algorithms"]["weak"] == [
+        "hmac-sha2-256",
+        "hmac-md5",
+        "hmac-sha1",
+    ]
+    assert result["mac_algorithms"]["strong"] == ["hmac-sha2-512-etm@openssh.com"]
+
+
+def test_analyze_algorithms_output_is_hash_seed_stable() -> None:
+    code = (
+        "import json\n"
+        "from ethscan.ssh import _analyze_algorithms\n"
+        "algorithms = {\n"
+        '    "encryption_algorithms_client_to_server": ["aes256-ctr", "aes128-cbc", "chacha20-poly1305@openssh.com", "aes256-ctr"],\n'
+        '    "encryption_algorithms_server_to_client": ["aes128-gcm@openssh.com", "aes256-ctr", "chacha20-poly1305@openssh.com"],\n'
+        '    "mac_algorithms_client_to_server": ["hmac-sha2-512-etm@openssh.com", "hmac-sha2-256-etm@openssh.com", "hmac-sha2-512"],\n'
+        '    "mac_algorithms_server_to_client": ["hmac-sha2-256-etm@openssh.com", "hmac-sha2-512-etm@openssh.com", "hmac-sha2-256"],\n'
+        "}\n"
+        "print(json.dumps(_analyze_algorithms(algorithms), sort_keys=True))\n"
+    )
+    root = Path(__file__).resolve().parents[1]
+    outputs = []
+    for seed in ("1", "2", "3"):
+        env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=str(root))
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(root),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        outputs.append(proc.stdout)
+
+    # Regression: list(set(...)) made the supported order (and therefore the
+    # JSON report) depend on PYTHONHASHSEED. The fixed implementation is stable.
+    assert outputs[0] == outputs[1] == outputs[2]
+    parsed = json.loads(outputs[0])
+    assert parsed["encryption_algorithms"]["supported"] == [
+        "aes256-ctr",
+        "aes128-cbc",
+        "chacha20-poly1305@openssh.com",
+        "aes128-gcm@openssh.com",
+    ]
+    assert parsed["mac_algorithms"]["supported"] == [
+        "hmac-sha2-512-etm@openssh.com",
+        "hmac-sha2-256-etm@openssh.com",
+        "hmac-sha2-512",
+        "hmac-sha2-256",
+    ]
 
 
 def test_analyze_algorithms_empty() -> None:

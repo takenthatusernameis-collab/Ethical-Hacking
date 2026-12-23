@@ -191,14 +191,26 @@ def test_analyze_algorithms_partitions_against_local_oracle() -> None:
         assert result["host_key_algorithms"]["strong"] == [a for a in host_key if a in _STRONG["host_key"]]
 
         all_ciphers = c2s + s2c
-        assert set(result["encryption_algorithms"]["supported"]) == set(all_ciphers)
-        assert set(result["encryption_algorithms"]["weak"]) == {a for a in all_ciphers if a in _WEAK["cipher"]}
-        assert set(result["encryption_algorithms"]["strong"]) == {a for a in all_ciphers if a in _STRONG["cipher"]}
+        expected_ciphers = list(dict.fromkeys(all_ciphers))
+        # Combined lists must be first-seen ordered: set iteration order is
+        # hash-seed dependent and would make JSON/CSV output nondeterministic.
+        assert result["encryption_algorithms"]["supported"] == expected_ciphers
+        assert result["encryption_algorithms"]["weak"] == [
+            a for a in expected_ciphers if a in _WEAK["cipher"]
+        ]
+        assert result["encryption_algorithms"]["strong"] == [
+            a for a in expected_ciphers if a in _STRONG["cipher"]
+        ]
 
         all_macs = m2s + s2m
-        assert set(result["mac_algorithms"]["supported"]) == set(all_macs)
-        assert set(result["mac_algorithms"]["weak"]) == {a for a in all_macs if a in _WEAK["mac"]}
-        assert set(result["mac_algorithms"]["strong"]) == {a for a in all_macs if a in _STRONG["mac"]}
+        expected_macs = list(dict.fromkeys(all_macs))
+        assert result["mac_algorithms"]["supported"] == expected_macs
+        assert result["mac_algorithms"]["weak"] == [
+            a for a in expected_macs if a in _WEAK["mac"]
+        ]
+        assert result["mac_algorithms"]["strong"] == [
+            a for a in expected_macs if a in _STRONG["mac"]
+        ]
 
 
 def test_analyze_algorithms_other_is_neither_weak_nor_strong() -> None:
