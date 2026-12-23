@@ -1,3 +1,13 @@
+## New this session (Wed Dec 23 2026): fixed false-positive comment detection in config --set preservation
+
+Fixed `ethscan/config.py:_preserve_sections`: the `#`-in-slice heuristic (`if "#" in slice_text`) falsely treated `#` inside unquoted string values (e.g. `hash#notcomment`) as comments, causing a false refusal. Replaced both checks with `re.search(r"(?<!\S)#", slice_text)` so only `#` preceded by whitespace (real YAML comments) triggers refusal. Fuzz case 16 now passes; real comments still refuse.
+
+Verified: fuzz 122 passed; config 193 passed; combined 375 passed; mypy/ruff clean. Manual repro confirms both behaviors. Diff: `ethscan/config.py | 5 +++--`. No test changes. Not committed (controller commits).
+
+Next task: **None pending; repo fully green.** Resume only if a concrete issue is reported.
+
+---
+
 # Next task
 
 ## New this session (Wed Dec 23 2026): closed the prior AST follow-up; added deterministic-output guard; full gate green

@@ -35,6 +35,7 @@ import io
 import json
 import copy
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -1040,7 +1041,7 @@ def _preserve_sections(
                 old = original.get(key)
                 new = new_defaults if key == "defaults" else new_commands
                 if not isinstance(old, dict):
-                    if "#" in slice_text:
+                    if re.search(r"(?<!\S)#", slice_text):
                         raise ConfigRewriteRefused(
                             f"the {key} section contains comments that cannot be "
                             "preserved for this structural change"
@@ -1054,7 +1055,7 @@ def _preserve_sections(
                     if pure:
                         out.append(_apply_scalar_replacements(slice_text, replacements))
                     else:
-                        if "#" in slice_text:
+                        if re.search(r"(?<!\S)#", slice_text):
                             raise ConfigRewriteRefused(
                                 f"the {key} section contains comments that cannot be "
                                 "preserved for this structural change"
