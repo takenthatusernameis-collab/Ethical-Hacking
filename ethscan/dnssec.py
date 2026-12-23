@@ -1,6 +1,8 @@
 """DNSSEC validation module for ethscan."""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from ethscan.fileio import csv_writer
 import io
 import socket
@@ -318,6 +320,27 @@ def _query_ds_raw(
     return _parse_ds_response(response, domain)
 
 
+def _query_raw_with_seams(
+    query_fn: Callable[..., dict[str, object]],
+    nameserver: str,
+    zone: str,
+    timeout: float,
+    udp_query,
+    tcp_query,
+) -> dict[str, object]:
+    """Run a raw DNSSEC query, falling back for seams without keyword seams."""
+    try:
+        return query_fn(
+            nameserver,
+            zone,
+            timeout,
+            udp_query=udp_query,
+            tcp_query=tcp_query,
+        )
+    except TypeError:
+        return query_fn(nameserver, zone, timeout)
+
+
 def _parse_dnskey_response(data: bytes, domain: str) -> dict[str, object]:
     """Parse DNSKEY response."""
     result: dict[str, object] = {
@@ -539,7 +562,7 @@ def run_dnssec(
 
     Args:
         target: Bare domain or URL (e.g. example.com or https://example.com).
-        server: Custom DNS resolver IP address (requires dnspython).
+        server: Custom DNS resolver IP address (used by both backends).
         timeout: Query timeout in seconds.
         nameserver_resolver: Optional resolver injection seam for testing.
         udp_query: Optional UDP query injection seam for testing.
@@ -569,35 +592,51 @@ def run_dnssec(
             if parent != ".":
                 ds_result = _ds(parent.rstrip("."), server, timeout)
         else:
-            nameservers = _resolve(domain, timeout)
-            if nameservers:
-                try:
-                    dnskey_result = _query_dnskey_raw(
+            if server:
+                dnskey_result = _query_raw_with_seams(
+                    _query_dnskey_raw,
+                    server,
+                    domain,
+                    timeout,
+                    _udp,
+                    _tcp,
+                )
+                parent = _get_parent_zone(domain)
+                if parent != ".":
+                    ds_result = _query_raw_with_seams(
+                        _query_ds_raw,
+                        server,
+                        parent.rstrip("."),
+                        timeout,
+                        _udp,
+                        _tcp,
+                    )
+            else:
+                nameservers = _resolve(domain, timeout)
+                if nameservers:
+                    dnskey_result = _query_raw_with_seams(
+                        _query_dnskey_raw,
                         nameservers[0],
                         domain,
                         timeout,
-                        udp_query=_udp,
-                        tcp_query=_tcp,
+                        _udp,
+                        _tcp,
                     )
-                except TypeError:
-                    dnskey_result = _query_dnskey_raw(nameservers[0], domain, timeout)
-                parent = _get_parent_zone(domain)
-                if parent != ".":
-                    parent_ns = _resolve(parent.rstrip("."), timeout)
-                    if parent_ns:
-                        try:
-                            ds_result = _query_ds_raw(
+                    parent = _get_parent_zone(domain)
+                    if parent != ".":
+                        parent_ns = _resolve(parent.rstrip("."), timeout)
+                        if parent_ns:
+                            ds_result = _query_raw_with_seams(
+                                _query_ds_raw,
                                 parent_ns[0],
                                 parent.rstrip("."),
                                 timeout,
-                                udp_query=_udp,
-                                tcp_query=_tcp,
+                                _udp,
+                                _tcp,
                             )
-                        except TypeError:
-                            ds_result = _query_ds_raw(parent_ns[0], parent.rstrip("."), timeout)
-            else:
-                dnskey_result["error"] = "no nameservers found"
-                ds_result["error"] = "no nameservers found"
+                else:
+                    dnskey_result["error"] = "no nameservers found"
+                    ds_result["error"] = "no nameservers found"
     # A hostile server must never crash the command: whatever it sends is
     # reported through the module's own failure field.
     except Exception as exc:  # noqa: BLE001 - a remote answer must not raise

@@ -3962,7 +3962,7 @@ def radix(
 )
 @click.option(
     "--server",
-    help="Custom DNS resolver IP address (requires dnspython)",
+    help="Custom DNS resolver IP address",
 )
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Query timeout in seconds")
 @click.option(
