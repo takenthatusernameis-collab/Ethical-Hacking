@@ -2209,3 +2209,28 @@ The test also asserted `ping == "OK"`, but real Redis returns `+PONG` and the ex
 ### Constraints honored
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
 - New test file is uncommitted for the controller to commit.
+
+---
+
+## New this session (Wed Dec 23 2026): independent baseline confirmation; no pending task; repo fully green
+
+No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK both said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 73f0711.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (~4.3s).
+- `python --version` -> Python 3.14.4.
+
+Verified the one concrete defect named in earlier handoffs (config --set data loss) is already fixed in the current tree: repro config `# keep me` + `custom_key: hello` + `defaults.timeout: 5.0` -> `config --set defaults.timeout=9.0` -> exit 0, file preserves comment, `custom_key`, and formatting with only `timeout` changed to 9.0. No source/test change needed.
+
+Checked the only optional follow-up (DNSsec e2e through the CLI path over IPv6): blocked in this environment — the dnssec CLI has no `--port` option and dnspython's `dns.query.udp` defaults to port 53, which cannot be bound without root (uid 1001; `bind(('::1', 53))` raises PermissionError). Do not attempt it without adding a port option first; not a small change and not authorized here.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+- Optional precise follow-up (only if authorized): add a `--port` option to the dnssec CLI command (and plumb it through `run_dnssec`/the dnspython query helpers) so a DNSsec CLI-path IPv6 e2e can run on a high port without root; then add the e2e test. Not currently blocked by code, only by environment/option gap.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the documented `cli.py` unreachable guard, or the documented IPv6/PBKDF2 limitations.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
