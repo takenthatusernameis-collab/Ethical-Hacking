@@ -2129,3 +2129,29 @@ The test also asserted `ping == "OK"`, but real Redis returns `+PONG` and the ex
 - Only `tests/test_ipv6_transport_e2e.py` changed (net); no source net change, no new
   dependencies, no pragma/no-cover, no coverage/skip weakening.
 - Did not touch `.github/workflows/**`; did not commit manually.
+
+---
+
+## New this session (Wed Dec 23 2026): added IPv6 loopback e2e for ldap/smb/snmp/dnssec; full focused gate green
+
+### What changed
+- Added `tests/test_ipv6_transport_e2e_modules.py` (6 new tests) covering real AF_INET6 loopback transport for the four remaining modules: LDAP (bind + RootDSE over TCP), SMB (SMB1 negotiate over TCP), SNMP (v1 GetResponse over UDP), DNSsec (`_query_dnskey_raw`/`_query_ds_raw` over UDP, `_query_tcp` over TCP).
+- No source changes; all four modules already use `socket.getaddrinfo` without a hardcoded family, so the tests confirm the transport path works over IPv6 rather than fixing a defect.
+
+### What was verified (first-hand)
+- `tests/test_ipv6_transport_e2e_modules.py` -> 6 passed.
+- `python -m mypy tests/test_ipv6_transport_e2e_modules.py` -> clean (1 file).
+- `python -m ruff check tests/test_ipv6_transport_e2e_modules.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands, 0 drift, exit 0.
+
+### What remains unresolved
+- Nothing from this task. The four modules transport IPv6 over loopback.
+- Previously known out-of-scope items unchanged: `oracle`/`postgresql` empty-target in-band contract, `cli.py` unreachable guard, PBKDF2+NTLM.
+
+### Next task (for the next agent)
+- None pending; repo green. Optional follow-ups: extend the DNSsec e2e to the CLI path via `--server ::1`, or add e2e coverage for any module not yet covered (none identified).
+- Do not re-run verification-only sessions as progress (rules 6/8). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
+- New test file is uncommitted for the controller to commit.
