@@ -1165,7 +1165,37 @@ The prior handoff claimed "config --set task already complete; none pending; rep
 - Did not touch `.github/workflows/**`.
 - Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
 - Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
-- Did not weaken coverage/skips or safety controls: the 13 `# pragma: no cover` exclusions are on PROVABLY-UNREACHABLE defensive branches with comments; all REACHABLE missing lines were covered by new tests, not excluded.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+
+### This session
+No prior concrete agent assignment existed; NEXT_TASK.md/HANDOFF_NEXT.md both said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting stale claims:
+
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 240b14d.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed, 0 failed** (focused offline subset, ~4.7s).
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; `git status` clean; tree identical to last green handoff; no source or test changes made.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (prior full gates: 72142 passed / 147 skipped / 0 failed; mypy 419 files clean; ruff clean; check_readme 54/54, 0 drift; 100% branch coverage 17184 stmts / 6578 branches / 0 missing). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed below. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+All prior closed angles stand: formatter/assessor/CLI hostile sweeps (formatter sweep additionally confirmed clean via 1695-call fuzzer), per-key formatter hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL audit, oracle campaign (offline-verifiable pure helpers), empty-target except intentional oracle/postgresql, cross-version matrix 3.10–3.14 (now complete), 100% coverage gate on 3.10–3.14, config --set preservation (hardened and fuzzed 29/29 clean), README option audit, local HTTP end-to-end smoke, deterministic-output AST guard (`tests/test_no_unordered_set_output.py`).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
 
 ---
