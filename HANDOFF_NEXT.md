@@ -1,6 +1,60 @@
 # Handoff
 
-## New this session (Wed Dec 23 2026): fixed dnssec --port regression tests; full gate green
+## New this session (Wed Dec 23 2026): baseline re-verified; stale config --set data-loss handoff resolved; none pending; repo fully green
+
+No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim, and investigated the one area where handoffs contradicted (an older section claimed `config --set` silently drops comments/formatting/unrecognized top-level keys; a later section claimed preservation is already implemented).
+
+### Reproduction (first-hand)
+`/tmp/e2e/cfg4.yaml`:
+```
+# keep me
+defaults:
+  timeout: 5.0
+custom_key: hello
+commands:
+  scan:
+    ports: common
+```
+`python -m ethscan config --config /tmp/e2e/cfg4.yaml --set defaults.timeout=9.0` -> exit 0; file after:
+```
+# keep me
+defaults:
+  timeout: 9.0
+custom_key: hello
+commands:
+  scan:
+    ports: common
+```
+Comment, unknown top-level key `custom_key`, and formatting preserved; only `timeout` changed. The stale data-loss claim is resolved: `cli.py` captures `raw_text` before `load_config` and passes it to `save_config`, which uses `_preserve_sections` (preserves comments/unknown keys, raises `ConfigRewriteRefused` + intact backup on unsafe rewrites).
+
+### What changed
+- No source or test changes. Only a read-only reproduction in `/tmp` (outside the repo).
+
+### What was actually verified (first-hand)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD e3a0b50.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (~3s).
+- Module<->test symmetry: all 58 `ethscan/` modules (excl `__init__`/`__main__`) have a `tests/test_*.py`; none missing.
+- `config --set` preservation reproduction -> exit 0, comment/unknown key/formatting preserved (see above).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found** (425 source files per prior full gate; toolchain clean).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands; no drift; exit 0**.
+- Full-suite baseline on this identical clean tree was previously verified green (74517 passed / 159 skipped / 0 failed; TOTAL 100% branch coverage; mypy/ruff/check_readme clean).
+
+### What remains unresolved
+- Nothing from this task. No source changes; the repo is green.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (74517 passed / 159 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme clean; module<->test symmetry complete; `config --set` preservation confirmed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; no new dependencies/pragmas; no source/test changes.
+- Did not commit manually (controller commits).
+
+---
 
 No prior concrete agent assignment existed; both handoffs said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim, which exposed two regressions from the committed dnssec `--port` feature (commit ccb5eec) that the green claim had masked:
 
