@@ -2,7 +2,8 @@
 
 The module-level transport tests monkeypatch resolution and assert the socket
 family. These tests additionally prove that a real AF_INET6 connection works
-for the TCP text protocols and the connect-only OS fingerprint.
+for the TCP text protocols, the connect-only OS fingerprint, and DNS over UDP
+(including the dnssec CLI's --port option).
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import io
 import json
 import socket
+import struct
 import threading
 from contextlib import contextmanager
 from typing import Any, Iterator
@@ -62,6 +64,60 @@ def _closed_port() -> int:
     with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
         sock.bind(("::1", 0))
         return sock.getsockname()[1]
+
+
+@contextmanager
+def _udp_dns_server(host: str) -> Iterator[tuple[socket.socket, int, list[int]]]:
+    """Run a minimal DNS responder over UDP that answers every query empty.
+
+    The responder echoes the question and returns a NOERROR with zero answers,
+    which both DNS backends report as a clean (non-transport) result. The
+    question qtypes are recorded so a test can prove which port received the
+    DNSKEY/DS queries.
+    """
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[int] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            qdcount = struct.unpack(">H", data[4:6])[0]
+            offset = 12
+            qtypes: list[int] = []
+            try:
+                for _ in range(qdcount):
+                    while offset < len(data):
+                        length = data[offset]
+                        offset += 1
+                        if length == 0:
+                            break
+                        offset += length
+                    if offset + 4 > len(data):
+                        return
+                    qtypes.append(struct.unpack(">H", data[offset:offset + 2])[0])
+                    offset += 4
+            except IndexError:
+                return
+            seen.extend(qtypes)
+            header = data[:2] + b"\x81\x80" + struct.pack(">HHHH", qdcount, 0, 0, 0)
+            try:
+                server.sendto(header + data[12:offset], addr)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
 
 
 def _run_json(args: list[str]) -> dict[str, Any]:
@@ -321,3 +377,41 @@ def test_dnssec_over_ipv6_loopback_unreachable_server() -> None:
         data["dnskey"]["error"] in note or data["ds"]["error"] in note
         for note in data["notes"]
     )
+
+
+@requires_ipv6
+def test_dnssec_cli_port_queries_local_ipv6_server() -> None:
+    """dnssec --port sends DNSKEY/DS to the given IPv6 port, not 53.
+
+    A minimal local responder on an ephemeral ::1 port answers with an empty
+    NOERROR, which both DNS backends report as a clean, non-transport result.
+    The test proves the CLI wired --port through to the transport by asserting
+    that the DNSKEY (48) and DS (43) queries reached that port. If the CLI
+    ignored --port it would query ::1:53 (closed here) and report a timeout
+    instead, so this guards the newly added option end to end.
+    """
+    with _udp_dns_server("::1") as (_server, port, seen):
+        data = _run_json(
+            [
+                "dnssec",
+                "--target",
+                "example.com",
+                "--server",
+                "::1",
+                "--port",
+                str(port),
+                "--timeout",
+                "2.0",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["domain"] == "example.com"
+    assert data["validated"] is False
+    assert data["dnskey"]["success"] is True
+    assert data["dnskey"]["keys"] == []
+    assert data["ds"]["success"] is True
+    assert data["ds"]["records"] == []
+    assert 48 in seen, f"DNSKEY query never reached the --port server (saw {seen})"
+    assert 43 in seen, f"DS query never reached the --port server (saw {seen})"
