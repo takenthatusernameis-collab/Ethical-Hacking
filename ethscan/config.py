@@ -627,16 +627,35 @@ class ConfigRewriteRefused(ValueError):
     """
 
 
-def _serialize_section(data: dict[str, Any]) -> str:
+class _PreservationDumper(yaml.Dumper):
+    """YAML dumper that quotes strings containing line breaks."""
+
+
+def _represent_preservation_str(dumper, data):
+    style = '"' if ("\n" in data or "\r" in data) else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
+
+
+_PreservationDumper.add_representer(str, _represent_preservation_str)
+
+
+def _serialize_section(data: dict[str, Any], newline: str = "\n") -> str:
     """Serialize one config section's body, indented two spaces under its key.
 
     Returns the indented body text (with a trailing newline), or an empty
     string when ``data`` is empty. Values are dumped in sorted block style so
-    the output is deterministic.
+    the output is deterministic. ``newline`` controls the emitted line
+    endings so a structural rewrite keeps a CRLF file CRLF.
     """
     if not data:
         return ""
-    body = yaml.dump(data, default_flow_style=False, sort_keys=True)
+    body = yaml.dump(
+        data,
+        Dumper=_PreservationDumper,
+        default_flow_style=False,
+        sort_keys=True,
+        width=1000000,
+    ).replace("\n", newline)
     return "".join("  " + line if line else line for line in body.splitlines(keepends=True))
 
 
@@ -912,8 +931,8 @@ def _flow_section_end(lines: list[str], start: int) -> int | None:
     return None
 
 
-def _serialize_section_text(key: str, data: dict[str, Any]) -> str:
-    return f"{key}:\n" + _serialize_section(data)
+def _serialize_section_text(key: str, data: dict[str, Any], newline: str = "\n") -> str:
+    return f"{key}:{newline}" + _serialize_section(data, newline)
 
 
 def _preserve_sections(
@@ -947,9 +966,12 @@ def _preserve_sections(
     # A leading UTF-8 BOM is part of the file but not part of its YAML
     # content: strip it while composing/slicing, then re-attach it so the
     # rewritten file keeps the same encoding signature.
-    bom = "\ufeff" if raw_text.startswith("\ufeff") else ""
+    bom_marker = chr(0xFEFF)
+    bom = bom_marker if raw_text.startswith(bom_marker) else ""
     if bom:
         raw_text = raw_text[len(bom):]
+    crlf = chr(13) + chr(10)
+    newline = crlf if crlf in raw_text else chr(10)
 
     try:
         root = yaml.compose(raw_text)
@@ -1023,7 +1045,7 @@ def _preserve_sections(
                             f"the {key} section contains comments that cannot be "
                             "preserved for this structural change"
                         )
-                    out.append(_serialize_section_text(key, new))
+                    out.append(_serialize_section_text(key, new, newline))
                 elif _values_equal(old, new):
                     out.append(slice_text)
                 else:
@@ -1037,7 +1059,7 @@ def _preserve_sections(
                                 f"the {key} section contains comments that cannot be "
                                 "preserved for this structural change"
                             )
-                        out.append(_serialize_section_text(key, new))
+                        out.append(_serialize_section_text(key, new, newline))
                 index = end
                 continue
             # Unknown top-level section: preserve header and body verbatim.
@@ -1052,11 +1074,11 @@ def _preserve_sections(
 
     # Append managed sections that were absent from the original file.
     if missing:
-        if not result.endswith("\n"):
-            result += "\n"
+        if not result.endswith(("\n", "\r")):
+            result += newline
         for key in missing:
             new = new_defaults if key == "defaults" else new_commands
-            result += _serialize_section_text(key, new)
+            result += _serialize_section_text(key, new, newline)
 
     # Post-parse verification: the rewritten file must load to the intended
     # data, with every unrecognized top-level key intact.

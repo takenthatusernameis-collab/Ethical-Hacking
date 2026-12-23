@@ -4115,12 +4115,12 @@ def _back_up_config(path: str) -> str:
     while backup.exists():
         counter += 1
         backup = p.with_name(f"{p.name}.ethscan.bak.{counter}")
-    try:
-        content = ethscan.fileio.read_text(p)
+try:
+        content = ethscan.fileio.read_text(p, newline="")
     except OSError:  # pragma: no cover - unreachable: file validated readable at first load
         return str(backup)  # pragma: no cover
     try:
-        ethscan.fileio.write_text(backup, content)
+        ethscan.fileio.write_text(backup, content, newline="")
     except OSError:
         pass
     return str(backup)
