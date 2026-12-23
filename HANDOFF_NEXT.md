@@ -1,5 +1,77 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): added end-to-end hash-seed determinism guard; full gate green
+
+The prior static AST guard cannot see a set that flows through a helper and
+returns it, and it only inspects `ethscan/` source patterns. Added a black-box
+CLI regression guard that runs real offline commands under multiple
+`PYTHONHASHSEED` values and requires identical stdout/stderr/exit code.
+
+### What changed
+- Added `tests/test_hash_seed_determinism.py` (untracked, ready to commit):
+  25 cases × 7 seeds (`0, 1, 2, 3, 4, 12345, random`). Cases cover hash
+  PBKDF2/pepper/check/CSV, cidr diff, radix merge/no-merge/CSV, JWT plain and
+  nested claims, config and config `--set`, validate and `--profile full`,
+  audit JSON/length/verdict/CSV/salt+pepper, nmap JSON/CSV/markdown with IPv6
+  addresses, hostnames, a UDP port, and CVE findings (vsftpd 2.3.4,
+  Apache 2.4.49), and completion bash/zsh/fish. All commands are offline.
+- No source changes. The previously fixed SSH ordering remains covered by the
+  static AST guard; this test closes the dynamic gap for the covered commands.
+- Mutation check: temporarily inserted `passwords = list(set(passwords))` in
+  the `audit` path of `ethscan/cli.py`; 5 audit-related cases failed
+  (`5 failed, 20 deselected` in ~6s). Reverted the edit; `git diff` for
+  `ethscan/cli.py` is clean and the full new test passes again.
+
+### What was actually verified (first-hand)
+- New test alone: **25 passed** in ~30s.
+- Pre-implement matrix (26 cases including `version`, 7 seeds): all stable;
+  removed the `version` case from the committed test so a concurrent commit
+  cannot make it flaky via the git commit/date fields.
+- Full suite with branch coverage: **72348 passed, 147 skipped, 0 failed**
+  in 486.73s (8m06s), exit 0.
+- Coverage: **TOTAL 100% (17193 stmts, 6578 branches, 0 missing)**.
+- `python -m mypy ethscan/ tests/`: Success, no issues in **421** files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`:
+  All checks passed.
+- `python3 check_readme.py`: 54 commands, 0 drift both directions, exit 0.
+
+### What remains unresolved
+- No reproducible defect was found; the new test is a regression guard, not a
+  fix. The static guard's interprocedural limitation remains for code paths
+  not covered by the 25 cases (no live defect identified).
+- Previously out-of-scope items unchanged: `oracle`/`postgresql` empty-target
+  in-band contract, `cli.py` unreachable guard, IPv6 transport in seven
+  modules, PBKDF2+NTLM.
+
+### Next task (for the next agent)
+- **None pending; repo fully green.** The new test is the durable end-to-end
+  invariant for the hash-seed/ordering bug class.
+- Optional precise follow-up (only if the controller wants more coverage):
+  extend the matrix with locale/timezone variants (`LC_ALL=C` vs `C.UTF-8`
+  vs a UTF-8 locale, `TZ=UTC` vs `America/New_York`) or add an offline
+  `ssh analyze` CLI case with a fake banner if one is available; fix only if a
+  real difference appears. Do not re-run the 25-case matrix unchanged as
+  progress; it is green.
+- Do NOT re-probe the closed angles. Do not modify `.github/workflows/**`.
+  Do not commit manually (controller commits). The new test file is untracked
+  and ready to commit.
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+- The prior static AST guard scan and the 26-case pre-implement determinism
+  matrix are green; repeating them unchanged is not progress.
+- Treating this as verification-only: it added a new executable regression
+  guard plus a mutation check, not just a re-run.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken coverage/skips or
+  safety controls; no new dependencies or pragmas.
+- Source (`ethscan/cli.py`) was temporarily mutated only for the mutation
+  check and restored exactly; `git diff` is clean for it. The only
+  source/test-code change is the new untracked test file; this handoff and
+  NEXT_TASK.md were updated as documentation.
+
+---
+
 ## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:

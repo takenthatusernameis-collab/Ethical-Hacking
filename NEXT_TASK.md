@@ -1,3 +1,36 @@
+## New this session (Wed Dec 23 2026): added end-to-end hash-seed determinism guard; full gate green
+
+Added `tests/test_hash_seed_determinism.py` (untracked, ready to commit):
+25 offline CLI cases × 7 `PYTHONHASHSEED` values (`0, 1, 2, 3, 4, 12345,
+random`), requiring identical stdout/stderr/exit code. Cases cover hash
+PBKDF2/pepper/check/CSV, cidr, radix merge/no-merge/CSV, JWT plain/nested,
+config/config `--set`, validate/profile, audit JSON/sorts/CSV/salt+pepper,
+nmap JSON/CSV/markdown with IPv6/hostnames/UDP/CVE findings, and completion
+bash/zsh/fish. No source changes.
+
+Mutation check: temporary `passwords = list(set(passwords))` in the `audit`
+path of `ethscan/cli.py` failed 5 audit cases (`5 failed, 20 deselected`,
+~6s); reverted exactly, `git diff` for cli.py clean, new test 25 passed.
+Pre-implement 26-case matrix (including `version`) was stable; the committed
+test drops `version` to avoid git-commit flakiness.
+
+Verified: new test **25 passed** (~30s); full suite with branch coverage
+**72348 passed, 147 skipped, 0 failed** in 486.73s; **TOTAL 100%** (17193
+stmts, 6578 branches, 0 missing); mypy 421 files clean; ruff clean;
+check_readme 54/54 no drift.
+
+Next task: **None pending; repo fully green.** New test is the durable
+end-to-end invariant for the hash-seed/ordering bug class. Optional precise
+follow-up only if wanted: add locale/timezone variants (`LC_ALL=C` vs
+`C.UTF-8` vs a UTF-8 locale, `TZ=UTC` vs `America/New_York`) or an offline
+`ssh analyze` CLI case with a fake banner; fix only a real difference. Do not
+re-run the 25-case matrix unchanged as progress. Do not modify
+`.github/workflows/**`; do not commit manually (controller commits). New test
+file is untracked and ready to commit. Full details: HANDOFF_NEXT.md
+(newest section).
+
+---
+
 ## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
