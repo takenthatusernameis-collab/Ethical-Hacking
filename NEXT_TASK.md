@@ -1,3 +1,24 @@
+## New this session (Wed Dec 23 2026): fixed failing committed IPv6 Redis e2e fixture; full gate green
+
+The committed `tests/test_ipv6_transport_e2e.py` Redis case failed (`KeyError: 'redis_version'`)
+because its fake server read RESP commands line-by-line and omitted the INFO bulk trailing CRLF.
+Fixed the fixture test-only: added a RESP array reader, dispatch on the parsed command, added the
+missing CRLF, and corrected the ping expectation to `PONG` (real Redis `+PONG`; unit tests agree).
+Source was verified correct with a RESP-aware fake server. Mutation check (drop `redis_version`
+in `_parse_info`) failed the test and was reverted; `ethscan/redis.py` diff is clean.
+
+Verified: focused 137 passed (IPv6 e2e + redis), 332 with memcached/osdetect; mypy 422 files clean;
+ruff clean; check_readme 54/54; full suite **72408 passed / 147 skipped / 0 failed** in 547.60s;
+coverage **100%** (17218 stmts, 6596 branches, 0 missing).
+
+Next task: **None pending; repo fully green.** Optional only: add a RESP-aware `CONFIG GET *`
+probe to the Redis IPv6 e2e (currently ping,info) or extend IPv6 e2e to the remaining
+AF_INET-hardcoded modules (ldap/smb/snmp/dnssec) if that limitation is declared in scope.
+Do not re-run the suite unchanged as progress. Do not modify `.github/workflows/**`; do not
+commit manually (controller commits). Only the test file is modified/uncommitted.
+
+---
+
 ## New this session (Wed Dec 23 2026): independent baseline re-verification; none pending; repo fully green
 
 No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting the claim:

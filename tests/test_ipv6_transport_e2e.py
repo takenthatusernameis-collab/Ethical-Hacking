@@ -7,6 +7,7 @@ for the TCP text protocols and the connect-only OS fingerprint.
 
 from __future__ import annotations
 
+import io
 import json
 import socket
 import threading
@@ -70,20 +71,41 @@ def _run_json(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
+def _read_command(stream: io.BufferedIOBase) -> list[bytes] | None:
+    line = stream.readline()
+    if not line:
+        return None
+    if not line.startswith(b"*"):
+        raise ValueError(f"expected RESP array, got {line!r}")
+    count = int(line[1:-2])
+    command: list[bytes] = []
+    for _ in range(count):
+        header = stream.readline()
+        if not header or not header.startswith(b"$"):
+            raise ValueError(f"expected RESP bulk string, got {header!r}")
+        length = int(header[1:-2])
+        if length == -1:
+            command.append(b"")
+            continue
+        command.append(stream.read(length + 2)[:-2])
+    return command
+
+
 @requires_ipv6
 def test_redis_ping_over_ipv6_loopback() -> None:
     def handler(conn: socket.socket) -> None:
         stream = conn.makefile("rwb")
         while True:
-            line = stream.readline()
-            if not line:
+            command = _read_command(stream)
+            if command is None:
                 return
-            if line.strip().upper() == b"PING":
+            name = command[0].upper()
+            if name == b"PING":
                 stream.write(b"+PONG\r\n")
                 stream.flush()
-            elif line.strip().upper() == b"INFO":
+            elif name == b"INFO":
                 body = b"# Server\r\nredis_version:7.0.0\r\ntcp_port:0\r\n\r\n"
-                stream.write(f"${len(body)}\r\n".encode() + body)
+                stream.write(f"${len(body)}\r\n".encode() + body + b"\r\n")
                 stream.flush()
             else:
                 stream.write(b"+OK\r\n")
@@ -107,7 +129,7 @@ def test_redis_ping_over_ipv6_loopback() -> None:
     assert data["target"] == "::1"
     assert data["port"] == port
     assert data["accessible"] is True
-    assert data["ping"] == "OK"
+    assert data["ping"] == "PONG"
     assert data["info"]["redis_version"] == "7.0.0"
     assert data["error"] is None
 

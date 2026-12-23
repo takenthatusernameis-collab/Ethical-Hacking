@@ -2077,3 +2077,55 @@ Nothing. No reproducible defect, no focused failing check, no fresh-install fail
 - Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the documented `ethscan/cli.py` unreachable guard, or the documented IPv6/PBKDF2 limitations.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+---
+
+## New this session (Wed Dec 23 2026): fixed failing committed IPv6 Redis e2e fixture (RESP-aware fake server); full gate green
+
+### Defect found and fixed (test-only)
+The commit `7ef4b75` added `tests/test_ipv6_transport_e2e.py`, but its Redis case failed first-hand:
+`KeyError: 'redis_version'` on `data["info"]`. Root cause was the fake server, not the
+source: it read RESP commands line-by-line, so it answered `+OK` to the `*2` array header
+and desynced before seeing the `INFO server` bulk reply; the INFO bulk reply also omitted
+the required trailing CRLF. The real Redis implementation was verified correct with a
+RESP-aware fake server (`ping` = `PONG`, `info.redis_version` = `7.0.0`, accessible).
+The test also asserted `ping == "OK"`, but real Redis returns `+PONG` and the existing
+`tests/test_redis.py` expects `PONG`.
+
+### What changed
+- `tests/test_ipv6_transport_e2e.py` only:
+  - Added `_read_command(stream)` (RESP array + bulk-string reader) and dispatch on the
+    parsed command (`PING`, `INFO`) in the IPv6 fake server.
+  - Added the missing trailing CRLF to the fake INFO bulk reply.
+  - Corrected the assertion to `data["ping"] == "PONG"`.
+- No source changes net. `git diff ethscan/redis.py` is empty after the mutation check.
+
+### What was actually verified (first-hand)
+- Focused: `tests/test_ipv6_transport_e2e.py tests/test_redis.py` -> 137 passed;
+  adding `tests/test_memcached.py tests/test_osdetect.py` -> 332 passed.
+- Mutation check: temporarily skipping `redis_version` in `ethscan/redis.py:_parse_info`
+  made the IPv6 Redis test fail with the same `KeyError`; reverted exactly, source diff clean.
+- `python -m mypy ethscan/ tests/` -> Success, no issues in 422 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands, no drift, exit 0.
+- Full suite with branch coverage: **72408 passed, 147 skipped, 0 failed** in 547.60s;
+  `coverage report` **TOTAL 17218 stmts, 6596 branches, 0 missing, 100%** (exit 0).
+
+### What remains unresolved
+- No source defect. The Redis IPv6 transport and INFO parsing are correct; the fixture now
+  genuinely exercises them. Out-of-scope items unchanged: `oracle`/`postgresql` empty-target
+  in-band contract, `cli.py` unreachable guard, the four remaining AF_INET-hardcoded IPv6
+  transports (ldap/smb/snmp/dnssec), PBKDF2+NTLM.
+
+### Next task (for the next agent)
+- **None pending; repo fully green.** The only durable gap is optional: extend the Redis IPv6
+  e2e case with a RESP-aware `CONFIG GET *` probe (currently `ping,info`) or add IPv6 e2e
+  for the remaining AF_INET-hardcoded modules if the controller decides that limitation is in
+  scope. Do not re-run the full suite unchanged as progress. Do not modify
+  `.github/workflows/**`; do not commit manually (controller commits). The test file is
+  modified and uncommitted for the controller to commit.
+
+### Constraints honored
+- Only `tests/test_ipv6_transport_e2e.py` changed (net); no source net change, no new
+  dependencies, no pragma/no-cover, no coverage/skip weakening.
+- Did not touch `.github/workflows/**`; did not commit manually.
