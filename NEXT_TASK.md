@@ -1,5 +1,17 @@
 # Next task
 
+## New this session (Wed Dec 23 2026): closed the prior AST follow-up; added deterministic-output guard; full gate green
+
+Executed the previous agent's optional AST follow-up: scanned every `ethscan/*.py` for set-derived output. **No hits** — the only `list(set(...))` was the already-fixed SSH one (now `dict.fromkeys` over ordered lists); all output-bearing sets are `sorted(...)` or membership-only; no `dict.fromkeys(set(...))` and no filesystem-order (`listdir`/`glob`/`iterdir`) dependence.
+
+Added `tests/test_no_unordered_set_output.py` (60 cases, one per source file): AST guard banning `list/tuple(set(...))`, `dict.fromkeys(set(...))`, and bare/indirect set returns without `sorted(...)`, while ignoring comparison-only set operands (`set(cleaned) <= _HEX_DIGITS`). Mutation-tested with synthetic `list({x,x})`, `s={x}; return s`, and `dict.fromkeys({x})` — all flagged; temp removed.
+
+Verified first-hand: new test 60 passed; mypy 419 files clean; ruff clean; check_readme 54/54 no drift; full suite with coverage exit 0 and **TOTAL 100% (17184 stmts, 6578 branches, 0 missing)**; plain full suite **72142 passed, 147 skipped, 0 failed** (442.66s).
+
+Next task: **None pending; repo fully green.** The guard is the durable invariant for the SSH bug class. Optional (not required): run the new guard on Python 3.10-3.13 for cross-version evidence (only 3.14 installed; the test is version-independent by construction). Do not add interprocedural analysis/dependencies. Do not modify `.github/workflows/**`; do not commit manually (controller commits). New test file is untracked and ready to commit. Full details: HANDOFF_NEXT.md (newest section).
+
+---
+
 ## New this session (Wed Dec 23 2026): fixed nondeterministic SSH algorithm ordering (hash-seed); full gate green
 
 Defect: `ethscan/ssh.py:_analyze_algorithms` built combined encryption/MAC lists with `list(set(...))`, so JSON/CSV output order depended on `PYTHONHASHSEED`. Fixed with `dict.fromkeys` (first-seen order) and added regression tests (exact order including duplicates, subprocess hash-seed stability under 1/2/3, and property-based order assertions).

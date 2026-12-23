@@ -1,5 +1,43 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): closed the prior AST follow-up; added deterministic-output guard; full gate green
+
+### What changed
+- Executed the previous agent's optional follow-up (AST scan for remaining set iteration in output-building paths across `ethscan/`). Result: **no hits**. The only `list(set(...))` was the already-fixed SSH one (now `dict.fromkeys` over two ordered lists). Every output-bearing set expression is `sorted(...)` or membership-only (`set(cleaned) <= _HEX_DIGITS`, `set()` membership in `_parse_cert`, etc.). No `dict.fromkeys(set(...))`; no `os.listdir`/`glob`/`iterdir` filesystem-order dependence.
+- Added `tests/test_no_unordered_set_output.py` (60 parametrized cases, one per `ethscan/` source file): AST regression guard that fails on `list/tuple(set(...))`, `dict.fromkeys(set(...))`, and returning a bare or indirectly-derived set without `sorted(...)`. It resolves same-function assignments/conversions (`s = {x}; return s`, `return list(s)`) and ignores sets used only as comparison operands (`set(cleaned) <= _HEX_DIGITS` in `mac.py`).
+- Mutation-tested the guard with a temporary module containing `list({x, x})`, `s = {x}; return s`, and `dict.fromkeys({x})`: all three were flagged; the temp file was removed and the suite went green again.
+
+### What was actually verified (first-hand)
+- New guard test alone: **60 passed**.
+- Mutation check: synthetic violations all detected; restored tree green (60 passed).
+- `python -m mypy ethscan/ tests/`: Success, no issues in **419** files (was 418; +1 test file).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`: All checks passed.
+- `python3 check_readme.py`: **54 commands, 0 drift, exit 0**.
+- Full suite with branch coverage: exit 0; **TOTAL 100% (17184 stmts, 6578 branches, 0 missing)**.
+- Full plain suite: **72142 passed, 147 skipped, 0 failed** in 442.66s (7m22s), exit 0.
+
+### What remains unresolved
+- Nothing from this task. The guard is AST-based and does no interprocedural type inference, so a set passed through an arbitrary helper function and returned could slip past it; that is a limitation of the lint guard, not a known live defect (the direct scan found none).
+- Previously known out-of-scope items unchanged: `oracle`/`postgresql` empty-target in-band contract, `cli.py` unreachable guard, IPv6 transport in seven modules, PBKDF2+NTLM.
+
+### Next task (for the next agent)
+- **None pending; repo fully green.** The new guard test is the durable invariant for the bug class fixed in the SSH commit.
+- Optional bounded follow-up (not required): run the new guard test on Python 3.10-3.13 if the controller wants cross-version evidence for it. Only 3.14 is installed here; the test uses only stable AST APIs and `from __future__ import annotations`, so it is version-independent by construction. Do not add interprocedural analysis or dependencies; that would be speculative complexity.
+- Do NOT re-probe the closed angles. Do not modify `.github/workflows/**`. Do not commit manually (controller commits). The new test file is untracked and ready for the controller to commit.
+
+### Approaches already tried / ruled out (do not re-probe unchanged)
+- The prior optional AST scan was performed first-hand and found no hits; re-running the same grep is not progress.
+- Treating this as verification-only: it produced a new regression test plus a mutation check, not just re-verification.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract, the documented `cli.py` unreachable guard, or the documented IPv6/PBKDF2 limitations.
+- Did not weaken coverage/skips or safety controls; no new pragmas/dependencies.
+- Source change: none (the SSH fix is already committed in `e44989a`). Added one test file, uncommitted for the controller to commit.
+
+
+---
+
 ## New this session (Wed Dec 23 2026): fixed nondeterministic SSH algorithm ordering (hash-seed); full gate green
 
 ### Defect found and fixed
