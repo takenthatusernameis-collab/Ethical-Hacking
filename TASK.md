@@ -3363,3 +3363,28 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repository fully green with 100% coverage (71899 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Wed Dec 23 2026, dnssec CLI-over-IPv6 e2e regression guard)
+
+## This session
+- No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand: `git status` clean; focused subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py` → 750 passed; `mypy ethscan/ tests/` clean (423 source files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` clean; `check_readme.py` 54 commands, 0 drift, exit 0.
+- Selected the handoff's explicit optional follow-up: exercise the dnssec CLI wiring over IPv6. Port 53 is not bindable (non-root, uid 1001) and the dnssec CLI has no `--port` option, so a live DNS server e2e on ::1:53 is not feasible here. Instead added `test_dnssec_over_ipv6_loopback_unreachable_server` to `tests/test_ipv6_transport_e2e.py`: routes `dnssec --target example.com --server ::1 --timeout 1.0 --output-format json` against an unreachable ::1:53 and asserts exit 0 with DNSKEY/DS timeouts surfaced in-band in the JSON body (no traceback). Closes the last named IPv6 CLI gap (dnssec was module-level/monkeypatch only; redis, memcached, osdetect already had CLI-path IPv6 e2e).
+- No `ethscan/` source changes; purely additive test coverage, fully reversible.
+
+## Verification
+- Manual repro first-hand: `python -m ethscan dnssec --target example.com --server ::1 --timeout 1.0 --output-format json` -> exit 0, valid JSON with `dnskey.error`/`ds.error` = "The DNS operation timed out.", `validated: false`.
+- Focused: `tests/test_ipv6_transport_e2e.py tests/test_ipv6_transport_e2e_modules.py tests/test_dnssec.py` -> 138 passed (~2.3s).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 423 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+- `git diff --check` clean; only `tests/test_ipv6_transport_e2e.py` modified plus handoff docs. Not committed (controller commits).
+
+## Blockers
+- None. A successful DNSSEC validation over IPv6 (live server on ::1:53) remains unauthenticated because port 53 is not bindable and the CLI lacks a `--port` option; only the unreachable-server failure path is covered.
+
+## Approaches already tried / ruled out
+- Live DNS server on ::1:53: rejected — `PermissionError` binding port 53 (non-root) and no `--port` option on the dnssec CLI; adding one would be a larger source change than this bounded task warrants.
+- No source changes beyond the test; no fabrication of value.
+
+## Next task
+- **None pending; repo fully green.** If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

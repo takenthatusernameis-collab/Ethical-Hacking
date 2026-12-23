@@ -1,6 +1,31 @@
 # Handoff
 
-## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+## New this session (Wed Dec 23 2026): dnssec CLI-over-IPv6 e2e regression guard
+
+No prior concrete agent assignment existed (HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green"). Independently re-verified the baseline first-hand (git status clean; focused subset 750 passed; mypy clean 423 files; ruff clean; check_readme 54/54, 0 drift), then selected the handoff's explicit optional follow-up: exercise the dnssec CLI wiring over IPv6. Port 53 is not bindable (non-root, uid 1001) and the dnssec CLI has no `--port` option, so a live DNS server e2e is not feasible here. Instead, the test routes `dnssec --target example.com --server ::1 --timeout 1.0 --output-format json` against an unreachable ::1:53 and asserts the CLI exits 0 with the DNSKEY/DS timeouts surfaced in-band in the JSON body (no traceback). This closes the last named IPv6 CLI gap (dnssec was module-level/monkeypatch only; redis, memcached, osdetect already had CLI-path IPv6 e2e).
+
+### What changed
+- `tests/test_ipv6_transport_e2e.py`: added `test_dnssec_over_ipv6_loopback_unreachable_server` (@requires_ipv6), using the existing `_run_json` CliRunner helper. Asserts `--server ::1` is accepted by `_validate_dns_resolver`, `run_dnssec` attempts UDP to ::1:53, both DNSKEY and DS queries fail with "timed out", and the JSON body carries the errors with exit 0.
+
+### What was actually verified (first-hand)
+- Manual repro: `python -m ethscan dnssec --target example.com --server ::1 --timeout 1.0 --output-format json` -> exit 0, valid JSON with `dnskey.error`/`ds.error` = "The DNS operation timed out.", `validated: false`.
+- Focused: `tests/test_ipv6_transport_e2e.py tests/test_ipv6_transport_e2e_modules.py tests/test_dnssec.py` -> 138 passed (~2.3s).
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 423 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+
+### What remains unresolved
+- A successful DNSSEC validation over IPv6 (live server on ::1:53) remains unauthenticated because port 53 is not bindable and the CLI lacks a `--port` option; only the unreachable-server failure path is covered. This is a regression guard, not a fix for a reproduced defect.
+
+### Next task (for the next agent)
+- **None pending; repo fully green.** If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`; did not weaken coverage/skips or safety controls; no new dependencies/pragmas.
+- No source changes; only `tests/test_ipv6_transport_e2e.py`. Did not commit manually.
+
+---
+
 
 No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:
 - `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 3215083.

@@ -273,3 +273,42 @@ def test_osdetect_open_and_closed_ports_over_ipv6_loopback() -> None:
     assert by_port[open_port]["connected"] is True
     assert by_port[open_port]["response"] == "SYN-ACK"
     assert by_port[closed]["connected"] is False
+
+
+@requires_ipv6
+def test_dnssec_over_ipv6_loopback_unreachable_server() -> None:
+    """dnssec --server ::1 routes over IPv6 and reports the failure in-band.
+
+    Nothing listens on ::1:53 here, so both the DNSKEY and DS queries time out;
+    the command must still exit 0 and surface the errors inside the JSON body
+    instead of raising a traceback. This exercises the CLI wiring (server
+    validation + pass-through to run_dnssec) over an IPv6 loopback endpoint.
+    """
+    data = _run_json(
+        [
+            "dnssec",
+            "--target",
+            "example.com",
+            "--server",
+            "::1",
+            "--timeout",
+            "1.0",
+            "--output-format",
+            "json",
+        ]
+    )
+
+    assert data["target"] == "example.com"
+    assert data["domain"] == "example.com"
+    assert data["validated"] is False
+    assert data["dnspython_available"] is True
+    assert data["dnskey"]["success"] is False
+    assert data["dnskey"]["keys"] == []
+    assert "timed out" in data["dnskey"]["error"]
+    assert data["ds"]["success"] is False
+    assert data["ds"]["records"] == []
+    assert "timed out" in data["ds"]["error"]
+    assert len(data["chain"]) == 1
+    assert data["chain"][0]["zone"] == "example.com"
+    assert data["chain"][0]["dnskey"]["success"] is False
+    assert any("timed out" in note for note in data["notes"])
