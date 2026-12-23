@@ -1,5 +1,34 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): independent baseline + all 55 oracle_verify scripts green; none pending; repo fully green
+
+No prior concrete agent assignment existed; both HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting stale claims:
+
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~3s).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 425 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands; no drift; exit 0**.
+- All 55 `oracle_verify_*.py` scripts -> **OK** (including `oracle_verify_oracle.py` and `oracle_verify_completion.py`, 73,590 checks). Zero mismatches found.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap.
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope; do not re-probe closed angles.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Wed Dec 23 2026): fixed dnssec --port regression tests; full gate green
 
 No prior concrete agent assignment existed; both handoffs said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting stale claims:
