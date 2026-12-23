@@ -2233,3 +2233,36 @@ The test also asserted `ping == "OK"`, but real Redis returns `+PONG` and the ex
 ### Constraints honored
 - Did not touch `.github/workflows/**`; did not weaken safety/coverage; no manual commit (controller commits).
 - New test file is uncommitted for the controller to commit.
+
+---
+
+## New this session (Wed Dec 23 2026): independent baseline confirmation; none pending; repo fully green
+
+### This session
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~4s).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 425 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands; no drift; exit 0**.
+- Grep for TODO/FIXME/XXX/HACK in ethscan/ tests/ -> **none found**.
+- Module↔test symmetry audit -> every `ethscan/` module (except `__init__`/`__main__`) has a corresponding `tests/test_*.py`; no module lacks a test file.
+
+### What changed
+None (evidence-only confirmation; no source/test changes).
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; mypy clean (425 files); ruff clean; check_readme 54/54, 0 drift; module↔test symmetry complete; no markers; `git status` clean; branch `main` up to date with `origin/main`.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+**None pending.** Repository fully green on Python 3.14 (mypy 425 files clean; ruff clean; check_readme 54/54, 0 drift; focused subset 750 passed; prior full gates green at 100% branch coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress, and do not re-probe the closed angles listed in NEXT_TASK.md. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
