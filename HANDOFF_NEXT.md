@@ -4,6 +4,7 @@
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim:
 - `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python --version` -> Python 3.14.4.
 - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> 750 passed (focused offline subset).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 420 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
