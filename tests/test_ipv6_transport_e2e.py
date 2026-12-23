@@ -275,6 +275,13 @@ def test_osdetect_open_and_closed_ports_over_ipv6_loopback() -> None:
     assert by_port[closed]["connected"] is False
 
 
+def _assert_transport_error(error: object) -> None:
+    """Accept either in-band transport-failure wording used by the backends."""
+    assert isinstance(error, str) and error, "missing transport error"
+    assert "Traceback" not in error
+    assert "no response" in error or "timed out" in error.lower(), error
+
+
 @requires_ipv6
 def test_dnssec_over_ipv6_loopback_unreachable_server() -> None:
     """dnssec --server ::1 routes over IPv6 and reports the failure in-band.
@@ -301,14 +308,16 @@ def test_dnssec_over_ipv6_loopback_unreachable_server() -> None:
     assert data["target"] == "example.com"
     assert data["domain"] == "example.com"
     assert data["validated"] is False
-    assert data["dnspython_available"] is True
     assert data["dnskey"]["success"] is False
     assert data["dnskey"]["keys"] == []
-    assert "timed out" in data["dnskey"]["error"]
+    _assert_transport_error(data["dnskey"]["error"])
     assert data["ds"]["success"] is False
     assert data["ds"]["records"] == []
-    assert "timed out" in data["ds"]["error"]
+    _assert_transport_error(data["ds"]["error"])
     assert len(data["chain"]) == 1
     assert data["chain"][0]["zone"] == "example.com"
     assert data["chain"][0]["dnskey"]["success"] is False
-    assert any("timed out" in note for note in data["notes"])
+    assert any(
+        data["dnskey"]["error"] in note or data["ds"]["error"] in note
+        for note in data["notes"]
+    )

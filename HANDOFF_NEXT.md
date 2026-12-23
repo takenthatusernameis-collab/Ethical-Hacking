@@ -1,5 +1,40 @@
 # Handoff
 
+## New this session (Wed Dec 23 2026): fixed dnssec --port regression tests; full gate green
+
+No prior concrete agent assignment existed; both handoffs said "None pending; repo fully green". Independently re-verified the baseline first-hand rather than trusting the claim, which exposed two regressions from the committed dnssec `--port` feature (commit ccb5eec) that the green claim had masked:
+
+1. `tests/test_ipv6_transport_e2e.py::test_dnssec_over_ipv6_loopback_unreachable_server` failed: it asserted `data["dnspython_available"] is True`, but dnspython is an optional extra and is not installed here (uid 1001, no root; port 53 unbindable). It also asserted the error text "timed out", but the raw stdlib fallback reports "no response" on a refused loopback port. Made the assertions backend-agnostic: non-empty error, no traceback, "no response" or "timed out".
+2. `tests/test_cli.py::test_every_port_option_of_the_cli_is_range_checked` failed: the enum listed 24 port options but the CLI now has 25 (`dnssec --port`, added by ccb5eec), and it hardcoded range `0-65535` even though `dnssec` correctly uses `1-65535` (port 0 is not a valid DNS server port; `test_dnssec_invalid_port_is_usage_error` already covers `0`).
+
+### What changed
+- `tests/test_cli.py`: registered `dnssec` in `PORT_OPTION_COMMANDS`; added a `_port_range(command)` helper returning `(1, 65535)` for `dnssec` and `(0, 65535)` otherwise; the range-check, usage-message, and single-line-error tests now assert each option's own declared range; updated the header comment.
+- `tests/test_ipv6_transport_e2e.py`: added `_assert_transport_error` helper; removed the `dnspython_available is True` assertion; replaced `"timed out" in ...` checks with `_assert_transport_error`; the notes assertion now verifies the transport error surfaced in-band.
+- `tests/test_dnssec.py`: imported `_accepts_parameter`, `_call_transport`, `_call_with_port`, `_query_raw_with_seams`; added 8 tests covering `_accepts_parameter`'s signature-raising fallback, `_call_transport`/`_call_with_port` (port accepted and omitted), `_query_raw_with_seams`'s except-and-readd-port branch, and `run_dnssec` skipping the DS lookup when the parent zone is "."; annotated `called_args` for mypy. No `ethscan/` source changes.
+
+### What was actually verified (first-hand)
+- Focused: `tests/test_dnssec.py tests/test_ipv6_transport_e2e.py tests/test_ipv6_transport_e2e_modules.py` plus the port-option CLI tests -> **157 passed, 4 skipped**.
+- Full gate: **74517 passed, 159 skipped, 0 failed** (8m07s); `coverage report` **TOTAL 100% (17248 stmts, 6610 branches, 0 missing)**, `fail_under=100` passes; `ethscan/dnssec.py` 100%.
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in **425** source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> **54 commands; no drift; exit 0**.
+- `git diff --check` clean.
+
+### What remains unresolved
+- Nothing from this task. No source changes; every fix is a test-side regression guard for committed features. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (74517 passed / 159 skipped / 0 failed; 100% branch coverage; mypy/ruff/check_readme clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error).
+- Did not touch the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; no new dependencies/pragmas; test-only changes.
+- Did not commit manually (controller commits). All changes are uncommitted for the controller to commit.
+
+---
+
 ## New this session (Wed Dec 23 2026): dnssec CLI-over-IPv6 e2e regression guard
 
 No prior concrete agent assignment existed (HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green"). Independently re-verified the baseline first-hand (git status clean; focused subset 750 passed; mypy clean 423 files; ruff clean; check_readme 54/54, 0 drift), then selected the handoff's explicit optional follow-up: exercise the dnssec CLI wiring over IPv6. Port 53 is not bindable (non-root, uid 1001) and the dnssec CLI has no `--port` option, so a live DNS server e2e is not feasible here. Instead, the test routes `dnssec --target example.com --server ::1 --timeout 1.0 --output-format json` against an unreachable ::1:53 and asserts the CLI exits 0 with the DNSKEY/DS timeouts surfaced in-band in the JSON body (no traceback). This closes the last named IPv6 CLI gap (dnssec was module-level/monkeypatch only; redis, memcached, osdetect already had CLI-path IPv6 e2e).

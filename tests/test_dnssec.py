@@ -17,7 +17,10 @@ from ethscan.dnssec import (
     DIGEST_TYPE_NAMES,
     DNSKEY_QTYPE,
     DS_QTYPE,
+    _accepts_parameter,
     _build_dns_query,
+    _call_transport,
+    _call_with_port,
     _markdown_escape,
     _parse_dns_name,
     _parse_dnskey_response,
@@ -26,6 +29,7 @@ from ethscan.dnssec import (
     _query_dnskey_raw,
     _query_ds_dnspython,
     _query_ds_raw,
+    _query_raw_with_seams,
     _query_udp,
     _resolve_nameservers,
     format_dnssec_report_csv,
@@ -2528,3 +2532,95 @@ def test_query_ds_dnspython_passes_port(monkeypatch) -> None:
     assert captured["port"] == 12345
     assert result["success"] is True
     assert len(cast("list[object]", result["records"])) == 1
+
+
+def test_accepts_parameter_falls_back_when_signature_raises() -> None:
+    """inspect.signature failures count as "no such parameter"."""
+    assert _accepts_parameter(memoryview.cast, "port") is False
+
+
+def test_accepts_parameter_detects_port_parameter() -> None:
+    def with_port(nameserver: str, query: bytes, timeout: float, port: int = 53) -> None:
+        return None
+
+    def without_port(nameserver: str, query: bytes, timeout: float) -> None:
+        return None
+
+    assert _accepts_parameter(with_port, "port") is True
+    assert _accepts_parameter(without_port, "port") is False
+    assert _accepts_parameter(with_port, "host") is False
+
+
+def test_call_transport_uses_port_when_accepted() -> None:
+    captured: dict[str, object] = {}
+
+    def fn(nameserver: str, query: bytes, timeout: float, port: int = 53) -> bytes:
+        captured["port"] = port
+        return b"reply"
+
+    assert _call_transport(fn, "::1", b"query", 1.0, 12345) == b"reply"
+    assert captured["port"] == 12345
+
+
+def test_call_transport_omits_port_when_not_accepted() -> None:
+    captured: dict[str, object] = {}
+
+    def fn(nameserver: str, query: bytes, timeout: float) -> bytes:
+        captured["args"] = (nameserver, query, timeout)
+        return b"reply"
+
+    assert _call_transport(fn, "::1", b"query", 1.0, 12345) == b"reply"
+    assert captured["args"] == ("::1", b"query", 1.0)
+
+
+def test_call_with_port_uses_port_when_accepted() -> None:
+    captured: dict[str, object] = {}
+
+    def fn(nameserver: str, zone: str, timeout: float, port: int = 53) -> dict[str, object]:
+        captured["port"] = port
+        return {"success": True}
+
+    assert _call_with_port(fn, "::1", "example.com", 1.0, port=12345)["success"] is True
+    assert captured["port"] == 12345
+
+
+def test_call_with_port_omits_port_when_not_accepted() -> None:
+    captured: dict[str, object] = {}
+
+    def fn(nameserver: str, zone: str, timeout: float) -> dict[str, object]:
+        captured["args"] = (nameserver, zone, timeout)
+        return {"success": True}
+
+    assert _call_with_port(fn, "::1", "example.com", 1.0, port=12345)["success"] is True
+    assert captured["args"] == ("::1", "example.com", 1.0)
+
+
+def test_query_raw_with_seams_retries_with_port_on_type_error() -> None:
+    """The except branch re-adds ``port`` when the callable accepts it."""
+    calls: list[int] = []
+
+    def fn(nameserver: str, zone: str, timeout: float, port: int = 53) -> dict[str, object]:
+        calls.append(port)
+        raise TypeError("boom")
+        return {}
+
+    with pytest.raises(TypeError):
+        _query_raw_with_seams(fn, "ns", "zone", 1.0, None, None, 53)
+    # The first attempt fails at argument binding (``udp_query``/``tcp_query``
+    # are unexpected keywords), so only the retry that re-adds ``port`` runs
+    # the body -- that retry is what line 374 guards.
+    assert calls == [53]
+
+
+def test_run_dnssec_skips_ds_when_parent_zone_is_root() -> None:
+    """A TLD target has parent zone ".", so the DS lookup is skipped."""
+    result = run_dnssec("com", server="127.0.0.1", timeout=0.2)
+    assert result["domain"] == "com"
+    assert result["validated"] is False
+    chain = cast("list[dict[str, object]]", result["chain"])
+    assert len(chain) == 1
+    assert chain[0]["zone"] == "com"
+    assert "dnskey" in chain[0]
+    assert "ds" not in chain[0]
+    dnskey = cast("dict[str, object]", result["dnskey"])
+    assert dnskey["success"] is False

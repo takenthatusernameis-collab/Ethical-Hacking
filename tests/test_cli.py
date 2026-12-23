@@ -15493,7 +15493,7 @@ def test_dnssec_timeout_option(monkeypatch) -> None:
 
 
 def test_dnssec_port_option_forwarded(monkeypatch) -> None:
-    called_args = {}
+    called_args: dict[str, object] = {}
 
     def mock_run_dnssec(target, server=None, timeout=5.0, port=53):
         called_args.update(target=target, server=server, timeout=timeout, port=port)
@@ -26245,12 +26245,16 @@ def test_the_hostile_path_message_is_the_same_for_every_command() -> None:
 # ``OverflowError`` traceback ("connect(): port must be 0-65535.") and the
 # rest silently probed the port that ``socket.getaddrinfo()`` returns for a
 # port above 65535 (99999 was probed on 34463). Every port option is now
-# declared as ``click.IntRange(0, 65535)``, so click refuses the value before
-# the command runs.
+# declared as a ``click.IntRange``, so click refuses the value before the
+# command runs. ``dnssec`` uses 1-65535 because port 0 is not a valid DNS
+# server port; the rest use the CLI-wide 0-65535 convention.
 
-# The commands that carry a single ``--port`` option.
+# The commands that carry a single ``--port`` option. ``dnssec`` uses
+# 1-65535 because port 0 is not a valid DNS server port; every other
+# command uses the CLI-wide 0-65535 convention.
 PORT_OPTION_COMMANDS = (
     "brute",
+    "dnssec",
     "ftp",
     "ldap",
     "memcached",
@@ -26280,6 +26284,11 @@ RECON_PORT_OPTIONS = ("--trace-port", "--whois-port")
 OUT_OF_RANGE_PORT_VALUES = ("65536", "99999", "-1", "99999999999999999999")
 
 PORT_RANGE_MESSAGE = "is not in the range 0<=x<=65535"
+
+
+def _port_range(command: str) -> tuple[int, int]:
+    """Return the declared range for a command's single ``--port`` option."""
+    return (1, 65535) if command == "dnssec" else (0, 65535)
 
 
 def _port_option_pairs() -> list[tuple[str, str]]:
@@ -26318,8 +26327,12 @@ def test_every_port_option_of_the_cli_is_range_checked() -> None:
             assert isinstance(param.type, click.IntRange), (
                 f"{name} --{param.name} is not range-checked"
             )
-            assert (param.type.min, param.type.max) == (0, 65535), (
-                f"{name} --{param.name} allows {param.type.min}-{param.type.max}"
+            # ``dnssec`` rejects port 0 because it is not a valid DNS server
+            # port; every other ``--port`` uses the CLI-wide 0-65535 convention.
+            expected_range = _port_range(name)
+            assert (param.type.min, param.type.max) == expected_range, (
+                f"{name} --{param.name} allows {param.type.min}-{param.type.max}, "
+                f"expected {expected_range[0]}-{expected_range[1]}"
             )
             assert param.type.clamp is False, (
                 f"{name} --{param.name} clamps the value instead of refusing it"
@@ -26331,9 +26344,10 @@ def test_every_port_option_of_the_cli_is_range_checked() -> None:
 
 
 def test_an_out_of_range_port_option_is_a_usage_error() -> None:
-    """A port option outside 0-65535 must be rejected before the command runs."""
+    """A port option outside its declared range must be rejected before the command runs."""
     runner = CliRunner()
     for command, option in _port_option_pairs():
+        lo, hi = _port_range(command)
         for value in OUT_OF_RANGE_PORT_VALUES:
             result = runner.invoke(
                 cli, [command, "--target", "127.0.0.1", option, value]
@@ -26342,8 +26356,8 @@ def test_an_out_of_range_port_option_is_a_usage_error() -> None:
             assert f"Error: Invalid value for '{option}':" in result.output, (
                 f"{command} {option} {value}: wrong option named\n{result.output}"
             )
-            assert PORT_RANGE_MESSAGE in result.output, (
-                f"{command} {option} {value}: wrong message\n{result.output}"
+            assert f"is not in the range {lo}<=x<={hi}" in result.output, (
+                f"{command} {option} {value}: wrong range message\n{result.output}"
             )
 
 
@@ -26351,6 +26365,7 @@ def test_an_out_of_range_port_option_is_a_single_line_error() -> None:
     """The failure must be a one-line error, not a multi-line traceback."""
     runner = CliRunner()
     for command, option in _port_option_pairs():
+        lo, hi = _port_range(command)
         result = runner.invoke(
             cli, [command, "--target", "127.0.0.1", option, "99999"]
         )
@@ -26359,7 +26374,8 @@ def test_an_out_of_range_port_option_is_a_single_line_error() -> None:
         ]
         assert len(error_lines) == 1, f"{command} {option}: {result.output}"
         assert error_lines[0] == (
-            f"Error: Invalid value for '{option}': 99999 {PORT_RANGE_MESSAGE}."
+            f"Error: Invalid value for '{option}': 99999 "
+            f"is not in the range {lo}<=x<={hi}."
         ), f"{command} {option}: {result.output}"
 
 
@@ -26509,10 +26525,11 @@ def test_a_valid_port_option_is_handed_to_the_probe(monkeypatch) -> None:
 
 
 def test_the_port_option_message_is_the_same_for_every_command() -> None:
-    """One stable message, so the error does not depend on the command."""
+    """Each command reports its own declared range in a stable one-line error."""
     runner = CliRunner()
     messages = set()
     for command, option in _port_option_pairs():
+        lo, hi = _port_range(command)
         result = runner.invoke(
             cli, [command, "--target", "127.0.0.1", option, "99999"]
         )
@@ -26520,7 +26537,14 @@ def test_the_port_option_message_is_the_same_for_every_command() -> None:
             line for line in result.output.splitlines() if line.startswith("Error:")
         ]
         messages.add(errors[0].split(": ", 2)[-1])
-    assert len(messages) == 1, messages
+        assert errors[0].split(": ", 2)[-1] == (
+            f"99999 is not in the range {lo}<=x<={hi}."
+        ), f"{command} {option}: wrong message\n{result.output}"
+    # Standard commands share one wording; dnssec's stricter lower bound is
+    # the only intentional exception.
+    assert len(messages) == 2, messages
+    assert any("0<=x<=65535" in message for message in messages)
+    assert any("1<=x<=65535" in message for message in messages)
 
 
 # --- A target whose host carries a percent-encoded control character -------
