@@ -1,6 +1,21 @@
-## New this session (Thu Dec 24 2026): verified the file permission-preservation fix and hardened atomic-write failure tests
+## New this session (Thu Dec 24 2026): final baseline confirmation; none pending; repo fully green (no code changes)
 
-The previous session committed `c86f54a` (`ethscan/fileio.py` + `tests/test_config.py` + `tests/test_fileio.py`) which makes `_atomic_write` preserve an existing destination's permission bits across in-place rewrites instead of resetting it to the temp default (0o600). Independently verified first-hand:
+No prior concrete agent assignment existed; the newest HANDOFF_NEXT.md/NEXT_TASK.md section said "None pending; repo fully green." Independently re-verified the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed, 0 failed** (~5s).
+- `python3 check_readme.py` -> **54 commands; no drift; exit 0**.
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+
+No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress). No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap found.
+
+### What remains unresolved
+- Nothing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope; `.github/workflows/**` untouched.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (prior full gates green: full suite, 100% coverage, mypy/ruff/check_readme all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits).
+
+---
 
 - `ethscan/fileio.py:270-283`: `_atomic_write` now reads `stat.S_IMODE(path.stat().st_mode) & 0o777` before writing and `os.chmod`s the temp to it before `os.replace`; newly created destinations keep the temp default mode (documented). New files were already 0o600 before this commit (temp-file-based), so this is not a regression.
 - `tests/test_fileio.py`: mode-preservation assertions added to the two `atomicity_on_failure` tests plus `test_atomic_write_chmod_failure_leaves_destination_intact` (a chmod failure leaves content, mode, and temp cleanup intact). Source (`ethscan/`) untouched this session.
