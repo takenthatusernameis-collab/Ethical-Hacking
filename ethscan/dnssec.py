@@ -108,6 +108,13 @@ def _accepts_parameter(fn: Callable[..., object], name: str) -> bool:
         return False
 
 
+def _is_truncated_response(data: bytes | None) -> bool:
+    """Return True when a DNS response carries the TC (truncated) bit."""
+    return data is not None and len(data) >= 4 and (
+        struct.unpack(">H", data[2:4])[0] & 0x0200
+    ) != 0
+
+
 def _call_transport(
     fn: Callable[..., bytes | None],
     nameserver: str,
@@ -326,7 +333,7 @@ def _query_dnskey_raw(
     _tcp = tcp_query or _query_tcp
     query = _build_dns_query(domain, DNSKEY_QTYPE, want_dnssec=True)
     response = _call_transport(_udp, nameserver, query, timeout, port)
-    if response is None or len(response) > 512:
+    if response is None or len(response) > 512 or _is_truncated_response(response):
         response = _call_transport(_tcp, nameserver, query, timeout, port)
     if response is None:
         return {"success": False, "keys": [], "error": "no response"}
@@ -346,7 +353,7 @@ def _query_ds_raw(
     _tcp = tcp_query or _query_tcp
     query = _build_dns_query(domain, DS_QTYPE, want_dnssec=True)
     response = _call_transport(_udp, nameserver, query, timeout, port)
-    if response is None or len(response) > 512:
+    if response is None or len(response) > 512 or _is_truncated_response(response):
         response = _call_transport(_tcp, nameserver, query, timeout, port)
     if response is None:
         return {"success": False, "records": [], "error": "no response"}
@@ -525,6 +532,8 @@ def _query_dnskey_dnspython(
         if not isinstance(server_addr, str):
             server_addr = str(server_addr)
         response = dns.query.udp(request, server_addr, timeout=timeout, port=port)
+        if response.flags & 0x0200:
+            response = dns.query.tcp(request, server_addr, timeout=timeout, port=port)
         keys = []
         for answer in response.answer:
             for rdata in answer:
@@ -564,6 +573,8 @@ def _query_ds_dnspython(
         if not isinstance(server_addr, str):
             server_addr = str(server_addr)
         response = dns.query.udp(request, server_addr, timeout=timeout, port=port)
+        if response.flags & 0x0200:
+            response = dns.query.tcp(request, server_addr, timeout=timeout, port=port)
         records = []
         for answer in response.answer:
             for rdata in answer:

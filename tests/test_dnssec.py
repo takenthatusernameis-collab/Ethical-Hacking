@@ -1848,6 +1848,7 @@ def test_query_dnskey_dnspython_success(monkeypatch) -> None:
     mock_answer.__iter__.return_value = [mock_rdata]
     mock_answer.name = "example.com."
     mock_response = MagicMock()
+    mock_response.flags = 0
     mock_response.answer = [mock_answer]
     mock_dns.query.udp.return_value = mock_response
     mock_dns.dnssec.key_id.return_value = 4242
@@ -1893,6 +1894,7 @@ def test_query_ds_dnspython_success(monkeypatch) -> None:
     mock_answer.__iter__.return_value = [mock_rdata]
     mock_answer.name = "example.com."
     mock_response = MagicMock()
+    mock_response.flags = 0
     mock_response.answer = [mock_answer]
     mock_dns.query.udp.return_value = mock_response
 

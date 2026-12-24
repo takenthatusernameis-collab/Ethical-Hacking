@@ -19,6 +19,7 @@ from typing import Any, Iterator
 import pytest
 from click.testing import CliRunner
 
+from ethscan import dnssec
 from ethscan.cli import cli
 
 
@@ -118,6 +119,125 @@ def _udp_dns_server(host: str) -> Iterator[tuple[socket.socket, int, list[int]]]
         yield server, port, seen
     finally:
         server.close()
+
+
+DNSKEY_RDATA = struct.pack(">H", 257) + bytes([3, 8]) + b"\x01\x02\x03\x04\x05"
+DS_RDATA = struct.pack(">H", 0x1234) + bytes([8, 2]) + b"\xaa" * 32
+
+
+def _recv_exactly(conn: socket.socket, size: int) -> bytes:
+    chunks: list[bytes] = []
+    remaining = size
+    while remaining > 0:
+        chunk = conn.recv(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def _dns_question_end(data: bytes) -> int:
+    offset = 12
+    qdcount = struct.unpack(">H", data[4:6])[0]
+    for _ in range(qdcount):
+        while offset < len(data):
+            length = data[offset]
+            offset += 1
+            if length == 0:
+                break
+            offset += length
+        offset += 4  # qtype + qclass
+    return offset
+
+
+def _dns_qtype(query: bytes) -> int:
+    _name, offset = dnssec._parse_dns_name(query, 12)
+    return struct.unpack(">H", query[offset:offset + 2])[0]
+
+
+def _dns_tcp_response(query: bytes, qtype: int, rdata: bytes) -> bytes:
+    _name, offset = dnssec._parse_dns_name(query, 12)
+    question = query[12:offset + 4]
+    header = query[:2] + b"\x81\x80" + struct.pack(">HHHH", 1, 1, 0, 0)
+    answer = b"\xc0\x0c" + struct.pack(">HHIH", qtype, 1, 0, len(rdata)) + rdata
+    return header + question + answer
+
+
+def _dns_tcp_handler(conn: socket.socket, seen: list[int]) -> None:
+    try:
+        length = int.from_bytes(_recv_exactly(conn, 2), "big")
+        query = _recv_exactly(conn, length)
+    except OSError:
+        return
+    qtype = _dns_qtype(query)
+    seen.append(qtype)
+    if qtype == dnssec.DNSKEY_QTYPE:
+        rdata = DNSKEY_RDATA
+    elif qtype == dnssec.DS_QTYPE:
+        rdata = DS_RDATA
+    else:
+        rdata = b""
+    response = _dns_tcp_response(query, qtype, rdata)
+    try:
+        conn.sendall(struct.pack(">H", len(response)) + response)
+    except OSError:
+        pass
+
+
+@contextmanager
+def _udp_tcp_dns_server(host: str) -> Iterator[tuple[int, list[int], list[int]]]:
+    """Local DNS responder on one ephemeral IPv6 port for UDP and TCP.
+
+    UDP answers every query with TC=1 and no answers, forcing the client to
+    retry over TCP; TCP answers DNSKEY/DS with full records. Both qtype lists
+    are returned so a test can prove which queries reached which transport.
+    """
+    udp = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    udp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    udp.bind((host, 0))
+    tcp = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    tcp.bind((host, udp.getsockname()[1]))
+    tcp.listen(8)
+    port = udp.getsockname()[1]
+    assert tcp.getsockname()[1] == port
+    seen_udp: list[int] = []
+    seen_tcp: list[int] = []
+
+    def udp_serve() -> None:
+        while True:
+            try:
+                data, addr = udp.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            qtype = _dns_qtype(data)
+            seen_udp.append(qtype)
+            header = data[:2] + b"\x83\x80" + struct.pack(">HHHH", 1, 0, 0, 0)
+            try:
+                udp.sendto(header + data[12:_dns_question_end(data)], addr)
+            except OSError:
+                return
+
+    def tcp_serve() -> None:
+        while True:
+            try:
+                conn, _ = tcp.accept()
+            except OSError:
+                return
+            threading.Thread(target=_dns_tcp_handler, args=(conn, seen_tcp), daemon=True).start()
+
+    udp_thread = threading.Thread(target=udp_serve, daemon=True)
+    tcp_thread = threading.Thread(target=tcp_serve, daemon=True)
+    udp_thread.start()
+    tcp_thread.start()
+    try:
+        yield port, seen_udp, seen_tcp
+    finally:
+        udp.close()
+        tcp.close()
 
 
 def _run_json(args: list[str]) -> dict[str, Any]:
@@ -415,3 +535,80 @@ def test_dnssec_cli_port_queries_local_ipv6_server() -> None:
     assert data["ds"]["records"] == []
     assert 48 in seen, f"DNSKEY query never reached the --port server (saw {seen})"
     assert 43 in seen, f"DS query never reached the --port server (saw {seen})"
+
+
+@requires_ipv6
+def test_dnssec_falls_back_to_tcp_on_truncated_udp_response() -> None:
+    """dnssec retries a TC=1 UDP answer over TCP on the same port.
+
+    The UDP listener marks every response truncated, so the dnspython backend
+    must reissue the DNSKEY/DS queries over TCP and return the full records.
+    Asserting that TCP saw both qtypes (and that UDP saw them too) proves the
+    fallback used the --port endpoint rather than silently accepting a stub.
+    """
+    with _udp_tcp_dns_server("::1") as (port, udp_seen, tcp_seen):
+        data = _run_json(
+            [
+                "dnssec",
+                "--target",
+                "example.com",
+                "--server",
+                "::1",
+                "--port",
+                str(port),
+                "--timeout",
+                "2.0",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["domain"] == "example.com"
+    assert data["validated"] is True
+    assert data["dnskey"]["success"] is True
+    assert len(data["dnskey"]["keys"]) == 1
+    assert data["ds"]["success"] is True
+    assert len(data["ds"]["records"]) == 1
+    assert dnssec.DNSKEY_QTYPE in udp_seen, f"DNSKEY never reached UDP (saw {udp_seen})"
+    assert dnssec.DS_QTYPE in udp_seen, f"DS never reached UDP (saw {udp_seen})"
+    assert dnssec.DNSKEY_QTYPE in tcp_seen, f"DNSKEY never reached TCP (saw {tcp_seen})"
+    assert dnssec.DS_QTYPE in tcp_seen, f"DS never reached TCP (saw {tcp_seen})"
+
+
+@requires_ipv6
+def test_dnssec_raw_backend_falls_back_to_tcp_on_truncated_udp_response(
+    monkeypatch,
+) -> None:
+    """The stdlib raw backend also retries TC=1 over TCP before reporting.
+
+    Forces DNS_AVAILABLE=False so the raw UDP/TCP path (which only falls back
+    on no-response or >512 bytes today) is exercised end to end over IPv6.
+    """
+    import ethscan.cli as cli_module
+
+    with _udp_tcp_dns_server("::1") as (port, udp_seen, tcp_seen):
+        monkeypatch.setitem(cli_module.run_dnssec.__globals__, "DNS_AVAILABLE", False)
+        data = _run_json(
+            [
+                "dnssec",
+                "--target",
+                "example.com",
+                "--server",
+                "::1",
+                "--port",
+                str(port),
+                "--timeout",
+                "2.0",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["domain"] == "example.com"
+    assert data["validated"] is True
+    assert data["dnskey"]["success"] is True
+    assert len(data["dnskey"]["keys"]) == 1
+    assert data["ds"]["success"] is True
+    assert len(data["ds"]["records"]) == 1
+    assert dnssec.DNSKEY_QTYPE in udp_seen and dnssec.DS_QTYPE in udp_seen
+    assert dnssec.DNSKEY_QTYPE in tcp_seen and dnssec.DS_QTYPE in tcp_seen

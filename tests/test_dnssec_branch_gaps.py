@@ -80,6 +80,7 @@ def test_query_dnskey_dnspython_filters_non_dnskey_rdata(monkeypatch) -> None:
     mock_answer.__iter__.return_value = [other_rdata, dnskey_rdata]
     mock_answer.name = "example.com."
     mock_response = MagicMock()
+    mock_response.flags = 0
     mock_response.answer = [mock_answer]
     mock_dns.query.udp.return_value = mock_response
     mock_dns.dnssec.key_id.return_value = 4242
@@ -111,6 +112,7 @@ def test_query_ds_dnspython_filters_non_ds_rdata(monkeypatch) -> None:
     mock_answer.__iter__.return_value = [other_rdata, ds_rdata]
     mock_answer.name = "example.com."
     mock_response = MagicMock()
+    mock_response.flags = 0
     mock_response.answer = [mock_answer]
     mock_dns.query.udp.return_value = mock_response
 
