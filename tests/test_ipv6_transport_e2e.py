@@ -325,6 +325,42 @@ def _udp_ntp_server(host: str) -> Iterator[tuple[socket.socket, int, list[tuple[
         server.close()
 
 
+@contextmanager
+def _udp_ntp_hostile_server(host: str) -> Iterator[tuple[socket.socket, int, list[tuple[int, int]]]]:
+    """Loopback NTP responder returning a truncated time packet and an empty monlist."""
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[tuple[int, int]] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            mode = data[0] & 0x07
+            seen.append((mode, len(data)))
+            try:
+                if mode == 3:
+                    server.sendto(b"\x00" * 12, addr)
+                elif mode == 7:
+                    server.sendto(b"\x00" * 12, addr)
+                else:
+                    continue
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
+
+
 def _run_json(args: list[str]) -> dict[str, Any]:
     runner = CliRunner()
     result = runner.invoke(cli, args)
@@ -552,6 +588,34 @@ def test_ntp_time_and_monlist_over_ipv6_loopback() -> None:
         len(_build_monlist_response(peer_count=2)) / monlist_request_length, 2
     )
     assert data["amplification_factor"] == expected_amplification
+
+
+@requires_ipv6
+def test_ntp_hostile_truncated_time_and_empty_monlist_over_ipv6_loopback() -> None:
+    """Hostile NTP responder: truncated time packet + empty monlist must not crash."""
+    with _udp_ntp_hostile_server("::1") as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    assert data["error"] is not None and data["error"] != ""
+    time_response = data["time_response"]
+    assert "error" in time_response
+    monlist = data["monlist_response"]
+    assert monlist is None or "error" in monlist
+    assert [mode for mode, _length in seen] == [3]
 
 
 @requires_ipv6
