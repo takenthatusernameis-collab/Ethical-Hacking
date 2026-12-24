@@ -361,6 +361,56 @@ def _udp_ntp_hostile_server(host: str) -> Iterator[tuple[socket.socket, int, lis
         server.close()
 
 
+@contextmanager
+def _udp_ntp_monlist_hostile_server(
+    host: str,
+    build_monlist: Any,
+) -> Iterator[tuple[socket.socket, int, list[tuple[int, int]]]]:
+    """Loopback NTP responder: valid stratum-2 time reply, hostile monlist reply.
+
+    *build_monlist* is called with no arguments and must return the bytes to
+    send back for the mode-7 monlist probe (e.g. truncated peer data or the
+    status error bit set). The mode-3 time probe always gets a well-formed
+    stratum-2 response so the monlist path is reached over real UDP.
+    """
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[tuple[int, int]] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            mode = data[0] & 0x07
+            seen.append((mode, len(data)))
+            try:
+                if mode == 3:
+                    response = _build_time_response(
+                        stratum=2,
+                        ref_id=0x0A0B0C0D,
+                        xmit_ts=((int(time.time()) + 2208988800) << 32),
+                    )
+                elif mode == 7:
+                    response = build_monlist()
+                else:
+                    continue
+                server.sendto(response, addr)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
+
+
 def _run_json(args: list[str]) -> dict[str, Any]:
     runner = CliRunner()
     result = runner.invoke(cli, args)
@@ -738,6 +788,80 @@ def test_ntp_kiss_of_death_stratum0_over_ipv6_loopback() -> None:
     assert monlist["error"] is None
     assert monlist["peer_count"] == 2
     assert len(monlist["peers"]) == 2
+
+
+@requires_ipv6
+def test_ntp_hostile_monlist_truncated_peer_over_ipv6_loopback() -> None:
+    """Hostile monlist: count=2 but only one complete 8-byte peer record.
+
+    The parser requires 12 + count*8 bytes; with only 8 peer bytes present it
+    yields peer_count=0 / peers=[] / error=None (silent truncation, current
+    contract). This test characterizes that behavior; converting silent
+    truncation into an in-band error is a source change requiring a separate
+    oracle_verify_ntp review and a deliberate contract decision.
+    """
+
+    def build_monlist() -> bytes:
+        # count=2 (16 peer bytes expected) but only one complete record (8 bytes)
+        return _build_monlist_response(peer_count=2, peers_data=b"\x00" * 8)
+
+    with _udp_ntp_monlist_hostile_server("::1", build_monlist) as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    assert data["error"] is None
+    assert [mode for mode, _length in seen] == [3, 7]
+    monlist = data["monlist_response"]
+    assert monlist["error"] is None
+    assert monlist["peer_count"] == 0
+    assert monlist["peers"] == []
+    assert data["is_reflector"] is False
+    assert data["amplification_factor"] is None
+
+
+@requires_ipv6
+def test_ntp_hostile_monlist_status_error_bit_over_ipv6_loopback() -> None:
+    """Hostile monlist: status error bit set -> in-band error, no crash."""
+
+    def build_monlist() -> bytes:
+        # count=1 with one complete peer record and the status error bit set
+        return _build_monlist_response(peer_count=1, error_bit=True)
+
+    with _udp_ntp_monlist_hostile_server("::1", build_monlist) as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    assert data["error"] is None
+    assert [mode for mode, _length in seen] == [3, 7]
+    monlist = data["monlist_response"]
+    assert isinstance(monlist["error"], str) and monlist["error"] != ""
+    assert "error" in monlist["error"].lower()
 
 
 @requires_ipv6
