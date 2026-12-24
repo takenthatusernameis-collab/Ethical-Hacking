@@ -119,3 +119,28 @@ Nothing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` u
 - Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+---
+
+## New this session (Thu Dec 24 2026): independent baseline re-verification; none pending
+
+No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Independently confirmed the baseline first-hand rather than trusting prior claims:
+
+- `python -m pytest -q` -> **74558 passed, 147 skipped, 0 failed**
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**
+- `python3 check_readme.py` -> **54 commands, no drift, exit 0**
+
+### What changed
+Nothing. No source or test changes made; no reproducible gap found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no behavioral-vs-documented-contract gap. Intentionally out of scope: `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error), `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green with no demonstrated gap (74558 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually (controller commits).
