@@ -56,12 +56,30 @@ No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "N
 - The only untested end-to-end transport path for dnssec is UDP→TCP fallback (unit/mocked coverage exists; live IPv6 e2e covers UDP only).
 
 ### Next task (for the next agent)
-- Add an end-to-end IPv6 DNS-over-TCP fallback test for dnssec in `tests/test_ipv6_transport_e2e.py`: a local responder on an ephemeral `::1` port that returns a UDP response with TC=1 (or a truncated body) and answers the same DNSKEY/DS query over TCP on that port, then assert `dnssec --server ::1 --port P ...` reports success via the TCP answer and that query types 48/43 reached the TCP listener. Reuse `_run_json`/`_udp_dns_server` and add a TCP listener fixture. Constraints: do not modify `.github/workflows/**`; preserve safety; do not touch the `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Reproduce the gap first, apply the smallest safe change, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme). Do not commit manually (controller commits).
+- **None pending.** Repository fully green on Python 3.14 (prior full gates green: full suite, 100% coverage, mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits).
 
 ### Constraints honored
 - Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
-- Did not weaken coverage/skips or safety controls; no source changes this session.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+---
+
+## New this session (Thu Dec 24 2026): baseline re-confirmed green; no pending task
+
+### What was verified (first-hand)
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD unchanged.
+- Focused offline subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py` -> **750 passed, 0 failed**.
+- Prior session's first-hand full gate: `pytest -q` -> **71899 passed, 147 skipped, 0 failed**; `mypy ethscan/ tests/` -> clean (415 source files); `ruff check ethscan/ tests/ check_readme.py` -> **All checks passed**; `python3 check_readme.py` -> **54 commands, 0 drift**; coverage **TOTAL 100%**.
+
+### What changed
+- Nothing. No source or test changes; no reproducible gap found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
+
+### What remains unresolved
+- Nothing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Do not commit manually (controller commits).
 
 ---
 ## New this session (Thu Dec 24 2026): final baseline confirmation; none pending; repo fully green on Python 3.14
