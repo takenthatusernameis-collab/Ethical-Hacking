@@ -231,6 +231,7 @@ def test_write_text_atomicity_on_failure(tmp_path, monkeypatch) -> None:
     """A failed mid-write leaves the destination intact and removes the temp file."""
     path = tmp_path / "file.txt"
     path.write_text("original\n")
+    path.chmod(0o640)
 
     import ethscan.fileio as fileio
 
@@ -244,6 +245,7 @@ def test_write_text_atomicity_on_failure(tmp_path, monkeypatch) -> None:
         fileio._atomic_write(path, boom)
 
     assert path.read_text() == "original\n"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
     # No leftover temp files in the directory.
     leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("file.txt.")]
     assert leftovers == []
@@ -252,6 +254,7 @@ def test_write_text_atomicity_on_failure(tmp_path, monkeypatch) -> None:
 def test_write_json_atomicity_on_failure(tmp_path) -> None:
     path = tmp_path / "file.json"
     path.write_text('{"old": true}\n')
+    path.chmod(0o600)
 
     import ethscan.fileio as fileio
 
@@ -263,7 +266,30 @@ def test_write_json_atomicity_on_failure(tmp_path) -> None:
         fileio._atomic_write(path, boom)
 
     assert path.read_text() == '{"old": true}\n'
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
     leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("file.json.")]
+    assert leftovers == []
+
+
+def test_atomic_write_chmod_failure_leaves_destination_intact(tmp_path, monkeypatch) -> None:
+    """A failure applying the destination mode leaves the old file intact."""
+    path = tmp_path / "file.txt"
+    path.write_text("original\n")
+    path.chmod(0o640)
+
+    import ethscan.fileio as fileio
+
+    def chmod_raises(*args: object, **kwargs: object) -> None:
+        raise OSError("chmod failed")
+
+    monkeypatch.setattr(fileio.os, "chmod", chmod_raises)
+
+    with pytest.raises(OSError, match="chmod failed"):
+        fileio.write_text(path, "updated\n")
+
+    assert path.read_text() == "original\n"
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+    leftovers = [p for p in tmp_path.iterdir() if p.name.startswith("file.txt.")]
     assert leftovers == []
 
 

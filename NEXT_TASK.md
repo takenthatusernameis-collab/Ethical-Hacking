@@ -1,3 +1,17 @@
+## New this session (Thu Dec 24 2026): verified the committed file permission-preservation fix (c86f54a); none pending for code; repo fully green on Python 3.14
+
+The previous session committed `c86f54a` (`ethscan/fileio.py` + tests) so `_atomic_write` preserves existing destination permission bits across in-place rewrites. Independently verified first-hand this session: focused `tests/test_fileio.py`/`tests/test_config.py` -> 244 passed; full suite with coverage -> **74548 passed, 147 skipped, 0 failed**, **100% (17264 stmts, 0 missing)**; mypy/ruff/check_readme all clean. Test hardening in `tests/test_fileio.py` is left uncommitted for the controller to commit.
+
+### Next task (for the next agent)
+- **None pending for code.** Repo green at 100% coverage on Python 3.14 (prior full gates green on CPython 3.10.22: 74534 passed, 152 skipped, 0 failed). Optional breadth follow-up: CPython 3.11–3.13 matrix (install each via uv into /tmp, run the focused offline subset); do not re-run 3.10/3.14 as progress. Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Source (`ethscan/`) untouched this session; only `tests/test_fileio.py` hardening.
+- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or `ethscan/cli.py:4318` unreachable guard.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): None pending; repository fully green on Python 3.14
 
 No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." Independently confirmed the baseline first-hand: working tree clean, branch `main` up to date with `origin/main`, focused offline subset 750 passed / 0 failed, check_readme 54 commands no drift exit 0. No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).

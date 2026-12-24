@@ -1,3 +1,26 @@
+## New this session (Thu Dec 24 2026): verified the file permission-preservation fix and hardened atomic-write failure tests
+
+The previous session committed `c86f54a` (`ethscan/fileio.py` + `tests/test_config.py` + `tests/test_fileio.py`) which makes `_atomic_write` preserve an existing destination's permission bits across in-place rewrites instead of resetting it to the temp default (0o600). Independently verified first-hand:
+
+- `ethscan/fileio.py:270-283`: `_atomic_write` now reads `stat.S_IMODE(path.stat().st_mode) & 0o777` before writing and `os.chmod`s the temp to it before `os.replace`; newly created destinations keep the temp default mode (documented). New files were already 0o600 before this commit (temp-file-based), so this is not a regression.
+- `tests/test_fileio.py`: mode-preservation assertions added to the two `atomicity_on_failure` tests plus `test_atomic_write_chmod_failure_leaves_destination_intact` (a chmod failure leaves content, mode, and temp cleanup intact). Source (`ethscan/`) untouched this session.
+
+### What was actually verified (evidence)
+- `python -m pytest tests/test_fileio.py tests/test_config.py` -> **244 passed**.
+- `python -m coverage run --source=ethscan -m pytest -q` -> **74548 passed, 147 skipped, 0 failed** (~10m29s); `coverage report --fail-under=100` -> **100% (17264 stmts, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> **Success**, 426 files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands**, no drift, exit 0.
+
+### What remains unresolved
+- Nothing from this task. Intentionally out of scope: `oracle`/`postgresql` empty-target in-band contract, `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`.
+- The `tests/test_fileio.py` hardening is left **uncommitted** for the controller to commit (per `Do not commit manually`).
+
+### Next task (for the next agent)
+- **None pending for code.** Repo green at 100% coverage on Python 3.14 (prior full gates green on CPython 3.10.22: 74534 passed, 152 skipped, 0 failed). Optional breadth follow-up: CPython 3.11–3.13 matrix (install each via uv into /tmp, run the focused offline subset, expect known below-3.11 skips); do not re-run 3.10/3.14 as progress. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): independent baseline confirmation; none pending; repo fully green
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently confirmed the true baseline first-hand rather than trusting the claim:
