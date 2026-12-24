@@ -1,3 +1,38 @@
+## New this session (Thu Dec 24 2026): e2e DNS-over-TCP fallback verified; test regression fixed
+
+### Assignment execution
+- Prior assignment (NEXT_TASK.md / HANDOFF_NEXT.md first section): add an e2e IPv6 DNS-over-TCP fallback test for dnssec — a local responder on ephemeral ::1 returns UDP TC=1 and answers the same DNSKEY/DS query over TCP, then assert `dnssec --server ::1 --port P` succeeds via TCP and qtypes 48/43 reached the TCP listener.
+- That implementation was already committed in HEAD 95aad64 (the commit after this handoff was written): `ethscan/dnssec.py` now falls back to TCP when the TC bit is set for both the dnspython and raw backends, plus `tests/test_ipv6_transport_e2e.py` has `test_dnssec_falls_back_to_tcp_on_truncated_udp_response` and `test_dnssec_raw_backend_falls_back_to_tcp_on_truncated_udp_response`. On execution I verified those first: 8/8 IPv6 e2e tests pass.
+- The new TC check exposed a regression: `_is_truncated_response` misread the unit tests' fake 4-byte `b"resp"` payload as TC=1 (0x7370 has 0x0200 set), so `test_query_dnskey_raw_udp_success` and `test_query_ds_raw_udp_success` failed with "no response". Root cause was the fake responses not being valid DNS wire messages, not the source fix.
+- Fix (smallest reversible, test-only): the two success tests now use a minimal valid 12-byte DNS response (flags 0x8180, no TC); added TC-fallback unit tests for both raw DNSSKEY and DS backends plus `_is_truncated_response` edge cases (None, short, TC set, TC clear). No `ethscan/` source changes this session.
+
+### What was actually verified (first-hand evidence)
+- `python -m pytest tests/test_dnssec.py tests/test_dnssec_branch_gaps.py tests/test_ipv6_transport_e2e.py -q` -> **160 passed**.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74555 passed, 147 skipped, 0 failed**; coverage TOTAL **100%** (17270 stmts, 6620 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, no drift, exit 0**.
+- `python oracle_verify_dnssec.py` -> all parsers + `_build_dns_query` OK, exit 0.
+- `git diff --check` clean; working tree has `tests/test_dnssec.py` (test-only fix) plus these two handoff docs modified; no `ethscan/` source changes. HEAD 95aad64 already contains the assigned e2e work; the controller must commit the test fix. Do not commit manually.
+- Negative check: with the TC bit cleared in `_TRUNCATED_DNS_RESPONSE`, both TC-fallback tests fail (verified in-process). The success tests use a valid TC-clear DNS response; the oracle is not vacuous.
+
+### What remains unresolved
+- The dnspython TC fallback **failure path** is not permanently e2e-tested. I probed it with a throwaway test (not committed): a UDP responder returning TC=1 with no TCP listener on the same ::1 port. Result: CLI exit 0, `validated is False`, `dnskey.success`/`ds.success` False, in-band errors `[Errno 111] Connection refused`, no traceback. This is acceptable behavior but has no regression test.
+- `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. `.github/workflows/**` untouched.
+- Note: older sections of this file/HEAD 27d54a1 are stale; current HEAD is 95aad64 and the working tree has the uncommitted test fix.
+
+### Next task (for the next agent)
+- Add an e2e IPv6 test for the dnspython backend TC fallback **failure path** in `tests/test_ipv6_transport_e2e.py`: a local responder on ephemeral ::1 returns TC=1 (well-formed, question-only response, no OPT trailing junk) on UDP with no TCP listener on that port; run `dnssec --server ::1 --port P --target example.com --output-format json` (timeout ~1.0) and assert exit 0, `validated is False`, `dnskey.success is False`, `ds.success is False`, non-empty in-band `dnskey.error`/`ds.error`, `"Traceback" not in output`, and both qtypes 48/43 reached UDP. Reuse `_udp_tcp_dns_server`/`_udp_dns_server` patterns but use a UDP-only TC responder (do not copy the trailing OPT record, or dnspython raises "extra junk" — that was a probe artifact, not product behavior).
+- Then rerun focused (`tests/test_ipv6_transport_e2e.py`, `tests/test_dnssec.py`) and the full gate (coverage/mypy/ruff/check_readme/oracle_verify_dnssec). If green, no further pending work; repo is otherwise fully green.
+- Constraints: do not modify `.github/workflows/**`; preserve safety; do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`; do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, the intentional oracle/postgresql empty-target contract, or cli.py:4318.
+- Did not weaken coverage/skips or safety controls. No `ethscan/` source changes this session; only a test-only regression fix in `tests/test_dnssec.py`.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): dnssec `_build_dns_query` oracle verification added
 
 ### This session

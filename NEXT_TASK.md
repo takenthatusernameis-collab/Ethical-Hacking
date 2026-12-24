@@ -1,3 +1,23 @@
+## New this session (Thu Dec 24 2026): e2e DNS-over-TCP fallback verified; test regression fixed
+
+### Assignment execution
+- Prior assignment: add an e2e IPv6 DNS-over-TCP fallback test for dnssec (UDP TC=1 + TCP answers for DNSKEY/DS, assert success via TCP and qtypes 48/43 on TCP).
+- That work was already committed in HEAD 95aad64 (dnspython + raw TC-bit fallback in `ethscan/dnssec.py`; two new e2e tests in `tests/test_ipv6_transport_e2e.py`). Verified: 8/8 IPv6 e2e tests pass.
+- The new TC check broke two raw unit tests because their fake `b"resp"` payload was misread as TC=1 (0x7370 & 0x0200). Fixed test-only: those tests now use a minimal valid TC-clear DNS response; added TC-fallback unit tests for raw DNSSKEY and DS plus `_is_truncated_response` edge cases. No `ethscan/` source changes.
+- Verified: focused 160 passed; full suite 74555 passed / 147 skipped / 0 failed; coverage 100% (17270 stmts, 6620 branches, 0 missing); mypy clean (426 files); ruff clean; check_readme 54 commands 0 drift; `oracle_verify_dnssec.py` all OK; `git diff --check` clean. Functional change is only `tests/test_dnssec.py` (uncommitted); the two handoff docs are also updated. Controller commits.
+- Probed the untested dnspython TC failure path with a throwaway UDP TC responder and no TCP listener: exit 0, validated False, in-band `[Errno 111] Connection refused`, no traceback. Not yet a permanent test.
+
+### Next task (for the next agent)
+- Add an e2e IPv6 dnspython TC-fallback **failure-path** test in `tests/test_ipv6_transport_e2e.py`: UDP-only responder on ephemeral ::1 returning well-formed TC=1 (question-only, no trailing OPT) with no TCP listener; run `dnssec --server ::1 --port P --target example.com --output-format json`; assert exit 0, validated False, dnskey/ds success False, non-empty in-band errors, no "Traceback", and qtypes 48/43 reached UDP. Reuse existing helpers; do not copy trailing OPT or dnspython will raise "extra junk" (probe artifact, not product behavior).
+- Then rerun focused and full gates (coverage/mypy/ruff/check_readme/oracle_verify_dnssec). Constraints: no `.github/workflows/**` changes; preserve safety; do not touch the intentional oracle/postgresql empty-target contract or cli.py:4318; do not commit manually (controller commits). If green, no further pending work.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, the intentional oracle/postgresql empty-target contract, or cli.py:4318.
+- Did not weaken coverage/skips or safety controls; no `ethscan/` source changes; test-only fix in `tests/test_dnssec.py`.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): dnssec `_build_dns_query` oracle verification added
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Selected a bounded, high-value task: `ethscan.dnssec._build_dns_query` had unit tests but no independent stdlib oracle. Added `oracle_verify_dnssec.py` coverage (5 functions total, 0 mismatches) and `tests/test_oracle_verify_dnssec.py` (+2 tests, 5 total). No `ethscan/` source changes. Negative mutation probe caught all 4 injected bugs. Verified: oracle 0 mismatches; focused 147 passed; full suite 74550 passed / 147 skipped / 0 failed; coverage TOTAL 100% (17264 stmts, 6616 branches, 0 missing); mypy clean (427 files); ruff clean; check_readme 54 commands, 0 drift; `git diff --check` clean. Only `oracle_verify_dnssec.py` and `tests/test_oracle_verify_dnssec.py` modified.

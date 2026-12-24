@@ -21,6 +21,7 @@ from ethscan.dnssec import (
     _build_dns_query,
     _call_transport,
     _call_with_port,
+    _is_truncated_response,
     _markdown_escape,
     _parse_dns_name,
     _parse_dnskey_response,
@@ -1442,13 +1443,36 @@ def test_resolve_nameservers_restores_default_socket_timeout() -> None:
             socket.setdefaulttimeout(previous)
 
 
+_MINIMAL_DNS_RESPONSE = struct.pack(">HHHHHH", 0x1234, 0x8180, 0, 0, 0, 0)
+_TRUNCATED_DNS_RESPONSE = _MINIMAL_DNS_RESPONSE[:2] + b"\x83\x80" + _MINIMAL_DNS_RESPONSE[4:]
+
+
 def test_query_dnskey_raw_udp_success() -> None:
-    with patch("ethscan.dnssec._query_udp", return_value=b"resp") as mudp, \
+    with patch("ethscan.dnssec._query_udp", return_value=_MINIMAL_DNS_RESPONSE) as mudp, \
          patch("ethscan.dnssec._parse_dnskey_response", return_value={"success": True, "keys": [], "error": None}) as mp:
         r = _query_dnskey_raw("1.2.3.4", "example.com", 1.0)
         assert r == {"success": True, "keys": [], "error": None}
         mudp.assert_called_once_with("1.2.3.4", ANY, 1.0)
-        mp.assert_called_once_with(b"resp", "example.com")
+        mp.assert_called_once_with(_MINIMAL_DNS_RESPONSE, "example.com")
+
+
+def test_query_dnskey_raw_udp_truncated_falls_back_to_tcp() -> None:
+    with patch("ethscan.dnssec._query_udp", return_value=_TRUNCATED_DNS_RESPONSE) as mudp, \
+         patch("ethscan.dnssec._query_tcp", return_value=_MINIMAL_DNS_RESPONSE) as mtcp, \
+         patch("ethscan.dnssec._parse_dnskey_response", return_value={"success": True, "keys": [1], "error": None}) as mp:
+        r = _query_dnskey_raw("1.2.3.4", "example.com", 1.0)
+        assert r == {"success": True, "keys": [1], "error": None}
+        mudp.assert_called_once_with("1.2.3.4", ANY, 1.0)
+        mtcp.assert_called_once_with("1.2.3.4", ANY, 1.0)
+        mp.assert_called_once_with(_MINIMAL_DNS_RESPONSE, "example.com")
+
+
+def test_is_truncated_response() -> None:
+    assert _is_truncated_response(_TRUNCATED_DNS_RESPONSE) is True
+    assert _is_truncated_response(_MINIMAL_DNS_RESPONSE) is False
+    assert _is_truncated_response(None) is False
+    assert _is_truncated_response(b"ab") is False
+    assert _is_truncated_response(b"abc") is False
 
 
 def test_query_dnskey_raw_udp_none_falls_back_to_tcp() -> None:
@@ -1476,11 +1500,23 @@ def test_query_dnskey_raw_both_none() -> None:
 
 
 def test_query_ds_raw_udp_success() -> None:
-    with patch("ethscan.dnssec._query_udp", return_value=b"resp"), \
+    with patch("ethscan.dnssec._query_udp", return_value=_MINIMAL_DNS_RESPONSE) as mudp, \
          patch("ethscan.dnssec._parse_ds_response", return_value={"success": True, "records": [], "error": None}) as mp:
         r = _query_ds_raw("1.2.3.4", "example.com", 1.0)
         assert r == {"success": True, "records": [], "error": None}
-        mp.assert_called_once_with(b"resp", "example.com")
+        mudp.assert_called_once_with("1.2.3.4", ANY, 1.0)
+        mp.assert_called_once_with(_MINIMAL_DNS_RESPONSE, "example.com")
+
+
+def test_query_ds_raw_udp_truncated_falls_back_to_tcp() -> None:
+    with patch("ethscan.dnssec._query_udp", return_value=_TRUNCATED_DNS_RESPONSE) as mudp, \
+         patch("ethscan.dnssec._query_tcp", return_value=_MINIMAL_DNS_RESPONSE) as mtcp, \
+         patch("ethscan.dnssec._parse_ds_response", return_value={"success": True, "records": [1], "error": None}) as mp:
+        r = _query_ds_raw("1.2.3.4", "example.com", 1.0)
+        assert r == {"success": True, "records": [1], "error": None}
+        mudp.assert_called_once_with("1.2.3.4", ANY, 1.0)
+        mtcp.assert_called_once_with("1.2.3.4", ANY, 1.0)
+        mp.assert_called_once_with(_MINIMAL_DNS_RESPONSE, "example.com")
 
 
 def test_query_ds_raw_udp_none_falls_back_to_tcp() -> None:
