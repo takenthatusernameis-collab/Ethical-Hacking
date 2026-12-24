@@ -1,3 +1,31 @@
+## New this session (Thu Dec 24 2026): runtime-verified the declared Python >=3.10 floor on real CPython 3.10.22; none pending; repo fully green (no repo changes)
+
+No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." Rather than re-run the 3.14 suite as verification-only progress, I verified a real declared-support dimension that had ZERO runtime evidence (only the static AST guard tests/test_python_version_compat.py): the project's requires-python >=3.10 floor.
+
+### Method (all outside the repo; no source/test edits)
+- Installed uv (0.14.0) and CPython 3.10.22 into /tmp; created /tmp/venv310; installed the repo editable with [dev,dns] + dnspython 2.8.0 + pip. (An early uv venv lacked pip, causing 2 packaging-test failures that were an environment artifact, not a repo bug; resolved by installing pip and re-running.)
+- The suite is offline/loopback; no network needed at test time.
+
+### What was actually verified (first-hand, this session)
+- Import smoke on 3.10.22: all 59 ethscan modules import cleanly (0 import failures).
+- Full suite on 3.10.22 with pip: `python -m pytest -q -p no:cacheprovider` -> **74525 passed, 152 skipped, 0 failed** in 742.02s. (First full run without pip in the uv venv: 74523 passed / 152 skipped / 2 failed, both test_packaging.py wheel+sdist install failures caused solely by "No module named pip"; after installing pip, test_packaging.py is 13/13 and the clean full run is 74525/152/0.)
+- The 5 extra skips vs the 3.14 baseline (152 vs 147) are the documented int-to-str digit-limit tests that skip below 3.11 where the limit does not apply — expected, not failures.
+- tests/test_python_version_compat.py passes on 3.10 (grammar feature_version floor + API scan), consistent with the static guard.
+- Packaging wheel/sdist build, isolated install, and run (console script / offline validate) all succeed on 3.10.
+
+### What changed
+- None in the repo. No ethscan/ source and no tests/ edits; working tree left clean at HEAD f554bfd (handoff-note edits only, uncommitted for the controller). All artifacts (uv, CPython 3.10.22, /tmp/venv310) live under /tmp.
+
+### What remains unresolved
+- Nothing from this task. The >=3.10 floor is now runtime-verified, not just statically guarded.
+- Optional, not attempted (needs additional interpreters, outside this session): a 3.11/3.12/3.13 matrix for extra coverage. Only 3.10 and 3.14 were verified here.
+- Preserved intentionally out-of-scope and untouched: oracle/postgresql empty-target in-band contract, cli.py unreachable guard, PBKDF2+NTLM, documented IPv6/PBKDF2 limitations. Did not modify .github/workflows/**.
+
+### Next task (for the next agent)
+- **None pending.** The 3.10 floor is runtime-verified (74525 passed / 152 skipped / 0 failed on 3.10.22). Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not re-run the 3.14 suite as verification-only progress. Do not modify .github/workflows/**. Do not commit manually (controller commits). If more breadth is wanted, the highest-value optional follow-up is a 3.11-3.13 matrix (install each via uv, run the focused subset), not re-running 3.10/3.14.
+
+---
+
 ## New this session (Thu Dec 24 2026): independent first-hand re-verification at HEAD db6cfbf; none pending; repo fully green (no code changes)
 
 No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I did not fabricate work or pass off a verification-only run as progress. Independently re-verified the true baseline first-hand:
