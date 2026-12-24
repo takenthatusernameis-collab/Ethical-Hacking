@@ -6,15 +6,15 @@ No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both sa
 
 - `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 4790d81.
 - `python --version` -> Python 3.14.4.
-- All 58 `oracle_verify_*.py` scripts -> **exit=0** (each ran silently on success, no mismatches).
-- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed** (focused offline subset, ~5s).
+- Focused offline subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py` -> **750 passed** (~5s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 CLI commands; no drift; exit 0**.
+- `python3 oracle_verify_cidr.py`, `oracle_verify_target.py`, `oracle_verify_netbios.py` -> **all passed, 0 mismatches**.
 
 ### What was actually verified (evidence, first-hand)
 
-Focused offline subset 750/0; all 58 oracle_verify scripts exit=0; mypy clean (426 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; no source or test changes made.
+Focused offline subset 750/0; all 3 oracle_verify scripts exit 0; mypy clean (426 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; no source or test changes made.
 
 ### What changed
 
