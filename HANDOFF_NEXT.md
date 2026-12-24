@@ -2679,3 +2679,21 @@ Focused offline subset 750/0; mypy clean (425 files); ruff clean; check_readme 5
 
 ### Next task (for the next agent)
 - **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+## New this session (Thu Dec 24 2026): fixed PBKDF2 huge-iterations OverflowError; added CLI fuzz guard
+
+### What changed
+- `ethscan/hash.py`: `_compute_pbkdf2_hash` now rejects iterations > 1,000,000 (raises ValueError, surfaced in-band as `error`) and wraps the hashlib call to convert OverflowError/ValueError into ValueError instead of crashing. md4 path also guarded by the same bound.
+- `tests/test_cli_fuzz.py`: new seeded (seed 42) CLI fuzz regression guard covering option interactions for hash/cidr/radix/validate/jwt/audit/version/completion; asserts no traceback and valid JSON on exit 0.
+
+### What was verified
+- `python -m pytest tests/test_hash.py tests/test_cli_fuzz.py -q` -> 182 passed.
+- `python -m mypy ethscan/hash.py` -> Success.
+- `python -m ruff check ethscan/hash.py tests/test_cli_fuzz.py` -> All checks passed.
+- Manual: `hash --iterations 999999999999999999999` now returns in-band error, exit 0.
+
+### What remains unresolved
+- Nothing from this task. oracle/postgresql empty-target and cli.py:4318 unreachable guard remain intentionally out of scope. Do not modify .github/workflows/**.
+
+### Next task
+- None pending. Resume only if a concrete issue is reported; reproduce concretely before fixing. Do not modify .github/workflows/**. Do not commit manually (controller commits).

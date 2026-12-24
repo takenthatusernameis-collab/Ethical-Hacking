@@ -347,6 +347,10 @@ def _compute_pbkdf2_hash(
     """
     if iterations <= 0:
         raise ValueError("iterations must be a positive integer.")
+    # Guard against absurdly large iteration counts that would either overflow
+    # the C implementation (OverflowError) or run for an unreasonable time.
+    if iterations > 1_000_000:
+        raise ValueError("iterations must be <= 1000000.")
     name = _hashlib_name(algorithm)
     if name is None:
         if algorithm == "md4":
@@ -359,12 +363,15 @@ def _compute_pbkdf2_hash(
         raise ValueError(
             f"Algorithm '{algorithm}' does not support PBKDF2 (no hashlib name)."
         )
-    return hashlib.pbkdf2_hmac(
-        name,
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        iterations,
-    ).hex()
+    try:
+        return hashlib.pbkdf2_hmac(
+            name,
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            iterations,
+        ).hex()
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"PBKDF2 computation failed: {exc}") from exc
 
 
 def _compute_password_hash(
