@@ -14,7 +14,9 @@ The oracles here are *independent* of the implementation under test:
   a hostile digest matrix (lengths, non-hex, casing, whitespace, empty).
 - ``_compute_hash`` / ``_compute_password_hash`` (md5/sha1/sha256/sha512 and
   the salt / pepper / PBKDF2 combinations) are checked against direct
-  ``hashlib`` / ``hmac`` constructions.
+  ``hashlib`` / ``hmac`` constructions. When ``pepper`` and ``iterations``
+  are combined, the pepper HMACs the hex-encoded PBKDF2 digest (the tool's
+  canonical digest representation).
 
 Only the standard library is used (``hashlib``, ``hmac``, ``string``).
 """

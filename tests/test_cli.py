@@ -17372,6 +17372,41 @@ def test_hash_iterations_with_pepper() -> None:
     assert parsed["results"][0]["iterations"] == 1000
 
 
+def test_hash_iterations_pepper_md4_cli_roundtrip() -> None:
+    import json
+
+    from ethscan.hash import _md4_hmac_hex
+
+    pbkdf2_hex = "1a87747a9ec8f83f194a7b279d89e593"
+    expected = _md4_hmac_hex(b"secretpepper", pbkdf2_hex.encode("utf-8"))
+    runner = CliRunner()
+    base = [
+        "hash",
+        "--password",
+        "password",
+        "--salt",
+        "saltvalue",
+        "--pepper",
+        "secretpepper",
+        "--iterations",
+        "1000",
+        "--algorithm",
+        "md4",
+        "--format",
+        "json",
+    ]
+    result = runner.invoke(cli, base)
+    assert result.exit_code == 0
+    parsed = json.loads(result.output)
+    assert parsed["results"][0]["hash"] == expected
+    assert parsed["results"][0]["pepper"] is True
+    assert parsed["results"][0]["iterations"] == 1000
+    check = runner.invoke(cli, base + ["--check", expected])
+    assert check.exit_code == 0
+    check_parsed = json.loads(check.output)
+    assert check_parsed["match"] is True
+
+
 def test_hash_iterations_markdown() -> None:
     runner = CliRunner()
     result = runner.invoke(

@@ -403,8 +403,8 @@ def _compute_password_hash(
       pepper is the HMAC key: ``HMAC(pepper, salt + password, algorithm)``.
     - When ``iterations`` is supplied, PBKDF2-HMAC is used instead of the
       single-pass hash (requires ``salt``). When ``pepper`` is also supplied,
-      the pepper is applied as an HMAC layer over the PBKDF2 digest:
-      ``HMAC(pepper, PBKDF2(algorithm, password, salt, iterations), algorithm)``.
+      the pepper is applied as an HMAC layer over the hex-encoded PBKDF2
+      digest: ``HMAC(pepper, hex(PBKDF2(algorithm, password, salt, iterations)), algorithm)``.
     - When neither ``salt`` nor ``pepper`` nor ``iterations`` is supplied this
       behaves identically to ``_compute_hash``.
 
