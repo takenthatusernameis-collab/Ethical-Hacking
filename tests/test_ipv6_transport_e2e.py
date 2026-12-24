@@ -1099,3 +1099,44 @@ def test_dnssec_dnspython_tcp_fallback_failure_path_no_tcp_listener() -> None:
     assert "Traceback" not in data["ds"]["error"], data["ds"]["error"]
     assert dnssec.DNSKEY_QTYPE in seen, f"DNSKEY query never reached UDP (saw {seen})"
     assert dnssec.DS_QTYPE in seen, f"DS query never reached UDP (saw {seen})"
+
+
+@requires_ipv6
+def test_ntp_monlist_count_mismatch_yields_empty_peers_over_ipv6_loopback() -> None:
+    """Monlist count=2 but only one complete peer record -> parser yields 0 peers."""
+    with _udp_ntp_monlist_hostile_server(
+        "::1",
+        lambda: _build_monlist_response(peer_count=2, peers_data=b"\x7f\x00\x00\x01\x00\x00\x03\xd2\x03\x04"),
+    ) as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            ["ntp", "--target", f"[::1]:{port}", "--timeout", "2", "--output-format", "json"],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    monlist = data["monlist_response"]
+    assert monlist is not None
+    assert monlist["peer_count"] == 0
+    assert monlist["peers"] == []
+    assert monlist["error"] is None
+
+
+@requires_ipv6
+def test_ntp_monlist_error_bit_surfaces_inband_error_over_ipv6_loopback() -> None:
+    """Monlist response with status error bit -> in-band error string."""
+    with _udp_ntp_monlist_hostile_server(
+        "::1", lambda: _build_monlist_response(peer_count=1, error_bit=True)
+    ) as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            ["ntp", "--target", f"[::1]:{port}", "--timeout", "2", "--output-format", "json"],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    monlist = data["monlist_response"]
+    assert monlist is not None
+    assert isinstance(monlist["error"], str) and monlist["error"]
