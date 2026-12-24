@@ -121,6 +121,43 @@ def _udp_dns_server(host: str) -> Iterator[tuple[socket.socket, int, list[int]]]
         server.close()
 
 
+@contextmanager
+def _udp_tc_only_dns_server(host: str) -> Iterator[tuple[socket.socket, int, list[int]]]:
+    """UDP-only DNS responder that answers every query with TC=1, question-only.
+
+    No TCP listener runs on the port, so the dnspython backend's TCP fallback
+    (triggered by the TC bit) cannot complete. The question section is echoed
+    back with no trailing OPT or additional records; the observed qtypes are
+    returned so a test can prove both queries reached UDP.
+    """
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[int] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            seen.append(_dns_qtype(data))
+            header = data[:2] + b"\x83\x80" + struct.pack(">HHHH", 1, 0, 0, 0)
+            try:
+                server.sendto(header + data[12:_dns_question_end(data)], addr)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
+
+
 DNSKEY_RDATA = struct.pack(">H", 257) + bytes([3, 8]) + b"\x01\x02\x03\x04\x05"
 DS_RDATA = struct.pack(">H", 0x1234) + bytes([8, 2]) + b"\xaa" * 32
 
@@ -612,3 +649,49 @@ def test_dnssec_raw_backend_falls_back_to_tcp_on_truncated_udp_response(
     assert len(data["ds"]["records"]) == 1
     assert dnssec.DNSKEY_QTYPE in udp_seen and dnssec.DS_QTYPE in udp_seen
     assert dnssec.DNSKEY_QTYPE in tcp_seen and dnssec.DS_QTYPE in tcp_seen
+
+
+@requires_ipv6
+def test_dnssec_dnspython_tcp_fallback_failure_path_no_tcp_listener() -> None:
+    """dnspython TC=1 with no TCP listener fails in-band, no traceback.
+
+    A UDP-only responder on an ephemeral ::1 port returns a well-formed TC=1
+    (question-only) response with no trailing OPT. The dnspython backend retries
+    over TCP, but no TCP listener exists, so the connect is refused. The command
+    must exit 0 and surface the transport failure inside the JSON body instead
+    of raising a traceback; both DNSKEY (48) and DS (43) queries must reach UDP.
+    """
+    with _udp_tc_only_dns_server("::1") as (_server, port, seen):
+        runner = CliRunner()
+        result = runner.invoke(
+            cli,
+            [
+                "dnssec",
+                "--target",
+                "example.com",
+                "--server",
+                "::1",
+                "--port",
+                str(port),
+                "--timeout",
+                "1.0",
+                "--output-format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output, result.output
+    data = json.loads(result.output)
+
+    assert data["target"] == "example.com"
+    assert data["domain"] == "example.com"
+    assert data["validated"] is False
+    assert data["dnskey"]["success"] is False
+    assert isinstance(data["dnskey"]["error"], str) and data["dnskey"]["error"]
+    assert "Traceback" not in data["dnskey"]["error"], data["dnskey"]["error"]
+    assert data["ds"]["success"] is False
+    assert isinstance(data["ds"]["error"], str) and data["ds"]["error"]
+    assert "Traceback" not in data["ds"]["error"], data["ds"]["error"]
+    assert dnssec.DNSKEY_QTYPE in seen, f"DNSKEY query never reached UDP (saw {seen})"
+    assert dnssec.DS_QTYPE in seen, f"DS query never reached UDP (saw {seen})"

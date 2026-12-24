@@ -1,3 +1,32 @@
+## New this session (Thu Dec 24 2026): dnspython TC-fallback failure-path e2e test added; repo fully green
+
+### Assignment execution
+- Prior assignment (NEXT_TASK.md / HANDOFF_NEXT.md): add an e2e IPv6 dnspython TC-fallback failure-path test in tests/test_ipv6_transport_e2e.py — a UDP-only responder on ephemeral ::1 returning well-formed TC=1 (question-only, no trailing OPT) with no TCP listener; run `dnssec --server ::1 --port P --target example.com --output-format json` (timeout ~1.0); assert exit 0, validated False, dnskey/ds success False, non-empty in-band errors, no "Traceback", qtypes 48/43 reached UDP.
+- Added `_udp_tc_only_dns_server` context manager (UDP-only TC=1 question-only responder, no TCP listener) and `test_dnssec_dnspython_tcp_fallback_failure_path_no_tcp_listener`. Verified first-hand: 9/9 IPv6 e2e tests pass including the new failure-path test; the responder records qtypes 48 and 43 on UDP with no TCP listener present.
+- No `ethscan/` source changes; test-only addition.
+
+### What was actually verified (first-hand evidence)
+- `python -m pytest tests/test_ipv6_transport_e2e.py tests/test_dnssec.py tests/test_dnssec_branch_gaps.py tests/test_oracle_verify_dnssec.py -q` -> **167 passed**.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74556 passed, 147 skipped, 0 failed**; coverage TOTAL **100%** (17270 stmts, 6620 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 CLI commands, no drift, exit 0**.
+- `python oracle_verify_dnssec.py` -> all OK, exit 0.
+- `git diff --check` clean; only `tests/test_ipv6_transport_e2e.py` modified (+83 lines); no `ethscan/` source changes.
+
+### What remains unresolved
+- None. `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. `.github/workflows/**` untouched.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14 (full suite 74556 passed / 147 skipped / 0 failed, 100% coverage, mypy/ruff/check_readme/oracle_verify all clean). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the `ethscan/cli.py:4318` unreachable guard. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or cli.py:4318.
+- Did not weaken coverage/skips or safety controls; no `ethscan/` source changes; test-only addition in `tests/test_ipv6_transport_e2e.py`.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): e2e DNS-over-TCP fallback verified; test regression fixed
 
 ### Assignment execution
