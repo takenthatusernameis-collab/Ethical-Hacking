@@ -64,6 +64,12 @@ MD4_AVAILABLE = True
 
 _MD4_MASK = 0xFFFFFFFF
 
+# PBKDF2 iteration ceiling. The hashlib path is C-accelerated (~0.4s at
+# 1M iterations), while the pure-Python MD4 fallback costs roughly 90us per
+# iteration (~9s at 100k), so that path needs a much lower ceiling.
+_MAX_PBKDF2_ITERATIONS = 1_000_000
+_MAX_PBKDF2_ITERATIONS_PURE_PYTHON = 100_000
+
 
 def _rol32(value: int, shift: int) -> int:
     """Rotate a 32-bit integer left by ``shift`` bits."""
@@ -342,18 +348,22 @@ def _compute_pbkdf2_hash(
         Hex digest of ``PBKDF2-HMAC(algorithm, password, salt, iterations)``.
 
     Raises:
-        ValueError: If the algorithm does not support PBKDF2 (e.g. NTLM) or
-            iterations is not positive.
+        ValueError: If the algorithm does not support PBKDF2 (e.g. NTLM),
+            iterations is not positive, or iterations exceeds the
+            implementation-specific ceiling.
     """
     if iterations <= 0:
         raise ValueError("iterations must be a positive integer.")
-    # Guard against absurdly large iteration counts that would either overflow
-    # the C implementation (OverflowError) or run for an unreasonable time.
-    if iterations > 1_000_000:
-        raise ValueError("iterations must be <= 1000000.")
     name = _hashlib_name(algorithm)
     if name is None:
         if algorithm == "md4":
+            # The pure-Python MD4 fallback is orders of magnitude slower than
+            # the C implementation, so cap it well below the hashlib ceiling.
+            if iterations > _MAX_PBKDF2_ITERATIONS_PURE_PYTHON:
+                raise ValueError(
+                    "iterations must be <= 100000 for md4 "
+                    "(pure-Python implementation)."
+                )
             return _pbkdf2_hmac_md4(
                 password.encode("utf-8"),
                 salt.encode("utf-8"),
@@ -363,6 +373,8 @@ def _compute_pbkdf2_hash(
         raise ValueError(
             f"Algorithm '{algorithm}' does not support PBKDF2 (no hashlib name)."
         )
+    if iterations > _MAX_PBKDF2_ITERATIONS:
+        raise ValueError("iterations must be <= 1000000.")
     try:
         return hashlib.pbkdf2_hmac(
             name,

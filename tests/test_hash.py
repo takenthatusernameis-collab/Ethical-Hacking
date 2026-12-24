@@ -567,6 +567,20 @@ def test_run_check_explicit_algorithm() -> None:
     assert result["algorithm"] == "md5"
 
 
+def test_run_check_md4_iterations_cap_reports_error() -> None:
+    result = run_check(
+        "password",
+        "1a87747a9ec8f83f194a7b279d89e593",
+        algorithm="md4",
+        salt="s",
+        iterations=100_001,
+    )
+    assert result["computed"] is None
+    assert result["match"] is None
+    assert result["error"] is not None
+    assert "<= 100000" in result["error"]
+
+
 def test_run_check_case_insensitive_digest() -> None:
     result = run_check("password", "5F4DCC3B5AA765D61D8327DEB882CF99")
     assert result["match"] is True
@@ -889,6 +903,43 @@ def test_compute_pbkdf2_hash_non_positive_iterations() -> None:
         raise AssertionError("Expected ValueError")
     except ValueError:
         pass
+
+
+def test_compute_pbkdf2_hash_sha256_iteration_cap() -> None:
+    try:
+        _compute_pbkdf2_hash("password", "sha256", "saltvalue", 1_000_001)
+        raise AssertionError("Expected ValueError")
+    except ValueError as exc:
+        assert "<= 1000000" in str(exc)
+
+
+def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap() -> None:
+    # The pure-Python MD4 fallback costs ~90us/iteration, so a 1M cap would
+    # allow a ~90s computation; reject above 100k instead.
+    try:
+        _compute_pbkdf2_hash("password", "md4", "saltvalue", 100_001)
+        raise AssertionError("Expected ValueError")
+    except ValueError as exc:
+        assert "<= 100000" in str(exc)
+
+
+def test_run_hash_md4_iterations_cap() -> None:
+    result = run_hash(["password"], "md4", salt="s", iterations=100_001)
+    assert result["results"][0]["error"] is not None
+    assert result["results"][0]["hash"] is None
+
+
+def test_compute_pbkdf2_hash_wraps_hashlib_errors() -> None:
+    from unittest.mock import patch
+
+    for exc in (OverflowError("overflow"), ValueError("bad digest")):
+        with patch("ethscan.hash.hashlib.pbkdf2_hmac", side_effect=exc):
+            try:
+                _compute_pbkdf2_hash("password", "sha256", "saltvalue", 1000)
+            except ValueError as caught:
+                assert str(caught) == f"PBKDF2 computation failed: {exc}"
+            else:
+                raise AssertionError("Expected ValueError")
 
 
 def test_compute_password_hash_iterations() -> None:

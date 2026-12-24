@@ -1,3 +1,44 @@
+## New this session (Thu Dec 24 2026): algorithm-aware PBKDF2 caps (md4 pure-Python capped at 100k) + regression tests; repo fully green
+
+No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I selected a bounded follow-up to the previous session's PBKDF2 overflow guard: its single 1,000,000 cap was wrong for the pure-Python MD4 path.
+
+### What changed
+- `ethscan/hash.py`: split the cap by implementation. hashlib-backed algorithms keep 1,000,000; MD4 (pure-Python `_pbkdf2_hmac_md4` when OpenSSL lacks md4) is capped at 100,000. Added `_MAX_PBKDF2_ITERATIONS` / `_MAX_PBKDF2_ITERATIONS_PURE_PYTHON`, moved the hashlib cap after the md4 branch for a specific md4 error, and updated the docstring. No behavior change for md4 <=100k or hashlib-backed <=1M.
+- `tests/test_hash.py`: added sha256 1,000,001 rejection, md4 100,001 generation rejection, md4 100,001 `--check` surfacing (computed/match None, error set), and a monkeypatched test for the `except (OverflowError, ValueError)` conversion (the previous commit added that except but had no test — that was the 99% coverage gap).
+- `tests/test_cli_fuzz.py`: deterministic CLI test that `hash --algorithm md4 --iterations 100001 --salt salt` exits 0 with in-band JSON error (no traceback) in ~0.2s.
+- `README.md`: documented both caps.
+
+### Why (evidence)
+- sha256 PBKDF2 1M: 0.39s. md4 PBKDF2 100k: 9.13s (pure Python), so the old 1M cap allowed ~91s for md4; the old comment claimed to prevent "an unreasonable time" but did not for md4.
+- Before the fix, md4 100001 would have computed ~9s (1M ~91s); now it rejects in ~0.2s with the in-band error.
+
+### What was actually verified (first-hand)
+- `python -m pytest tests/test_hash.py` -> 186 passed; `tests/test_cli_fuzz.py` -> 1 passed (focused combined 187 passed).
+- Full suite: `python -m coverage run --source=ethscan -m pytest -q -p no:cacheprovider` -> **74537 passed, 147 skipped, 0 failed** in 568.53s; `coverage report --fail-under=100` -> **100% (17257 stmts, 0 missing)**.
+- `python -m mypy ethscan/ tests/` -> Success: no issues in 426 files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, no drift, exit 0.
+- `python3 oracle_verify_hash.py` -> ALL VERIFICATIONS PASSED (its PBKDF2 matrix uses iterations <=1000, so the cap does not affect it).
+- Manual CLI: md4 100001 and sha256 1000001 both return in-band `error` with `hash: null`, exit 0, ~0.2s; md4 100001 `--check` returns `computed: null`, `match: null`, and the cap error.
+
+### What remains unresolved
+- Nothing from this task. The cap is implementation-specific and documented; pure-Python md4 still costs ~9s at 100k (accepted worst case), and md4 is capped rather than removed.
+- Intentionally out of scope and untouched: `oracle`/`postgresql` empty-target in-band contract, `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`, documented IPv6/PBKDF2 limitations.
+
+### Approaches that failed / not attempted
+- The single global 1M cap was insufficient for md4 (evidence above) and is replaced by an implementation-aware cap. No other approach failed.
+
+### Next task (for the next agent)
+- **None pending for code.** Repo is green at 100% coverage. If a concrete issue is reported, reproduce it before fixing. Recommended optional follow-up: run the full suite on the declared CPython 3.10 floor with the new cap/tests (the 3.10 verification predates this change); expect the known 3.10 int-to-str digit-limit skips, no new failures. Do not re-run the 3.14 suite as verification-only progress. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- No behavior change for md4 <=100k or hashlib-backed <=1M; caps only reject previously slow/overflowing inputs.
+- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or the `cli.py:4318` unreachable guard.
+- Did not weaken coverage/skips or safety controls; added tests instead.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): runtime-verified the declared Python >=3.10 floor on real CPython 3.10.22; none pending; repo fully green (no repo changes)
 
 No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." Rather than re-run the 3.14 suite as verification-only progress, I verified a real declared-support dimension that had ZERO runtime evidence (only the static AST guard tests/test_python_version_compat.py): the project's requires-python >=3.10 floor.

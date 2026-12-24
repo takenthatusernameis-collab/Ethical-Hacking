@@ -116,3 +116,18 @@ def test_cli_fuzz_no_traceback(tmp_path):
             except Exception as exc:  # noqa: BLE001
                 failures.append((cmd, args, "BADJSON", p.stdout[:200], str(exc)))
     assert not failures, f"{len(failures)} fuzz failures; first: {failures[:3]}"
+
+
+def test_cli_md4_iteration_cap_is_in_band(tmp_path):
+    env = _env(tmp_path)
+    p = subprocess.run(
+        [sys.executable, "-m", "ethscan", "hash", "--password", "pw",
+         "--algorithm", "md4", "--salt", "salt", "--iterations", "100001",
+         "--format", "json"],
+        cwd=str(REPO), env=env, capture_output=True, text=True, timeout=10,
+    )
+    assert p.returncode == 0
+    assert "Traceback (most recent call last)" not in (p.stderr or "")
+    data = json.loads(p.stdout)
+    assert data["results"][0]["hash"] is None
+    assert "<= 100000" in data["results"][0]["error"]
