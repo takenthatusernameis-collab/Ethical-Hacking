@@ -158,7 +158,28 @@ Nothing. No reproducible defect, no focused failing check, no behavioral-vs-docu
 ### Next task (for the next agent)
 - **None pending.** Repository fully green with no demonstrated gap (74558 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Do not commit manually (controller commits).
 
+---
+
+## New this session (Thu Dec 24 2026): hostile NTP stratum-1/KOD e2e added; repo fully green
+
+### Assignment execution
+- Prior handoff: the hostile NTP truncated-time/empty-monlist e2e was already committed in f3af27d; the remaining optional item was a stratum-1 dotted-refid and kiss-o'-death (stratum 0) case.
+- Added `_udp_ntp_stratum_server` and two tests in `tests/test_ipv6_transport_e2e.py`: stratum 1 refid 0x01020304 -> "1.2.3.4", and stratum 0 refid 0x52415445 ("RATE") -> "0x52415445 (kiss-o'-death)". Test-only; no `ethscan/` source changes.
+
+### What was actually verified (first-hand evidence)
+- New tests: 5/5 consecutive passes. Focused e2e+ntt: 92 passed. Full IPv6 e2e: 13 passed.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74560 passed, 147 skipped, 0 failed**; TOTAL 100% (17270 stmts, 6620 branches, 0 missing).
+- mypy clean (426 files); ruff clean; check_readme 54 commands no drift exit 0; `oracle_verify_ntp.py` all OK (6 functions).
+- `git diff --check` clean; only `tests/test_ipv6_transport_e2e.py` modified (+122 lines); no source changes.
+
+### What remains unresolved
+- None for the happy path. `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. `.github/workflows/**` untouched.
+- Hostile monlist control packets (truncated peer data / error bit) are not e2e-covered; the existing hostile test short-circuits before monlist.
+
+### Next task (for the next agent)
+- Add a hostile monlist control-packet e2e test in `tests/test_ipv6_transport_e2e.py`: mode-7 responder with (a) count=2 but one complete peer record (current parser yields `peer_count=0`, `peers=[]`, `error=None`) and (b) status error bit set (in-band `error` string); real `ntp` CLI over `ntp://[::1]:<ephemeral>` with a valid stratum-2 time reply; assert exit 0, no "Traceback", and the in-band monlist fields. Separately decide whether silent truncation should become an in-band error (source change needs oracle_verify_ntp review). Constraints: no `.github/workflows/**`; preserve safety; do not touch the intentional `oracle`/`postgresql` empty-target contract or `ethscan/cli.py:4318`; do not commit manually (controller commits). Rerun focused then full gates.
+
 ### Constraints honored
 - Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
-- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not weaken coverage/skips or safety controls; test-only addition in `tests/test_ipv6_transport_e2e.py`; no `ethscan/` source changes.
 - Did not commit manually (controller commits).

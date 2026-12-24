@@ -139,3 +139,37 @@ Nothing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` u
 - Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or cli.py:4318.
 - Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
+
+---
+
+## New this session (Thu Dec 24 2026): hostile NTP stratum-1/KOD e2e added; repo fully green
+
+### Assignment execution
+- Prior handoff: the hostile NTP truncated-time/empty-monlist e2e was already committed in f3af27d (`test_ntp_hostile_truncated_time_and_empty_monlist_over_ipv6_loopback`; focused run 2 passed). The remaining optional item was a stratum-1 dotted-refid and kiss-o'-death (stratum 0) case.
+- Added `_udp_ntp_stratum_server` plus two tests in `tests/test_ipv6_transport_e2e.py`:
+  - `test_ntp_stratum1_dotted_refid_over_ipv6_loopback`: real CLI over `ntp://[::1]:<ephemeral>`; stratum 1, refid 0x01020304 -> "1.2.3.4", valid time/monlist, monlist 2 peers, reflector true, amplification recomputed from actual lengths.
+  - `test_ntp_kiss_of_death_stratum0_over_ipv6_loopback`: stratum 0 with refid 0x52415445 ("RATE") -> `reference_id` "0x52415445 (kiss-o'-death)", exit 0, no "Traceback", `error` None, monlist 2 peers.
+- Test-only; no `ethscan/` source changes.
+
+### What was actually verified (first-hand evidence)
+- New tests alone: 5/5 consecutive passes.
+- Focused: `python -m pytest tests/test_ipv6_transport_e2e.py tests/test_ntp.py -q` -> **92 passed**.
+- Full IPv6 e2e: `python -m pytest tests/test_ipv6_transport_e2e.py -q` -> **13 passed**.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74560 passed, 147 skipped, 0 failed**; coverage TOTAL **100%** (17270 stmts, 6620 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands, no drift, exit 0**.
+- `python oracle_verify_ntp.py` -> **all OK** (6 functions).
+- `git diff --check` clean; only `tests/test_ipv6_transport_e2e.py` modified (+122 lines); no source changes.
+
+### What remains unresolved
+- None for the happy path. Intentional/out of scope: `oracle`/`postgresql` empty-target in-band contract, `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`.
+- Not e2e-covered over real UDP: hostile monlist control packets. The existing hostile test's mode-7 12-byte zero reply is never reached because the mode-3 reply is <48 bytes and short-circuits before monlist (the test asserts `seen == [3]`). A probe showed `_parse_monlist_response` silently returns `peer_count=0, peers=[], error=None` when `count` exceeds available peer bytes (truncated peer data), returns an in-band `error` only when the status error bit is set, and returns "Response too short for NTP control packet" for <12 bytes.
+
+### Next task (for the next agent)
+- Add a hostile monlist control-packet e2e test in `tests/test_ipv6_transport_e2e.py`: a loopback mode-7 responder that returns (a) a valid header with `count=2` but only one complete 8-byte peer record (current parser: `peer_count=0`, `peers=[]`, `error=None`), and (b) a header with the status error bit set (in-band `error` string); run the real `ntp` CLI over `ntp://[::1]:<ephemeral>` with a valid stratum-2 time reply, then assert exit 0, no "Traceback", and the in-band monlist result. For (a), characterize current behavior and decide separately whether silent truncation should become an in-band error; that is a source change requiring oracle_verify_ntp review and a deliberate contract decision. Constraints: no `.github/workflows/**`; preserve safety; do not touch the intentional `oracle`/`postgresql` empty-target contract or `ethscan/cli.py:4318`; do not commit manually (controller commits). Rerun focused then full gates.
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or cli.py:4318 unreachable guard.
+- Did not weaken coverage/skips or safety controls; test-only addition in `tests/test_ipv6_transport_e2e.py`.
+- Did not commit manually (controller commits).

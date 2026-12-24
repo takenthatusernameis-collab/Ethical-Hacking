@@ -618,6 +618,128 @@ def test_ntp_hostile_truncated_time_and_empty_monlist_over_ipv6_loopback() -> No
     assert [mode for mode, _length in seen] == [3]
 
 
+@contextmanager
+def _udp_ntp_stratum_server(
+    host: str,
+    stratum: int,
+    ref_id: int,
+) -> Iterator[tuple[socket.socket, int, list[tuple[int, int]]]]:
+    """Loopback NTP responder with a configurable time stratum/reference ID.
+
+    Returns a well-formed 48-byte time response with the given stratum and
+    reference ID for the mode-3 probe, and a normal two-peer monlist response
+    for the mode-7 probe, so both the stratum formatting and the monlist path
+    are exercised over real UDP.
+    """
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[tuple[int, int]] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            mode = data[0] & 0x07
+            seen.append((mode, len(data)))
+            try:
+                if mode == 3:
+                    response = _build_time_response(
+                        stratum=stratum,
+                        ref_id=ref_id,
+                        xmit_ts=((int(time.time()) + 2208988800) << 32),
+                    )
+                elif mode == 7:
+                    response = _build_monlist_response(peer_count=2)
+                else:
+                    continue
+                server.sendto(response, addr)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
+
+
+@requires_ipv6
+def test_ntp_stratum1_dotted_refid_over_ipv6_loopback() -> None:
+    """A stratum-1 server reports its dotted-quad reference ID over real UDP."""
+    with _udp_ntp_stratum_server("::1", 1, 0x01020304) as (_server, port, seen):
+        data = _run_json(
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["error"] is None
+    assert [mode for mode, _length in seen] == [3, 7]
+
+    time_response = data["time_response"]
+    assert time_response["stratum"] == 1
+    assert time_response["version"] == 4
+    assert time_response["mode"] == 4
+    assert time_response["reference_id"] == "1.2.3.4"
+    assert abs(time_response["transmit_timestamp"] - time.time()) < 5.0
+
+    monlist = data["monlist_response"]
+    assert monlist["error"] is None
+    assert monlist["peer_count"] == 2
+    assert len(monlist["peers"]) == 2
+    assert data["is_reflector"] is True
+    expected_amplification = round(
+        len(_build_monlist_response(peer_count=2)) / next(length for mode, length in seen if mode == 7),
+        2,
+    )
+    assert data["amplification_factor"] == expected_amplification
+
+
+@requires_ipv6
+def test_ntp_kiss_of_death_stratum0_over_ipv6_loopback() -> None:
+    """A stratum-0 kiss-o'-death time response is surfaced in-band, not a crash."""
+    with _udp_ntp_stratum_server("::1", 0, 0x52415445) as (_server, port, seen):
+        result = CliRunner().invoke(
+            cli,
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    data = json.loads(result.output)
+    assert data["error"] is None
+    assert [mode for mode, _length in seen] == [3, 7]
+
+    time_response = data["time_response"]
+    assert time_response["stratum"] == 0
+    assert time_response["reference_id"] == "0x52415445 (kiss-o'-death)"
+
+    monlist = data["monlist_response"]
+    assert monlist["error"] is None
+    assert monlist["peer_count"] == 2
+    assert len(monlist["peers"]) == 2
+
+
 @requires_ipv6
 def test_osdetect_open_and_closed_ports_over_ipv6_loopback() -> None:
     closed = _closed_port()
