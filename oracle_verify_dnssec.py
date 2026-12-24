@@ -9,6 +9,7 @@ Functions verified:
 - _parse_dns_name
 - _parse_dnskey_response
 - _parse_ds_response
+- _build_dns_query (against a from-scratch RFC 1035/6891 wire builder)
 
 The script runs silently on success, prints mismatches on failure, and
 exits with non-zero code if any oracle mismatch is found.
@@ -22,6 +23,7 @@ import sys
 from typing import cast
 
 from ethscan.dnssec import (
+    _build_dns_query,
     _get_parent_zone,
     _parse_dns_name,
     _parse_dnskey_response,
@@ -255,6 +257,25 @@ def oracle_parse_ds_response(data: bytes, domain: str) -> dict[str, object]:
     result["success"] = True
     result["records"] = records
     return result
+
+
+def oracle_build_dns_query(
+    name: str, qtype: int, want_dnssec: bool = True, query_id: int = 0
+) -> bytes:
+    """Oracle for _build_dns_query using stdlib only (RFC 1035/6891 wire format)."""
+    labels = [label for label in name.strip().rstrip(".").split(".") if label]
+    qname = b"".join(
+        len(label).to_bytes(1, "big") + label.encode("ascii") for label in labels
+    ) + b"\x00"
+    question = qname + struct.pack(">HH", qtype, 1)
+    if want_dnssec:
+        additional = b"\x00" + struct.pack(">HHIH", 41, 4096, 0x8000, 0)
+        arcount = 1
+    else:
+        additional = b""
+        arcount = 0
+    header = struct.pack(">HHHHHH", query_id, 0x0100, 1, 0, 0, arcount)
+    return header + question + additional
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -560,6 +581,89 @@ def verify_parse_ds_response() -> list[tuple]:
     return mismatches
 
 
+def verify_build_dns_query() -> list[tuple]:
+    """Verify _build_dns_query against the independent wire-format oracle."""
+    mismatches: list[tuple] = []
+    domains = [
+        "example.com",
+        "EXAMPLE.COM",
+        "example.com.",
+        "sub.example.com.",
+        "a",
+        "localhost",
+        "_dmarc.example.com",
+        "xn--bcher-kva.example",
+        "a-b.example.com",
+        "a" * 63 + ".b" * 63 + ".c" * 63 + ".d" * 61,
+    ]
+    qtypes = [1, 2, 5, 6, 12, 15, 28, 43, 44, 48, 255]
+
+    for name in domains:
+        for qtype in qtypes:
+            for want_dnssec in (True, False):
+                query = _build_dns_query(name, qtype, want_dnssec)
+                expected = oracle_build_dns_query(name, qtype, want_dnssec)
+                label = f"name={name!r}, qtype={qtype}, want_dnssec={want_dnssec}"
+                if len(query) != len(expected):
+                    mismatches.append((label, len(query), len(expected)))
+                    continue
+                if query[2:] != expected[2:]:
+                    mismatches.append((label, query.hex(), expected.hex()))
+                    continue
+
+                qid, flags, qdcount, ancount, nscount, arcount = struct.unpack(
+                    ">HHHHHH", query[:12]
+                )
+                if not 0 <= qid <= 0xFFFF:
+                    mismatches.append((label, f"qid out of range: {qid}", "0..65535"))
+                if flags != 0x0100:
+                    mismatches.append((label, f"flags: {flags:#06x}", "0x0100"))
+                if (qdcount, ancount, nscount) != (1, 0, 0):
+                    mismatches.append((label, (qdcount, ancount, nscount), (1, 0, 0)))
+                if arcount != (1 if want_dnssec else 0):
+                    mismatches.append((label, arcount, 1 if want_dnssec else 0))
+
+                offset = 12
+                qname, offset = oracle_parse_dns_name(query, offset)
+                expected_name = ".".join(
+                    label
+                    for label in name.strip().rstrip(".").split(".")
+                    if label
+                )
+                if qname != expected_name:
+                    mismatches.append((label, qname, expected_name))
+                actual_qtype, actual_qclass = struct.unpack(
+                    ">HH", query[offset : offset + 4]
+                )
+                offset += 4
+                if actual_qtype != qtype:
+                    mismatches.append((label, actual_qtype, qtype))
+                if actual_qclass != 1:
+                    mismatches.append((label, actual_qclass, 1))
+                if want_dnssec:
+                    if query[offset] != 0:
+                        mismatches.append((label, "OPT owner is not root", 0))
+                        continue
+                    opt_type, opt_class, opt_ttl, opt_rdlen = struct.unpack(
+                        ">HHIH", query[offset + 1 : offset + 11]
+                    )
+                    offset += 11
+                    if (opt_type, opt_class, opt_ttl, opt_rdlen) != (
+                        41,
+                        4096,
+                        0x00008000,
+                        0,
+                    ):
+                        mismatches.append(
+                            (label, (opt_type, opt_class, opt_ttl, opt_rdlen),
+                             (41, 4096, 0x00008000, 0))
+                        )
+                if offset != len(query):
+                    mismatches.append((label, offset, len(query)))
+
+    return mismatches
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Main
 # ──────────────────────────────────────────────────────────────────────────────
@@ -596,6 +700,14 @@ def main() -> int:
     mismatches = verify_parse_ds_response()
     if mismatches:
         all_mismatches.extend([("_parse_ds_response",) + m for m in mismatches])
+        print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
+    else:
+        print("  OK", file=sys.stderr)
+
+    print("Verifying _build_dns_query...", file=sys.stderr)
+    mismatches = verify_build_dns_query()
+    if mismatches:
+        all_mismatches.extend([("_build_dns_query",) + m for m in mismatches])
         print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
     else:
         print("  OK", file=sys.stderr)

@@ -1,3 +1,20 @@
+## New this session (Thu Dec 24 2026): dnssec `_build_dns_query` oracle verification added
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Selected a bounded, high-value task: `ethscan.dnssec._build_dns_query` had unit tests but no independent stdlib oracle. Added `oracle_verify_dnssec.py` coverage (5 functions total, 0 mismatches) and `tests/test_oracle_verify_dnssec.py` (+2 tests, 5 total). No `ethscan/` source changes. Negative mutation probe caught all 4 injected bugs. Verified: oracle 0 mismatches; focused 147 passed; full suite 74550 passed / 147 skipped / 0 failed; coverage TOTAL 100% (17264 stmts, 6616 branches, 0 missing); mypy clean (427 files); ruff clean; check_readme 54 commands, 0 drift; `git diff --check` clean. Only `oracle_verify_dnssec.py` and `tests/test_oracle_verify_dnssec.py` modified.
+
+### What remains unresolved
+- Nothing. `oracle`/`postgresql` empty-target in-band contract and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. `.github/workflows/**` untouched.
+- The only untested end-to-end transport path for dnssec is UDP→TCP fallback (unit/mocked coverage exists; live IPv6 e2e covers UDP only).
+
+### Next task (for the next agent)
+- Add an end-to-end IPv6 DNS-over-TCP fallback test for dnssec in `tests/test_ipv6_transport_e2e.py`: a local responder on an ephemeral `::1` port that returns a UDP response with TC=1 (or a truncated body) and answers the same DNSKEY/DS query over TCP on that port, then assert `dnssec --server ::1 --port P ...` reports success via the TCP answer and that query types 48/43 reached the TCP listener. Reuse `_run_json`/`_udp_dns_server` and add a TCP listener fixture. Constraints: do not modify `.github/workflows/**`; preserve safety; do not touch the `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Reproduce the gap first, apply the smallest safe change, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme). Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
+- Did not weaken coverage/skips or safety controls; no source changes this session.
+- Did not commit manually (controller commits).
+
+---
 ## New this session (Thu Dec 24 2026): final baseline confirmation; none pending; repo fully green on Python 3.14
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Independently confirmed the baseline first-hand at current HEAD 27d54a1 (== 4790d81 + 2 control-marker-only handoff-doc commits; source baseline unchanged): working tree clean, branch `main` up to date with `origin/main`, focused offline subset 750 passed / 0 failed, mypy clean (426 files), ruff clean, check_readme 54 commands no drift exit 0, oracle_verify_cidr/target/netbios all passed 0 mismatches. No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
