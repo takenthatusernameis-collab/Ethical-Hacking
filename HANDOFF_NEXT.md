@@ -202,6 +202,33 @@ Nothing. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` u
 - **None pending.** Repository fully green (74562 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`. Do not commit manually (controller commits).
 
 ### Constraints honored
-- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or cli.py:4318 unreachable guard.
+- Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
 - Did not weaken coverage/skips or safety controls; test-only addition in `tests/test_ipv6_transport_e2e.py`; no `ethscan/` source changes.
+- Did not commit manually (controller commits).
+
+---
+
+## New this session (Thu Dec 24 2026): independent baseline re-verification; no pending task
+
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Independently confirmed the baseline first-hand rather than trusting prior claims:
+
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`.
+- `python -m pytest -q` -> **74567 passed, 147 skipped, 0 failed**.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74567 passed, 147 skipped, 0 failed**; coverage TOTAL **100%** (17270 stmts, 6620 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 431 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands, no drift, exit 0**.
+
+### What changed
+Nothing. No source or test changes made; no reproducible gap found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
+
+### What remains unresolved
+Nothing. No reproducible defect, no focused failing check, no behavioral-vs-documented-contract gap. Intentionally out of scope: `oracle`/`postgresql` empty-target in-band contract (exit 0, in-band error), `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green with no demonstrated gap (74567 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not touch the intentional `oracle`/`postgresql` empty-target contract or `ethscan/cli.py:4318`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
 - Did not commit manually (controller commits).
