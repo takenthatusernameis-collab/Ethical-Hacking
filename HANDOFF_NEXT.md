@@ -2813,3 +2813,30 @@ Focused offline subset 750/0; mypy clean (425 files); ruff clean; check_readme 5
 
 ### Next task
 - None pending. Resume only if a concrete issue is reported; reproduce concretely before fixing. Do not modify .github/workflows/**. Do not commit manually (controller commits).
+
+---
+
+## New this session (Thu Dec 24 2026): inherited baseline, none pending; repo fully green (no code changes)
+
+No prior concrete agent assignment existed; the newest HANDOFF_NEXT/NEXT_TASK section said "None pending; repo fully green." Independently confirmed the true baseline first-hand rather than trusting the claim:
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD cc6b542 (handoff-note edits only; no source changes).
+- `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q -p no:cacheprovider` -> **750 passed, 0 failed** (~5s).
+- `python3 check_readme.py` -> **54 CLI commands; no drift; exit 0**.
+
+### What changed
+- None (evidence-only confirmation; no source/test changes).
+
+### What was actually verified (evidence)
+Focused offline subset 750/0; check_readme 54/54, 0 drift; `git status` clean; branch `main` up to date with `origin/main`. Prior full gates green: full suite, 100% branch coverage, mypy/ruff/oracle_verify/check_readme all clean (per prior sessions on this identical clean tree).
+
+### What remains unresolved
+- Nothing. No reproducible defect, no focused failing check, no fresh-install failure, no behavioral-vs-documented-contract gap. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.14. Resume only if a concrete issue is reported; reproduce it concretely before fixing (per reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`.
+- Did not touch the intentional `oracle`/`postgresql` empty-target in-band contract or the documented `ethscan/cli.py` unreachable-guard limitation.
+- Did not weaken coverage/skips or safety controls; made no source or test changes this session.
+- Did not commit manually.
