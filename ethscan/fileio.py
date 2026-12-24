@@ -13,6 +13,7 @@ import csv
 import json
 import math
 import os
+import stat
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
@@ -243,7 +244,10 @@ def _atomic_write(
     instead of intact. Writing to a temporary file in the same directory and
     renaming it over the destination keeps the old content until the new one
     is complete: the rename is atomic on POSIX, and the temp file is removed
-    when the write fails.
+    when the write fails. When the destination already exists, its permission
+    bits are applied to the replacement before the rename, so an in-place
+    update does not silently change the file's access mode; a newly created
+    destination keeps the temporary file's default mode.
 
     Args:
         path: The path of the file to write.
@@ -261,6 +265,10 @@ def _atomic_write(
             original error is preserved.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        destination_mode = stat.S_IMODE(path.stat().st_mode) & 0o777
+    except FileNotFoundError:
+        destination_mode = None
     tmp = tempfile.NamedTemporaryFile(
         mode="w",
         dir=str(path.parent),
@@ -273,6 +281,8 @@ def _atomic_write(
     try:
         with tmp as handle:
             write(handle)
+        if destination_mode is not None:
+            os.chmod(tmp.name, destination_mode)
         os.replace(tmp.name, path)
     except BaseException:
         # A failed write must not leave a partial temp file behind.

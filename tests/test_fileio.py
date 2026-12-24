@@ -1,6 +1,8 @@
 """Unit tests for the shared input-file readers and writers."""
 
 import json
+import os
+import stat
 
 import pytest
 
@@ -133,6 +135,18 @@ def test_write_text_uses_the_given_encoding(tmp_path) -> None:
     path = tmp_path / "file.txt"
     write_text(path, "café", encoding="utf-16")
     assert path.read_bytes().decode("utf-16") == "café"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+@pytest.mark.parametrize("mode", [0o600, 0o640, 0o664, 0o444])
+def test_write_text_preserves_existing_mode(tmp_path, mode: int) -> None:
+    """Rewriting an existing file keeps its permission bits."""
+    path = tmp_path / "file.txt"
+    path.write_text("original\n")
+    path.chmod(mode)
+    write_text(path, "updated\n")
+    assert path.read_text() == "updated\n"
+    assert stat.S_IMODE(path.stat().st_mode) == mode
 
 
 def test_write_json_writes_the_data(tmp_path) -> None:

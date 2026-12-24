@@ -3,6 +3,8 @@
 from typing import Any
 
 import json
+import os
+import stat
 import sys
 
 import pytest
@@ -2293,6 +2295,25 @@ def test_config_cli_set_preserves_crlf_line_endings(monkeypatch, tmp_path) -> No
     assert b"timeout: 9.0\r\n" in data
     assert b"# keep\r\n" in data
     assert b"\n" not in data.replace(b"\r\n", b"")
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits")
+@pytest.mark.parametrize("mode", [0o640, 0o664, 0o444])
+def test_config_cli_set_preserves_file_mode(monkeypatch, tmp_path, mode: int) -> None:
+    """config --set updates a file without changing its permission bits."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n"
+    )
+    cfg_path.chmod(mode)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
+    )
+    assert result.exit_code == 0, result.output
+    assert stat.S_IMODE(cfg_path.stat().st_mode) == mode
+    assert "timeout: 9.0" in cfg_path.read_text()
 
 
 def test_config_cli_set_preserves_non_string_top_level_keys(monkeypatch, tmp_path) -> None:
