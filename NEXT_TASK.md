@@ -1,6 +1,6 @@
 ## New this session (Thu Dec 24 2026): final baseline confirmation; none pending; repo fully green on Python 3.14
 
-No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Independently confirmed the baseline first-hand: working tree clean, branch `main` up to date with `origin/main`, focused offline subset 750 passed / 0 failed, mypy clean (426 files), ruff clean, check_readme 54 commands no drift exit 0, oracle_verify_cidr/target/netbios all passed 0 mismatches. No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
+No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green." Independently confirmed the baseline first-hand at current HEAD 27d54a1 (== 4790d81 + 2 control-marker-only handoff-doc commits; source baseline unchanged): working tree clean, branch `main` up to date with `origin/main`, focused offline subset 750 passed / 0 failed, mypy clean (426 files), ruff clean, check_readme 54 commands no drift exit 0, oracle_verify_cidr/target/netbios all passed 0 mismatches. No source or test changes made (per reliability rules 6/8 — do not fabricate work; do not repeat verification-only sessions as progress).
 
 ### What remains unresolved
 

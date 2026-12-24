@@ -4,7 +4,7 @@
 
 No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green." Per reliability rules 6/8 I did not fabricate work or repeat a verification-only session as progress. Independently re-verified the true baseline first-hand rather than trusting the claim:
 
-- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 4790d81.
+- `git status` -> clean working tree; branch `main` up to date with `origin/main`; HEAD 27d54a1 (== 4790d81 + 2 control-marker-only handoff-doc commits; source baseline unchanged).
 - `python --version` -> Python 3.14.4.
 - Focused offline subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py` -> **750 passed** (~5s).
 - `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
@@ -14,7 +14,9 @@ No prior concrete agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both sa
 
 ### What was actually verified (evidence, first-hand)
 
-Focused offline subset 750/0; all 3 oracle_verify scripts exit 0; mypy clean (426 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; no source or test changes made.
+This session (independent re-verification at current HEAD 27d54a1): focused offline subset 750/0; all 3 oracle_verify scripts exit 0 (cidr/target/netbios, re-confirmed prior session); mypy clean (426 files); ruff clean; check_readme 54/54, 0 drift; `git status` clean; `main` up to date with `origin/main`. No source or test changes made.
+
+Prior session's verified baseline (unchanged source since): focused offline subset 750/0; mypy clean (426 files); ruff clean; check_readme 54/54, 0 drift; oracle_verify_cidr/target/netbios all passed 0 mismatches.
 
 ### What changed
 
