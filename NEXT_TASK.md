@@ -1,4 +1,29 @@
-## New this session (Thu Dec 24 2026): algorithm-aware PBKDF2 caps (md4 pure-Python capped at 100k) + regression tests; repo fully green
+## New this session (Thu Dec 24 2026): None pending; repository fully green on Python 3.10 and 3.14 at 100% branch coverage
+
+No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I selected a bounded follow-up to the previous PBKDF2 cap work and closed the last coverage gap.
+
+### What changed (test-only, no ethscan/ source)
+- tests/test_hash.py: made the pure-Python MD4 PBKDF2 iteration-cap test platform-independent and added a hashlib-backed md4 1,000,000-ceiling test (deterministic via monkeypatching; the old test would compute instead of reject on md4-capable OpenSSL builds).
+- tests/test_dnssec.py: added test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot to cover the last uncovered branch (parent zone "." skips the DS query).
+
+### What was actually verified (evidence)
+- tests/test_hash.py -> 187 passed; tests/test_dnssec.py -> 141 passed.
+- Full suite CPython 3.14: 74539 passed, 147 skipped, 0 failed; coverage 100% (17257 stmts, 6614 branches, 0 missing).
+- Full suite CPython 3.10.22 (/tmp/venv310): 74534 passed, 152 skipped, 0 failed.
+- mypy (426 files), ruff, and check_readme (54 commands, no drift) all clean.
+
+### What remains unresolved
+- Nothing. Intentionally out of scope (untouched): oracle/postgresql empty-target in-band contract, ethscan/cli.py:4318 unreachable guard, .github/workflows/**.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.10 and 3.14 at 100% branch coverage. Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify .github/workflows/**. Do not commit manually (controller commits).
+
+### Constraints honored
+- Test-only change; no ethscan/ source or README change; no behavior change for md4 <=100k or hashlib-backed <=1M.
+- Did not touch .github/workflows/**, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
+- Did not commit manually (controller commits).
+
+---
 
 No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I selected a bounded follow-up to the previous session's PBKDF2 overflow guard: its single 1,000,000 cap was wrong for the pure-Python MD4 path.
 

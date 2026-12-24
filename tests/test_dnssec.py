@@ -297,6 +297,36 @@ def test_run_dnssec_with_dnspython_mocked(monkeypatch) -> None:
     assert len(cast("list[object]", ds["records"])) == 1
 
 
+def test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot(monkeypatch) -> None:
+    # _get_parent_zone("com") == ".", so the parent-zone DS lookup must be
+    # skipped (the false branch of the ``if parent != "."`` guard) when
+    # dnspython is unavailable and a custom server is supplied.
+    received: list[tuple[str, str, str]] = []
+
+    def mock_query_dnskey_raw(nameserver, domain, timeout):
+        received.append(("dnskey", nameserver, domain))
+        return {"success": True, "keys": [{"name": "com."}], "error": None}
+
+    def mock_query_ds_raw(nameserver, domain, timeout):
+        received.append(("ds", nameserver, domain))
+        raise AssertionError("DS query must not be issued for parent zone '.'")
+
+    def mock_resolve_nameservers(domain, timeout):
+        raise AssertionError("resolver must not be used when a custom server is supplied")
+
+    monkeypatch.setattr("ethscan.dnssec._query_dnskey_raw", mock_query_dnskey_raw)
+    monkeypatch.setattr("ethscan.dnssec._query_ds_raw", mock_query_ds_raw)
+    monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", mock_resolve_nameservers)
+    monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
+
+    results = run_dnssec("com", server="203.0.113.5", timeout=1.0)
+    assert results["target"] == "com"
+    assert received == [("dnskey", "203.0.113.5", "com")]
+    ds = cast("dict[str, object]", results["ds"])
+    assert ds["records"] == []
+    assert ds["error"] is None
+
+
 def test_run_dnssec_url_target(monkeypatch) -> None:
     def mock_query_dnskey_raw(nameserver, domain, timeout):
         return {"success": True, "keys": [], "error": None}

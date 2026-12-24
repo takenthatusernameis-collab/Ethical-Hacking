@@ -1,4 +1,34 @@
-## New this session (Thu Dec 24 2026): algorithm-aware PBKDF2 caps (md4 pure-Python capped at 100k) + regression tests; repo fully green
+## New this session (Thu Dec 24 2026): PBKDF2 md4 cap test platform-independence + final coverage gap closed; full gates green on 3.10 and 3.14
+
+No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I selected a bounded follow-up to the previous PBKDF2 cap work.
+
+### What changed
+- tests/test_hash.py: made the pure-Python MD4 PBKDF2 iteration-cap test platform-independent (forces the pure path by monkeypatching _HASHLIB_ALGORITHMS, stubs _pbkdf2_hmac_md4 to check the 100,000 boundary without a ~9s computation) and added test_compute_pbkdf2_hash_md4_hashlib_iteration_cap, which forces hashlib-backed md4 (monkeypatch adds md4 + fakes pbkdf2_hmac) to prove the implementation-aware 1,000,000 ceiling (100,001 allowed; 1,000,001 rejected before computing). The old test would compute instead of reject on md4-capable OpenSSL builds.
+- tests/test_dnssec.py: added test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot to cover the last uncovered branch (parent zone "." skips the DS query), restoring 100% branch coverage.
+No ethscan/ source changes; test-only.
+
+### What was actually verified (evidence)
+- tests/test_hash.py -> 187 passed; tests/test_dnssec.py -> 141 passed.
+- Full suite CPython 3.14: coverage run --branch --source=ethscan -m pytest -q -> 74539 passed, 147 skipped, 0 failed; coverage report --fail-under=100 -> 100% (17257 stmts, 6614 branches, 0 missing).
+- Full suite CPython 3.10.22 (/tmp/venv310): pytest -q -> 74534 passed, 152 skipped, 0 failed.
+- mypy ethscan/ tests/ -> Success (426 files); ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py -> All checks passed; check_readme.py -> 54 commands, no drift, exit 0.
+
+### What remains unresolved
+- Nothing. Intentionally out of scope (untouched): oracle/postgresql empty-target in-band contract, ethscan/cli.py:4318 unreachable guard, .github/workflows/**.
+
+### Approaches already tried / ruled out
+- A single global 1M PBKDF2 cap: insufficient for pure-Python md4 (already replaced by the implementation-aware cap in the prior commit). The old pure-md4 cap test was platform-dependent (latent failure on md4-capable builds); replaced with a deterministic monkeypatched pair.
+- No new source feature added; the repo was already complete.
+
+### Next task (for the next agent)
+- **None pending.** Repository fully green on Python 3.10 and 3.14 at 100% branch coverage. Resume only if a concrete issue is reported; reproduce it concretely before fixing (reliability rules 6/8). Do not re-run verification-only sessions as progress. Do not modify .github/workflows/**. Do not commit manually (controller commits).
+
+### Constraints honored
+- Test-only change; no ethscan/ source or README change; no behavior change for md4 <=100k or hashlib-backed <=1M.
+- Did not touch .github/workflows/**, oracle/postgresql empty-target contract, or cli.py:4318 unreachable guard.
+- Did not commit manually (controller commits).
+
+---
 
 No prior concrete agent assignment existed; HANDOFF_NEXT/NEXT_TASK said "None pending; repo fully green." I selected a bounded follow-up to the previous session's PBKDF2 overflow guard: its single 1,000,000 cap was wrong for the pure-Python MD4 path.
 

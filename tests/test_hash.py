@@ -913,14 +913,65 @@ def test_compute_pbkdf2_hash_sha256_iteration_cap() -> None:
         assert "<= 1000000" in str(exc)
 
 
-def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap() -> None:
-    # The pure-Python MD4 fallback costs ~90us/iteration, so a 1M cap would
-    # allow a ~90s computation; reject above 100k instead.
+def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap(monkeypatch) -> None:
+    import ethscan.hash
+
+    # Force the pure-Python path: platforms whose OpenSSL exposes MD4 would
+    # otherwise use the higher hashlib ceiling and compute instead of reject.
+    monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)
     try:
         _compute_pbkdf2_hash("password", "md4", "saltvalue", 100_001)
         raise AssertionError("Expected ValueError")
     except ValueError as exc:
         assert "<= 100000" in str(exc)
+
+    # Boundary: 100000 is allowed on the pure-Python path; stub the expensive
+    # KDF so the boundary is checked without a ~9s computation.
+    calls: list[int] = []
+
+    def fake_pbkdf2_md4(
+        password: bytes, salt: bytes, iterations: int, dklen: int = 16
+    ) -> bytes:
+        calls.append(iterations)
+        return b"\x00" * dklen
+
+    monkeypatch.setattr(ethscan.hash, "_pbkdf2_hmac_md4", fake_pbkdf2_md4)
+    assert _compute_pbkdf2_hash("password", "md4", "saltvalue", 100_000) == (
+        "00" * 16
+    )
+    assert calls == [100_000]
+
+
+def test_compute_pbkdf2_hash_md4_hashlib_iteration_cap(monkeypatch) -> None:
+    import ethscan.hash
+
+    # When hashlib exposes MD4, the implementation-aware ceiling is 1M.
+    monkeypatch.setitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", "md4")
+    calls: list[tuple[str, int]] = []
+
+    def fake_pbkdf2(
+        name: str,
+        password: bytes,
+        salt: bytes,
+        iterations: int,
+    ) -> bytes:
+        calls.append((name, iterations))
+        return b"\x00" * 16
+
+    monkeypatch.setattr(ethscan.hash.hashlib, "pbkdf2_hmac", fake_pbkdf2)
+    # 100001 is allowed on the hashlib path (below the 1M ceiling).
+    assert _compute_pbkdf2_hash("password", "md4", "saltvalue", 100_001) == (
+        "00" * 16
+    )
+    assert calls == [("md4", 100_001)]
+
+    # 1000001 exceeds the hashlib ceiling and is rejected before computing.
+    try:
+        _compute_pbkdf2_hash("password", "md4", "saltvalue", 1_000_001)
+        raise AssertionError("Expected ValueError")
+    except ValueError as exc:
+        assert "<= 1000000" in str(exc)
+    assert calls == [("md4", 100_001)]
 
 
 def test_run_hash_md4_iterations_cap() -> None:
