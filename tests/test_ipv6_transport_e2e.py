@@ -2,8 +2,8 @@
 
 The module-level transport tests monkeypatch resolution and assert the socket
 family. These tests additionally prove that a real AF_INET6 connection works
-for the TCP text protocols, the connect-only OS fingerprint, and DNS over UDP
-(including the dnssec CLI's --port option).
+for the TCP text protocols, the connect-only OS fingerprint, and DNS/NTP over
+UDP (including the dnssec CLI's --port option and the NTP time/monlist probes).
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import json
 import socket
 import struct
 import threading
+import time
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -21,6 +22,7 @@ from click.testing import CliRunner
 
 from ethscan import dnssec
 from ethscan.cli import cli
+from test_ntp import _build_monlist_response, _build_time_response
 
 
 def _ipv6_available() -> bool:
@@ -277,6 +279,52 @@ def _udp_tcp_dns_server(host: str) -> Iterator[tuple[int, list[int], list[int]]]
         tcp.close()
 
 
+@contextmanager
+def _udp_ntp_server(host: str) -> Iterator[tuple[socket.socket, int, list[tuple[int, int]]]]:
+    """Run a minimal IPv6 NTP responder for the time and monlist probes.
+
+    Records ``(mode, request_length)`` for each datagram so a test can prove
+    both the time (mode 3) and monlist (mode 7) probes reached the real UDP
+    transport and recompute the amplification factor from the actual sizes.
+    """
+    server = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+    server.bind((host, 0))
+    port = server.getsockname()[1]
+    seen: list[tuple[int, int]] = []
+
+    def serve() -> None:
+        while True:
+            try:
+                data, addr = server.recvfrom(4096)
+            except OSError:
+                return
+            if len(data) < 12:
+                continue
+            mode = data[0] & 0x07
+            if mode == 3 and len(data) < 48:
+                continue
+            seen.append((mode, len(data)))
+            try:
+                if mode == 3:
+                    response = _build_time_response(
+                        xmit_ts=((int(time.time()) + 2208988800) << 32),
+                    )
+                elif mode == 7:
+                    response = _build_monlist_response(peer_count=2)
+                else:
+                    continue
+                server.sendto(response, addr)
+            except OSError:
+                return
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        yield server, port, seen
+    finally:
+        server.close()
+
+
 def _run_json(args: list[str]) -> dict[str, Any]:
     runner = CliRunner()
     result = runner.invoke(cli, args)
@@ -458,6 +506,52 @@ def test_memcached_version_and_stats_over_ipv6_loopback() -> None:
     assert data["version"] == "1.6.0"
     assert data["stats"]["uptime"] == "100"
     assert data["error"] is None
+
+
+@requires_ipv6
+def test_ntp_time_and_monlist_over_ipv6_loopback() -> None:
+    """Drive the real CLI over IPv6/UDP against a loopback NTP responder.
+
+    Both the time probe and the monlist amplification probe must complete
+    over the real UDP transport, and the structured output must reflect the
+    server's timestamps, version, and peer list.
+    """
+    with _udp_ntp_server("::1") as (_server, port, seen):
+        data = _run_json(
+            [
+                "ntp",
+                "--target",
+                f"[::1]:{port}",
+                "--timeout",
+                "2",
+                "--output-format",
+                "json",
+            ]
+        )
+
+    assert data["host"] == "::1"
+    assert data["port"] == port
+    assert data["error"] is None
+    assert [mode for mode, _length in seen] == [3, 7]
+    monlist_request_length = next(length for mode, length in seen if mode == 7)
+
+    time_response = data["time_response"]
+    assert time_response["stratum"] == 2
+    assert time_response["version"] == 4
+    assert time_response["mode"] == 4
+    assert time_response["reference_id"] == "0x0a0b0c0d"
+    assert abs(time_response["transmit_timestamp"] - time.time()) < 5.0
+    assert "NTP server version: 4" in data["findings"]
+
+    monlist = data["monlist_response"]
+    assert monlist["error"] is None
+    assert monlist["peer_count"] == 2
+    assert len(monlist["peers"]) == 2
+    assert data["is_reflector"] is True
+    expected_amplification = round(
+        len(_build_monlist_response(peer_count=2)) / monlist_request_length, 2
+    )
+    assert data["amplification_factor"] == expected_amplification
 
 
 @requires_ipv6

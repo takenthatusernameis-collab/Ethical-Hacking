@@ -1,3 +1,35 @@
+## New this session (Thu Dec 24 2026): NTP real-loopback e2e (time + monlist) added; repo fully green
+
+### Assignment execution
+- No prior concrete agent assignment existed; HANDOFF_NEXT.md said "None pending; repo fully green." Per the default operating principle, inspected the repo and selected one bounded, high-value task: NTP had no real-loopback end-to-end coverage (its tests use a fake connector or a mocked `socket.socket`), despite being a UDP protocol with two probes.
+- Added `_udp_ntp_server` (IPv6 UDP responder) and `test_ntp_time_and_monlist_over_ipv6_loopback` in `tests/test_ipv6_transport_e2e.py`. The test drives the real `ntp` CLI against `ntp://[::1]:<ephemeral>` and asserts both probes (mode 3 then mode 7) reached the real socket, plus the parsed time response (stratum 2, v4, mode 4, reference id, transmit timestamp within 5s of now), the version finding, the monlist peer list, reflector detection, and the amplification factor recomputed from the actual request/response lengths.
+- Test-only addition; no `ethscan/` source changes.
+
+### What was actually verified (first-hand evidence)
+- New test alone: 5/5 consecutive passes (UDP loopback stability).
+- Focused: `python -m pytest tests/test_ipv6_transport_e2e.py tests/test_ntp.py -q` -> 89 passed.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **74557 passed, 147 skipped, 0 failed**; coverage TOTAL **100%** (17270 stmts, 6620 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> **Success: no issues found in 426 source files**.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python3 check_readme.py` -> **54 commands, no drift, exit 0**.
+- `python oracle_verify_ntp.py` -> **all OK** (6 functions).
+- `git diff --check` clean; only `tests/test_ipv6_transport_e2e.py` modified (+96/-2); no source changes.
+- Regression evidence: the first run failed with `assert [3] == [3, 7]` when the responder helper discarded 12-byte monlist datagrams; after fixing the helper (allow mode 7 with len >= 12) it passes. This confirms the test detects a missing/wrong monlist probe instead of passing vacuously.
+
+### What remains unresolved
+- None for the happy path. Intentional/out of scope: `oracle`/`postgresql` empty-target in-band contract, `ethscan/cli.py:4318` unreachable guard, `.github/workflows/**`.
+- NTP hostile/malformed-responder and stratum-1/kiss-o'-death paths over real UDP are not yet e2e-covered (unit/mocked coverage exists).
+
+### Next task (for the next agent)
+- Add a hostile NTP e2e test in `tests/test_ipv6_transport_e2e.py`: a loopback UDP responder that returns a truncated (<48 byte) time packet and a malformed/zero-peer monlist, then assert the CLI exits 0 with a non-empty in-band `error` (no "Traceback"), the time response reflects the error, and the monlist response is handled without crashing. Optionally add a stratum-1 dotted-refid and kiss-o'-death (stratum 0) case. Reuse `_udp_ntp_server`/`_run_json` and add a mode-parameterized responder. Constraints: no `.github/workflows/**` changes; preserve safety; do not touch the intentional `oracle`/`postgresql` empty-target contract or `ethscan/cli.py:4318`; do not commit manually (controller commits). Rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme/oracle_verify_ntp).
+
+### Constraints honored
+- Did not touch `.github/workflows/**`, the intentional `oracle`/`postgresql` empty-target contract, or cli.py:4318.
+- Did not weaken coverage/skips or safety controls; no `ethscan/` source changes; test-only addition.
+- Did not commit manually (controller commits).
+
+---
+
 ## New this session (Thu Dec 24 2026): baseline re-verification; no pending task
 
 ### What was actually verified
