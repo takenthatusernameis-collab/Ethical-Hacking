@@ -200,14 +200,18 @@ def check_port(port: int | str) -> int:
 
     Args:
         port: The candidate port, either as a number or as the text of a
-            number as it appears in a ``host:port`` target.
+            number as it appears in a ``host:port`` target. Inputs that are
+            neither text nor a number (for example ``None``) are rejected.
 
     Returns:
         The port number when it is in range.
 
     Raises:
-        TargetSpecError: If the port is not a number or is outside 0-65535.
+        TargetSpecError: If the port is not a number or is outside 0-65535,
+            including non-string, non-int inputs such as ``None``.
     """
+    if not isinstance(port, (str, int)):
+        raise TargetSpecError(f"Invalid port {port!r}")
     if isinstance(port, str):
         try:
             value = int(port)

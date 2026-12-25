@@ -290,6 +290,14 @@ def test_check_port_raises_target_spec_error_for_text_that_is_not_a_number() -> 
     assert str(excinfo.value) == f"Invalid port {SUPERSCRIPT_TWO!r}"
 
 
+@pytest.mark.parametrize("port", [None, 1.5, b"80", object()])
+def test_check_port_raises_target_spec_error_for_non_numeric_inputs(port: object) -> None:
+    """Non-string, non-int inputs are rejected, including None and floats."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        check_port(port)  # type: ignore[arg-type]
+    assert str(excinfo.value) == f"Invalid port {port!r}"
+
+
 def test_check_port_error_is_still_a_value_error() -> None:
     """Existing ``except ValueError`` handlers keep working."""
     with pytest.raises(ValueError):

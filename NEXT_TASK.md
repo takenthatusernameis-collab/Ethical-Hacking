@@ -1,24 +1,30 @@
-# Next task — make check_port honor its documented TargetSpecError contract
+# Next task — assert the check_port oracle raises TargetSpecError (not just returns None)
 
 ## Baseline (verified this session, first-hand)
 
-- Branch `main`; HEAD `b8b00a2`. Working tree clean.
-- The prior assigned task (string-level `check_target_port` oracle verification) is complete and committed as `b8b00a2`; re-verified green:
-  - `python oracle_verify_target.py` → exit 0, all OK.
-  - `pytest tests/test_oracle_verify_target.py tests/test_target.py -q` → 397 passed.
-  - Full `pytest`/coverage → 75239 passed, 147 skipped, 0 failed; TOTAL 100% (17287 stmts, 6634 branches, 0 missing).
-  - `mypy ethscan/ tests/` → clean (433 files); `ruff check ...` → all passed; `check_readme.py` → 54/54, 0 drift.
+- Branch `main`; HEAD `b8b00a2`. Working tree has 4 uncommitted modified files: `ethscan/target.py`, `oracle_verify_target.py`, `tests/test_oracle_verify_target.py`, `tests/test_target.py` (the assigned `check_port` contract fix, complete and green).
+- `python oracle_verify_target.py` → exit 0, all OK.
+- `pytest tests/test_target.py tests/test_oracle_verify_target.py -q` → 401 passed.
+- Full `pytest`/coverage → 75243 passed, 147 skipped, 0 failed; TOTAL 100% (17289 stmts, 6636 branches, 0 missing).
+- `mypy ethscan/ tests/` → clean (433 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `check_readme.py` → 54/54, 0 drift.
 
 ## Gap this task closes
 
-- `ethscan/target.py:193` (`check_port`) docstring promises `TargetSpecError` when the port is not a number or outside 0-65535, but `check_port(None)` raises `TypeError` (`None < 0`), violating its own contract. The standalone/test oracles (`oracle_check_port`) currently mirror this `TypeError` for `None`, so `verify_check_port` would drift if only one side is fixed.
+- `tests/test_target.py` now asserts the implementation raises `TargetSpecError` for non-(str, int) inputs, but `oracle_check_port` in `tests/test_oracle_verify_target.py` is only compared by value: `verify_check_port` maps both sides' `TargetSpecError` to `None`. If the oracle guard were ever dropped while the implementation kept its own, both sides would yield `None` and `test_check_port_matches_oracle` would still pass. The mirrored oracle contract is therefore not directly asserted.
 
 ## Next task
 
-- Make `check_port` honor its documented contract: non-`str`/`non-`int inputs (e.g. `None`) raise `TargetSpecError` instead of `TypeError`.
-  - `ethscan/target.py`: add a type guard in `check_port`.
-  - Sync `oracle_check_port` in `oracle_verify_target.py` and `tests/test_oracle_verify_target.py` in lockstep so `verify_check_port` stays consistent.
-  - Optionally add `check_port` to the non-string input matrix, mirroring `check_target_port`.
-  - Preserve callers using `port or check_port(...)`; no production behavior change for valid inputs.
-- Verify: `python oracle_verify_target.py`, focused `tests/test_target.py`, full `pytest`/coverage (preserve 100% gate), `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `check_readme.py`.
+- Add a parametrized test in `tests/test_oracle_verify_target.py`:
+  `@pytest.mark.parametrize("port", [None, 1.5, b"80", object()])`
+  asserting `oracle_check_port(port)  # type: ignore[arg-type]` raises `TargetSpecError` with message `f"Invalid port {port!r}"`, mirroring the implementation-side regression in `tests/test_target.py`.
+- Optionally add one line to the module docstring or the `oracle_check_port` docstring noting the exception contract (already present: "Raises TargetSpecError for inputs that are neither text nor an int").
+- Do not add `check_port` to `_NON_STRING_VERIFY_CASES`: that matrix is for string-only helpers and `check_port` legitimately accepts ints.
+
+## Verify
+
+- `python -m pytest tests/test_oracle_verify_target.py tests/test_target.py -q` → green.
+- `python oracle_verify_target.py` → exit 0, all OK.
+- Full `pytest`/coverage (preserve 100% gate), `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `check_readme.py`.
 - Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); leave the working tree with only intended changes.
+
+(End of file)

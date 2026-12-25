@@ -136,8 +136,12 @@ def oracle_parse_url(url: str) -> ParseResult | None:
 def oracle_check_port(port: int | str) -> int | None:
     """Oracle for check_port using stdlib only.
 
-    Returns the port number if valid, None if invalid.
+    Returns the port number if valid, None if invalid. Raises
+    TargetSpecError for inputs that are neither text nor an int, mirroring
+    the implementation's documented contract.
     """
+    if not isinstance(port, (str, int)):
+        raise TargetSpecError(f"Invalid port {port!r}")
     try:
         if isinstance(port, str):
             value = int(port)
@@ -476,9 +480,9 @@ def generate_hostile_targets() -> list[str]:
     return targets
 
 
-def generate_hostile_ports() -> list[int | str]:
+def generate_hostile_ports() -> list[Any]:
     """Generate hostile port inputs."""
-    ports: list[int | str] = []
+    ports: list[Any] = []
 
     # Valid range
     ports.extend(range(-10, 65545))  # covers boundaries
@@ -498,6 +502,9 @@ def generate_hostile_ports() -> list[int | str]:
 
     # Negative strings
     ports.extend(["-1", "-100", "-65536"])
+
+    # Non-string, non-int inputs (the documented TargetSpecError case)
+    ports.extend([None, 1.5, b"80"])
 
     return ports
 
@@ -909,7 +916,10 @@ def verify_check_port() -> list[tuple[str, str, str]]:
             mismatches.append((port_str, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
             continue
 
-        oracle_result = oracle_check_port(port)
+        try:
+            oracle_result = oracle_check_port(port)
+        except TargetSpecError:
+            oracle_result = None
 
         if our_result != oracle_result:
             mismatches.append((port_str, str(our_result), str(oracle_result)))
