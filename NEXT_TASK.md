@@ -1,11 +1,10 @@
 # Next task — none pending (verified this session)
 
-## What was actually verified (first-hand)
-- `git status --porcelain` -> clean; branch `main`; HEAD `1fe2c14`.
+## What was actually verified (first-hand, this session)
+- `git status --porcelain` -> clean; branch `main`; up to date with `origin/main`.
 - Focused offline subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q` -> **750 passed, 0 failed**.
 - `python -m mypy ethscan/ tests/` -> **Success: no issues in 431 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
-- `python3 check_readme.py` -> **54 commands, no drift, exit 0**.
 
 ## What changed
 - Nothing. No source or test changes made; no reproducible gap found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
