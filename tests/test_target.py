@@ -24,6 +24,7 @@ as the port. :func:`strip_userinfo` drops it.
 """
 
 import importlib
+from typing import Any, Callable
 from urllib.parse import urlparse
 
 import pytest
@@ -32,6 +33,7 @@ from ethscan.target import (
     TargetSpecError,
     check_port,
     check_target_host,
+    check_target_path,
     check_target_port,
     format_host_header,
     normalize_host,
@@ -549,6 +551,29 @@ USERINFO_TARGETS = (
 def test_strip_userinfo_removes_only_the_userinfo(target: str, expected: str) -> None:
     """The userinfo is dropped, everything else is kept as it is."""
     assert strip_userinfo(target) == expected
+
+
+@pytest.mark.parametrize("bad_target", (None, 123))
+@pytest.mark.parametrize(
+    "helper",
+    (check_target_host, check_target_path, check_target_port, strip_userinfo),
+)
+def test_target_helpers_reject_a_non_string_target(
+    helper: Callable[[Any], Any], bad_target: Any
+) -> None:
+    """A non-string target is reported as an unusable target, not a traceback."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        helper(bad_target)
+    assert "Could not parse host from target" in str(excinfo.value)
+    assert repr(bad_target) in str(excinfo.value)
+
+
+def test_target_helpers_still_accept_strings() -> None:
+    """The guards do not change the string contract of the helpers."""
+    check_target_host("example.com")
+    check_target_path("https://example.com/path")
+    check_target_port("https://example.com:8443")
+    assert strip_userinfo("http://user:pass@example.com/path") == "http://example.com/path"
 
 
 def test_the_url_modules_use_the_host_without_the_userinfo() -> None:

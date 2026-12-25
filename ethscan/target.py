@@ -256,7 +256,12 @@ def strip_userinfo(url: str) -> str:
 
     Returns:
         The URL without its userinfo, unchanged when it carries none.
+
+    Raises:
+        TargetSpecError: If ``url`` is not a string.
     """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     scheme, separator, remainder = url.partition("://")
     if not separator:
         scheme, remainder = "", url
@@ -302,6 +307,8 @@ def _path_of(target: str) -> str:
 
 def check_target_path(target: str) -> None:
     """Reject a target whose path or query contains a space or control char."""
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     path_part = _path_of(target)
     if path_part and _DISALLOWED_HOST_RE.search(path_part):
         raise TargetSpecError("Target path contains a space or control character")
@@ -333,8 +340,10 @@ def check_target_host(target: str) -> None:
     Raises:
         TargetSpecError: If the host contains a space or a control
             character, also when they only appear once the percent escapes
-            of the host are decoded.
+            of the host are decoded, or if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     authority = _host_of(target)
     if _DISALLOWED_HOST_RE.search(authority):
         raise TargetSpecError("Target host contains a space or control character")
@@ -356,8 +365,10 @@ def check_target_port(target: str) -> None:
 
     Raises:
         TargetSpecError: If the target carries a port that is not a valid
-            port number.
+            port number, or if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     normalized = target.strip()
     if "://" not in normalized:
         normalized = "https://" + normalized
