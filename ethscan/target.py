@@ -426,7 +426,12 @@ def format_host_header(host: str) -> str:
     Returns:
         The host, bracketed when it is an unbracketed IPv6 literal (zone ID
         removed).
+
+    Raises:
+        TargetSpecError: If ``host`` is not a string.
     """
+    if not isinstance(host, str):
+        raise TargetSpecError(f"Could not parse host from target {host!r}")
     candidate = host.strip()
     if not candidate or candidate.startswith("["):
         return candidate

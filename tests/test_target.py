@@ -974,6 +974,14 @@ def test_format_host_header_leaves_ipv4_and_names_alone() -> None:
     assert format_host_header("localhost") == "localhost"
 
 
+@pytest.mark.parametrize("host", [None, 123])
+def test_format_host_header_rejects_non_string_host(host: object) -> None:
+    """Non-string hosts raise TargetSpecError rather than AttributeError."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        format_host_header(host)  # type: ignore[arg-type]
+    assert str(excinfo.value) == f"Could not parse host from target {host!r}"
+
+
 # --- Property checks (deterministic, seeded) --------------------------------
 
 import random as _random
