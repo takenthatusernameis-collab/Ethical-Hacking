@@ -1225,6 +1225,14 @@ def test_check_port_matches_oracle() -> None:
         pytest.fail(f"check_port has {len(mismatches)} mismatches:\n{details}")
 
 
+@pytest.mark.parametrize("port", [None, 1.5, b"80", object()])
+def test_oracle_check_port_raises_target_spec_error_for_non_numeric_inputs(port: object) -> None:
+    """oracle_check_port rejects non-string, non-int inputs, mirroring check_port."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        oracle_check_port(port)  # type: ignore[arg-type]
+    assert str(excinfo.value) == f"Invalid port {port!r}"
+
+
 def test_url_port_matches_oracle() -> None:
     """url_port output matches stdlib oracle for all hostile inputs."""
     mismatches = verify_url_port()
