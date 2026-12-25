@@ -145,15 +145,19 @@ def parse_url(url: str) -> ParseResult:
     ``https://2001:db8::1`` would be probed as the host ``2001``.
 
     Args:
-        url: The URL to parse.
+        url: The URL to parse. Only text URLs are accepted; bytes and other
+            non-string inputs are rejected with :class:`TargetSpecError`.
 
     Returns:
         The parsed URL, exactly as ``urllib.parse.urlparse`` returns it when
         the authority carries no unbracketed IPv6 literal.
 
     Raises:
-        TargetSpecError: If the URL cannot be parsed.
+        TargetSpecError: If ``url`` is not a string, or if the URL cannot be
+            parsed.
     """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     try:
         parsed = _bracket_ipv6_netloc(urlparse(url))
     except ValueError as exc:

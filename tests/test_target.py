@@ -838,6 +838,21 @@ def test_parse_url_error_is_still_a_value_error() -> None:
         parse_url("http://[::1")
 
 
+@pytest.mark.parametrize("url", [None, 123, 1.5])
+def test_parse_url_rejects_non_string_url(url: object) -> None:
+    """Non-text URLs raise TargetSpecError instead of a bytes result or AttributeError."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        parse_url(url)  # type: ignore[arg-type]
+    assert str(excinfo.value) == f"Could not parse host from target {url!r}"
+
+
+def test_parse_url_rejects_bytes() -> None:
+    """Bytes URLs are not supported by this wrapper and raise TargetSpecError."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        parse_url(b"https://example.com")  # type: ignore[arg-type]
+    assert str(excinfo.value) == "Could not parse host from target b'https://example.com'"
+
+
 def test_parse_url_brackets_unbracketed_ipv6_bare() -> None:
     """An unbracketed bare IPv6 literal is bracketed."""
     assert parse_url("https://2001:db8::1").netloc == "[2001:db8::1]"

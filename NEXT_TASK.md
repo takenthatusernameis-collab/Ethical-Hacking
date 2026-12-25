@@ -1,65 +1,68 @@
-# Next task — guard `format_host_header` against non-string hosts in `ethscan/target.py`
+# Next task — extend the standalone target oracle with non-string cases
 
 ## Baseline (this session, first-hand)
 
-- Pre-session HEAD `0e4b4ee`; the previous agent's four-helper sweep is committed there.
-- `coverage run -m pytest -q` → 75209 passed, 147 skipped, 0 failed;
-  `coverage report` → TOTAL 100% (17283 stmts, 6630 branches, 0 missing).
-- `mypy ethscan/ tests/` → clean (433 source files; only pre-existing
-  annotation-unchecked notes).
-- `ruff check ethscan/ tests/ check_readme.py` → all checks passed;
-  `check_readme.py` → 54 commands, 0 drift, exit 0.
+- HEAD `e875bc2` contains the prior session's `format_host_header` non-string
+  guard and test (committed; verified, not re-opened).
+- This session added a str-only non-string guard to
+  `ethscan/target.py:parse_url` plus two tests, left uncommitted for the
+  controller:
+  - `parse_url(None)` previously returned an empty `ParseResultBytes`;
+    `parse_url(123)`/`parse_url(1.5)` raised `AttributeError`;
+    `parse_url(b"...")` raised `TypeError` in `_bracket_ipv6_netloc` (the prior
+    "bytes support" claim was false).
+  - New guard raises `TargetSpecError(f"Could not parse host from target {url!r}")`;
+    new tests `test_parse_url_rejects_non_string_url` (None/123/1.5) and
+    `test_parse_url_rejects_bytes`.
+- Full gate after the change: `pytest` → 75215 passed, 147 skipped, 0 failed;
+  coverage TOTAL 100% (17287 stmts, 6634 branches, 0 missing); `mypy` clean
+  (433 files); `ruff` clean; `check_readme.py` 54/54, 0 drift;
+  `oracle_verify_target.py` exit 0.
 
-## What this task is
+## Why this task
 
-The previous session closed the `None`-target gap in every public target
-helper of `ethscan/target.py` except one. `strip_userinfo`,
-`check_target_path`, `check_target_host`, and `check_target_port` now raise
-`TargetSpecError` for non-strings; `normalize_host` already did.
-
-Remaining, evidence-based gap: `format_host_header(host)` still raises
-`AttributeError` on `None` / `123` — probed both:
-`AttributeError: 'NoneType' object has no attribute 'strip'` and
-`AttributeError: 'int' object has no attribute 'strip'`. It is a public
-helper that accepts a bare host string and is used by `scanner.py` and
-`service.py` when building the `Host` header.
+The shipped standalone oracle (`oracle_verify_target.py`) and
+`tests/test_oracle_verify_target.py` feed only string inputs to the public
+target helpers. A regression that removed any `isinstance` guard would still be
+caught by `tests/test_target.py`, but would NOT be caught by the standalone
+oracle/harness. The new `parse_url` guard and the four sibling guards deserve
+standing coverage in the shipped regression tool.
 
 ## Next task
 
-- Add `if not isinstance(host, str): raise TargetSpecError(
-  f"Could not parse host from target {host!r}")` as the first statement of
-  `format_host_header`, mirroring `normalize_host` (target.py:378-402;
-  non-string guard at 395-402), and document it in the `Raises:` section.
-- Add regression tests in `tests/test_target.py` for `None` and `123`
-  asserting `TargetSpecError` (not `AttributeError`), and a test that valid
-  hosts still format as before (`::1` → `[::1]`, zone ID stripped, plain
-  host unchanged).
-- Verify: focused `tests/test_target.py`; then full `pytest`/coverage,
-  `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py`, and
-  `check_readme.py`. Preserve the 100% coverage gate.
+- Add non-string cases (`None`, `123`, `1.5`, and `b"https://example.com"` for
+  `parse_url`) to `oracle_verify_target.py` and
+  `tests/test_oracle_verify_target.py` for the public helpers that have oracle
+  functions (`parse_url`, `strip_userinfo`, `check_target_path`,
+  `check_target_host`, `check_target_port`, `normalize_host`,
+  `format_host_header`).
+- Add matching `isinstance(..., str)` guards to the oracle reimplementations
+  (e.g. `oracle_parse_url`, `oracle_strip_userinfo`,
+  `oracle_format_host_header`, and the check/normalize oracles) so they raise
+  `TargetSpecError` too.
+- Add a verify loop/test asserting that implementation and oracle both raise
+  `TargetSpecError` for non-strings; do not record that as an `ORACLE_N/A`
+  mismatch.
+- Mirror any affected `oracle_verify_*.py`; add unit tests if the oracle change
+  needs them.
+- Verify: the oracle test modules, `python oracle_verify_target.py`, focused
+  `tests/test_target.py`, full `pytest`/coverage, `mypy ethscan/ tests/`,
+  `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, and
+  `check_readme.py`; preserve the 100% coverage gate.
 - Constraints: do not modify `.github/workflows/**`; do not commit manually
   (controller commits); leave the working tree with only intended changes.
 
 ## Already tried / ruled out
 
-- `check_port(None)` raises `TypeError` (`'<' not supported between
-  instances of 'NoneType' and 'int'`), but `check_port` takes a port value
-  (`int | str`), not a target; every caller uses `port or check_port(...)`,
-  so `None` never reaches it. Out of scope for a target-string guard.
-- `parse_url(None)` returns a bytes `ParseResult` (urllib's bytes semantics)
-  and `parse_url(123)` raises `AttributeError` on `.decode`, but
-  `parse_url` accepts URL strings/bytes and is not a target normalizer;
-  adding a guard there could change bytes-URL support. Do not change it
-  without a demonstrated caller needing it.
-- The documented `oracle`/`postgresql` in-band empty-target exit-0 contract
-  (README.md:230) remains intentionally unchanged.
+- Verification-only repetition on an already-green repo: avoided; this session
+  fixed a reproduced defect (non-string `parse_url`) instead.
+- Making `parse_url` accept/repair bytes: rejected — `_bracket_ipv6_netloc` is
+  str-only and would need bytes-aware bracketing plus a return-type decision;
+  not a small change and no caller needs it (bytes did not work before).
+- Broadening the guard to `check_port`/`url_port`/`parse_url` bytes acceptance:
+  rejected; `check_port` takes `int | str` by contract and all callers use
+  `port or check_port(...)`.
 
-## Approaches already tried / ruled out
+## Blockers
 
-- Verification-only repetition on an already-green repo: avoided. This is a
-  concrete remaining inconsistency in the same sweep, not a re-verification.
-- Broadening this session's guard to `parse_url`/`url_port`/`check_port`:
-  rejected for the reasons above; their contracts differ from a target
-  string.
-
-(End of file - total 39 lines)
+- None.
