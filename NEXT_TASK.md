@@ -1,17 +1,20 @@
-# Next task — none pending (repo green; coverage gate already enforced)
+# Next task — none pending (SSL validity bug fixed; full gate green)
 
 ## What was actually verified (first-hand, this session)
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-- `python -m mypy ethscan/ tests/` -> Success: no issues in 432 source files.
-- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-- Focused offline pytest subset (`test_version`, `test_cidr`, `test_radix`, `test_validate`, `test_target`, `test_fileio`, `test_completion`) -> 946 passed, 0 failed.
-- New `tests/test_ssl_parse_cert_property.py` -> 6 passed; together with `test_ssl.py` 75 passed, 0 failed.
+- Repro before fix: mocked `_wrap_socket` (verify failure then unverified success with a 2099 cert) returned `valid=True` with `days_remaining=26304` and `chain_length=0`.
+- Repro after fix -> `valid=False`, same metadata, error preserved.
+- `pytest tests/test_ssl.py -q` -> 69 passed.
+- Focused ssl/urlcheck/web/cli subset -> 265 passed.
+- Full `mypy ethscan/ tests/` -> clean (433 files); ruff all checks passed; `check_readme.py` -> 54 commands, no drift, exit 0; `git diff --check` clean.
+- Full coverage gate (`coverage run --branch -m pytest -q && coverage report -m --fail-under=100`) -> **75188 passed, 147 skipped, 0 failed in 619.70s**; **TOTAL 100% (17274 stmts, 6622 branches, 0 missing)**; exit 0.
 
 ## What changed
-- Added `tests/test_ssl_parse_cert_property.py`: property-style tests for the pure, network-free `ethscan.ssl._parse_cert` encoding stable invariants — fixed output key set, SANs always a sorted/deduplicated list, subject/issuer dicts, subject/issuer fallback chain (commonName -> RDN string -> None), and signature-algorithm tuple normalization.
+- `ethscan/ssl.py` `inspect_certificate`: track `verified` from the first validating handshake; the unverified retry still reports certificate metadata and `error`, but forces `valid=False` after date parsing (a future-dated cert that only succeeded unverified is no longer reported valid). Docstring updated.
+- `tests/test_ssl.py` `test_inspect_certificate_verification_failure_with_retry`: asserts `valid is False` and `days_remaining > 0` on the retry path.
 
 ## What remains unresolved
-- Full-suite coverage gate cannot be completed in this environment (network-timeout tests hang). Documented blocker, not a code defect; last full gate was green: **TOTAL 100% (16771 stmts, 6370 branches, 0 missing)**, `pytest -q` **71899 passed / 147 skipped / 0 failed**. No demonstrated defect.
+- None. The prior "coverage gate cannot complete (270s)" note was an insufficient timeout, not a code defect; the full gate completes in ~10.3 min at 100%.
 
 ## Next task (for the next agent)
-- **None pending.** `pyproject.toml[tool.coverage.run]` already has `branch = true` with `fail_under = 100`, so the coverage gate enforces branch coverage. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not modify `.github/workflows/**`; do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`; do not commit manually (controller commits).
+- Confirm the controller commit includes `ethscan/ssl.py` + `tests/test_ssl.py`, then re-run on the committed tree: `python -m pytest -q` (expect ~75188 passed / 147 skipped) and the full coverage gate with a timeout > 15 min (expect 100%, 0 missing). If green, stop; no pending defect.
+- Constraints: do not modify `.github/workflows/**`; do not touch the intentional `oracle`/`postgresql` empty-target in-band contract or `ethscan/cli.py:4318`; do not commit manually (controller commits). Preserve safety; do not weaken verification to satisfy tests.

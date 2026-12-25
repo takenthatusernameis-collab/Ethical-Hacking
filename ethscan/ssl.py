@@ -206,7 +206,9 @@ def inspect_certificate(
 
     Returns:
         Structured results with target, port, parsed certificate fields,
-        chain length, validity status, and any error encountered.
+        chain length, validity status, and any error encountered. ``valid``
+        is False when chain verification failed, even if the certificate
+        dates are in the future.
     """
     result: dict[str, Any] = {
         "target": host,
@@ -219,12 +221,14 @@ def inspect_certificate(
         "days_remaining": None,
     }
 
+    verified = False
     try:
         # First attempt: verify the certificate chain.
         context = _build_context(verify=True)
         try:
             _, cert, chain_length = _wrap_socket(context, host, port, timeout)
             result["chain_length"] = chain_length
+            verified = True
         except ssl.SSLError as exc:
             # Verification failed; retry without verification to still inspect the cert.
             result["error"] = str(exc)
@@ -268,6 +272,10 @@ def inspect_certificate(
                     result["valid"] = valid_from_tz <= now_utc
                 except (ValueError, TypeError):
                     result["valid"] = False
+            if not verified:
+                # The chain was not verified; report the certificate metadata
+                # but never claim the certificate is valid.
+                result["valid"] = False
     except (ssl.SSLError, OSError, ValueError, RuntimeError) as exc:
         result["error"] = str(exc)
     except Exception as exc:  # noqa: BLE001 - transport can raise any type

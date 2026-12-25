@@ -484,6 +484,10 @@ def test_inspect_certificate_verification_failure_with_retry(monkeypatch) -> Non
     err = res['error']; assert 'certificate verify failed' in str(err)
     assert res['cert'] is not None
     assert res['chain_length'] == 0
+    # The unverified retry still reports the certificate metadata (including
+    # its dates), but must not claim the certificate is valid.
+    assert res['valid'] is False
+    assert res['days_remaining'] is not None and res['days_remaining'] > 0
 
 
 def test_inspect_certificate_success_no_retry(monkeypatch) -> None:
