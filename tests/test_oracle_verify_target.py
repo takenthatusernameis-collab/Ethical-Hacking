@@ -8,6 +8,7 @@ Functions verified:
 - parse_url
 - check_port
 - url_port
+- check_target_port
 - check_target_host
 - check_target_path
 - strip_userinfo
@@ -672,6 +673,109 @@ def generate_hostile_hosts_for_format() -> list[str]:
     return hosts
 
 
+def generate_check_target_port_targets() -> list[str]:
+    """Generate a string matrix focused on port validation for check_target_port.
+
+    Targets with a valid or absent port are accepted (no error); targets with an
+    out-of-range or non-numeric port, or an unparsable authority, are rejected
+    with TargetSpecError by both the implementation and the oracle.
+    """
+    targets = []
+
+    # No port at all (should be accepted)
+    targets.extend([
+        "example.com",
+        "https://example.com",
+        "example.com/path?q=1#frag",
+        "localhost",
+        "127.0.0.1",
+        "https://",
+        "",
+        "   ",
+        "\t\n",
+    ])
+
+    # Valid ports (should be accepted)
+    valid_ports = ["0", "1", "80", "443", "8080", "65535"]
+    for p in valid_ports:
+        targets.extend([
+            f"example.com:{p}",
+            f"https://example.com:{p}",
+            f"http://example.com:{p}/path?q=1#frag",
+        ])
+
+    # Invalid ports (should raise TargetSpecError)
+    invalid_ports = ["65536", "99999", "-1", "notaport", "1.5", " ", "\t", ""]
+    for p in invalid_ports:
+        targets.extend([
+            f"example.com:{p}",
+            f"https://example.com:{p}",
+        ])
+
+    # Bracketed IPv6 with and without port
+    targets.extend([
+        "[::1]",
+        "[::1]:443",
+        "[::1]:0",
+        "[::1]:65535",
+        "[::1]:65536",  # invalid
+        "https://[::1]:443",
+        "https://[::1]:65536",  # invalid
+        "2001:db8::1",
+        "[2001:db8::1]:443",
+        "[2001:db8::1]:99999",  # invalid
+    ])
+
+    # Zone IDs
+    targets.extend([
+        "fe80::1%eth0",
+        "fe80::1%eth0:443",
+        "https://fe80::1%eth0:443",
+        "[fe80::1%eth0]",
+    ])
+
+    # Userinfo with port
+    targets.extend([
+        "user:pass@example.com:443",
+        "https://user:pass@example.com:443",
+        "https://user:pass@example.com:65536",  # invalid
+    ])
+
+    # Unmatched brackets (unparsable authority -> TargetSpecError on both sides)
+    targets.extend([
+        "http://[::1",
+        "https://[::1",
+        "http://example.com]",
+        "http://[::1/path",
+        "https://[2001:db8::1",
+    ])
+
+    # Randomized host:port combos for broader coverage
+    rng = random.Random(20261126 + 3)
+    hosts = (
+        "example.com", "sub.example.com", "localhost", "127.0.0.1",
+        "192.168.1.1", "[::1]", "[2001:db8::1]", "[fe80::1]",
+        "host-with-dash.com", "xn--bcher-kva.ch",
+    )
+    ports = ("", ":0", ":80", ":443", ":6379", ":65535", ":65536",
+             ":notaport", ":1.5", ":-1")
+    schemes = ("http", "https", "redis", "ftp", "ssh")
+    userinfos = ("", "user:", "user:pass", "user@")
+    for _ in range(3000):
+        scheme = rng.choice(schemes)
+        host = rng.choice(hosts)
+        port = rng.choice(ports)
+        userinfo = rng.choice(userinfos)
+        if userinfo:
+            auth = f"{userinfo}@{host}{port}"
+        else:
+            auth = f"{host}{port}"
+        targets.append(f"{scheme}://{auth}")
+        targets.append(f"{host}{port}")
+
+    return targets
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
@@ -973,6 +1077,42 @@ def verify_format_host_header() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def verify_check_target_port() -> list[tuple[str, str, str]]:
+    """Verify check_target_port against oracle over a string matrix.
+
+    Compares whether check_target_port and oracle_check_target_port agree on
+    accepting (no error) or rejecting (TargetSpecError) each target.
+
+    Returns list of mismatches: (target, our_result, oracle_result)
+    """
+    mismatches = []
+    targets = generate_check_target_port_targets()
+
+    for target in targets:
+        try:
+            check_target_port(target)
+            our_result = "OK"
+        except TargetSpecError:
+            our_result = "TargetSpecError"
+        except (ValueError, TypeError, AttributeError) as e:
+            mismatches.append((target, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
+            continue
+
+        try:
+            oracle_check_target_port(target)
+            oracle_result = "OK"
+        except TargetSpecError:
+            oracle_result = "TargetSpecError"
+        except (ValueError, TypeError, AttributeError) as e:
+            mismatches.append((target, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
+            continue
+
+        if our_result != oracle_result:
+            mismatches.append((target, our_result, oracle_result))
+
+    return mismatches
+
+
 # (helper name, implementation, oracle, non-string inputs)
 _NON_STRING_VERIFY_CASES: tuple[
     tuple[str, Callable[[Any], Any], Callable[[Any], Any], tuple[Any, ...]],
@@ -1138,6 +1278,19 @@ def test_format_host_header_matches_oracle() -> None:
         if len(mismatches) > 20:
             details += f"\n  ... and {len(mismatches) - 20} more"
         pytest.fail(f"format_host_header has {len(mismatches)} mismatches:\n{details}")
+
+
+def test_check_target_port_matches_oracle() -> None:
+    """check_target_port accept/reject decisions match stdlib oracle."""
+    mismatches = verify_check_target_port()
+    if mismatches:
+        details = "\n".join(
+            f"  check_target_port({inp!r}) => ours={ours!r}, oracle={oracle!r}"
+            for inp, ours, oracle in mismatches[:20]
+        )
+        if len(mismatches) > 20:
+            details += f"\n  ... and {len(mismatches) - 20} more"
+        pytest.fail(f"check_target_port has {len(mismatches)} mismatches:\n{details}")
 
 
 @pytest.mark.parametrize(("impl", "oracle", "value"), _NON_STRING_CASES)
