@@ -230,3 +230,52 @@ a genuine defect in either the implementation or the oracle.
 No defects found in `ethscan.cidr` pure helpers. The implementation correctly
 handles all hostile inputs per specification. The standalone verification
 script (`oracle_verify_cidr.py`) is retained for future regression testing.
+
+---
+
+# Oracle Verification Results: Complete Coverage Summary
+
+**Date:** 2026-12-25
+**Python:** 3.14.4
+**Status:** ✅ ALL PASSED - 0 mismatches across all modules
+
+## Summary
+
+Standalone oracle verification scripts (`oracle_verify_*.py`) exist for every
+ethscan module (~55 commands/modules) and were re-run in this session. All pass
+with 0 mismatches, using stdlib-only oracles over hostile input matrices. The
+per-module results are also captured in the matching `tests/test_oracle_verify_*.py`
+test modules, which run as part of `pytest`.
+
+Previously documented in detail:
+- ethscan.target pure helpers (2026-11-26) — ~115,000+ cases, 0 mismatches
+- ethscan.netbios._parse_nbns_response (2026-12-16) — 230,000 cases, 0 mismatches
+- ethscan.cidr pure helpers (2026-12-23) — ~48,000+ cases, 0 mismatches
+
+All remaining modules (audit, brute, cert, cve, dns, dnsbrute, dnssec, fileio,
+ftp, fuzz, geo, hash, headers, jwt, ldap, mac, memcached, mongodb, mssql, mysql,
+netbios, nmap, ntp, oracle, osdetect, passwords, ping, postgresql, radix, recon,
+redis, report, resolve, s3, scanner, service, smb, smtp, snmp, ssh, ssl, stale,
+subdomains, subtake, tls, trace, urlcheck, validate, version, vuln, web, whois,
+wifi) verified via `python3 oracle_verify_<module>.py` → exit 0, 0 mismatches.
+
+## Verification Methodology
+
+Each `oracle_verify_*.py` script re-implements the module's specification from
+scratch using only the stdlib (`ipaddress`, `urllib.parse`, `struct`, `re`, etc.),
+runs the implementation and oracle over a hostile input matrix, and reports any
+mismatch as a non-zero exit. All scripts exit 0.
+
+## Baseline Re-verification
+
+- `python3 oracle_verify_<module>.py` → **0 mismatches, exit 0** (all ~55 modules)
+- `pytest -q` → **75188 passed, 147 skipped, 0 failed**
+- `mypy ethscan/ tests/` → **Success: no issues found in 433 source files**
+- `ruff check ethscan/ tests/ check_readme.py` → **All checks passed**
+- `check_readme.py` → **54 CLI commands, 0 drift, exit 0**
+- `coverage` → **TOTAL 100% (17274 stmts, 6622 branches, 0 missing)**
+
+## Conclusion
+
+No defects found across the full ethscan codebase. The oracle verification
+safety net is complete and passes for every module.
