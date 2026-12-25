@@ -470,7 +470,7 @@ def build_radix_tree(values: list[str]) -> dict[str, object]:
 
 
 def run_radix(
-    cidrs: list[str],
+    cidrs: list[str] | None = None,
     merge: bool = True,
     max_depth: int = 64,
     contains: str | None = None,
@@ -490,6 +490,7 @@ def run_radix(
         Structured results with parsed networks, merged networks, radix tree
         node, summary counts, optional membership test, and optional diff.
     """
+    cidrs = list(cidrs or [])
     parsed = parse_cidrs(cidrs)
 
     if merge:

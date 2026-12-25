@@ -144,7 +144,7 @@ def _normalize_target(target: str) -> str:
     Raises:
         TargetSpecError: If the target carries an unusable host.
     """
-    normalized = target.strip()
+    normalized = (target or "").strip()
     if "://" not in normalized:
         normalized = "https://" + normalized
     check_target_host(normalized)

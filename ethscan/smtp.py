@@ -47,7 +47,7 @@ def _normalize_target(target: str) -> tuple[str, int]:
     Accepts ``host``, ``host:port``, ``smtp://host:port`` and ``host:25`` forms.
     Defaults to port ``DEFAULT_PORT`` when none is supplied.
     """
-    normalized = target.strip()
+    normalized = (target or "").strip()
     if "://" in normalized:
         parsed = parse_url(normalized)
         host = parsed.hostname or ""

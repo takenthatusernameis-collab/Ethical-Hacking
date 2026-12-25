@@ -37,6 +37,7 @@ from ethscan.ntp import (
     _normalize_target,
     format_ntp_report_csv,
     format_ntp_report_markdown,
+    run_ntp,
 )
 
 
@@ -95,3 +96,9 @@ def test_format_ntp_report_csv_non_dict_input() -> None:
     # 540: non-dict data coerced to empty dict
     out = format_ntp_report_csv(None)  # type: ignore[arg-type]
     assert "record_type" in out.splitlines()[0]
+
+
+def test_run_ntp_none_target_is_target_spec_error() -> None:
+    """run_ntp(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_ntp(None)  # type: ignore[arg-type]

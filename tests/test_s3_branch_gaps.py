@@ -15,11 +15,13 @@ Covered in this file (reachable):
 """
 from __future__ import annotations
 
+import pytest
 import urllib.error
 from email.message import Message
 from typing import Any
 
-from ethscan.s3 import check_bucket_public
+from ethscan.s3 import check_bucket_public, run_s3
+from ethscan.target import TargetSpecError
 
 
 class _FakeResponse:
@@ -100,3 +102,9 @@ def test_check_bucket_public_http_error_unexpected_status(monkeypatch) -> None:
     assert result["exists"] is False
     assert result["public"] is False
     assert result["error"] == "Unexpected HTTP status 418"
+
+
+def test_run_s3_none_target_is_target_spec_error() -> None:
+    """run_s3(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_s3(None)  # type: ignore[arg-type]

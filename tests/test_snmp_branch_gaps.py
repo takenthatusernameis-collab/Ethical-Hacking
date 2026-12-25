@@ -139,3 +139,15 @@ def test_parse_oid_all_continuation_bytes_exits_via_loop_condition() -> None:
     all-continuation OID payload decodes to the degenerate ``0.0`` instead of
     crashing."""
     assert _parse_oid(b"\x80\x80\x80") == "0.0"
+
+
+def test_normalize_target_none_is_target_spec_error() -> None:
+    """None target raises TargetSpecError instead of AttributeError."""
+    with pytest.raises(TargetSpecError):
+        _normalize_target(None)  # type: ignore[arg-type]
+
+
+def test_run_snmp_none_target_is_target_spec_error() -> None:
+    """run_snmp(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_snmp(None)  # type: ignore[arg-type]

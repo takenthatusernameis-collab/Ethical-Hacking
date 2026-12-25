@@ -1750,3 +1750,10 @@ def test_format_network_info_matches_documented_contract() -> None:
         assert info["first_host"] == first
         assert info["last_host"] == last
         assert info["usable_host_count"] == usable
+
+
+def test_run_radix_none_cidrs_is_empty_tree() -> None:
+    """run_radix(None) tolerates a missing cidrs list instead of TypeError."""
+    data = run_radix(None)
+    assert data["cidrs"] == []
+    assert data["merged"] == []

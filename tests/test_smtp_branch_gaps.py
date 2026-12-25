@@ -189,3 +189,9 @@ def test_format_smtp_csv_error_without_findings_no_findings_block() -> None:
     assert "finding" not in out.splitlines()[-1] if out.splitlines() else True
     # no findings section emitted
     assert "\nfinding\n" not in "\n" + out + "\n"
+
+
+def test_run_smtp_none_target_is_target_spec_error() -> None:
+    """run_smtp(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        smtp_mod.run_smtp(None)  # type: ignore[arg-type]

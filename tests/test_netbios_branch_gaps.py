@@ -155,3 +155,9 @@ def test_run_netbios_no_names_branch() -> None:
     assert results["names"] == []
     assert results["num_names"] == 0
     assert results["error"] is None
+
+
+def test_run_netbios_none_target_is_target_spec_error() -> None:
+    """run_netbios(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_netbios(None)  # type: ignore[arg-type]
