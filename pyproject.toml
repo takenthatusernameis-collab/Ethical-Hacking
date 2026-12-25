@@ -53,7 +53,7 @@ select = ["F", "BLE001", "S110", "B"]
 
 [tool.coverage.run]
 source = ["ethscan"]
-
+branch = true
 [tool.coverage.report]
 fail_under = 100
 exclude_lines = [
