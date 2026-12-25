@@ -59,7 +59,7 @@ def _normalize_base_url(target: str) -> str:
     Raises:
         TargetSpecError: If the target carries an unusable host or port.
     """
-    normalized = target.strip()
+    normalized = (target or "").strip()
     if "://" not in normalized:
         normalized = "https://" + normalized
     check_target_host(normalized)

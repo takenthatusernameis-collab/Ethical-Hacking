@@ -4,8 +4,10 @@ Each test isolates one false branch by controlling the mocked return values of
 run_web_checks, run_fuzz, and run_ssl. These tests are reversible (test-only).
 """
 
+import pytest
 from unittest.mock import patch
 
+from ethscan.target import TargetSpecError
 from ethscan.urlcheck import run_urlcheck
 
 
@@ -305,3 +307,9 @@ def test_run_urlcheck_ssl_valid_true_covers_113_116() -> None:
         workers=1,
     )
     assert results["summary"]["total_findings"] == 0
+
+
+def test_run_urlcheck_none_target_is_target_spec_error() -> None:
+    """run_urlcheck(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_urlcheck(None, ["headers"])  # type: ignore[arg-type]

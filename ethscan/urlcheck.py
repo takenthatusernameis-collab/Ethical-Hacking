@@ -23,7 +23,7 @@ from ethscan.web import run_web_checks
 
 def _normalize_url(target: str) -> str:
     """Ensure target has a scheme for HTTP requests."""
-    normalized = target.strip()
+    normalized = (target or "").strip()
     if "://" not in normalized:
         normalized = "https://" + normalized
     return normalized

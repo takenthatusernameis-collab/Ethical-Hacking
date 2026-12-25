@@ -965,3 +965,9 @@ def test_format_ftp_report_csv_non_dict() -> None:
         reader = list(csv.reader(io.StringIO(output)))
         assert reader[0] == ["target", "host", "port", "banner", "anonymous_login", "anonymous_message", "error"]
         assert reader[1] == ["", "", "", "", "", "", ""]
+
+
+def test_run_ftp_none_target_is_target_spec_error() -> None:
+    """run_ftp(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_ftp(None)  # type: ignore[arg-type]

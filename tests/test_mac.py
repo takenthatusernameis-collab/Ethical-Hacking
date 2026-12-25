@@ -27,6 +27,7 @@ from ethscan.mac import (
     format_mac_report_markdown,
     run_mac,
 )
+from ethscan.target import TargetSpecError
 
 
 def _strict_json_loads(text: str) -> Any:
@@ -1234,3 +1235,9 @@ def test_format_mac_report_json_nonfinite_values_are_strict_json() -> None:
     assert data["mac_data"]["score"] == float("inf")
     assert math.isnan(data["mac_data"]["ratio"])
     assert data["mac_data"]["delta"] == float("-inf")
+
+
+def test_run_mac_none_target_is_target_spec_error() -> None:
+    """run_mac(None) reports via TargetSpecError, never a raw traceback."""
+    with pytest.raises(TargetSpecError):
+        run_mac(None)  # type: ignore[arg-type]

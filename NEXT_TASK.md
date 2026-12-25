@@ -1,15 +1,50 @@
-# Next task — none pending (repository fully green)
+# Next task — complete the non-str target guard sweep in `ethscan/target.py`
 
-## What was actually verified (first-hand, this session)
-- `git status --porcelain` empty; branch `main` up to date with `origin/main`.
-- HANDOFF_NEXT.md's listed "pending" item (`ethscan/ssl.py` + `tests/test_ssl.py` verified-flag fix) is already committed — ssl.py:224/231/275-276 carry the fix; git tree clean. Handoff item obsolete.
-- Prior full gate green (Dec 23 2026 session, first-hand): `pytest -q` → 71899 passed, 147 skipped, 0 failed; coverage TOTAL 100% (16771 stmts, 6370 branches, 0 missing); `mypy ethscan/ tests/` clean (415 files); `ruff check` all passed; `check_readme.py` 54/54, 0 drift.
+## Baseline (this session, first-hand)
 
-## What changed
-- Nothing (no demonstrated gap; no fabrication of work per reliability rules 6/8).
+- Pre-session HEAD `d18c5cf`; working tree had 10 modified files from this
+  session (4 source + 4 test changes plus these handoff notes), uncommitted
+  for the controller.
+- `coverage run -m pytest -q` → 75200 passed, 147 skipped, 0 failed;
+  `coverage report` → TOTAL 100% (17275 stmts, 6622 branches, 0 missing).
+- `mypy ethscan/ tests/` → clean (433 source files); `ruff check` clean;
+  `check_readme.py` → 54 commands, 0 drift.
 
-## What remains unresolved
-- None.
+## What this task is
 
-## Next task (for the next agent)
-- None pending. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py` in the same change, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+This session closed the `None`-target gap in four sibling normalizers that the
+`d18c5cf` commit had not touched: `ethscan/ftp.py`, `fuzz.py`, `mac.py`, and
+`urlcheck.py` now use `(target or "").strip()` and raise `TargetSpecError` for
+`None`, with regression tests in `tests/test_ftp.py`,
+`tests/test_fuzz_branch_gaps.py`, `tests/test_mac.py`, and
+`tests/test_urlcheck_branch_gaps.py`. `web` was already safe via
+`web._parse_url`'s isinstance guard.
+
+Remaining, evidence-based gap: public helpers in `ethscan/target.py` still raise
+`AttributeError` on `None` — probed `check_target_port`, `strip_userinfo`,
+`check_target_path`, and `check_target_host` all -> `AttributeError:
+'NoneType' object has no attribute ...`, while `normalize_host` raises
+`TargetSpecError`.
+
+## Next task
+
+- Add non-str guards to the public `ethscan/target.py` helpers
+  `check_target_host`, `check_target_path`, `check_target_port`, and
+  `strip_userinfo`, raising `TargetSpecError` that quotes the bad value and
+  mirrors `normalize_host` (target.py:356-358). Add tests in
+  `tests/test_target.py` for `None` and a non-str (e.g. `123`) asserting
+  `TargetSpecError`, not `AttributeError`; keep each function's existing
+  message/contract consistent. Do not change the documented
+  oracle/postgresql in-band contract (README.md:230).
+- Verify: focused `tests/test_target.py`; then full `pytest`/coverage,
+  `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py`, and
+  `check_readme.py`. Preserve the 100% coverage gate.
+- Constraints: do not modify `.github/workflows/**`; do not commit manually
+  (controller commits); leave the working tree with only intended changes.
+
+## Already tried / ruled out
+
+- Reopening the oracle/postgresql exit-code contract: rejected; README.md:230
+  documents the in-band behavior, and the tests codify it.
+- Verification-only repetition on an already-green repo: avoided; this task is
+  a concrete remaining inconsistency, not a re-verification.

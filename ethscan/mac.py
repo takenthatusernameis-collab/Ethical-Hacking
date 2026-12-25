@@ -34,7 +34,7 @@ _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 def _normalize_target(target: str) -> str:
     """Extract a bare MAC address from a target that may be a URL or MAC string."""
-    normalized = target.strip().lower()
+    normalized = (target or "").strip().lower()
     if "://" in normalized:
         parsed = parse_url(normalized)
         host = parsed.hostname or ""
