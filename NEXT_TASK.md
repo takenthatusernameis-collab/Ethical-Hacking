@@ -1,67 +1,59 @@
-# Next task — extend the standalone target oracle with non-string cases
+# Next task — add string-level check_target_port oracle verification
 
 ## Baseline (this session, first-hand)
 
-- HEAD `e875bc2` contains the prior session's `format_host_header` non-string
-  guard and test (committed; verified, not re-opened).
-- This session added a str-only non-string guard to
-  `ethscan/target.py:parse_url` plus two tests, left uncommitted for the
-  controller:
-  - `parse_url(None)` previously returned an empty `ParseResultBytes`;
-    `parse_url(123)`/`parse_url(1.5)` raised `AttributeError`;
-    `parse_url(b"...")` raised `TypeError` in `_bracket_ipv6_netloc` (the prior
-    "bytes support" claim was false).
-  - New guard raises `TargetSpecError(f"Could not parse host from target {url!r}")`;
-    new tests `test_parse_url_rejects_non_string_url` (None/123/1.5) and
-    `test_parse_url_rejects_bytes`.
-- Full gate after the change: `pytest` → 75215 passed, 147 skipped, 0 failed;
+- HEAD `53904ca` contains the prior session's `parse_url` non-string guard
+  (commit `10b6aac`) and standalone oracle guards (commit `53904ca`).
+- This session added non-string coverage for all 7 public target helpers with
+  oracles in `oracle_verify_target.py` and `tests/test_oracle_verify_target.py`:
+  isinstance guards in the remaining oracles, a new `oracle_check_target_port`
+  in the test module, `verify_non_string_inputs()` in both tools, and a 22-case
+  parametrized test plus a verify-function test.
+- Full gate after the change: `pytest` → 75238 passed, 147 skipped, 0 failed;
   coverage TOTAL 100% (17287 stmts, 6634 branches, 0 missing); `mypy` clean
   (433 files); `ruff` clean; `check_readme.py` 54/54, 0 drift;
   `oracle_verify_target.py` exit 0.
+- Working tree changes are uncommitted for the controller.
 
-## Why this task
+## Gap this task closes
 
-The shipped standalone oracle (`oracle_verify_target.py`) and
-`tests/test_oracle_verify_target.py` feed only string inputs to the public
-target helpers. A regression that removed any `isinstance` guard would still be
-caught by `tests/test_target.py`, but would NOT be caught by the standalone
-oracle/harness. The new `parse_url` guard and the four sibling guards deserve
-standing coverage in the shipped regression tool.
+- `oracle_check_target_port` exists in both tools and is used only for
+  non-string inputs. No generated string matrix compares `check_target_port`
+  against `oracle_check_target_port`, so a regression in its string behavior
+  (port parsing, IPv6 bracketing, userinfo handling) would not be caught by
+  the shipped standalone oracle. `tests/test_target.py` covers it, but not the
+  independent oracle.
 
 ## Next task
 
-- Add non-string cases (`None`, `123`, `1.5`, and `b"https://example.com"` for
-  `parse_url`) to `oracle_verify_target.py` and
-  `tests/test_oracle_verify_target.py` for the public helpers that have oracle
-  functions (`parse_url`, `strip_userinfo`, `check_target_path`,
-  `check_target_host`, `check_target_port`, `normalize_host`,
-  `format_host_header`).
-- Add matching `isinstance(..., str)` guards to the oracle reimplementations
-  (e.g. `oracle_parse_url`, `oracle_strip_userinfo`,
-  `oracle_format_host_header`, and the check/normalize oracles) so they raise
-  `TargetSpecError` too.
-- Add a verify loop/test asserting that implementation and oracle both raise
-  `TargetSpecError` for non-strings; do not record that as an `ORACLE_N/A`
-  mismatch.
-- Mirror any affected `oracle_verify_*.py`; add unit tests if the oracle change
-  needs them.
-- Verify: the oracle test modules, `python oracle_verify_target.py`, focused
-  `tests/test_target.py`, full `pytest`/coverage, `mypy ethscan/ tests/`,
-  `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, and
-  `check_readme.py`; preserve the 100% coverage gate.
+- `oracle_verify_target.py`: add `verify_check_target_port()` following the
+  existing `verify_*` pattern. Compare `check_target_port(target)` (accepts or
+  raises `TargetSpecError`) against `oracle_check_target_port(target)` over a
+  generated string matrix: valid host:port and URLs; ports 0, 65535, 65536,
+  notaport, 1.5, -1; bracketed IPv6 with and without port; userinfo; zone
+  IDs; unmatched brackets; empty/whitespace. Call it from `main()` and print
+  OK/FAIL.
+- `tests/test_oracle_verify_target.py`: add the same
+  `verify_check_target_port()` and `test_check_target_port_matches_oracle()`,
+  mirroring the other verify/test pairs.
 - Constraints: do not modify `.github/workflows/**`; do not commit manually
   (controller commits); leave the working tree with only intended changes.
 
+## Verify
+
+- The two oracle test modules, `python oracle_verify_target.py`, focused
+  `tests/test_target.py`, full `pytest`/coverage, `mypy ethscan/ tests/`,
+  `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, and
+  `check_readme.py`; preserve the 100% coverage gate.
+
 ## Already tried / ruled out
 
-- Verification-only repetition on an already-green repo: avoided; this session
-  fixed a reproduced defect (non-string `parse_url`) instead.
-- Making `parse_url` accept/repair bytes: rejected — `_bracket_ipv6_netloc` is
-  str-only and would need bytes-aware bracketing plus a return-type decision;
-  not a small change and no caller needs it (bytes did not work before).
-- Broadening the guard to `check_port`/`url_port`/`parse_url` bytes acceptance:
-  rejected; `check_port` takes `int | str` by contract and all callers use
-  `port or check_port(...)`.
+- Verification-only repetition on the green repo: avoided; this session added
+  the non-string coverage and fixed the ruff B018 surfaced by the new oracle.
+- Making `parse_url` accept/repair bytes: rejected (str-only bracketing, no
+  caller needs it, bytes never worked).
+- Broadening guards to `check_port`/`url_port` bytes acceptance: rejected
+  (`check_port` takes `int | str` by contract).
 
 ## Blockers
 

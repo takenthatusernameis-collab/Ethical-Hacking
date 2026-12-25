@@ -19,6 +19,7 @@ from __future__ import annotations
 import ipaddress
 import random
 import re
+from typing import Any, Callable
 from urllib.parse import urlparse, ParseResult
 
 import pytest
@@ -28,6 +29,7 @@ from ethscan.target import (
     check_port,
     check_target_host,
     check_target_path,
+    check_target_port,
     format_host_header,
     normalize_host,
     parse_url,
@@ -47,7 +49,10 @@ def oracle_normalize_host(target: str, default_scheme: str = "https://") -> str 
     """Oracle for normalize_host using stdlib only.
 
     Returns the normalized host, or None if the target has no usable host.
+    Raises TargetSpecError if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     normalized = target.strip()
     if "://" not in normalized:
         normalized = default_scheme + normalized
@@ -92,7 +97,10 @@ def oracle_parse_url(url: str) -> ParseResult | None:
 
     Returns the parsed URL with IPv6 bracketing applied, or None if unparsable.
     Does NOT validate the port - that's done by url_port separately.
+    Raises TargetSpecError if ``url`` is not a string.
     """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     try:
         parsed = urlparse(url)
     except ValueError:
@@ -147,7 +155,10 @@ def oracle_check_target_host(target: str) -> bool:
     """Oracle for check_target_host using stdlib only.
 
     Returns True if host is acceptable (no spaces/control chars), False otherwise.
+    Raises TargetSpecError if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     from urllib.parse import unquote
 
     authority = target.strip()
@@ -171,7 +182,10 @@ def oracle_check_target_path(target: str) -> bool:
     """Oracle for check_target_path using stdlib only.
 
     Returns True if path is acceptable, False otherwise.
+    Raises TargetSpecError if ``target`` is not a string.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     remainder = target.strip()
     scheme_re = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
     scheme = scheme_re.match(remainder)
@@ -202,8 +216,33 @@ def oracle_check_target_path(target: str) -> bool:
     return True
 
 
+def oracle_check_target_port(target: str) -> None:
+    """Oracle for check_target_port using stdlib only.
+
+    Raises TargetSpecError if the target is not a string or carries a port
+    that is not a valid port number.
+    """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
+    normalized = target.strip()
+    if "://" not in normalized:
+        normalized = "https://" + normalized
+    parsed = oracle_parse_url(normalized)
+    if parsed is None:
+        raise TargetSpecError("Invalid URL")
+    try:
+        parsed.port  # noqa: B018
+    except ValueError as exc:
+        raise TargetSpecError(str(exc)) from exc
+
+
 def oracle_strip_userinfo(url: str) -> str:
-    """Oracle for strip_userinfo using stdlib only."""
+    """Oracle for strip_userinfo using stdlib only.
+
+    Raises TargetSpecError if ``url`` is not a string.
+    """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     scheme, separator, remainder = url.partition("://")
     if not separator:
         scheme, remainder = "", url
@@ -220,7 +259,12 @@ def oracle_strip_userinfo(url: str) -> str:
 
 
 def oracle_format_host_header(host: str) -> str:
-    """Oracle for format_host_header using stdlib only."""
+    """Oracle for format_host_header using stdlib only.
+
+    Raises TargetSpecError if ``host`` is not a string.
+    """
+    if not isinstance(host, str):
+        raise TargetSpecError(f"Could not parse host from target {host!r}")
     candidate = host.strip()
     if not candidate or candidate.startswith("["):
         return candidate
@@ -929,6 +973,65 @@ def verify_format_host_header() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+# (helper name, implementation, oracle, non-string inputs)
+_NON_STRING_VERIFY_CASES: tuple[
+    tuple[str, Callable[[Any], Any], Callable[[Any], Any], tuple[Any, ...]],
+    ...,
+] = (
+    ("parse_url", parse_url, oracle_parse_url, (None, 123, 1.5, b"https://example.com")),
+    ("strip_userinfo", strip_userinfo, oracle_strip_userinfo, (None, 123, 1.5)),
+    ("check_target_path", check_target_path, oracle_check_target_path, (None, 123, 1.5)),
+    ("check_target_host", check_target_host, oracle_check_target_host, (None, 123, 1.5)),
+    ("check_target_port", check_target_port, oracle_check_target_port, (None, 123, 1.5)),
+    ("normalize_host", normalize_host, oracle_normalize_host, (None, 123, 1.5)),
+    ("format_host_header", format_host_header, oracle_format_host_header, (None, 123, 1.5)),
+)
+
+_NON_STRING_CASES: tuple[
+    tuple[Callable[[Any], Any], Callable[[Any], Any], Any],
+    ...,
+] = tuple(
+    (impl, oracle, value)
+    for _, impl, oracle, values in _NON_STRING_VERIFY_CASES
+    for value in values
+)
+
+
+def verify_non_string_inputs() -> list[tuple[str, str, str]]:
+    """Verify that every public target helper rejects non-string inputs.
+
+    Both the implementation and its oracle must raise TargetSpecError. A
+    missing guard or a non-TargetSpecError escape is a mismatch; these inputs
+    are never recorded as ORACLE_N/A.
+
+    Returns list of mismatches: (helper, input, description).
+    """
+    mismatches = []
+    for name, impl, oracle, values in _NON_STRING_VERIFY_CASES:
+        for value in values:
+            try:
+                impl(value)
+            except TargetSpecError:
+                impl_result = "TargetSpecError"
+            except Exception as e:  # noqa: BLE001
+                impl_result = f"EXCEPTION: {type(e).__name__}: {e}"
+            else:
+                impl_result = "NO_ERROR"
+
+            try:
+                oracle(value)
+            except TargetSpecError:
+                oracle_result = "TargetSpecError"
+            except Exception as e:  # noqa: BLE001
+                oracle_result = f"EXCEPTION: {type(e).__name__}: {e}"
+            else:
+                oracle_result = "NO_ERROR"
+
+            if impl_result != "TargetSpecError" or oracle_result != "TargetSpecError":
+                mismatches.append((name, repr(value), f"ours={impl_result}, oracle={oracle_result}"))
+    return mismatches
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Tests
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1035,6 +1138,31 @@ def test_format_host_header_matches_oracle() -> None:
         if len(mismatches) > 20:
             details += f"\n  ... and {len(mismatches) - 20} more"
         pytest.fail(f"format_host_header has {len(mismatches)} mismatches:\n{details}")
+
+
+@pytest.mark.parametrize(("impl", "oracle", "value"), _NON_STRING_CASES)
+def test_non_string_inputs_raise_target_spec_error(
+    impl: Callable[[Any], Any],
+    oracle: Callable[[Any], Any],
+    value: Any,
+) -> None:
+    """Both implementation and oracle reject non-string inputs."""
+    with pytest.raises(TargetSpecError):
+        impl(value)
+    with pytest.raises(TargetSpecError):
+        oracle(value)
+
+
+def test_non_string_inputs_verify_function() -> None:
+    """The shared non-string verification reports no mismatches."""
+    mismatches = verify_non_string_inputs()
+    if mismatches:
+        details = "\n".join(
+            f"  {name}({inp!r}) => {detail}" for name, inp, detail in mismatches[:20]
+        )
+        if len(mismatches) > 20:
+            details += f"\n  ... and {len(mismatches) - 20} more"
+        pytest.fail(f"non-string inputs have {len(mismatches)} mismatches:\n{details}")
 
 
 if __name__ == "__main__":

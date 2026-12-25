@@ -23,7 +23,7 @@ import ipaddress
 import random
 import re
 import sys
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import ParseResult, urlparse
 
 from ethscan.target import (
@@ -31,6 +31,7 @@ from ethscan.target import (
     check_port,
     check_target_host,
     check_target_path,
+    check_target_port,
     format_host_header,
     normalize_host,
     parse_url,
@@ -145,7 +146,7 @@ def oracle_check_target_port(target: str) -> None:
     if parsed is None:
         raise TargetSpecError("Invalid URL")
     try:
-        parsed.port
+        parsed.port  # noqa: B018
     except ValueError as exc:
         raise TargetSpecError(str(exc)) from exc
 
@@ -233,7 +234,12 @@ def oracle_check_target_path(target: str) -> bool:
 
 
 def oracle_strip_userinfo(url: str) -> str:
-    """Oracle for strip_userinfo using stdlib only."""
+    """Oracle for strip_userinfo using stdlib only.
+
+    Raises TargetSpecError if ``url`` is not a string.
+    """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     scheme, separator, remainder = url.partition("://")
     if not separator:
         scheme, remainder = "", url
@@ -250,7 +256,12 @@ def oracle_strip_userinfo(url: str) -> str:
 
 
 def oracle_format_host_header(host: str) -> str:
-    """Oracle for format_host_header using stdlib only."""
+    """Oracle for format_host_header using stdlib only.
+
+    Raises TargetSpecError if ``host`` is not a string.
+    """
+    if not isinstance(host, str):
+        raise TargetSpecError(f"Could not parse host from target {host!r}")
     candidate = host.strip()
     if not candidate or candidate.startswith("["):
         return candidate
@@ -658,6 +669,53 @@ def generate_hostile_hosts_for_format() -> list[str]:
     return hosts
 
 
+# (helper name, implementation, oracle, non-string inputs)
+_NON_STRING_CASES: tuple[tuple[Any, ...], ...] = (
+    ("parse_url", parse_url, oracle_parse_url, (None, 123, 1.5, b"https://example.com")),
+    ("strip_userinfo", strip_userinfo, oracle_strip_userinfo, (None, 123, 1.5)),
+    ("check_target_path", check_target_path, oracle_check_target_path, (None, 123, 1.5)),
+    ("check_target_host", check_target_host, oracle_check_target_host, (None, 123, 1.5)),
+    ("check_target_port", check_target_port, oracle_check_target_port, (None, 123, 1.5)),
+    ("normalize_host", normalize_host, oracle_normalize_host, (None, 123, 1.5)),
+    ("format_host_header", format_host_header, oracle_format_host_header, (None, 123, 1.5)),
+)
+
+
+def verify_non_string_inputs() -> list[tuple[str, str, str]]:
+    """Verify that every public target helper rejects non-string inputs.
+
+    Both the implementation and its oracle must raise TargetSpecError. A
+    missing guard or a non-TargetSpecError escape is a mismatch; these inputs
+    are never recorded as ORACLE_N/A.
+
+    Returns list of mismatches: (helper, input, description).
+    """
+    mismatches = []
+    for name, impl, oracle, values in _NON_STRING_CASES:
+        for value in values:
+            try:
+                impl(value)
+            except TargetSpecError:
+                impl_result = "TargetSpecError"
+            except Exception as exc:  # noqa: BLE001
+                impl_result = f"EXCEPTION: {type(exc).__name__}: {exc}"
+            else:
+                impl_result = "NO_ERROR"
+
+            try:
+                oracle(value)
+            except TargetSpecError:
+                oracle_result = "TargetSpecError"
+            except Exception as exc:  # noqa: BLE001
+                oracle_result = f"EXCEPTION: {type(exc).__name__}: {exc}"
+            else:
+                oracle_result = "NO_ERROR"
+
+            if impl_result != "TargetSpecError" or oracle_result != "TargetSpecError":
+                mismatches.append((name, repr(value), f"ours={impl_result}, oracle={oracle_result}"))
+    return mismatches
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
@@ -1029,6 +1087,14 @@ def main() -> int:
     mismatches = verify_format_host_header()
     if mismatches:
         all_mismatches.extend([("format_host_header",) + m for m in mismatches])
+        print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
+    else:
+        print("  OK", file=sys.stderr)
+
+    print("Verifying non-string inputs...", file=sys.stderr)
+    mismatches = verify_non_string_inputs()
+    if mismatches:
+        all_mismatches.extend([("non_string_inputs",) + m for m in mismatches])
         print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
     else:
         print("  OK", file=sys.stderr)
