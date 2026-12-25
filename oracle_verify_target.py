@@ -23,6 +23,7 @@ import ipaddress
 import random
 import re
 import sys
+from typing import Any, Callable
 from urllib.parse import ParseResult, urlparse
 
 from ethscan.target import (
@@ -49,6 +50,8 @@ def oracle_normalize_host(target: str, default_scheme: str = "https://") -> str 
 
     Returns the normalized host, or None if the target has no usable host.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     normalized = target.strip()
     if "://" not in normalized:
         normalized = default_scheme + normalized
@@ -94,6 +97,8 @@ def oracle_parse_url(url: str) -> ParseResult | None:
     Returns the parsed URL with IPv6 bracketing applied, or None if unparsable.
     Does NOT validate the port - that's done by url_port separately.
     """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
     try:
         parsed = urlparse(url)
     except ValueError:
@@ -125,6 +130,26 @@ def oracle_parse_url(url: str) -> ParseResult | None:
     return parsed
 
 
+def oracle_check_target_port(target: str) -> None:
+    """Oracle for check_target_port using stdlib only.
+
+    Raises TargetSpecError if the target is not a string or carries a port
+    that is not a valid port number.
+    """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
+    normalized = target.strip()
+    if "://" not in normalized:
+        normalized = "https://" + normalized
+    parsed = oracle_parse_url(normalized)
+    if parsed is None:
+        raise TargetSpecError("Invalid URL")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise TargetSpecError(str(exc)) from exc
+
+
 def oracle_check_port(port: int | str) -> int | None:
     """Oracle for check_port using stdlib only.
 
@@ -149,6 +174,8 @@ def oracle_check_target_host(target: str) -> bool:
 
     Returns True if host is acceptable (no spaces/control chars), False otherwise.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     from urllib.parse import unquote
 
     authority = target.strip()
@@ -173,6 +200,8 @@ def oracle_check_target_path(target: str) -> bool:
 
     Returns True if path is acceptable, False otherwise.
     """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
     remainder = target.strip()
     scheme_re = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
     scheme = scheme_re.match(remainder)
