@@ -5,6 +5,8 @@
 - Focused offline subset `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q` -> **750 passed, 0 failed**.
 - `python -m mypy ethscan/ tests/` -> **Success: no issues in 431 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
+- `python check_readme.py` -> **No drift (54 README commands == 54 CLI commands), exit 0**.
+- Runtime end-to-end (offline): `ethscan --help`, `ethscan version`, `ethscan validate --ports 80,443,8000-9000`, `ethscan cidr --cidr 192.168.1.0/24 --contains 192.168.1.5` -> **all exit 0**.
 
 ## What changed
 - Nothing. No source or test changes made; no reproducible gap found. Per reliability rules 6/8, no work was fabricated and no verification-only session was repeated as progress.
