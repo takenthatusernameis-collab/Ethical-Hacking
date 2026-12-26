@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import codecs
 import csv
+import errno
 import json
 import math
 import os
@@ -262,8 +263,15 @@ def _atomic_write(
         OSError: The destination cannot be written (its parent does not exist
             and cannot be created, the parent is not a directory, the path is
             a directory, the file system refuses the write, and so on). The
-            original error is preserved.
+            original error is preserved. An existing directory destination is
+            rejected before a temporary file is created, so the error is an
+            ``IsADirectoryError`` naming the destination rather than a temp
+            file in its parent.
     """
+    if path.is_dir():
+        raise IsADirectoryError(
+            errno.EISDIR, os.strerror(errno.EISDIR), str(path)
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         destination_mode = stat.S_IMODE(path.stat().st_mode) & 0o777

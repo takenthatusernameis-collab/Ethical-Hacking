@@ -1,5 +1,6 @@
 """Unit tests for the shared input-file readers and writers."""
 
+import errno
 import json
 import os
 import stat
@@ -192,6 +193,29 @@ def test_write_text_raises_oserror_when_target_is_directory(tmp_path) -> None:
     path.mkdir()
     with pytest.raises(OSError):
         write_text(path, "hello\n")
+
+
+@pytest.mark.parametrize("writer", [write_text, write_json])
+def test_write_directory_error_names_the_destination(tmp_path, writer) -> None:
+    """A directory destination raises EISDIR naming it, not a temp file.
+
+    Regression: ``_atomic_write`` created its temporary file in the parent
+    and only failed at ``os.replace``, so the error named the temp file (and
+    in a non-writable parent surfaced as EACCES instead of EISDIR). The
+    shared writer must reject the directory up front, leaving no temp file
+    behind.
+    """
+    path = tmp_path / "adir"
+    path.mkdir()
+    before = set(os.listdir(tmp_path))
+    with pytest.raises(IsADirectoryError) as excinfo:
+        if writer is write_json:
+            writer(path, {"a": 1})
+        else:
+            writer(path, "hello\n")
+    assert excinfo.value.errno == errno.EISDIR
+    assert excinfo.value.filename == str(path)
+    assert set(os.listdir(tmp_path)) == before
 
 
 def test_write_text_raises_oserror_when_parent_is_a_file(tmp_path) -> None:

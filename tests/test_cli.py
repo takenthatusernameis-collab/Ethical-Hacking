@@ -13854,6 +13854,24 @@ def test_cidr_out_refuses_a_directory(tmp_path) -> None:
     assert "Is a directory" in result.output
 
 
+def test_cidr_out_directory_error_names_the_destination(tmp_path) -> None:
+    """The --out directory error names the destination, not a temp file.
+
+    Regression: the shared atomic writer created its temp file before
+    rejecting a directory destination, so the EISDIR message included a
+    random temp path (and in a non-writable parent surfaced as EACCES).
+    """
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["cidr", "--cidr", "192.168.1.0/24", "--out", str(tmp_path)],
+    )
+    assert result.exit_code == 2
+    assert f"Is a directory: '{tmp_path}'" in result.output
+    assert ".tmp" not in result.output
+    assert "Traceback (most recent call last)" not in result.output
+
+
 def test_cidr_format_csv_alias() -> None:
     """Test cidr command with deprecated --format csv alias."""
     runner = CliRunner()
