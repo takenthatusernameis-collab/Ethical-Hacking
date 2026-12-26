@@ -1,33 +1,27 @@
-# Handoff — target-path oracle sync verified; next: direct `_path_of` oracle
+# Handoff — direct `_path_of` oracle complete; repository fully green, no pending task
 
-- Branch `main`; HEAD `aa40435` (committed). Working tree has two uncommitted files from this session: `oracle_verify_target.py` and `tests/test_oracle_verify_target.py`. Not committed (controller commits).
-- The prior handoff (HEAD 17d82b1) was stale: it did not include aa40435's committed `_path_of` fix or the new `oracle_verify_web.py` `_parse_url` check.
+- Branch `main`; HEAD `278aef7` (committed). Working tree clean. Up to date with origin/main.
 
 ## What changed
 
-### Committed in aa40435 (previous session)
+### Committed in d09e5d9 + 278aef7 (this session, prior to handoff)
 
-- `ethscan/target.py`: `_path_of` now strips the fragment first and starts the request target at the first `/` or `?`, whichever comes first. Before, a query containing `/` (e.g. `https://example.com?q=a b/path`) was split at that slash, so the space/control character before it was missed by `check_target_path`.
-- `tests/test_target.py`, `tests/test_target_parsing_property.py`: regression/spec cases for query slashes and fragment slashes; property oracle updated to the corrected semantics.
-- `oracle_verify_web.py`: added an independent stdlib oracle + hostile matrix for `_parse_url` (the function whose netloc fallback was removed in 2284040), wired into `main`.
+- `oracle_verify_target.py`: added independent stdlib `oracle_path_of(target)` (fragment first, then earliest of `/`/`?`, returns `""` when neither exists), added `verify_path_of()` comparing exact strings over `generate_hostile_paths()` (includes the query-slash/control and fragment-slash regression cases), imported `_path_of` from `ethscan.target`, and wired `verify_path_of` into `main()`.
+- `tests/test_oracle_verify_target.py`: added `test_path_of_matches_oracle()` asserting `verify_path_of() == []` over the hostile matrix; the 10-case `test_check_target_path_oracle_agrees_on_query_slash_regression` from d09e5d9 pins the query-slash/fragment-slash semantics.
 
-### Uncommitted this session
+### Committed in aa40435 (earlier)
 
-- `oracle_verify_target.py`: `oracle_check_target_path` still had the OLD first-`/` logic and would ACCEPT `https://example.com?q=a b/path` while the fixed implementation correctly rejects it. Corrected it (fragment first, then earliest of `/`/`?`) and added the query-slash/control and fragment-slash cases to `generate_hostile_paths`.
-- `tests/test_oracle_verify_target.py`: updated the test-local oracle copy the same way and added `test_check_target_path_oracle_agrees_on_query_slash_regression` (10 parametrized cases) so the shipped oracle cannot silently revert to the old behavior.
-- No source behavior changed in this session; only the stale oracle and its regression guard.
+- `ethscan/target.py`: `_path_of` strips the fragment first and starts the request target at the first `/` or `?`, whichever comes first (fixes query-containing-`/` splitting).
+- `tests/test_target.py`, `tests/test_target_parsing_property.py`: regression/spec cases for query slashes and fragment slashes.
 
 ## What was actually verified (evidence)
 
-- Full gate first-hand after the edits:
-  - `python -m pytest -q` -> 75267 passed, 159 skipped, 0 failed (493.81s). (Prior 75241 predates aa40435 and the 10 new oracle-agreement cases.)
-  - `python -m mypy ethscan/ tests/` -> Success: no issues in 433 source files.
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-  - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
-- Focused: `pytest tests/test_oracle_verify_target.py tests/test_target.py tests/test_target_parsing_property.py` -> 490 passed.
-- Standalone: `python oracle_verify_target.py` and `python oracle_verify_web.py` -> ALL VERIFICATIONS PASSED.
-- Reproduced the old oracle divergence before the fix (`impl=reject`, old `oracle_accept=True`); the new test fails against the old oracle.
-- Note: `.pytest_cache/v/cache/lastfailed` held two stale entries from a pre-fix run; cleared (not tracked).
+- `python oracle_verify_target.py` -> `=== ALL VERIFICATIONS PASSED ===`, exit 0 (includes the new "Verifying _path_of..." line OK).
+- `pytest tests/test_oracle_verify_target.py tests/test_target.py tests/test_target_parsing_property.py -q` -> 491 passed, 0 failed (includes new `test_path_of_matches_oracle`).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 CLI commands, no drift, exit 0.
+- `tests/test_oracle_verify_scripts.py` meta-test: runs every root `oracle_verify_*.py` script as a subprocess and asserts exit 0; all 58 scripts have matching tests, no orphans.
 
 ## Remaining / known limitations (intentionally out of scope)
 
@@ -36,11 +30,8 @@
 
 ## Next task
 
-Add a direct `_path_of` differential oracle to `oracle_verify_target.py` and wire it into its `main` / `test_standalone_oracle_verifier_passes` path, with a test asserting `verify_path_of() == []` over the hostile matrix (including the new query-slash and fragment-slash cases).
-
-Rationale: the shipped verifier now covers `check_target_path` accept/reject, but the aa40435 fix was in the private `_path_of` itself. The test-only `tests/test_target_parsing_property.py` already covers `_path_of` directly, so this is hardening the shipped standalone verifier, not fixing a known failure. Implement an independent stdlib-based extractor (fragment first, then earliest of `/`/`?`), add `verify_path_of` and a matrix, keep oracle and implementation semantics identical, and rerun focused -> full gate. If a mismatch appears, fix the smallest layer (implementation vs oracle) with evidence, not by weakening either.
+None pending. Repository is fully green with no demonstrated gap. The assigned `_path_of` oracle task is complete. Resume only if a concrete issue is reported; reproduce it concretely before fixing (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/mypy/ruff/check_readme), preserve safety.
 
 ## Approaches already tried / ruled out
 
 - All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards). Do not re-probe unchanged.
-- The aa40435 `_path_of` first-`/` split and the stale `oracle_verify_target.oracle_check_target_path` first-`/` split: both fixed/updated. The old oracle accepted space/control characters hidden in a query before a slash (reproduced before the fix).

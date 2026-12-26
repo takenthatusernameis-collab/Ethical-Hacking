@@ -1,26 +1,17 @@
-# Next task — direct `_path_of` oracle in the shipped verifier
+# Next task — none pending (repository fully green)
 
 ## State
 
-- Branch `main`; HEAD `aa40435` (committed). Uncommitted this session: corrected `oracle_verify_target.py` and its test-local oracle, plus the 10-case agreement test in `tests/test_oracle_verify_target.py`.
-- Full gate green after the edits: `pytest -q` -> 75267 passed, 159 skipped, 0 failed (493.81s); mypy 433 files clean; ruff clean; check_readme 54 commands, 0 drift. Standalone `oracle_verify_target.py` and `oracle_verify_web.py` pass.
+- Branch `main`; HEAD `278aef7` (committed). Working tree clean. Up to date with origin/main.
+- The assigned direct `_path_of` differential oracle task is COMPLETE:
+  - `oracle_verify_target.py`: `oracle_path_of` (independent stdlib), `verify_path_of`, `_path_of` import, wired into `main()`.
+  - `tests/test_oracle_verify_target.py`: `test_path_of_matches_oracle()` asserting `verify_path_of() == []`.
+- Verified: standalone `oracle_verify_target.py` -> ALL VERIFICATIONS PASSED (exit 0); focused pytest 491 passed / 0 failed; mypy 433 files clean; ruff all checks passed; check_readme 54 commands / 0 drift / exit 0.
 
 ## Task
 
-Add a direct `_path_of` differential oracle to `oracle_verify_target.py`:
+None pending. Repository fully green with no demonstrated gap.
 
-- Import `_path_of` from `ethscan.target`.
-- Add an independent stdlib-based `oracle_path_of(target)` that strips the fragment first, then starts at the first `/` or `?` (whichever comes first), returning `""` when neither exists.
-- Add `verify_path_of()` over a hostile matrix (reuse/extend `generate_hostile_paths` plus explicit query-with-slash/control and fragment-with-slash cases) comparing exact strings, not just accept/reject.
-- Wire `_path_of` / `verify_path_of` into `main()` and add a test asserting `verify_path_of() == []` (and that the standalone script still exits 0 with the new line OK).
-- Optionally add the same cases to `tests/test_target_parsing_property.py` if not already covered (it already has an oracle, so mirror rather than duplicate unnecessarily).
+## Guidance if future work is needed
 
-Rationale: the shipped verifier covers `check_target_path` accept/reject but not the private function fixed in aa40435; the test-only property test does cover `_path_of`, so this closes the shipped-verifier gap, not a known failure.
-
-## Constraints
-
-- Independent oracle only; do not make the oracle a copy of the implementation without an independent derivation.
-- No behavior change without a concrete failing reproduction; if a mismatch appears, fix the smallest layer (implementation vs oracle) with evidence.
-- Keep oracle and implementation semantics identical; do not weaken either.
-- Rerun focused tests, then the full gate (`pytest`, `mypy ethscan/ tests/`, `ruff`, `check_readme`).
-- Do not commit manually (controller commits). Do not modify `.github/workflows/**`.
+Resume only if a concrete issue is reported. Reproduce it concretely before fixing (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix for one module at a time. Mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat verification-only sessions as progress. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract). Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
