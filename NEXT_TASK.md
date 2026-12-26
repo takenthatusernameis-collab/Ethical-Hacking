@@ -2,20 +2,28 @@
 
 ## State
 
-- Branch `main`; HEAD `da0731f` (committed). Working tree clean; no uncommitted changes.
+- Branch `main`; HEAD `366f7eb` (prior wifi fix: `da0731f`). Working tree clean at session start; this session updated only the handoff documents.
 
-## Verified (evidence, first-hand)
+## Verified (first-hand evidence)
 
-- `python -m pytest -q` -> 75275 passed, 159 skipped, 0 failed (~8m11s).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-- `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- `git status --porcelain` clean.
+- `python -m pytest -q` -> 75275 passed, 159 skipped, 0 failed (~8m24s); same result under `coverage run`.
+- Coverage -> 17302 statements, 0 missing, 100% branch.
+- `python -m mypy ethscan/ tests/` -> no issues in 433 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> all passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- All 58 `oracle_verify_*.py` -> exit 0 (including `oracle_verify_wifi.py`).
 
 ## Task
 
-None pending. Repository fully green with no demonstrated gap.
+None pending. Repository fully green with no demonstrated gap. Do not fabricate work or repeat verification-only sessions as progress.
 
-## Guidance if future work is needed
+Optional, if the next agent wants durable infrastructure progress (not a demonstrated bug): add `scripts/verify_oracles.sh` (per-script timeout + summary; exits 0 on the current tree, non-zero on a deliberately corrupted oracle) and document it as an optional slow gate. Keep it out of the default fast suite unless a real need appears.
 
-Resume only with a concrete issue or a reproduced gap (focused failing check, fresh-install failure, or behavioral evidence vs documented contract). Apply the smallest safe fix for one module at a time; mirror any affected `oracle_verify_*.py`; add unit (+CLI if reachable) tests; rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme). Preserve safety. Do not fabricate work or repeat verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+## Constraints / known limitations
+
+- `oracle`/`postgresql` empty-target handling (exit 0, in-band) is intentional/out of scope. `ethscan/cli.py:4318` unreachable guard is documented.
+- Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+## Approaches already tried / ruled out
+
+- Prior closed angles stand (see HANDOFF_NEXT.md). This session's full pytest/coverage/mypy/ruff/README/58-oracle sweep all passed; no unchanged angle re-probed.
