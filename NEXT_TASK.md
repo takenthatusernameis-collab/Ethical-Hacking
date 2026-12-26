@@ -2,10 +2,11 @@
 
 ## State
 
-- Branch `main`; HEAD `366f7eb` (prior wifi fix: `da0731f`). Working tree clean at session start; this session updated only the handoff documents.
+- Branch `main`; HEAD `366f7eb` (prior wifi fix: `da0731f`). Working tree clean at session start; this session performed only verification (no source/test changes) and updated the handoff documents.
 
 ## Verified (first-hand evidence)
 
+- `scripts/verify_oracles.sh` (optional slow gate) already exists and is tracked: runs all 58 `oracle_verify_*.py` with per-script timeout + pass/fail summary; exits 0 on the current tree (58/58 pass, `SWEEP_DONE`); deliberately corrupting `oracle_verify_target.py` -> exit 1 with `FAIL: oracle_verify_target.py`; corruption restored, tree clean. Not folded into the default fast suite.
 - `python -m pytest -q` -> 75275 passed, 159 skipped, 0 failed (~8m24s); same result under `coverage run`.
 - Coverage -> 17302 statements, 0 missing, 100% branch.
 - `python -m mypy ethscan/ tests/` -> no issues in 433 source files.
@@ -15,9 +16,7 @@
 
 ## Task
 
-None pending. Repository fully green with no demonstrated gap. Do not fabricate work or repeat verification-only sessions as progress.
-
-Optional, if the next agent wants durable infrastructure progress (not a demonstrated bug): add `scripts/verify_oracles.sh` (per-script timeout + summary; exits 0 on the current tree, non-zero on a deliberately corrupted oracle) and document it as an optional slow gate. Keep it out of the default fast suite unless a real need appears.
+None pending. Repository fully green with no demonstrated gap. `scripts/verify_oracles.sh` is already present and verified as the optional slow gate. Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Constraints / known limitations
 

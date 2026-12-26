@@ -1,6 +1,6 @@
 # Handoff — no pending task; repository fully green (independently re-verified)
 
-- Branch `main`; HEAD `366f7eb` (the handoff-doc commit; the prior wifi fix was `da0731f`). Working tree clean at session start. This session changed only these two handoff documents (no source, test, oracle, or behavior changes). Per reliability rules 6/8, no work was fabricated to fill the session.
+- Branch `main`; HEAD `366f7eb`. Working tree clean. `scripts/verify_oracles.sh` already exists, is tracked, and was verified this session: it runs every `oracle_verify_*.py` (58 scripts) with a per-script timeout and pass/fail summary, exits 0 on the current tree (`/tmp/oracle_sweep_run1.txt`: 58 `0 <script>` lines + `SWEEP_DONE`, exit 0), and exits non-zero on a deliberately corrupted oracle (`FAIL: oracle_verify_target.py`, exit 1 — corruption then restored; tree clean). This session changed no source, test, or oracle files; only verification was performed and these two handoff documents updated.
 
 ## What changed (this session)
 
@@ -14,7 +14,8 @@
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
-- All 58 `oracle_verify_*.py` scripts -> exit 0 (per-script `timeout 300`, 4-way parallel; `/tmp/oracle_sweep/summary.txt` has 58 `0 <script>` lines plus `SWEEP_DONE`, no failures). Includes `oracle_verify_wifi.py` -> "OK / ALL VERIFICATIONS PASSED".
+- All 58 `oracle_verify_*.py` scripts -> exit 0 (per-script `timeout 300`, 4-way parallel; `/tmp/oracle_sweep_run1.txt` has 58 `0 <script>` lines plus `SWEEP_DONE`, no failures). Includes `oracle_verify_wifi.py` -> "OK / ALL VERIFICATIONS PASSED".
+- `scripts/verify_oracles.sh` -> exit 0 on the current tree (58/58 pass); deliberately corrupting `oracle_verify_target.py` (`return 1`) -> exit 1 with `FAIL: oracle_verify_target.py`; corruption restored, tree clean.
 - `python -m pytest tests/test_wifi.py -q` -> 58 passed; `tests/test_ping.py` -> 86 passed (the older Python 3.14 `socket.timeout` read-only failures noted in early TASK.md sections were not reproduced in this environment/run).
 
 ## Remaining / known limitations (intentionally out of scope)
@@ -25,7 +26,7 @@
 
 ## Next task
 
-None pending. Repository fully green with no demonstrated gap. Resume only with a concrete issue; reproduce it concretely before fixing (per reliability rules). Optional durable-infrastructure improvement, if a future agent wants it (not a demonstrated bug): add `scripts/verify_oracles.sh` that runs every `oracle_verify_*.py` with a per-script timeout and pass/fail summary, verify it exits 0 on the current tree and fails on a deliberately corrupted oracle, and document it as an optional slow gate. Do not fold it into the default fast suite without a real need.
+None pending. Repository fully green with no demonstrated gap. `scripts/verify_oracles.sh` (optional slow gate) already exists and is verified: exits 0 on the current tree, fails on a corrupted oracle, is not folded into the default fast suite. Resume only with a concrete issue; reproduce it concretely before fixing (per reliability rules).
 
 ## Approaches already tried / ruled out
 
