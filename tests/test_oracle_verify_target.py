@@ -1250,6 +1250,30 @@ def test_standalone_oracle_verifier_passes() -> None:
     assert "Verifying oracle check_port type guard...\n  OK" in proc.stderr
 
 
+def test_standalone_guard_catches_dropped_oracle_guard(monkeypatch):  # noqa: N803
+    """Monkeypatching a dropped oracle guard must make the standalone verifier fail.
+
+    Control call: the clean guard returns [] and raises TargetSpecError for
+    non-str/non-int inputs. With the guard dropped (returns None), exactly 4
+    mismatches are reported, all expected TargetSpecError. This prevents a
+    future silent regression of the type-guard contract.
+    """
+    import oracle_verify_target as mod
+
+    assert mod.verify_oracle_check_port_type_guard() == []
+    real = mod.oracle_check_port
+
+    def broken(port: object) -> int | None:
+        if not isinstance(port, (str, int)):
+            return None
+        return real(port)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(mod, "oracle_check_port", broken)
+    mismatches = mod.verify_oracle_check_port_type_guard()
+    assert len(mismatches) == 4
+    assert all(m[2] == "TargetSpecError" for m in mismatches)
+
+
 def test_url_port_matches_oracle() -> None:
     """url_port output matches stdlib oracle for all hostile inputs."""
     mismatches = verify_url_port()
