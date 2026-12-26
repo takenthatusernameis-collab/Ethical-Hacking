@@ -290,27 +290,26 @@ def _path_of(target: str) -> str:
     """Return the path+query portion of a raw target string.
 
     The fragment (``#...``) is not sent to the server and is therefore not
-    validated here.
+    validated here. The path starts at the first ``/`` and the query at the
+    first ``?``; whichever comes first marks the start of the portion that is
+    sent to the server, so a query that itself contains a slash is not
+    mistaken for the path and the part before the ``?`` is not skipped.
     """
     remainder = target.strip()
     scheme = _SCHEME_RE.match(remainder)
     if scheme is not None:
         remainder = remainder[scheme.end():]
-    # Find start of path
-    slash = remainder.find('/')
-    if slash != -1:
-        # From slash to end, excluding fragment
-        fragment = remainder.find('#', slash)
-        if fragment != -1:
-            return remainder[slash:fragment]
-        return remainder[slash:]
-    query = remainder.find('?')
-    if query != -1:
-        fragment = remainder.find('#', query)
-        if fragment != -1:
-            return remainder[query:fragment]
-        return remainder[query:]
-    return ''
+    fragment = remainder.find("#")
+    if fragment != -1:
+        remainder = remainder[:fragment]
+    start = len(remainder)
+    for delimiter in ("/", "?"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < start:
+            start = index
+    if start == len(remainder):
+        return ""
+    return remainder[start:]
 
 
 def check_target_path(target: str) -> None:

@@ -8,6 +8,7 @@ Functions verified:
 - _assess_web_server_version
 - check_security_headers
 - check_information_disclosure
+- _parse_url
 
 The script runs silently on success, prints mismatches on failure, and
 exits with non-zero code if any oracle mismatch is found.
@@ -15,13 +16,18 @@ exits with non-zero code if any oracle mismatch is found.
 
 from __future__ import annotations
 
+import ipaddress
 import random
 import re
+import string
 import sys
 from typing import NamedTuple, cast
+from urllib.parse import unquote, urlparse
 
+from ethscan.target import TargetSpecError
 from ethscan.web import (
     _assess_web_server_version,
+    _parse_url,
     check_information_disclosure,
     check_security_headers,
 )
@@ -139,6 +145,76 @@ def oracle_check_information_disclosure(headers: dict[str, str]) -> list[dict[st
     return findings
 
 
+def oracle_parse_url(target: str) -> tuple[str, int, bool]:
+    """Oracle for _parse_url using stdlib only.
+
+    Implements the documented contract: strip the input, default a missing
+    scheme to https, reject an authority or a path/query containing a space or
+    control character (also after percent-decoding the authority), reject an
+    empty host or an invalid/out-of-range port, and default the port to 443
+    for https and 80 otherwise.
+    """
+    disallowed = re.compile(r"[\x00-\x20\x7f]")
+    scheme_re = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
+
+    def bracket_ipv6(netloc: str) -> str:
+        if not netloc or "[" in netloc:
+            return netloc
+        host_part, port_part = netloc, None
+        if ":" in netloc:
+            head, _, tail = netloc.rpartition(":")
+            if tail and tail.isdigit():
+                host_part, port_part = head, tail
+        for candidate in (host_part, netloc):
+            try:
+                address = ipaddress.ip_address(candidate)
+            except ValueError:
+                continue
+            if isinstance(address, ipaddress.IPv4Address):
+                continue
+            if candidate == netloc:
+                return f"[{candidate}]"
+            return f"[{candidate}]:{port_part or ''}"
+        return netloc
+
+    normalized = target.strip()
+    if "://" not in normalized:
+        normalized = "https://" + normalized
+    match = scheme_re.match(normalized)
+    remainder = normalized[match.end():] if match else normalized
+    end = len(remainder)
+    for delimiter in ("/", "?", "#"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < end:
+            end = index
+    authority = remainder[:end]
+    if disallowed.search(authority) or disallowed.search(unquote(authority)):
+        raise ValueError("host contains a space or control character")
+    after_authority = remainder[end:]
+    if disallowed.search(after_authority.split("#", 1)[0]):
+        raise ValueError("path/query contains a space or control character")
+    parsed = urlparse(normalized)
+    netloc = parsed.netloc
+    userinfo = ""
+    host_and_port = netloc
+    if "@" in netloc:
+        userinfo, host_and_port = netloc.rsplit("@", 1)
+        userinfo += "@"
+    bracketed = bracket_ipv6(host_and_port)
+    if bracketed != host_and_port:
+        parsed = urlparse(f"{parsed.scheme}://{userinfo}{bracketed}{after_authority}")
+    host = parsed.hostname
+    if not host:
+        raise ValueError("empty host")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(str(exc)) from exc
+    if port is None:
+        port = 443 if parsed.scheme.lower() == "https" else 80
+    return host, port, parsed.scheme.lower() == "https"
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Hostile input generators
 # ──────────────────────────────────────────────────────────────────────────────
@@ -155,6 +231,11 @@ class CheckSecurityHeadersCase(NamedTuple):
 
 class CheckInfoDisclosureCase(NamedTuple):
     headers: dict[str, str]
+    desc: str
+
+
+class ParseUrlCase(NamedTuple):
+    target: str
     desc: str
 
 
@@ -396,6 +477,102 @@ def generate_check_info_disclosure_inputs() -> list[CheckInfoDisclosureCase]:
     return cases
 
 
+def generate_parse_url_inputs() -> list[ParseUrlCase]:
+    """Generate a hostile matrix of targets for _parse_url."""
+    cases: list[ParseUrlCase] = []
+    seen: set[str] = set()
+
+    def add(target: str, desc: str) -> None:
+        if target not in seen:
+            seen.add(target)
+            cases.append(ParseUrlCase(target, desc))
+
+    prefixes = (
+        "",
+        "http://",
+        "https://",
+        "HTTP://",
+        "ftp://",
+        "tcp://",
+        "://",
+        "://:6379",
+    )
+    hosts = (
+        "",
+        " ",
+        ".",
+        "..",
+        "example.com",
+        "example.com.",
+        "localhost",
+        "127.0.0.1",
+        "::1",
+        "[::1]",
+        "[::1]:6379",
+        "example.com:6379",
+        "example.com:0",
+        "example.com:65535",
+        "example.com:65536",
+        "example.com:-1",
+        "example.com:abc",
+        "example.com:1.5",
+        "user:pass@example.com",
+        "user@example.com",
+        "@example.com",
+        "example.com/path",
+        "example.com?a=b",
+        "example.com#f",
+        "[::1]:abc",
+        "[::1]bad",
+        "a b",
+        "a\tb",
+        "exa%m00ple.com",
+        "%00.example.com",
+        "xn--nxasmq6b.example",
+        "2001:db8::1",
+        "2001:db8::1:6379",
+        "2001:db8::1:0",
+        "example.com:080",
+        "example.com:+80",
+        "example.com: 80",
+        "fe80::1%25eth0",
+        "[fe80::1%25eth0]:8080",
+        "example.com:00000",
+    )
+    suffixes = (
+        "",
+        "/",
+        "/path?x=y#f",
+        "?x",
+        "#f",
+        " ",
+        "\t",
+        "\n",
+        "\x00",
+        "%00",
+        "\\",
+        '"',
+        "<",
+        ">",
+        "/ p",
+        "/a\x01b",
+        "?a b",
+        "?a\x0fb",
+        "#a b",
+    )
+    for prefix in prefixes:
+        for host in hosts:
+            for suffix in suffixes:
+                add(f"{prefix}{host}{suffix}", "matrix")
+
+    rng = random.Random(20261226 + 7)
+    alphabet = string.ascii_letters + string.digits + ":/?#[]@%!$.&+~_- \t\n\x00\x7f"
+    for _ in range(20000):
+        target = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        add(target, "random")
+    return cases
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
@@ -466,6 +643,29 @@ def verify_check_information_disclosure() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def verify_parse_url() -> list[tuple[str, str, str]]:
+    """Verify _parse_url against the stdlib oracle."""
+    mismatches = []
+    for case in generate_parse_url_inputs():
+        try:
+            our_result: tuple[str, int, bool] | None = _parse_url(case.target)
+        except TargetSpecError:
+            our_result = None
+        except Exception as exc:  # noqa: BLE001
+            mismatches.append((case.desc, f"UNEXPECTED {type(exc).__name__}: {exc}", "ORACLE_N/A"))
+            continue
+
+        try:
+            oracle_result = oracle_parse_url(case.target)
+        except Exception:  # noqa: BLE001
+            oracle_result = None
+
+        if our_result != oracle_result:
+            mismatches.append((case.desc, repr(our_result), repr(oracle_result)))
+
+    return mismatches
+
+
 def _canonicalize_security_headers(d: dict[str, object]) -> dict[str, object]:
     """Canonicalize security headers result for comparison."""
     if not isinstance(d, dict):
@@ -504,6 +704,7 @@ def main() -> int:
         ("_assess_web_server_version", verify_assess_web_server_version()),
         ("check_security_headers", verify_check_security_headers()),
         ("check_information_disclosure", verify_check_information_disclosure()),
+        ("_parse_url", verify_parse_url()),
     ]
 
     for func_name, mismatches in checks:

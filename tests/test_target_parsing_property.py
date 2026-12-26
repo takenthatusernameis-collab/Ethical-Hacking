@@ -49,18 +49,28 @@ def _oracle_host_of(target: str) -> str:
 
 
 def _oracle_path_of(target: str) -> str:
-    """Independent oracle for ``_path_of``: path+query, fragment excluded."""
+    """Independent oracle for ``_path_of``: path+query, fragment excluded.
+
+    The fragment (``#...``) is never sent to the server and is excluded first.
+    The path starts at the first ``/`` and the query at the first ``?``;
+    whichever comes first marks the start of the portion that is sent, so a
+    query that itself contains a slash is not mistaken for the path.
+    """
     remainder = target.strip()
     match = _SCHEME_ORACLE_RE.match(remainder)
     if match is not None:
         remainder = remainder[match.end():]
-    slash = remainder.find("/")
-    if slash != -1:
-        return remainder[slash:].split("#", 1)[0]
-    query = remainder.find("?")
-    if query != -1:
-        return remainder[query:].split("#", 1)[0]
-    return ""
+    fragment = remainder.find("#")
+    if fragment != -1:
+        remainder = remainder[:fragment]
+    start = len(remainder)
+    for delimiter in ("/", "?"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < start:
+            start = index
+    if start == len(remainder):
+        return ""
+    return remainder[start:]
 
 
 def _oracle_bracket(parsed: ParseResult) -> ParseResult:
@@ -151,8 +161,8 @@ _PATH_SPEC_VECTORS: list[tuple[str, str]] = [
     ("example.com/path?q#f", "/path?q"),
     ("ftp://host:21/dir/file", "/dir/file"),
     ("HTTPS://Example.COM/Path", "/Path"),
-    ("host?q=a/b", "/b"),
-    ("host#f/x", "/x"),
+    ("host?q=a/b", "?q=a/b"),
+    ("host#f/x", ""),
     ("host/p#f?q", "/p"),
 ]
 

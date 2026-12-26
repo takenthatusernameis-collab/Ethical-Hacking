@@ -685,6 +685,11 @@ HOSTILE_PATH_TARGETS = (
     "https://example.com/path\x7f",
     "https://example.com/?q=a b",
     "https://example.com/?q=a\tb",
+    "https://example.com?q=a b/path",
+    "https://example.com?q=a\tb/path",
+    "https://example.com?q=a\x00b/path",
+    "https://example.com?x/y z",
+    "https://example.com?x\ty/z",
     "http://example.com/a b",
     "example.com/a b",
     "https://example.com?q=a b",
@@ -699,6 +704,9 @@ USABLE_PATH_TARGETS = (
     "https://example.com/path?query=1#frag",
     "https://example.com?q=1",
     "https://example.com?q=1#frag",
+    "https://example.com?q=a/b",
+    "https://example.com#frag ment/path",
+    "https://example.com/a#frag ment/path",
     "example.com",
     "https://example.com",
 )
@@ -745,6 +753,40 @@ def test_check_target_path_does_not_reject_a_fragment() -> None:
 
     check_target_path("https://example.com/path#has space")
     check_target_path("https://example.com/path#tab\there")
+
+
+@pytest.mark.parametrize(
+    "target",
+    (
+        "https://example.com?q=a b/path",
+        "https://example.com?q=a\tb/path",
+        "https://example.com?q=a\x00b/path",
+        "https://example.com?x/y z",
+        "https://example.com?x\ty/z",
+    ),
+)
+def test_check_target_path_rejects_a_query_before_a_path_slash(target: str) -> None:
+    """A '?' before a '/' starts the query, so the whole query is validated."""
+    from ethscan.target import check_target_path
+
+    with pytest.raises(TargetSpecError) as excinfo:
+        check_target_path(target)
+    assert str(excinfo.value) == PATH_ERROR_MESSAGE
+
+
+@pytest.mark.parametrize(
+    "target",
+    (
+        "https://example.com#frag ment/path",
+        "https://example.com/a#frag ment/path",
+        "https://example.com?q=a/b#frag ment",
+    ),
+)
+def test_check_target_path_accepts_a_fragment_with_a_slash(target: str) -> None:
+    """A slash inside the fragment is not a path separator."""
+    from ethscan.target import check_target_path
+
+    check_target_path(target)
 
 
 def test_check_target_path_does_not_reject_a_percent_encoded_path() -> None:
