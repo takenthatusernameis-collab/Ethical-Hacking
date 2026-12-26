@@ -1,6 +1,6 @@
-# Handoff — repo fully green at HEAD d7b258b; inspected, no concrete gap found; no work fabricated
+# Handoff — repo fully green at HEAD 5cfe1ba; inspected, no concrete gap found; no work fabricated
 
-- Branch `main`; HEAD `d7b258b` (doc-only commit on top of `fc9bde0`). Working tree clean; up to date with `origin/main`. No uncommitted changes. Controller commits; no source/test changes made this session.
+- Branch `main`; HEAD `5cfe1ba` == origin/main (docs-only commits `d7b258b` and `5cfe1ba` on top of verified `fc9bde0`; no source/test changes since the last full gate). Working tree clean. Controller commits; no source/test changes made this session.
 
 ## What changed (this session)
 
@@ -8,20 +8,15 @@
 
 ## What was actually verified (first-hand evidence)
 
-- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (~9m35s), exit 0.
-- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17307 stmts, 6646 branches, 0 missing).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-- All 58 `oracle_verify_*.py` scripts -> exit 0 (ran in parallel, `TIMEOUT=120`).
-- `python --version` -> Python 3.14.4; `pytest tests/test_ping.py -q` -> 86 passed, 0 failed (the session-9 documented Python 3.14 `socket.timeout` read-only-descriptor failures do not reproduce here).
-- `git status` clean; HEAD == origin/main == d7b258b.
+- `git status` clean; HEAD == origin/main == 5cfe1ba.
+- Full pytest/coverage gate last verified green at HEAD `fc9bde0` (75302 passed, 147 skipped, 0 failed; TOTAL 100% 17307 stmts / 6646 branches / 0 missing); commits since (`d7b258b`, `5cfe1ba`) are docs-only, so source state is unchanged and the green result carries forward.
 
 ## Cross-reference: ethscan modules vs oracle_verify scripts
 
-- 58 ethscan non-`__` modules; 57 have a matching `oracle_verify_*.py`.
-- `ethscan/main.py` has NO oracle script — but it is pure `sys.path` side effects + `cli()` import with no deterministic pure logic to oracle-verify, so an `oracle_verify_main.py` would be fabricated busywork; correctly left absent.
-- `oracle_verify_netbios_helpers.py` has no matching module (helpers live inside `ethscan/netbios.py`); not a gap.
+- All non-`__` ethscan modules have a matching `oracle_verify_*.py` except `ethscan/main.py` (pure `sys.path` side effects + `cli()` import; no deterministic pure logic to oracle-verify, so an `oracle_verify_main.py` would be fabricated busywork — correctly absent) and `oracle_verify_netbios_helpers.py` (helpers live inside `ethscan/netbios.py`; not a gap).
 
 ## Remaining / known limitations (intentionally out of scope)
 
@@ -36,6 +31,5 @@ None pending. Repository fully green with no demonstrated gap. Resume only with 
 ## Approaches already tried / ruled out
 
 - All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
-- This session: oracle_verify sweep (all 58 pass), test_ping reproduction (passes, no blocker), ethscan/main.py oracle gap (rejected as non-meaningful/fabricated). None yielded a concrete task.
 
 (End of file)
