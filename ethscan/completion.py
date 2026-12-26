@@ -6,7 +6,7 @@ click's built-in shell completion machinery. The scripts wrap the
 names, option names, and option values.
 """
 
-from ethscan.fileio import csv_writer, read_text
+from ethscan.fileio import csv_writer, read_text, write_text
 import io
 import os
 from pathlib import Path
@@ -311,7 +311,7 @@ def install_completion(
     script = generate_completion_script(cli_obj, shell, prog_name)
     script_updated = not script_path.exists() or read_text(script_path) != script
     if script_updated:
-        script_path.write_text(script)
+        write_text(script_path, script)
 
     # Check if already installed in RC file. The RC file is the user's own
     # file and may hold bytes that are not valid UTF-8 (e.g. a latin-1
@@ -333,7 +333,7 @@ def install_completion(
     if not already_installed:
         # Ensure RC file ends with newline by appending one.
         if not rc_file.exists():
-            rc_file.write_text("")
+            write_text(rc_file, "")
         with rc_file.open("a", encoding="utf-8") as f:
             if rc_content and not rc_content.endswith("\n"):
                 f.write("\n")

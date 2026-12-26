@@ -787,6 +787,167 @@ def test_completion_install_honors_config_file_fmt(monkeypatch, tmp_path) -> Non
     assert row["installed"] == "true"
 
 
+def test_completion_install_writes_through_symlinked_script_path(
+    monkeypatch, tmp_path
+) -> None:
+    """A symlinked completion script path is resolved and its target is
+    updated in place; the link itself is preserved (never detached).
+
+    Mirrors the ethscan.fileio.write_text symlink fix: writing through a
+    symlink must not replace the link and leave the original target stale.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+
+    target = fake_home / "completions" / "target.bash"
+    target.parent.mkdir(parents=True)
+    target.write_text("# placeholder\n", encoding="utf-8")
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.symlink_to(target)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["script_updated"] is True
+    assert parsed["installed"] is True
+
+    # The symlink is preserved and now points at a target holding the script.
+    assert script_path.is_symlink()
+    assert os.readlink(script_path) == str(target)
+    assert "_ethscan_completion" in target.read_text(encoding="utf-8")
+    # The placeholder is gone; the target content is the generated script.
+    assert target.read_text(encoding="utf-8") != "# placeholder\n"
+
+
+def test_completion_install_creates_target_for_dangling_symlinked_script(
+    monkeypatch, tmp_path
+) -> None:
+    """A dangling symlinked script path gets its target created; exit 0.
+
+    Before the fix, ``script_path.write_text`` followed the dangling link
+    and raised FileNotFoundError (CLI exit 2). Now the target is created
+    and the link is preserved.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+
+    target = fake_home / "completions" / "target.bash"
+    target.parent.mkdir(parents=True)
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.symlink_to(target)  # target does not exist
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["script_updated"] is True
+    assert parsed["installed"] is True
+
+    assert script_path.is_symlink()
+    assert target.exists()
+    assert "_ethscan_completion" in target.read_text(encoding="utf-8")
+
+
+def test_completion_install_creates_missing_parent_for_symlinked_script(
+    monkeypatch, tmp_path
+) -> None:
+    """A symlinked script path whose target's parent directory does not exist
+    still installs: the parent is created and the target is written through
+    the link, which is preserved.
+
+    Before the fix, ``script_path.write_text`` could not create the missing
+    parent and raised FileNotFoundError (CLI exit 2). Now
+    ``ethscan.fileio.write_text`` creates the parent (like every other
+    writer in the codebase) and writes through the symlink.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+
+    target = fake_home / "deep" / "nested" / "target.bash"  # parent does not exist
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.symlink_to(target)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["script_updated"] is True
+    assert parsed["installed"] is True
+
+    assert script_path.is_symlink()
+    assert target.exists()
+    assert "_ethscan_completion" in target.read_text(encoding="utf-8")
+
+
+def test_completion_install_appends_through_symlinked_rc_file(
+    monkeypatch, tmp_path
+) -> None:
+    """A symlinked RC file has the source line appended to its target.
+
+    The RC append follows the symlink (opens the target), so a linked RC
+    file is updated in place and the link is preserved.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+
+    rc_target = fake_home / "real_bashrc"
+    rc_target.write_text("# existing\n", encoding="utf-8")
+    rc_path = fake_home / ".bashrc"
+    rc_path.symlink_to(rc_target)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 0, result.output
+    parsed = json.loads(result.output)
+    assert parsed["installed"] is True
+
+    assert rc_path.is_symlink()
+    lines = rc_target.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "# existing"
+    assert "source ~/.ethscan_complete.bash" in lines
+
+
+def test_completion_install_symlinked_script_to_directory_rejected(
+    monkeypatch, tmp_path
+) -> None:
+    """A symlink whose target is a directory is rejected as a usage error.
+
+    Mirrors ethscan.fileio._atomic_write: a symlink to a directory raises
+    IsADirectoryError naming the link, which the CLI reports as exit 2.
+    """
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    _monkeypatch_home(monkeypatch, fake_home)
+    monkeypatch.setenv("SHELL", "/bin/bash")
+
+    dir_target = fake_home / "a_dir"
+    dir_target.mkdir()
+    script_path = fake_home / ".ethscan_complete.bash"
+    script_path.symlink_to(dir_target)
+
+    result = CliRunner().invoke(
+        cli, ["completion", "--install", "--shell", "bash", "--output-format", "json"]
+    )
+    assert result.exit_code == 2
+    assert "Is a directory" in result.output or "directory" in result.output.lower()
+    # The symlink and its directory target are left untouched.
+    assert script_path.is_symlink()
+    assert dir_target.is_dir()
+
+
 def test_completion_install_script_updated_in_markdown_and_csv_reports(
     monkeypatch, tmp_path
 ) -> None:
