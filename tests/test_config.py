@@ -862,6 +862,23 @@ def test_config_cli_init_refuses_broken_symlink(tmp_path) -> None:
     assert not target.exists()
 
 
+def test_config_set_follows_symlinked_config(tmp_path) -> None:
+    """``config --set`` updates the symlink target and preserves the link."""
+    target = tmp_path / "ethscan.yaml"
+    target.write_text("defaults:\n  timeout: 1.0\n")
+    link = tmp_path / "link.yaml"
+    link.symlink_to(target)
+    runner = CliRunner()
+    result = runner.invoke(
+        cli.cli,
+        ["config", "--config", str(link), "--set", "defaults.timeout=2.0"],
+    )
+    assert result.exit_code == 0, result.output
+    assert link.is_symlink()
+    assert "timeout: 2.0" in target.read_text()
+    assert "timeout: 1.0" not in target.read_text()
+
+
 def test_candidate_paths_xdg_base_fallback(tmp_path, monkeypatch) -> None:
     """Cover line 94: when XDG_CONFIG_HOME is unset, ~/.config is used."""
     monkeypatch.setenv("XDG_CONFIG_HOME", "")

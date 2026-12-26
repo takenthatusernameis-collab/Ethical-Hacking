@@ -266,12 +266,27 @@ def _atomic_write(
             original error is preserved. An existing directory destination is
             rejected before a temporary file is created, so the error is an
             ``IsADirectoryError`` naming the destination rather than a temp
-            file in its parent.
+            file in its parent; a symlink to a directory is rejected the same
+            way, naming the link.
     """
     if path.is_dir():
         raise IsADirectoryError(
             errno.EISDIR, os.strerror(errno.EISDIR), str(path)
         )
+    if path.is_symlink():
+        # A symlinked destination is updated in place: resolve to its target
+        # and atomically replace the target, leaving the link intact.
+        # Replacing the link itself would silently detach it from its target
+        # (and leave the original file unchanged).
+        try:
+            resolved = path.resolve(strict=False)
+        except (OSError, RuntimeError):
+            resolved = path
+        if resolved.is_dir():
+            raise IsADirectoryError(
+                errno.EISDIR, os.strerror(errno.EISDIR), str(path)
+            )
+        path = resolved
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         destination_mode = stat.S_IMODE(path.stat().st_mode) & 0o777

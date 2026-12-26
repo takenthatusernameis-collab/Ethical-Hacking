@@ -13872,6 +13872,21 @@ def test_cidr_out_directory_error_names_the_destination(tmp_path) -> None:
     assert "Traceback (most recent call last)" not in result.output
 
 
+def test_out_symlink_updates_target_and_preserves_link(tmp_path) -> None:
+    """``--out`` writes through a symlinked destination instead of replacing it."""
+    target = tmp_path / "out.json"
+    target.write_text("old")
+    link = tmp_path / "out.json.link"
+    link.symlink_to(target)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["version", "--out", str(link)])
+    assert result.exit_code == 0, result.output
+    assert link.is_symlink()
+    data = json.loads(target.read_text())
+    assert "version" in data
+    assert target.read_text() != "old"
+
+
 def test_cidr_format_csv_alias() -> None:
     """Test cidr command with deprecated --format csv alias."""
     runner = CliRunner()

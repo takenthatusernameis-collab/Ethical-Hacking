@@ -218,6 +218,71 @@ def test_write_directory_error_names_the_destination(tmp_path, writer) -> None:
     assert set(os.listdir(tmp_path)) == before
 
 
+@pytest.mark.skipif(os.name != "posix", reason="symlinks require POSIX")
+@pytest.mark.parametrize("writer", [write_text, write_json])
+def test_write_through_symlink_updates_target_and_preserves_link(
+    tmp_path, writer,
+) -> None:
+    """A symlinked destination is written through, not replaced by a file.
+
+    Regression: ``_atomic_write`` renamed its temp over the link itself, so a
+    write through a symlink detached it and left the original target
+    unchanged. The target must be updated atomically and the link preserved.
+    """
+    target = tmp_path / "target.txt"
+    target.write_text("original\n")
+    link = tmp_path / "link.txt"
+    link.symlink_to(target)
+    before = set(os.listdir(tmp_path))
+
+    if writer is write_json:
+        writer(link, {"updated": True})
+        assert json.loads(target.read_text()) == {"updated": True}
+    else:
+        writer(link, "updated\n")
+        assert target.read_text() == "updated\n"
+
+    assert link.is_symlink()
+    assert link.resolve() == target
+    assert set(os.listdir(tmp_path)) == before
+
+
+@pytest.mark.skipif(os.name != "posix", reason="symlinks require POSIX")
+@pytest.mark.parametrize("writer", [write_text, write_json])
+def test_write_through_symlinked_directory_names_the_link(tmp_path, writer) -> None:
+    """A symlink to a directory is refused naming the link, not the target."""
+    target = tmp_path / "adir"
+    target.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(target)
+    before = set(os.listdir(tmp_path))
+
+    with pytest.raises(IsADirectoryError) as excinfo:
+        if writer is write_json:
+            writer(link, {"a": 1})
+        else:
+            writer(link, "hello\n")
+
+    assert excinfo.value.errno == errno.EISDIR
+    assert excinfo.value.filename == str(link)
+    assert set(os.listdir(tmp_path)) == before
+
+
+@pytest.mark.skipif(os.name != "posix", reason="symlinks require POSIX")
+def test_write_through_dangling_symlink_creates_target(tmp_path) -> None:
+    """A dangling symlink is followed, creating its target and keeping the link."""
+    target = tmp_path / "target.txt"
+    link = tmp_path / "link.txt"
+    link.symlink_to(target)
+    assert not target.exists()
+
+    write_text(link, "created\n")
+
+    assert target.read_text() == "created\n"
+    assert link.is_symlink()
+    assert link.read_text() == "created\n"
+
+
 def test_write_text_raises_oserror_when_parent_is_a_file(tmp_path) -> None:
     """A parent path that is a file surfaces as OSError."""
     bogus_parent = tmp_path / "notadir"
