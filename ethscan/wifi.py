@@ -145,6 +145,10 @@ def _run_iwlist_scan(interface: str) -> list[dict[str, Any]]:
         m = essid_pattern.search(line)
         if m:
             current_ap["ssid"] = m.group(1)
+            # The SSID is an arbitrary string: it must not be scanned for
+            # encryption markers, or a network named "WPA2-..." would be
+            # reported as WPA2 even when its key is open.
+            continue
         m = freq_pattern.search(line)
         if m:
             current_ap["frequency"] = float(m.group(1))
@@ -238,15 +242,19 @@ def _run_iw_scan(interface: str) -> list[dict[str, Any]]:
             continue
         if not current_ap:
             continue
+        m = ssid_pattern.search(line)
+        if m:
+            current_ap["ssid"] = m.group(1)
+            # The SSID is an arbitrary string: it must not be scanned for
+            # encryption markers, or a network named "RSN: ..." would be
+            # reported as WPA2 even on an open network.
+            continue
         m = freq_pattern.search(line)
         if m:
             current_ap["frequency"] = int(m.group(1)) / 1000.0
         m = signal_pattern.search(line)
         if m:
             current_ap["signal_dbm"] = float(m.group(1))
-        m = ssid_pattern.search(line)
-        if m:
-            current_ap["ssid"] = m.group(1)
         m = channel_pattern.search(line)
         if m:
             current_ap["channel"] = int(m.group(1))

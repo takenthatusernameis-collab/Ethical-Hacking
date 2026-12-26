@@ -155,6 +155,8 @@ def oracle_parse_iwlist(output: str) -> list[dict[str, Any]]:
         m = re.search(r'ESSID:"([^"]*)"', line)
         if m:
             ap["ssid"] = m.group(1)
+            # The SSID is arbitrary data: never scan it for encryption markers.
+            continue
         m = re.search(r"Frequency:([\d.]+)\s+GHz\s+\(Channel\s+(\d+)\)", line)
         if m:
             ap["frequency"] = float(m.group(1))
@@ -196,15 +198,17 @@ def oracle_parse_iw(output: str) -> list[dict[str, Any]]:
             continue
         if ap is None:
             continue
+        m = re.search(r"SSID:\s+(.+)", line)
+        if m:
+            ap["ssid"] = m.group(1)
+            # The SSID is arbitrary data: never scan it for encryption markers.
+            continue
         m = re.search(r"freq:\s+(\d+)", line)
         if m:
             ap["frequency"] = int(m.group(1)) / 1000.0
         m = re.search(r"signal:\s+(-?\d+\.?\d*)\s*dBm", line)
         if m:
             ap["signal_dbm"] = float(m.group(1))
-        m = re.search(r"SSID:\s+(.+)", line)
-        if m:
-            ap["ssid"] = m.group(1)
         m = re.search(r"DS Parameter set:\s+channel\s+(\d+)", line)
         if m:
             ap["channel"] = int(m.group(1))
@@ -432,6 +436,7 @@ def generate_iwlist_outputs() -> list[str]:
         _iwlist_cell(1, "00:11:22:33:44:55", "WPA2ThenWPA", key="on", ieee_lines=["IE: IEEE 802.11i/WPA2 Version 1", "IE: WPA Version 1"]),
         _iwlist_cell(1, "00:11:22:33:44:55", "WPAThenWPA2", key="on", ieee_lines=["IE: WPA Version 1", "IE: WPA2 Version 1"]),
         _iwlist_cell(1, "00:11:22:33:44:55", "OpenThenWPA2", key="off", ieee_lines=["IE: WPA2 Version 1"]),
+        _iwlist_cell(1, "00:11:22:33:44:55", "WPA2-Free Public", key="off"),
         "Cell 01 - Address: 00:11:22:33:44:55\n"
         'ESSID:"KeyAfter"\n'
         "Frequency:2.412 GHz (Channel 1)\n"
@@ -514,6 +519,7 @@ def generate_iw_outputs() -> list[str]:
         _iw_bss("00:11:22:33:44:55", "RSNThenWPA", capability=None, extra=["RSN:     * Version: 1", "WPA:     * Version: 1"]),
         _iw_bss("00:11:22:33:44:55", "WPAThenRSN", capability=None, extra=["WPA:     * Version: 1", "RSN:     * Version: 1"]),
         _iw_bss("00:11:22:33:44:55", "OpenThenRSN", capability="ESS ShortSlotTime (0x0411)", extra=["RSN:     * Version: 1"]),
+        _iw_bss("00:11:22:33:44:55", "RSN: Free Public", capability="ESS ShortSlotTime (0x0411)"),
         _iw_bss("00:11:22:33:44:55", "NoCapability", capability=None),
         _iw_bss("00:11:22:33:44:55", "MissingFields", capability=None, freq=None, channel=None, signal=None),
         _iw_bss("00:11:22:33:44:55", "Open", capability="ESS ShortSlotTime (0x0411)")

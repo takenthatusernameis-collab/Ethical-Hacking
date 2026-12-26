@@ -274,6 +274,22 @@ Cell 02 - Address: AA:BB:CC:DD:EE:FF
         assert result[1]["encryption"] == "wep"
 
 
+def test_run_iwlist_scan_ssid_containing_wpa_marker() -> None:
+    output = """Cell 01 - Address: 00:11:22:33:44:55
+        ESSID:"WPA2-Free Public"
+        Frequency:2.412 GHz (Channel 1)
+        Encryption key:off
+        Quality=45/70  Signal level=-65 dBm
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iwlist_scan("wlan0")
+        assert len(result) == 1
+        assert result[0]["ssid"] == "WPA2-Free Public"
+        assert result[0]["encryption"] == "open"
+
+
+
 def test_run_iwlist_scan_channel_fallback() -> None:
     output = """wlan0     Scan completed :
           Cell 01 - Address: 00:11:22:33:44:55
@@ -479,6 +495,23 @@ def test_run_iw_scan_ssid_containing_bss() -> None:
         assert result[0]["channel"] == 1
         assert result[0]["frequency"] == 2.412
         assert result[0]["signal_dbm"] == -65.0
+
+
+def test_run_iw_scan_ssid_containing_encryption_marker() -> None:
+    output = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -65.00 dBm
+        SSID: RSN: Free Public
+        DS Parameter set: channel 1
+        capability: ESS ShortSlotTime (0x0411)
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iw_scan("wlan0")
+        assert len(result) == 1
+        assert result[0]["ssid"] == "RSN: Free Public"
+        assert result[0]["encryption"] == "open"
+
 
 
 # ---------------------------------------------------------------------------
