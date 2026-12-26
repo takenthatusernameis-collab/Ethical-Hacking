@@ -1,30 +1,21 @@
-# Next task — assert the check_port oracle raises TargetSpecError (not just returns None)
+# Next task — close the standalone `oracle_verify_target.py` silent-pass hole (check_port oracle guard)
 
-## Baseline (verified this session, first-hand)
+## Why
 
-- Branch `main`; HEAD `b8b00a2`. Working tree has 4 uncommitted modified files: `ethscan/target.py`, `oracle_verify_target.py`, `tests/test_oracle_verify_target.py`, `tests/test_target.py` (the assigned `check_port` contract fix, complete and green).
-- `python oracle_verify_target.py` → exit 0, all OK.
-- `pytest tests/test_target.py tests/test_oracle_verify_target.py -q` → 401 passed.
-- Full `pytest`/coverage → 75243 passed, 147 skipped, 0 failed; TOTAL 100% (17289 stmts, 6636 branches, 0 missing).
-- `mypy ethscan/ tests/` → clean (433 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed; `check_readme.py` → 54/54, 0 drift.
+The pytest oracle regression (`tests/test_oracle_verify_target.py:1229`) is done and green. But the shipped checker `oracle_verify_target.py` still silently passes when the oracle type guard is dropped: `verify_check_port()` (`:944-971`) maps BOTH sides' `TargetSpecError` to `None` (`:957-958`, `:965-966`), and `generate_hostile_ports()` includes `None`, `1.5`, `b"80"` (`:503-504`) with no direct oracle-raises assertion. Proven: monkeypatching `oracle_check_port` to return `None` for non-numeric inputs makes `verify_check_port()` return 0 mismatches.
 
-## Gap this task closes
+## Task
 
-- `tests/test_target.py` now asserts the implementation raises `TargetSpecError` for non-(str, int) inputs, but `oracle_check_port` in `tests/test_oracle_verify_target.py` is only compared by value: `verify_check_port` maps both sides' `TargetSpecError` to `None`. If the oracle guard were ever dropped while the implementation kept its own, both sides would yield `None` and `test_check_port_matches_oracle` would still pass. The mirrored oracle contract is therefore not directly asserted.
-
-## Next task
-
-- Add a parametrized test in `tests/test_oracle_verify_target.py`:
-  `@pytest.mark.parametrize("port", [None, 1.5, b"80", object()])`
-  asserting `oracle_check_port(port)  # type: ignore[arg-type]` raises `TargetSpecError` with message `f"Invalid port {port!r}"`, mirroring the implementation-side regression in `tests/test_target.py`.
-- Optionally add one line to the module docstring or the `oracle_check_port` docstring noting the exception contract (already present: "Raises TargetSpecError for inputs that are neither text nor an int").
-- Do not add `check_port` to `_NON_STRING_VERIFY_CASES`: that matrix is for string-only helpers and `check_port` legitimately accepts ints.
+Add `verify_oracle_check_port_type_guard()` to `oracle_verify_target.py` asserting `oracle_check_port(port)` RAISES `TargetSpecError` with `f"Invalid port {port!r}"` for `None`, `1.5`, `b"80"`, `object()` (mirror the pytest test at `tests/test_oracle_verify_target.py:1229`). Hook it into `main()` after the `verify_check_port()` block (`:1196-1202`), extending `all_mismatches`/FAIL-OK like the other blocks (`:1252-1258` pattern).
 
 ## Verify
 
-- `python -m pytest tests/test_oracle_verify_target.py tests/test_target.py -q` → green.
-- `python oracle_verify_target.py` → exit 0, all OK.
-- Full `pytest`/coverage (preserve 100% gate), `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `check_readme.py`.
-- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); leave the working tree with only intended changes.
+1. `python oracle_verify_target.py` → exit 0, all OK.
+2. MUTATION PROOF: temporarily drop the oracle guard (or monkeypatch `oracle_check_port` to return `None` for non-numeric) → must exit NON-zero with mismatches; restore. Proves the regression catches the hole.
+3. `pytest -q` → 0 failed; `mypy ethscan/ tests/` clean; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` passed; `check_readme.py` 0 drift; coverage stays 100% (new lines outside `source=["ethscan"]` — confirm).
+
+Optional: a pytest subprocess test asserting the standalone exits 0, to automate it (measure runtime first).
+
+Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); keep ruff-clean and the standalone exit contract (0 OK / 1 mismatch); leave the tree with only intended changes.
 
 (End of file)

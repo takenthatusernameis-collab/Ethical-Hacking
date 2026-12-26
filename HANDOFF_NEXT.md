@@ -1,43 +1,48 @@
-# Handoff — check_port TargetSpecError contract fix COMPLETE (uncommitted, 4 files)
+# Handoff — Oracle check_port regression COMPLETE; new gap: standalone checker silent-pass (clean tree @ 9ec1a64)
 
-- Branch `main`; HEAD `b8b00a2`. Working tree has exactly 4 modified files (uncommitted; controller commits):
-  `ethscan/target.py`, `oracle_verify_target.py`, `tests/test_oracle_verify_target.py`, `tests/test_target.py`.
-- The previously assigned task (make `check_port` honor its documented `TargetSpecError` contract) is complete and verified first-hand this session.
+- Branch `main`; HEAD `9ec1a64`; working tree CLEAN (no uncommitted changes).
+- The prior `check_port` contract fix AND the oracle regression are present and green.
 
-## The assigned task (complete)
+## Assigned task (complete, verified first-hand)
 
-- `ethscan/target.py::check_port`: added an upfront guard so inputs that are neither `str` nor `int` (`None`, `1.5`, `b"80"`, `object()`) raise `TargetSpecError("Invalid port <repr>")` instead of leaking `TypeError` (`None < 0`) or returning a non-int. Valid int/str behavior unchanged (`bool` still passes as an `int` subclass; 0-65535 bounds unchanged).
-- `oracle_verify_target.py::oracle_check_port`: same type guard, raising `TargetSpecError`.
-- `oracle_verify_target.py::generate_hostile_ports` / `verify_check_port`: added `None`, `1.5`, `b"80"` to the hostile matrix (now `list[Any]`); `verify_check_port` catches the oracle's `TargetSpecError` and maps it to `None` so the value comparison stays consistent with the implementation's raised error.
-- `tests/test_oracle_verify_target.py`: same oracle guard, matrix extension, and `verify_check_port` oracle handling (duplicate of the shipped script).
-- `tests/test_target.py`: new parametrized `test_check_port_raises_target_spec_error_for_non_numeric_inputs` asserting `TargetSpecError` and the exact `"Invalid port {port!r}"` message for `None`, `1.5`, `b"80"`, `object()`.
+The handoff's "next task" — assert `oracle_check_port` raises `TargetSpecError` (not returns None) for `None`, `1.5`, `b"80"`, `object()` — is ALREADY implemented and passing:
+- `tests/test_oracle_verify_target.py:1228-1233` `test_oracle_check_port_raises_target_spec_error_for_non_numeric_inputs` (parametrized; exact `f"Invalid port {port!r}"`).
+- Oracle guard in `oracle_verify_target.py:162-163` and the duplicate in the test file `:136-163` raise `TargetSpecError`.
+- `pytest tests/test_oracle_verify_target.py tests/test_target.py -q` → 405 passed.
 
-## What was actually verified (this session, first-hand)
+## Full verification (this session, first-hand)
 
-- `python oracle_verify_target.py` → exit 0, all OK including `check_port` and non-string inputs.
-- `pytest tests/test_target.py tests/test_oracle_verify_target.py -q` → 401 passed (was 397; +4 new cases).
-- Full `coverage run -m pytest` → 75243 passed, 147 skipped, 0 failed; `coverage report` → TOTAL 100% (17289 stmts, 6636 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` → Success: no issues found in 433 source files.
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
-- `git diff --check` clean; `git status --short` shows only the 4 intended files; not committed.
+- `pytest -q` → 75231 passed, 163 skipped, 0 failed.
+- `mypy ethscan/ tests/` → clean (433 files).
+- `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → all passed.
+- `python check_readme.py` → 54 commands, 0 drift.
+- `python oracle_verify_target.py` → exit 0 (all OK).
+- Coverage scope is `source=["ethscan"]` (pyproject.toml:55); the standalone oracle scripts are NOT coverage-measured and are NOT referenced by tests/CI (grep: no hits). They are ruff-checked and (for ethscan/tests) mypy-checked. (Handoff's "75243/147" differs from this "75231/163"; 0 failures either way — collection/environment difference.)
 
-## What remains unresolved
+## PROOF of the remaining gap (the next task)
 
-- Nothing functional. Prior out-of-scope items (unchanged): the documented `oracle`/`postgresql` in-band empty-target exit-0 contract (README.md:230) and the stale `ethscan/cli.py:4318` reference (line 4318 is unrelated; cli.py is 6134 lines).
-
-## Approaches already tried / ruled out
-
-- Adding `check_port` to `_NON_STRING_VERIFY_CASES`: rejected — that matrix is for string-only helpers; `check_port` legitimately accepts `int` (e.g. `123`), so the matrix would fail.
-- Rejecting `bool`: not done — `bool` is an `int` subclass and current valid-port behavior is preserved; no evidence callers pass it as a port.
-- Verification-only repetition on the green repo: avoided; the assigned contract gap was real and is fixed.
+The SHIPPED checker `oracle_verify_target.py` still has the silent-pass hole the pytest regression closed:
+- `verify_check_port()` (`:944-971`) maps BOTH `check_port` and `oracle_check_port` `TargetSpecError` → `None` (`:957-958`, `:965-966`), then compares values.
+- `generate_hostile_ports()` includes `None, 1.5, b"80"` (`:503-504`), but there is NO direct assertion that `oracle_check_port` raises for non-numeric inputs.
+- Dropping the oracle guard still gives `None == None` → silent pass. Proven in-memory (no file edits): monkeypatching `oracle_check_port` to return `None` for non-numeric inputs makes `verify_check_port()` return 0 mismatches.
+- The pytest file has the equivalent direct test (`:1229`); the standalone does not.
 
 ## Next task (for the next agent)
 
-One precise next task: add an oracle-level regression in `tests/test_oracle_verify_target.py` asserting that `oracle_check_port` raises `TargetSpecError` (not merely returns `None`) for `None`, `1.5`, `b"80"`, and `object()`. Rationale: `verify_check_port` maps both the implementation's and the oracle's `TargetSpecError` to `None`, so a future drop of the oracle guard would pass silently; `test_check_port_raises_target_spec_error_for_non_numeric_inputs` covers only the implementation, not the mirrored oracle.
+Add a direct oracle-guard regression to the standalone checker so `python oracle_verify_target.py` exits non-zero when the oracle guard is dropped:
+- Add `verify_oracle_check_port_type_guard()` to `oracle_verify_target.py` asserting, for each of `None`, `1.5`, `b"80"`, `object()`, that `oracle_check_port(port)` RAISES `TargetSpecError` with `f"Invalid port {port!r}"` (mirror the pytest test at `tests/test_oracle_verify_target.py:1229`). Return mismatch tuples (e.g. `("NO_ERROR", ...)`, `("EXCEPTION: ...", ...)`).
+- Hook it into `main()` after the `verify_check_port()` block (`:1196-1202`), extending `all_mismatches` and printing FAIL/OK like the other blocks (`:1252-1258` pattern).
+- Verify:
+  1. `python oracle_verify_target.py` → exit 0, all OK (current behavior preserved).
+  2. MUTATION PROOF: temporarily drop/replace the oracle guard (or monkeypatch `oracle_check_port` to return `None` for non-numeric) and re-run → must exit NON-zero with mismatches; then restore. This proves the regression actually catches the hole.
+  3. `pytest -q` → 0 failed; `mypy ethscan/ tests/` clean; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` all passed; `check_readme.py` 0 drift; coverage stays 100% (new lines are outside `source=["ethscan"]`, so confirm the gate is unchanged).
+- Optional: add a pytest subprocess test that runs the standalone and asserts exit 0, so the checker is part of the automated gate (measure runtime first; it does 5000 URL + ~65k port cases).
+- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); leave the tree with only intended changes; keep ruff-clean and the standalone exit contract (0 OK / 1 mismatch).
 
-- Add `@pytest.mark.parametrize("port", [None, 1.5, b"80", object()])` test calling `oracle_check_port(port)  # type: ignore[arg-type]` inside `pytest.raises(TargetSpecError)` with the exact `f"Invalid port {port!r}"` message.
-- Verify: focused `tests/test_oracle_verify_target.py`, `python oracle_verify_target.py`, full `pytest`/coverage (preserve 100% gate), `mypy ethscan/ tests/`, `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `check_readme.py`.
-- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); leave the working tree with only intended changes.
+## Approaches tried / ruled out (this session)
+
+- Implementing the standalone fix myself: deferred — the instruction is to PREPARE the next task, preserving the handoff cycle.
+- Relying on `verify_check_port` value comparison to catch the oracle guard: rejected — proven to silently pass (0 mismatches with a dropped guard).
+- Adding `check_port` to `_NON_STRING_VERIFY_CASES` / `verify_non_string_inputs`: rejected — `check_port` accepts `int`, so those string-only matrices would fail.
 
 (End of file)
