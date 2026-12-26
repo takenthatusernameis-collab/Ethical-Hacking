@@ -197,13 +197,81 @@ def test_run_iwlist_scan_wpa() -> None:
                     Encryption key:on
                     Quality=45/70  Signal level=-65 dBm
                     IE: WPA Version 1
-                    IE: WPA Version 2
+                    IE: IEEE 802.11i/WPA2 Version 1
 """
     mock_result = MagicMock(returncode=0, stdout=output, stderr="")
     with patch("subprocess.run", return_value=mock_result):
         result = _run_iwlist_scan("wlan0")
         assert len(result) == 1
         assert result[0]["encryption"] == "wpa2"  # WPA2 takes precedence
+
+
+def test_run_iwlist_scan_wpa2_wpa3_standard_lines() -> None:
+    output = """Cell 01 - Address: 00:11:22:33:44:55
+        ESSID:"WPA2Network"
+        Frequency:2.412 GHz (Channel 1)
+        Encryption key:on
+        Quality=45/70  Signal level=-65 dBm
+        IE: WPA2 Version 1
+Cell 02 - Address: AA:BB:CC:DD:EE:FF
+        ESSID:"WPA3Network"
+        Frequency:2.437 GHz (Channel 6)
+        Encryption key:on
+        Quality=30/70  Signal level=-80 dBm
+        IE: WPA3 Version 1
+Cell 03 - Address: 11:22:33:44:55:66
+        ESSID:"WPAVersion3Network"
+        Frequency:2.462 GHz (Channel 11)
+        Encryption key:on
+        Quality=20/70  Signal level=-90 dBm
+        IE: WPA Version 3
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iwlist_scan("wlan0")
+        assert len(result) == 3
+        assert result[0]["encryption"] == "wpa2"
+        assert result[1]["encryption"] == "wpa3"
+        assert result[2]["encryption"] == "wpa3"
+
+
+def test_run_iwlist_scan_encryption_precedence() -> None:
+    output = """Cell 01 - Address: 00:11:22:33:44:55
+        ESSID:"Precedence"
+        Frequency:2.412 GHz (Channel 1)
+        Encryption key:on
+        Quality=45/70  Signal level=-65 dBm
+        IE: IEEE 802.11i/WPA2 Version 1
+        IE: WPA Version 1
+        Encryption key:off
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iwlist_scan("wlan0")
+        assert len(result) == 1
+        assert result[0]["encryption"] == "wpa2"
+
+
+def test_run_iwlist_scan_ssid_containing_cell() -> None:
+    output = """Cell 01 - Address: 00:11:22:33:44:55
+        ESSID:"Cell Tower"
+        Frequency:2.412 GHz (Channel 1)
+        Encryption key:off
+        Quality=45/70  Signal level=-65 dBm
+Cell 02 - Address: AA:BB:CC:DD:EE:FF
+        ESSID:"Cell 01 - Address: FF:EE:DD:CC:BB:AA"
+        Frequency:2.437 GHz (Channel 6)
+        Encryption key:on
+        Quality=30/70  Signal level=-80 dBm
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iwlist_scan("wlan0")
+        assert len(result) == 2
+        assert result[0]["ssid"] == "Cell Tower"
+        assert result[0]["encryption"] == "open"
+        assert result[1]["ssid"] == "Cell 01 - Address: FF:EE:DD:CC:BB:AA"
+        assert result[1]["encryption"] == "wep"
 
 
 def test_run_iwlist_scan_channel_fallback() -> None:
@@ -234,7 +302,7 @@ def test_run_iwlist_scan_wpa3() -> None:
                     Frequency:2.412 GHz (Channel 1)
                     Encryption key:on
                     Quality=45/70  Signal level=-65 dBm
-                    IE: WPA Version 3
+        IE: WPA3 Version 1
 """
     mock_result = MagicMock(returncode=0, stdout=output, stderr="")
     with patch("subprocess.run", return_value=mock_result):
@@ -362,7 +430,7 @@ def test_run_iw_scan_privacy_wep_no_wpa() -> None:
 
 
 def test_run_iw_scan_capability_without_privacy() -> None:
-    """A capability line without Privacy takes the non-wep branch (line 239->241)."""
+    """A capability line without Privacy describes an open network."""
     output = """BSS 00:11:22:33:44:55(on wlan0)
         freq: 2412
         signal: -65.00 dBm
@@ -374,7 +442,43 @@ def test_run_iw_scan_capability_without_privacy() -> None:
     with patch("subprocess.run", return_value=mock_result):
         result = _run_iw_scan("wlan0")
         assert len(result) == 1
-        assert result[0]["encryption"] == "unknown"
+        assert result[0]["encryption"] == "open"
+
+
+def test_run_iw_scan_encryption_precedence() -> None:
+    output = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -65.00 dBm
+        SSID: Precedence
+        DS Parameter set: channel 1
+        capability: ESS Privacy ShortSlotTime (0x0411)
+        RSN:     * Version: 1
+        WPA:     * Version: 1
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iw_scan("wlan0")
+        assert len(result) == 1
+        assert result[0]["encryption"] == "wpa2"
+
+
+def test_run_iw_scan_ssid_containing_bss() -> None:
+    output = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -65.00 dBm
+        SSID: BSS 00:11:22:33:44:55
+        DS Parameter set: channel 1
+        capability: ESS ShortSlotTime (0x0411)
+"""
+    mock_result = MagicMock(returncode=0, stdout=output, stderr="")
+    with patch("subprocess.run", return_value=mock_result):
+        result = _run_iw_scan("wlan0")
+        assert len(result) == 1
+        assert result[0]["ssid"] == "BSS 00:11:22:33:44:55"
+        assert result[0]["encryption"] == "open"
+        assert result[0]["channel"] == 1
+        assert result[0]["frequency"] == 2.412
+        assert result[0]["signal_dbm"] == -65.0
 
 
 # ---------------------------------------------------------------------------

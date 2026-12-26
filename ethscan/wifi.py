@@ -21,6 +21,15 @@ def _is_linux() -> bool:
     return platform.system().lower() == "linux"
 
 
+_ENCRYPTION_RANK = {"unknown": 0, "open": 1, "wep": 2, "wpa": 3, "wpa2": 4, "wpa3": 5}
+
+
+def _stronger_encryption(current: str, candidate: str) -> str:
+    if _ENCRYPTION_RANK[candidate] > _ENCRYPTION_RANK[current]:
+        return candidate
+    return current
+
+
 def _parse_proc_net_wireless(filepath: str = "/proc/net/wireless") -> list[dict[str, Any]]:
     """Parse /proc/net/wireless for interface status.
 
@@ -109,52 +118,60 @@ def _run_iwlist_scan(interface: str) -> list[dict[str, Any]]:
     # Encryption key:on
     # Bit Rates:1 Mb/s; 2 Mb/s; ...
     # Quality=45/70  Signal level=-65 dBm
-    cell_pattern = re.compile(r"\d+\s+-\s+Address:\s+([0-9A-Fa-f:]{17})")
+    cell_header_pattern = re.compile(r"Cell\s+\d+\s+-\s+Address:\s+([0-9A-Fa-f:]{17})")
+    cell_start_pattern = re.compile(r"Cell\s+\d+")
     essid_pattern = re.compile(r'ESSID:"([^"]*)"')
     freq_pattern = re.compile(r"Frequency:([\d.]+)\s+GHz\s+\(Channel\s+(\d+)\)")
     channel_pattern = re.compile(r"Channel\s+(\d+)")
     enc_pattern = re.compile(r"Encryption key:(on|off)")
     quality_pattern = re.compile(r"Quality=(\d+)/(\d+)\s+Signal level=(-?\d+)\s*dBm")
-    wpa_pattern = re.compile(r"IE:\s+(WPA|WPA2|WPA3)")
-    wpa2_pattern = re.compile(r"IE:\s+WPA Version 2")
-    wpa3_pattern = re.compile(r"IE:\s+WPA Version 3")
+    wpa_pattern = re.compile(r"\bWPA\b", re.IGNORECASE)
+    wpa2_pattern = re.compile(r"\bWPA2\b|WPA Version 2\b", re.IGNORECASE)
+    wpa3_pattern = re.compile(r"\bWPA3\b|WPA Version 3\b", re.IGNORECASE)
 
-    cells = output.split("Cell ")
-    for cell in cells[1:]:  # Skip first split part
-        ap: dict[str, Any] = {"bssid": "", "ssid": "", "channel": None, "frequency": None, "encryption": "unknown", "signal_dbm": None, "quality": None}
-        lines = cell.split("\n")
-        for line in lines:
-            line = line.strip()
-            m = cell_pattern.search(line)
-            if m:
-                ap["bssid"] = m.group(1).upper()
-            m = essid_pattern.search(line)
-            if m:
-                ap["ssid"] = m.group(1)
-            m = freq_pattern.search(line)
-            if m:
-                ap["frequency"] = float(m.group(1))
-                ap["channel"] = int(m.group(2))
-            else:
-                m = channel_pattern.search(line)
-                if m and ap["channel"] is None:
-                    ap["channel"] = int(m.group(1))
-            m = enc_pattern.search(line)
-            if m:
-                ap["encryption"] = "open" if m.group(1) == "off" else "wep"
-            m = quality_pattern.search(line)
-            if m:
-                ap["quality"] = f"{m.group(1)}/{m.group(2)}"
-                ap["signal_dbm"] = int(m.group(3))
-            m = wpa3_pattern.search(line)
-            if m:
-                ap["encryption"] = "wpa3"
-            elif wpa2_pattern.search(line):
-                ap["encryption"] = "wpa2"
-            elif wpa_pattern.search(line):
-                ap["encryption"] = "wpa"
-        if ap["bssid"]:
-            aps.append(ap)
+    current_ap: dict[str, Any] | None = None
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if cell_start_pattern.match(line):
+            if current_ap is not None and current_ap["bssid"]:
+                aps.append(current_ap)
+            current_ap = {"bssid": "", "ssid": "", "channel": None, "frequency": None, "encryption": "unknown", "signal_dbm": None, "quality": None}
+            header = cell_header_pattern.match(line)
+            if header:
+                current_ap["bssid"] = header.group(1).upper()
+            continue
+        if current_ap is None:
+            continue
+        m = essid_pattern.search(line)
+        if m:
+            current_ap["ssid"] = m.group(1)
+        m = freq_pattern.search(line)
+        if m:
+            current_ap["frequency"] = float(m.group(1))
+            current_ap["channel"] = int(m.group(2))
+        else:
+            m = channel_pattern.search(line)
+            if m and current_ap["channel"] is None:
+                current_ap["channel"] = int(m.group(1))
+        m = enc_pattern.search(line)
+        if m:
+            candidate = "open" if m.group(1) == "off" else "wep"
+            current_ap["encryption"] = _stronger_encryption(current_ap["encryption"], candidate)
+        m = quality_pattern.search(line)
+        if m:
+            current_ap["quality"] = f"{m.group(1)}/{m.group(2)}"
+            current_ap["signal_dbm"] = int(m.group(3))
+        wpa_candidate: str | None = None
+        if wpa3_pattern.search(line):
+            wpa_candidate = "wpa3"
+        elif wpa2_pattern.search(line):
+            wpa_candidate = "wpa2"
+        elif wpa_pattern.search(line):
+            wpa_candidate = "wpa"
+        if wpa_candidate is not None:
+            current_ap["encryption"] = _stronger_encryption(current_ap["encryption"], wpa_candidate)
+    if current_ap is not None and current_ap["bssid"]:
+        aps.append(current_ap)
     return aps
 
 
@@ -201,7 +218,7 @@ def _run_iw_scan(interface: str) -> list[dict[str, Any]]:
     # DS Parameter set: channel 1
     # RSN: ... (indicates WPA2)
     # WPA: ... (indicates WPA1)
-    bss_pattern = re.compile(r"BSS\s+([0-9A-Fa-f:]{17})")
+    bss_header_pattern = re.compile(r"BSS\s+([0-9A-Fa-f:]{17})")
     freq_pattern = re.compile(r"freq:\s+(\d+)")
     signal_pattern = re.compile(r"signal:\s+(-?\d+\.?\d*)\s*dBm")
     ssid_pattern = re.compile(r"SSID:\s+(.+)")
@@ -213,7 +230,7 @@ def _run_iw_scan(interface: str) -> list[dict[str, Any]]:
     current_ap: dict[str, Any] | None = None
     for line in output.split("\n"):
         line = line.strip()
-        m = bss_pattern.search(line)
+        m = bss_header_pattern.match(line)
         if m:
             if current_ap and current_ap["bssid"]:
                 aps.append(current_ap)
@@ -236,12 +253,12 @@ def _run_iw_scan(interface: str) -> list[dict[str, Any]]:
         m = cap_pattern.search(line)
         if m:
             caps = m.group(1).lower()
-            if "privacy" in caps:
-                current_ap["encryption"] = "wep"  # Will be upgraded if WPA found
+            candidate = "wep" if "privacy" in caps else "open"
+            current_ap["encryption"] = _stronger_encryption(current_ap["encryption"], candidate)
         if wpa2_pattern.search(line):
-            current_ap["encryption"] = "wpa2"
+            current_ap["encryption"] = _stronger_encryption(current_ap["encryption"], "wpa2")
         elif wpa1_pattern.search(line):
-            current_ap["encryption"] = "wpa"
+            current_ap["encryption"] = _stronger_encryption(current_ap["encryption"], "wpa")
     if current_ap and current_ap["bssid"]:
         aps.append(current_ap)
     return aps

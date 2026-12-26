@@ -1,37 +1,53 @@
-# Handoff — direct `_path_of` oracle complete; repository fully green, no pending task
+# Handoff — Wi-Fi parser/encryption fixes complete; repository fully green, no pending task
 
-- Branch `main`; HEAD `278aef7` (committed). Working tree clean. Up to date with origin/main.
+- Branch `main`; HEAD `278aef7` (committed). Working tree has UNCOMMITTED changes:
+  `ethscan/wifi.py`, `oracle_verify_wifi.py`, `tests/test_wifi.py`, plus this handoff/NEXT_TASK update.
+  Do not commit manually (controller commits); inspect `git diff` before checkpointing.
 
-## What changed
+## What changed (this session, uncommitted)
 
-### Committed in d09e5d9 + 278aef7 (this session, prior to handoff)
+### Bugs reproduced in `ethscan/wifi.py`
 
-- `oracle_verify_target.py`: added independent stdlib `oracle_path_of(target)` (fragment first, then earliest of `/`/`?`, returns `""` when neither exists), added `verify_path_of()` comparing exact strings over `generate_hostile_paths()` (includes the query-slash/control and fragment-slash regression cases), imported `_path_of` from `ethscan.target`, and wired `verify_path_of` into `main()`.
-- `tests/test_oracle_verify_target.py`: added `test_path_of_matches_oracle()` asserting `verify_path_of() == []` over the hostile matrix; the 10-case `test_check_target_path_oracle_agrees_on_query_slash_regression` from d09e5d9 pins the query-slash/fragment-slash semantics.
+- iwlist ignored standard WPA2/WPA3 IE lines (`IE: IEEE 802.11i/WPA2 Version 1`, `IE: WPA2 Version 1`, `IE: WPA3 Version 1`) and reported `wep`/`wpa`; last-write-wins downgraded on later lines.
+- iw reported open networks (capability without Privacy) as `unknown`.
+- iwlist split output on every `Cell ` substring: an SSID containing `Cell ` truncated the AP; a `Cell NN` line without a valid Address merged/lost fields.
+- iw used substring BSS detection: an SSID containing `BSS <MAC>` created a duplicate bogus AP.
 
-### Committed in aa40435 (earlier)
+### Fixes
 
-- `ethscan/target.py`: `_path_of` strips the fragment first and starts the request target at the first `/` or `?`, whichever comes first (fixes query-containing-`/` splitting).
-- `tests/test_target.py`, `tests/test_target_parsing_property.py`: regression/spec cases for query slashes and fragment slashes.
+- `ethscan/wifi.py`:
+  - Added `_ENCRYPTION_RANK` + `_stronger_encryption`; iwlist/iw now keep the strongest of unknown/open/wep/wpa/wpa2/wpa3 and never downgrade.
+  - iwlist recognizes standard and legacy WPA2/WPA3 spellings; line-based cell start (`Cell <number>`) with a valid BSSID only for complete APs; SSIDs containing `Cell ...` no longer split cells.
+  - iw BSS header is line-anchored; SSIDs containing `BSS <MAC>` no longer split APs.
+- `oracle_verify_wifi.py`: independent stdlib oracles for both runners (subprocess stubbed) over ~800 generated/hostile cases (standard/legacy WPA2/3, precedence orders, open iw, SSIDs containing `Cell `/`BSS `, malformed headers, CRLF, missing fields, duplicates, random matrices). Wired into `main()`.
+- `tests/test_wifi.py`: updated the two tests that had codified the old nonstandard WPA3/`unknown` behavior; added regression tests for standard WPA2/WPA3 variants, precedence, key-after-IE, SSIDs containing `Cell `/`BSS `, and iw precedence/SSID-BSS.
+
+### Prior committed work (unchanged)
+
+- `oracle_verify_target.py` / `_path_of` oracle (d09e5d9 + 278aef7); earlier `ethscan/target.py` fix (aa40435). See prior handoff sections.
 
 ## What was actually verified (evidence)
 
-- `python oracle_verify_target.py` -> `=== ALL VERIFICATIONS PASSED ===`, exit 0 (includes the new "Verifying _path_of..." line OK).
-- `pytest tests/test_oracle_verify_target.py tests/test_target.py tests/test_target_parsing_property.py -q` -> 491 passed, 0 failed (includes new `test_path_of_matches_oracle`).
-- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
+- Negative control: temporarily restoring the old `ethscan/wifi.py` makes `python oracle_verify_wifi.py` exit 1 with 335 mismatches (standard WPA2/WPA3, SSID `Cell `/`BSS `, precedence, open iw); the fixed file exits 0.
+- `python oracle_verify_wifi.py` -> `=== ALL VERIFICATIONS PASSED ===`, exit 0 (proc parser + both runners).
+- `pytest tests/test_wifi.py tests/test_wifi_branch_gaps.py tests/test_oracle_verify_wifi.py -q` -> 64 passed, 0 failed.
+- `coverage run --branch --source=ethscan -m pytest -q` -> 75273 passed, 159 skipped, 0 failed; coverage 100% lines/branches (17300 stmts / 6642 branches), wifi.py 100%.
+- `python -m mypy ethscan/ tests/` -> clean (433 files).
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 CLI commands, no drift, exit 0.
-- `tests/test_oracle_verify_scripts.py` meta-test: runs every root `oracle_verify_*.py` script as a subprocess and asserts exit 0; all 58 scripts have matching tests, no orphans.
+- `pytest tests/test_oracle_verify_scripts.py -q` -> 61 passed (every root oracle script, including the extended wifi oracle, exits 0).
 
 ## Remaining / known limitations (intentionally out of scope)
 
+- The iw parser does not explicitly detect WPA3 (it maps RSN->wpa2, WPA->wpa); the real `iw` WPA3 output format is not established here. Do not change without a real sample/reproduced mismatch; extend the oracle only with a confirmed format.
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) and `ethscan/cli.py:4318` unreachable defensive guard remain as documented. Do not change without a reproduced contract violation.
 - Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
 
 ## Next task
 
-None pending. Repository is fully green with no demonstrated gap. The assigned `_path_of` oracle task is complete. Resume only if a concrete issue is reported; reproduce it concretely before fixing (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/mypy/ruff/check_readme), preserve safety.
+None pending. Repository is fully green with no demonstrated gap. If continuing: verify a real `iw`/`iwlist` WPA3 sample and decide whether to extend the iw oracle; otherwise run a fresh-install sdist/wheel gate. Do not re-probe the fixed wifi paths unchanged; the negative control and full suite are green.
 
 ## Approaches already tried / ruled out
 
-- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards). Do not re-probe unchanged.
+- Prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, `_path_of` oracle).
+- The old wifi parser strategies (split on every `Cell `, substring BSS search, last-write encryption) are ruled out; do not revert. Re-running the old parser against the new oracle is a useful negative control (335 mismatches), not a task to repeat.
