@@ -1348,6 +1348,21 @@ def test_check_target_path_oracle_agrees_on_query_slash_regression(
         assert oracle_check_target_path(target) is True
 
 
+def test_path_of_matches_oracle() -> None:
+    """_path_of output matches stdlib oracle for all hostile inputs."""
+    import oracle_verify_target as mod
+
+    mismatches = mod.verify_path_of()
+    if mismatches:
+        details = "\n".join(
+            f"  _path_of({inp!r}) => ours={ours!r}, oracle={oracle!r}"
+            for inp, ours, oracle in mismatches[:20]
+        )
+        if len(mismatches) > 20:
+            details += f"  ... and {len(mismatches) - 20} more"
+        pytest.fail(f"_path_of has {len(mismatches)} mismatches:\n{details}")
+
+
 def test_strip_userinfo_matches_oracle() -> None:
     """strip_userinfo output matches stdlib oracle for all hostile inputs."""
     mismatches = verify_strip_userinfo()

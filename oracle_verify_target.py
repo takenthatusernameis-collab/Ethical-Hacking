@@ -29,6 +29,7 @@ from urllib.parse import ParseResult, urlparse
 
 from ethscan.target import (
     TargetSpecError,
+    _path_of,
     check_port,
     check_target_host,
     check_target_path,
@@ -234,6 +235,32 @@ def oracle_check_target_path(target: str) -> bool:
         return False
     return True
 
+
+
+def oracle_path_of(target: str) -> str:
+    """Oracle for _path_of using stdlib only.
+
+    Strips the fragment first, then starts at the first '/' or '?', whichever
+    comes first. Returns "" when neither exists.
+    """
+    if not isinstance(target, str):
+        raise TargetSpecError(f"Could not parse host from target {target!r}")
+    remainder = target.strip()
+    scheme_re = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*://")
+    scheme = scheme_re.match(remainder)
+    if scheme is not None:
+        remainder = remainder[scheme.end():]
+    fragment = remainder.find("#")
+    if fragment != -1:
+        remainder = remainder[:fragment]
+    start = len(remainder)
+    for delimiter in ("/", "?"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < start:
+            start = index
+    if start == len(remainder):
+        return ""
+    return remainder[start:]
 
 def oracle_strip_userinfo(url: str) -> str:
     """Oracle for strip_userinfo using stdlib only.
@@ -1134,6 +1161,17 @@ def verify_check_target_path() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def verify_path_of() -> list[tuple[str, str, str]]:
+    """Verify _path_of against oracle (exact string comparison)."""
+    mismatches = []
+    targets = generate_hostile_paths()
+    for target in targets:
+        our_result = _path_of(target)
+        oracle_result = oracle_path_of(target)
+        if our_result != oracle_result:
+            mismatches.append((target, our_result, oracle_result))
+    return mismatches
+
 def verify_strip_userinfo() -> list[tuple[str, str, str]]:
     """Verify strip_userinfo against oracle.
 
@@ -1278,6 +1316,14 @@ def main() -> int:
     mismatches = verify_check_target_path()
     if mismatches:
         all_mismatches.extend([("check_target_path",) + m for m in mismatches])
+        print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
+    else:
+        print("  OK", file=sys.stderr)
+
+    print("Verifying _path_of...", file=sys.stderr)
+    mismatches = verify_path_of()
+    if mismatches:
+        all_mismatches.extend([("_path_of",) + m for m in mismatches])
         print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
     else:
         print("  OK", file=sys.stderr)
