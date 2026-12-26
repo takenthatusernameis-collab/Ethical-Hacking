@@ -1965,6 +1965,99 @@ def test_query_ds_dnspython_error(monkeypatch) -> None:
     assert "servfail" in r["error"]
 
 
+def test_query_dnskey_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> None:
+    """A UDP reply with the TC flag 0x0200 triggers a TCP retry and uses TCP data."""
+    mock_dns = MagicMock()
+    mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
+
+    def make_answer() -> MagicMock:
+        rdata = MagicMock()
+        rdata.rdtype = mock_dns.rdatatype.DNSKEY
+        rdata.flags = 257
+        rdata.protocol = 3
+        rdata.algorithm = 8
+        cast(Any, rdata.__str__).return_value = "dummy deadbeef"
+        answer = MagicMock()
+        answer.__iter__.return_value = [rdata]
+        answer.name = "example.com."
+        return answer
+
+    truncated = MagicMock()
+    truncated.flags = 0x0200
+    truncated.answer = []
+
+    tcp_response = MagicMock()
+    tcp_response.flags = 0
+    tcp_response.answer = [make_answer()]
+
+    mock_dns.query.udp.return_value = truncated
+    mock_dns.query.tcp.return_value = tcp_response
+    mock_dns.dnssec.key_id.return_value = 4242
+
+    import ethscan.dnssec as dnssec_mod
+
+    monkeypatch.setattr(dnssec_mod, "dns", mock_dns, raising=False)
+    r: dict[str, Any] = _query_dnskey_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    assert r["success"] is True
+    assert r["error"] is None
+    assert len(r["keys"]) == 1
+    assert r["keys"][0]["key_tag"] == 4242
+    # The truncated UDP answer is never used; TCP supplied the records.
+    mock_dns.query.udp.assert_called_once()
+    mock_dns.query.tcp.assert_called_once()
+    args, kwargs = mock_dns.query.tcp.call_args
+    assert args[1] == "1.2.3.4"
+    assert kwargs["timeout"] == 1.0
+    assert kwargs["port"] == 5353
+
+
+def test_query_ds_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> None:
+    """A UDP reply with the TC flag 0x0200 triggers a TCP retry and uses TCP data."""
+    mock_dns = MagicMock()
+    mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
+
+    def make_answer() -> MagicMock:
+        rdata = MagicMock()
+        rdata.rdtype = mock_dns.rdatatype.DS
+        rdata.key_tag = 54321
+        rdata.algorithm = 8
+        rdata.digest_type = 2
+        rdata.digest = b"\xaa\xbb\xcc"
+        answer = MagicMock()
+        answer.__iter__.return_value = [rdata]
+        answer.name = "example.com."
+        return answer
+
+    truncated = MagicMock()
+    truncated.flags = 0x0200
+    truncated.answer = []
+
+    tcp_response = MagicMock()
+    tcp_response.flags = 0
+    tcp_response.answer = [make_answer()]
+
+    mock_dns.query.udp.return_value = truncated
+    mock_dns.query.tcp.return_value = tcp_response
+
+    import ethscan.dnssec as dnssec_mod
+
+    monkeypatch.setattr(dnssec_mod, "dns", mock_dns, raising=False)
+    r: dict[str, Any] = _query_ds_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    assert r["success"] is True
+    assert r["error"] is None
+    assert len(r["records"]) == 1
+    rec = r["records"][0]
+    assert rec["key_tag"] == 54321
+    assert rec["digest"] == "aabbcc"
+    # The truncated UDP answer is never used; TCP supplied the records.
+    mock_dns.query.udp.assert_called_once()
+    mock_dns.query.tcp.assert_called_once()
+    args, kwargs = mock_dns.query.tcp.call_args
+    assert args[1] == "1.2.3.4"
+    assert kwargs["timeout"] == 1.0
+    assert kwargs["port"] == 5353
+
+
 def test_format_dnssec_report_markdown_ds_query_failed_unknown_error() -> None:
     """DS failure with no error string emits 'unknown error'."""
     data = {
