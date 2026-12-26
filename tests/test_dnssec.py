@@ -2058,6 +2058,112 @@ def test_query_ds_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> None:
     assert kwargs["port"] == 5353
 
 
+
+
+def _build_dnskey_tcp_fallback_mocks() -> tuple[Any, Any]:
+    """Shared mocked `dns` for the DNSKEY TCP-fallback control/mutation tests."""
+    mock_dns = MagicMock()
+    mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
+
+    def make_answer() -> MagicMock:
+        rdata = MagicMock()
+        rdata.rdtype = mock_dns.rdatatype.DNSKEY
+        rdata.flags = 257
+        rdata.protocol = 3
+        rdata.algorithm = 8
+        cast(Any, rdata.__str__).return_value = "dummy deadbeef"
+        answer = MagicMock()
+        answer.__iter__.return_value = [rdata]
+        answer.name = "example.com."
+        return answer
+
+    truncated = MagicMock()
+    truncated.flags = 0x0200
+    truncated.answer = []
+
+    tcp_response = MagicMock()
+    tcp_response.flags = 0
+    tcp_response.answer = [make_answer()]
+
+    mock_dns.query.udp.return_value = truncated
+    mock_dns.query.tcp.return_value = tcp_response
+    mock_dns.dnssec.key_id.return_value = 4242
+    return mock_dns, truncated
+
+
+def test_query_dnskey_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch) -> None:
+    """Control: TCP retry supplies the key; mutation (tcp=udp) drops it."""
+    mock_dns, truncated = _build_dnskey_tcp_fallback_mocks()
+    import ethscan.dnssec as dnssec_mod
+
+    # Control: normal TCP path → TCP-derived key present.
+    monkeypatch.setattr(dnssec_mod, "dns", mock_dns, raising=False)
+    r_ctrl: dict[str, Any] = _query_dnskey_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    assert r_ctrl["success"] is True
+    assert len(r_ctrl["keys"]) == 1
+    assert r_ctrl["keys"][0]["key_tag"] == 4242
+
+    # Mutation: drop the TCP retry (tcp returns the truncated UDP response).
+    mock_dns.query.tcp.return_value = truncated
+    r_mut: dict[str, Any] = _query_dnskey_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    # The TCP-derived key must be absent when the retry is dropped.
+    assert not (r_mut.get("success") is True and len(r_mut.get("keys", [])) == 1
+                and r_mut["keys"][0].get("key_tag") == 4242)
+
+
+def _build_ds_tcp_fallback_mocks() -> tuple[Any, Any]:
+    """Shared mocked `dns` for the DS TCP-fallback control/mutation tests."""
+    mock_dns = MagicMock()
+    mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
+
+    def make_answer() -> MagicMock:
+        rdata = MagicMock()
+        rdata.rdtype = mock_dns.rdatatype.DS
+        rdata.key_tag = 54321
+        rdata.algorithm = 8
+        rdata.digest_type = 2
+        rdata.digest = b"\xaa\xbb\xcc"
+        answer = MagicMock()
+        answer.__iter__.return_value = [rdata]
+        answer.name = "example.com."
+        return answer
+
+    truncated = MagicMock()
+    truncated.flags = 0x0200
+    truncated.answer = []
+
+    tcp_response = MagicMock()
+    tcp_response.flags = 0
+    tcp_response.answer = [make_answer()]
+
+    mock_dns.query.udp.return_value = truncated
+    mock_dns.query.tcp.return_value = tcp_response
+    return mock_dns, truncated
+
+
+def test_query_ds_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch) -> None:
+    """Control: TCP retry supplies the record; mutation (tcp=udp) drops it."""
+    mock_dns, truncated = _build_ds_tcp_fallback_mocks()
+    import ethscan.dnssec as dnssec_mod
+
+    # Control: normal TCP path → TCP-derived record present.
+    monkeypatch.setattr(dnssec_mod, "dns", mock_dns, raising=False)
+    r_ctrl: dict[str, Any] = _query_ds_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    assert r_ctrl["success"] is True
+    assert len(r_ctrl["records"]) == 1
+    assert r_ctrl["records"][0]["key_tag"] == 54321
+    assert r_ctrl["records"][0]["digest"] == "aabbcc"
+
+    # Mutation: drop the TCP retry (tcp returns the truncated UDP response).
+    mock_dns.query.tcp.return_value = truncated
+    r_mut: dict[str, Any] = _query_ds_dnspython("example.com", "1.2.3.4", 1.0, port=5353)
+    # The TCP-derived record must be absent when the retry is dropped.
+    assert not (r_mut.get("success") is True and len(r_mut.get("records", [])) == 1
+                and r_mut["records"][0].get("key_tag") == 54321
+                and r_mut["records"][0].get("digest") == "aabbcc")
+
+
+
 def test_format_dnssec_report_markdown_ds_query_failed_unknown_error() -> None:
     """DS failure with no error string emits 'unknown error'."""
     data = {
