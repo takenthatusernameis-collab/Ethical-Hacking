@@ -200,24 +200,21 @@ def oracle_check_target_path(target: str) -> bool:
     if scheme is not None:
         remainder = remainder[scheme.end():]
 
-    # Find start of path
-    slash = remainder.find("/")
-    if slash != -1:
-        fragment = remainder.find("#", slash)
-        if fragment != -1:
-            path_part = remainder[slash:fragment]
-        else:
-            path_part = remainder[slash:]
+    # The fragment is not sent to the server, so it is excluded first. The
+    # request target starts at the first '/' or the first '?', whichever comes
+    # first; a slash inside the query is not mistaken for the path.
+    fragment = remainder.find("#")
+    if fragment != -1:
+        remainder = remainder[:fragment]
+    start = len(remainder)
+    for delimiter in ("/", "?"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < start:
+            start = index
+    if start == len(remainder):
+        path_part = ""
     else:
-        query = remainder.find("?")
-        if query != -1:
-            fragment = remainder.find("#", query)
-            if fragment != -1:
-                path_part = remainder[query:fragment]
-            else:
-                path_part = remainder[query:]
-        else:
-            path_part = ""
+        path_part = remainder[start:]
 
     if path_part and _DISALLOWED_HOST_RE.search(path_part):
         return False
@@ -1311,6 +1308,44 @@ def test_check_target_path_matches_oracle() -> None:
         if len(mismatches) > 20:
             details += f"\n  ... and {len(mismatches) - 20} more"
         pytest.fail(f"check_target_path has {len(mismatches)} mismatches:\n{details}")
+
+
+_PATH_QUERY_SLASH_CASES: tuple[tuple[str, bool], ...] = (
+    # A slash inside the query is not the path start: a space or control
+    # character before it is still in the request target and must be rejected.
+    ("https://example.com?q=a b/path", True),
+    ("https://example.com?q=a\tb/path", True),
+    ("https://example.com?q=a\x00b/path", True),
+    ("https://example.com?x/y z", True),
+    ("https://example.com?x\ty/z", True),
+    # A clean query containing a slash is valid.
+    ("https://example.com?q=a/b", False),
+    ("https://example.com/path?q=a/b", False),
+    # Fragment content, including slashes, is not sent and is accepted.
+    ("https://example.com#frag ment/path", False),
+    ("https://example.com/a#frag ment/path", False),
+    ("https://example.com?q=a/b#frag ment", False),
+)
+
+
+@pytest.mark.parametrize(("target", "should_reject"), _PATH_QUERY_SLASH_CASES)
+def test_check_target_path_oracle_agrees_on_query_slash_regression(
+    target: str,
+    should_reject: bool,
+) -> None:
+    """The shipped oracle must agree with the implementation on query slashes.
+
+    Regression: the old oracle split the request target at the first '/' even
+    when a '?' came first, so it accepted a space or control character hidden
+    in the query before that slash.
+    """
+    if should_reject:
+        with pytest.raises(TargetSpecError):
+            check_target_path(target)
+        assert oracle_check_target_path(target) is False
+    else:
+        check_target_path(target)
+        assert oracle_check_target_path(target) is True
 
 
 def test_strip_userinfo_matches_oracle() -> None:

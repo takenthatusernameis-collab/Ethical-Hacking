@@ -214,24 +214,21 @@ def oracle_check_target_path(target: str) -> bool:
     if scheme is not None:
         remainder = remainder[scheme.end():]
 
-    # Find start of path
-    slash = remainder.find("/")
-    if slash != -1:
-        fragment = remainder.find("#", slash)
-        if fragment != -1:
-            path_part = remainder[slash:fragment]
-        else:
-            path_part = remainder[slash:]
+    # The fragment is not sent to the server, so it is excluded first. The
+    # request target starts at the first '/' or the first '?', whichever comes
+    # first; a slash inside the query is not mistaken for the path.
+    fragment = remainder.find("#")
+    if fragment != -1:
+        remainder = remainder[:fragment]
+    start = len(remainder)
+    for delimiter in ("/", "?"):
+        index = remainder.find(delimiter)
+        if index != -1 and index < start:
+            start = index
+    if start == len(remainder):
+        path_part = ""
     else:
-        query = remainder.find("?")
-        if query != -1:
-            fragment = remainder.find("#", query)
-            if fragment != -1:
-                path_part = remainder[query:fragment]
-            else:
-                path_part = remainder[query:]
-        else:
-            path_part = ""
+        path_part = remainder[start:]
 
     if path_part and _DISALLOWED_HOST_RE.search(path_part):
         return False
@@ -579,11 +576,31 @@ def generate_hostile_paths() -> list[str]:
         "https://example.com?q=a b",
     ])
 
-    # Fragments with spaces (should be accepted - not sent to server)
+    # A slash inside the query is not the path start, so a space or control
+    # character earlier in the query is still part of the request target and
+    # must be rejected (regression: the old oracle split at that slash).
+    paths.extend([
+        "https://example.com?q=a b/path",
+        "https://example.com?q=a\tb/path",
+        "https://example.com?q=a\x00b/path",
+        "https://example.com?x/y z",
+        "https://example.com?x\ty/z",
+    ])
+
+    # A slash inside the query without a space or control character is valid.
+    paths.extend([
+        "https://example.com?q=a/b",
+        "https://example.com/path?q=a/b",
+    ])
+
+    # Fragments with spaces and slashes are not sent to the server (accepted).
     paths.extend([
         "https://example.com/path#has space",
         "https://example.com/path#tab\there",
         "https://example.com/#frag ment",
+        "https://example.com#frag ment/path",
+        "https://example.com/a#frag ment/path",
+        "https://example.com?q=a/b#frag ment",
     ])
 
     # Percent-encoded in path (should be accepted - raw check only)
