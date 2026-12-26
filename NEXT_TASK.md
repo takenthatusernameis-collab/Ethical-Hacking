@@ -1,20 +1,18 @@
-# Next task — none pending; repository fully green (independently re-verified)
+# Next task — none pending; repository fully green at HEAD fc9bde0
 
 ## State
-- Branch `main`; HEAD `e000e89` (prior symlink fix: new). Working tree clean apart from the uncommitted symlinked-destination fix (not committed — controller commits).
+- Branch `main`; HEAD `fc9bde0`. Working tree clean. Two real commits (`4bc92a6` fileio.py dead-code cleanup; `fc9bde0` completion.py symlink write-through + tests) ahead of the stale `e000e89` previously referenced; now reconciled in these handoff docs. No uncommitted changes.
 
 ## Verified (first-hand evidence)
-- Fixed `ethscan/fileio.py` `_atomic_write`: symlinked destinations are now resolved and the target is replaced atomically, preserving the link; a symlink to a directory is rejected up front with `IsADirectoryError` naming the link. Added `import` already present.
-- Added regression tests: `tests/test_fileio.py` (3), `tests/test_cli.py` (1), `tests/test_config.py` (1).
-- `python -m pytest -q` -> 75285 passed, 159 skipped, 0 failed (~8m39s), exit 0.
-- `python -m mypy ethscan/` -> Success: no issues found in 60 source files.
+- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17307 stmts, 6646 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-- `python3 check_readme.py` -> 54 CLI commands, 0 drift, exit 0.
-- Manual repro: `write_text`/`--out`/`config --set` through a symlink updates the target and keeps the link; `--out <existing-dir>` still exits 2 naming the destination.
-- `git diff --check` clean; only `ethscan/fileio.py`, `tests/test_fileio.py`, `tests/test_cli.py`, `tests/test_config.py` modified.
+- `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
+- `git status` clean; HEAD == origin/main == fc9bde0.
 
 ## Task
-None pending. Repository fully green with no demonstrated gap after this fix. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+None pending. Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
 
 ## Constraints / known limitations
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band) is intentional/out of scope. `ethscan/cli.py:4318` unreachable guard is documented.
@@ -22,4 +20,6 @@ None pending. Repository fully green with no demonstrated gap after this fix. Re
 - Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Approaches already tried / ruled out
-- All prior closed angles stand (see HANDOFF_NEXT.md). This session reproduced the symlink-detach defect before fixing it; no unchanged angle was re-probed.
+- All prior closed angles stand (see HANDOFF_NEXT.md). No unchanged angle was re-probed this session; the only work was reconciling stale handoff docs with actual HEAD and re-verifying the full gate.
+
+(End of file)

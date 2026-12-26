@@ -1,22 +1,21 @@
-# Handoff — symlinked `--out`/file destinations now written through, not replaced
+# Handoff — repo fully green at HEAD fc9bde0; handoff docs reconciled with committed state
 
-- Branch `main`; HEAD `e000e89`. Working tree clean apart from the change below (not committed — controller commits). No source/test changes were reverted.
+- Branch `main`; HEAD `fc9bde0` (working tree clean; two real commits ahead of the stale `e000e89` referenced by prior handoffs). No uncommitted changes. Controller commits; no source/test changes made this session.
 
 ## What changed (this session)
 
-- `ethscan/fileio.py` `_atomic_write`: a symlinked destination is now resolved to its target and the target is replaced atomically, preserving the link. Previously `os.replace` replaced the symlink itself, detaching it from its target and leaving the original file unchanged (and a dangling symlink was replaced by a regular file). Added a symlink resolution step before parent creation; a symlink to a directory is still rejected up front with `IsADirectoryError` naming the link. Updated the `Raises` docstring.
-- `tests/test_fileio.py`: three regression tests (write_text + write_json through a symlink, symlink-to-directory EISDIR naming the link, dangling-symlink creates target) plus the existing directory suite.
-- `tests/test_cli.py`: `test_out_symlink_updates_target_and_preserves_link` (CLI `--out` through a symlink).
-- `tests/test_config.py`: `test_config_set_follows_symlinked_config` (config `--set` through a symlinked config).
+- No source or test changes. Reconciled HANDOFF_NEXT.md / NEXT_TASK.md / TASK.md with the actual committed state: HEAD `fc9bde0` is two real commits ahead of the stale `e000e89`:
+  - `4bc92a6` `ethscan/fileio.py` `_atomic_write`: removed unreachable dead code (the `try/except` around `path.resolve(strict=False)` and the `is_dir()` re-check). `resolve(strict=False)` never raises for any symlink configuration on CPython 3.14 (incl. symlink loops), and `is_dir()` already follows symlinks and rejects symlinked directories. Behavior unchanged — symlinked destinations are still written through, preserving the link; a symlinked directory still raises `IsADirectoryError` naming the link.
+  - `fc9bde0` `ethscan/completion.py` + `tests/test_completion.py`: `install_completion` now writes the generated script and empty RC file via `write_text` (follows symlinks, writes through) instead of `Path.write_text`/`write_text("")` (which replaced the symlink itself). Symlinked `--script`/RC destinations are updated in place, preserving the link. +161 test lines covering symlinked script/RC paths, commented or prefix-sharing RC lines (no false "already installed"), same-prog idempotence, and changed-prog regeneration.
 
 ## What was actually verified (first-hand evidence)
 
-- `python -m pytest -q` -> 75285 passed, 159 skipped, 0 failed (~8m39s), exit 0.
-- `python -m mypy ethscan/` -> Success: no issues found in 60 source files.
+- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (~9m35s), exit 0.
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17307 stmts, 6646 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-- Manual repro: `write_text` through a symlink now updates the target and keeps the link; `--out <symlink>` and `config --set --config <symlink>` do the same; `--out <existing-dir>` still exit 2 naming the destination.
-- `git diff --check` clean.
+- `git status` clean; `git diff --check` clean; HEAD == origin/main == fc9bde0.
 
 ## Remaining / known limitations (intentionally out of scope)
 
@@ -26,9 +25,10 @@
 
 ## Next task
 
-None pending. Repository fully green with no demonstrated gap after this fix. Resume only with a concrete issue; reproduce it concretely before fixing (per reliability rules). Candidate, if needed: completion `--install` writing through a symlinked rc/script path (currently non-atomic `Path.write_text`/append), but only with a concrete failing repro.
+None pending. Repository fully green with no demonstrated gap. Resume only with a concrete issue; reproduce it concretely before fixing (per reliability rules). Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Approaches already tried / ruled out
 
-- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, `_path_of` oracle, config `--set` invalid values, directory `--out` EISDIR, symlinked `--out`/config destinations).
-- Leaving writes replacing symlinks: rejected — a symlinked config/output destination must be updated in place, otherwise the link is silently detached and the original file stays stale.
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
+
+(End of file)

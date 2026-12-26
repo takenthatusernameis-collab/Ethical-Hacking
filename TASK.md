@@ -3405,4 +3405,33 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 ## Approaches already tried / ruled out
 - Verification-only repetition on a green repo: avoided. `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`.
 ## Next task
-- **None pending.** Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+- **None pending.** Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sat Dec 26 2026, handoff reconciliation with actual HEAD fc9bde0)
+
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md said "none pending; repo fully green" but referenced stale HEAD `e000e89`. Independently re-verified the full gate at the true HEAD `fc9bde0` rather than trusting the claim, then reconciled the handoff docs with the committed state.
+- HEAD `fc9bde0` is two real commits ahead of `e000e89`, neither previously documented in the handoff/TASK.md:
+  - `4bc92a6` `ethscan/fileio.py` `_atomic_write`: removed unreachable dead code (try/except around `path.resolve(strict=False)` + `is_dir()` re-check). Behavior unchanged — symlinked destinations still written through, link preserved; symlinked directory still raises `IsADirectoryError`.
+  - `fc9bde0` `ethscan/completion.py` + `tests/test_completion.py`: `install_completion` writes via `write_text` (follows symlinks) instead of `Path.write_text` (replaces symlink), so symlinked `--script`/RC destinations are updated in place preserving the link. +161 test lines.
+- Per reliability rules 6/8, no source or test changes were made and no work was fabricated; this was a handoff reconciliation plus full re-verification.
+
+## What changed
+- HANDOFF_NEXT.md and NEXT_TASK.md rewritten to reflect HEAD `fc9bde0` and the two real commits; TASK.md session entry added. No ethscan/, test, oracle, or README modification.
+
+## What was actually verified (evidence)
+- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (~9m35s).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17307 stmts, 6646 branches, 0 missing).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
+- `git status` clean; HEAD == origin/main == fc9bde0.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond the single full re-verification needed to confirm the true HEAD state. All prior closed angles stand; none re-probed unchanged.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75302 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
