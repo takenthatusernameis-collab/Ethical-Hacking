@@ -1,15 +1,15 @@
 # Handoff — no pending task; repository fully green (independently re-verified)
 
-- Branch `main`; HEAD `0e02f81` (committed). Working tree clean; no uncommitted changes. The prior handoff (HEAD `278aef7`, claimed uncommitted `ethscan/wifi.py`/`oracle_verify_wifi.py`/`tests/test_wifi.py` changes) was stale — those changes were already committed; nothing remains outstanding.
+- Branch `main`; HEAD `da0731f` (committed). Working tree clean; no uncommitted changes.
 
 ## What changed (this session)
 
-- None. Verification-only session; no source, test, oracle, or doc changes made. Per reliability rules 6/8, no work was fabricated to fill the session.
+- None. Independent verification-only session; no source, test, oracle, or doc changes made. Per reliability rules 6/8, no work was fabricated to fill the session.
 
 ## What was actually verified (evidence, first-hand — handoff claim not trusted)
 
 - `git status --porcelain` clean; branch `main` up to date with `origin/main`.
-- `python -m pytest -q` -> 75273 passed, 159 skipped, 0 failed (~8m22s). This supersedes the handoff's recorded 71899/147 count; both show 0 failed / green.
+- `python -m pytest -q` -> 75275 passed, 159 skipped, 0 failed (~8m11s). This supersedes the prior recorded 75273/159 count; both show 0 failed / green.
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.

@@ -2,11 +2,11 @@
 
 ## State
 
-- Branch `main`; HEAD `0e02f81` (committed). Working tree clean; no uncommitted changes. Prior handoff's HEAD `278aef7`/claimed uncommitted wifi changes were stale (already committed).
+- Branch `main`; HEAD `da0731f` (committed). Working tree clean; no uncommitted changes.
 
 ## Verified (evidence, first-hand)
 
-- `python -m pytest -q` -> 75273 passed, 159 skipped, 0 failed (~8m22s). Supersedes stale handoff count 71899/147; both 0 failed / green.
+- `python -m pytest -q` -> 75275 passed, 159 skipped, 0 failed (~8m11s).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions; exit 0.
