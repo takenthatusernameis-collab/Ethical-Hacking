@@ -20,6 +20,9 @@ from __future__ import annotations
 import ipaddress
 import random
 import re
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse, ParseResult
 
@@ -1231,6 +1234,20 @@ def test_oracle_check_port_raises_target_spec_error_for_non_numeric_inputs(port:
     with pytest.raises(TargetSpecError) as excinfo:
         oracle_check_port(port)  # type: ignore[arg-type]
     assert str(excinfo.value) == f"Invalid port {port!r}"
+
+
+def test_standalone_oracle_verifier_passes() -> None:
+    """The shipped standalone checker exits 0 and reports all verifications OK."""
+    root = Path(__file__).resolve().parents[1]
+    proc = subprocess.run(
+        [sys.executable, str(root / "oracle_verify_target.py")],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "ALL VERIFICATIONS PASSED" in proc.stderr
+    assert "Verifying oracle check_port type guard...\n  OK" in proc.stderr
 
 
 def test_url_port_matches_oracle() -> None:

@@ -971,6 +971,36 @@ def verify_check_port() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def verify_oracle_check_port_type_guard() -> list[tuple[str, str, str]]:
+    """Verify oracle_check_port rejects non-string, non-int inputs directly.
+
+    ``verify_check_port`` maps both implementations' ``TargetSpecError`` to
+    ``None``, so a dropped oracle guard would silently pass there. This check
+    pins the oracle's contract to a direct raise, mirroring the pytest test.
+    """
+    mismatches = []
+    for port in (None, 1.5, b"80", object()):
+        try:
+            result = oracle_check_port(port)  # type: ignore[arg-type]
+        except TargetSpecError as exc:
+            if str(exc) != f"Invalid port {port!r}":
+                mismatches.append((repr(port), f"WRONG_MESSAGE: {exc}", "Invalid port"))
+            continue
+        except Exception as exc:  # noqa: BLE001
+            mismatches.append(
+                (
+                    repr(port),
+                    f"EXCEPTION: {type(exc).__name__}: {exc}",
+                    "TargetSpecError",
+                )
+            )
+            continue
+        else:
+            mismatches.append((repr(port), f"NO_ERROR: {result!r}", "TargetSpecError"))
+
+    return mismatches
+
+
 def verify_url_port() -> list[tuple[str, str, str]]:
     """Verify url_port against oracle.
 
@@ -1197,6 +1227,16 @@ def main() -> int:
     mismatches = verify_check_port()
     if mismatches:
         all_mismatches.extend([("check_port",) + m for m in mismatches])
+        print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
+    else:
+        print("  OK", file=sys.stderr)
+
+    print("Verifying oracle check_port type guard...", file=sys.stderr)
+    mismatches = verify_oracle_check_port_type_guard()
+    if mismatches:
+        all_mismatches.extend(
+            [("oracle_check_port_type_guard",) + m for m in mismatches]
+        )
         print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
     else:
         print("  OK", file=sys.stderr)
