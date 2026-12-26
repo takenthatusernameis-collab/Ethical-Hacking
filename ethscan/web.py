@@ -150,7 +150,7 @@ def _parse_url(target: str) -> tuple[str, int, bool]:
     check_target_host(normalized)
     check_target_path(normalized)
     parsed = parse_url(normalized)
-    host = parsed.hostname or parsed.netloc or ""
+    host = parsed.hostname or ""
     if not host:
         raise TargetSpecError(f"Could not parse host from target {target!r}")
     scheme = parsed.scheme.lower()

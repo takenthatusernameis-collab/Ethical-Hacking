@@ -25510,11 +25510,11 @@ def test_invalid_cidr_does_not_run_the_calculation(monkeypatch) -> None:
 #     (documented contract; see README line 38).
 #   * oracle / postgresql: keep the in-band "probe failed" contract (exit 0)
 #     for unusable targets (documented contract).
-#   * web / headers: parse ":6379" as host=":6379", port=6379 and report the
-#     connection failure in-band (exit 0) instead of "Could not parse host from
-#     target" (verified empirically; normalize_host would reject it, but these
-#     two formatters use parse_url and fall back to netloc).
-_TARGET_USAGE_ERROR_EXCLUSIONS = {"mac", "oracle", "postgresql", "web", "headers"}
+# web and headers were previously excluded because _parse_url fell back to
+# parsed.netloc (yielding host=":6379" for a bare-port target). That fallback
+# is now removed (ethscan/web.py:_parse_url), so they reject unusable targets
+# like every other --target command and are covered by the auto-discovery guard.
+_TARGET_USAGE_ERROR_EXCLUSIONS = {"mac", "oracle", "postgresql"}
 
 
 def _target_usage_error_commands() -> tuple[str, ...]:
