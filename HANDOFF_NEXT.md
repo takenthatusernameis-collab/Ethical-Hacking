@@ -1,6 +1,6 @@
 # Handoff — repository fully green, no pending task
 
-- Branch `main`; HEAD `6238bb1` (docs-only handoff commit, working tree clean, up to date with origin/main).
+- Branch `main`; HEAD `17d82b1` (working tree clean, up to date with origin/main).
 - Independently re-verified the full gate first-hand (did not trust stale handoff docs):
   - `python -m pytest -q` -> 75241 passed, 159 skipped, 0 failed (~8 min).
   - `python -m mypy ethscan/ tests/` -> Success: no issues in 433 source files.

@@ -2,7 +2,7 @@
 
 ## State
 
-- Branch `main`; HEAD `6238bb1`; working tree clean.
+- Branch `main`; HEAD `17d82b1`; working tree clean.
 - Full gate verified first-hand this session:
   - pytest: 75241 passed, 159 skipped, 0 failed
   - mypy: Success, 433 source files
