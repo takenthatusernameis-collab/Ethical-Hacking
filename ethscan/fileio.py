@@ -278,15 +278,12 @@ def _atomic_write(
         # and atomically replace the target, leaving the link intact.
         # Replacing the link itself would silently detach it from its target
         # (and leave the original file unchanged).
-        try:
-            resolved = path.resolve(strict=False)
-        except (OSError, RuntimeError):
-            resolved = path
-        if resolved.is_dir():
-            raise IsADirectoryError(
-                errno.EISDIR, os.strerror(errno.EISDIR), str(path)
-            )
-        path = resolved
+        # `path.is_dir()` above already rejects symlinked directories (it
+        # follows symlinks), so the resolved target is never a directory here,
+        # and `path.resolve(strict=False)` does not raise for any symlink
+        # configuration on CPython 3.14 (including symlink loops), so the
+        # former try/except and is_dir re-check were unreachable dead code.
+        path = path.resolve(strict=False)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         destination_mode = stat.S_IMODE(path.stat().st_mode) & 0o777
