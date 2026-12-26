@@ -6354,7 +6354,7 @@ def test_web_invalid_target_is_usage_error() -> None:
     """An empty or whitespace web target is rejected as a usage error."""
     runner = CliRunner()
 
-    for bad in ("", "   ", "https://"):
+    for bad in ("", "   ", "https://", ":6379", "https://:6379"):
         result = runner.invoke(cli, ["web", "--target", bad])
         assert result.exit_code == 2, f"Expected exit code 2 for {bad!r}, got {result.exit_code}: {result.output}"
         assert "Invalid value for '--target'" in result.output
@@ -6457,7 +6457,8 @@ def test_geo_invalid_target_is_usage_error() -> None:
 def test_headers_invalid_target_is_usage_error() -> None:
     """An unusable headers target is rejected as a usage error."""
     runner = CliRunner()
-    for bad in ("", "   ", "https://"):
+
+    for bad in ("", "   ", "https://", ":6379", "https://:6379"):
         result = runner.invoke(cli, ["headers", "--target", bad])
         assert result.exit_code == 2, f"Expected exit code 2 for {bad!r}, got {result.exit_code}: {result.output}"
         assert "Invalid value for '--target'" in result.output
