@@ -657,7 +657,7 @@ def test_run_trace_error_is_still_a_value_error() -> None:
 
 @patch("ethscan.trace._probe_once")
 @patch("ethscan.trace.socket.getaddrinfo")
-def test_run_trace_does_not_resolve_an_unusable_target(mock_getaddr, mock_probe) -> None:
+def test_run_trace_does_not_resolve_an_unusable_target(mock_getaddr: MagicMock, mock_probe: MagicMock) -> None:
     """No name lookup and no probe happen for an unusable target."""
     with pytest.raises(ValueError):
         trace.run_trace("")
