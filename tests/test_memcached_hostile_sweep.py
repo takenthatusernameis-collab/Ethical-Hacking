@@ -36,7 +36,7 @@ HOSTILE_BODIES: tuple[bytes, ...] = (
 def _connector_for(body: bytes) -> Callable[..., tuple[bytes | None, str | None]]:
     """Return a connector that answers every request with *body*."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return body, None
 
     return connector
@@ -69,7 +69,7 @@ def test_hostile_answer_is_reported_not_raised_all_probes() -> None:
 def test_transport_failure_is_reported_not_raised_version() -> None:
     """A transport failure on version is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise OSError("connection refused")
 
     results = memcached.run_memcached(TARGET, connector=connector, probes=["version"])
@@ -81,7 +81,7 @@ def test_transport_failure_is_reported_not_raised_version() -> None:
 def test_transport_failure_is_reported_not_raised_stats() -> None:
     """A transport failure on stats is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise OSError("network unreachable")
 
     results = memcached.run_memcached(TARGET, connector=connector, probes=["stats"])
@@ -93,7 +93,7 @@ def test_transport_failure_is_reported_not_raised_stats() -> None:
 def test_transport_failure_is_reported_not_raised_all_probes() -> None:
     """A transport failure during probes is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise RuntimeError("hostile transport")
 
     results = memcached.run_memcached(TARGET, connector=connector)

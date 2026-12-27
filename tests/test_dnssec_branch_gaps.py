@@ -14,6 +14,7 @@ object; binding to one object keeps patching and calls consistent.
 from __future__ import annotations
 
 import struct
+import pytest
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -62,7 +63,7 @@ def test_parse_dnskey_response_skips_non_dnskey_answer() -> None:
     assert res["keys"] == []
 
 
-def test_query_dnskey_dnspython_filters_non_dnskey_rdata(monkeypatch) -> None:
+def test_query_dnskey_dnspython_filters_non_dnskey_rdata(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-DNSKEY rdata in an answer are skipped (continue-loop branch)."""
     mock_dns = MagicMock()
 
@@ -94,7 +95,7 @@ def test_query_dnskey_dnspython_filters_non_dnskey_rdata(monkeypatch) -> None:
     assert keys[0]["algorithm_name"] == "RSASHA256"
 
 
-def test_query_ds_dnspython_filters_non_ds_rdata(monkeypatch) -> None:
+def test_query_ds_dnspython_filters_non_ds_rdata(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-DS rdata in an answer are skipped (continue-loop branch)."""
     mock_dns = MagicMock()
 
@@ -127,7 +128,7 @@ def test_query_ds_dnspython_filters_non_ds_rdata(monkeypatch) -> None:
     assert rec["digest_type_name"] == "SHA-256"
 
 
-def test_run_dnssec_stdlib_root_domain_skips_ds(monkeypatch) -> None:
+def test_run_dnssec_stdlib_root_domain_skips_ds(monkeypatch: pytest.MonkeyPatch) -> None:
     """A single-label domain has parent ``.`` so no DS query is attempted.
 
     Exercises the ``if parent != ".":`` false branch in the stdlib path.
@@ -155,7 +156,7 @@ def test_run_dnssec_stdlib_root_domain_skips_ds(monkeypatch) -> None:
     assert len(cast("list[object]", results["chain"])) == 1
 
 
-def test_run_dnssec_stdlib_parent_without_nameservers_skips_ds(monkeypatch) -> None:
+def test_run_dnssec_stdlib_parent_without_nameservers_skips_ds(monkeypatch: pytest.MonkeyPatch) -> None:
     """A parent zone with no resolvable nameservers skips the DS query.
 
     Exercises the ``if parent_ns:`` false branch in the stdlib path.

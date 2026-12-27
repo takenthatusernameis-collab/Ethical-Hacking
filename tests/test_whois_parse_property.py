@@ -13,6 +13,7 @@ ethscan helper.
 """
 import random
 import re
+from typing import Any, Callable
 
 from ethscan.whois import parse_whois
 
@@ -56,7 +57,7 @@ _VALUES = [
 ]
 
 
-def _first(patterns, raw):
+def _first(patterns: list[re.Pattern[str]], raw: str) -> str | None:
     """Return the stripped value of the first matching pattern, or None."""
     for pattern in patterns:
         match = pattern.search(raw)
@@ -65,12 +66,12 @@ def _first(patterns, raw):
     return None
 
 
-def _all(pattern, raw, transform):
+def _all(pattern: re.Pattern[str], raw: str, transform: Callable[[str], str]) -> list[str]:
     """Deduplicate, transform and sort every match of a single pattern."""
     return sorted({transform(match) for match in pattern.findall(raw)})
 
 
-def _oracle(raw):
+def _oracle(raw: str) -> dict[str, Any]:
     """INDEPENDENT recomputation of parse_whois (no ethscan calls)."""
     return {
         "registrar": _first(_REGISTRAR_PATTERNS, raw),
@@ -83,7 +84,7 @@ def _oracle(raw):
     }
 
 
-def _gen_raw(rng):
+def _gen_raw(rng: random.Random) -> str:
     lines = [f"{rng.choice(_KEYS)}: {rng.choice(_VALUES)}"
              for _ in range(rng.randint(0, 6))]
     return "\n".join(lines)

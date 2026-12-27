@@ -205,7 +205,7 @@ def _wireless_interface() -> list[dict[str, object]]:
     ]
 
 
-def test_wifi_cli_reports_a_failed_scan(monkeypatch) -> None:
+def test_wifi_cli_reports_a_failed_scan(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wifi command reports a scan that found nothing.
 
     The Wi-Fi tools are the transport of the command: a tool that fails, or
@@ -213,7 +213,7 @@ def test_wifi_cli_reports_a_failed_scan(monkeypatch) -> None:
     nothing, never a crash of the command.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.wifi._is_linux", lambda: True)
@@ -227,14 +227,14 @@ def test_wifi_cli_reports_a_failed_scan(monkeypatch) -> None:
     assert any("wlan0" in note for note in report["notes"])
 
 
-def test_wifi_cli_reports_output_it_cannot_decode(monkeypatch) -> None:
+def test_wifi_cli_reports_output_it_cannot_decode(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wifi command reports output of the tool it cannot decode.
 
     An SSID is an arbitrary 32-byte string, so the output of the Wi-Fi tools
     can hold a byte that is not valid UTF-8.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte")
 
     monkeypatch.setattr("ethscan.wifi._is_linux", lambda: True)

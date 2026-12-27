@@ -42,7 +42,7 @@ def _mock_dns(resolved: str | None = "1.2.3.4") -> Any:
     return lambda bucket_name, region, timeout=5.0: resolved
 
 
-def test_check_bucket_public_unexpected_success_status(monkeypatch) -> None:
+def test_check_bucket_public_unexpected_success_status(monkeypatch: pytest.MonkeyPatch) -> None:
     # 294->328: urlopen returns a non-200/non-403 2xx status without raising.
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
     monkeypatch.setattr(
@@ -56,7 +56,7 @@ def test_check_bucket_public_unexpected_success_status(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_check_bucket_public_http_error_unhandled_status(monkeypatch) -> None:
+def test_check_bucket_public_http_error_unhandled_status(monkeypatch: pytest.MonkeyPatch) -> None:
     # 306->310: an HTTPError with a 5xx status is recorded with an error.
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
@@ -73,7 +73,7 @@ def test_check_bucket_public_http_error_unhandled_status(monkeypatch) -> None:
     assert result["error"] == "Server error: HTTP 500"
 
 
-def test_check_bucket_public_unexpected_direct_status(monkeypatch) -> None:
+def test_check_bucket_public_unexpected_direct_status(monkeypatch: pytest.MonkeyPatch) -> None:
     # 297->298: urlopen returns a non-2xx, non-403 status directly (e.g. 418).
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
     monkeypatch.setattr(
@@ -87,7 +87,7 @@ def test_check_bucket_public_unexpected_direct_status(monkeypatch) -> None:
     assert result["error"] == "Unexpected HTTP status 418"
 
 
-def test_check_bucket_public_http_error_unexpected_status(monkeypatch) -> None:
+def test_check_bucket_public_http_error_unexpected_status(monkeypatch: pytest.MonkeyPatch) -> None:
     # 314->315: an HTTPError whose status is not 403/404/400/5xx (e.g. 418).
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 

@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 
-def _env(tmp_path):
+def _env(tmp_path: Path) -> dict[str, str]:
     home = tmp_path / "home"
     xdg = tmp_path / "xdg"
     for p in (home, xdg):
@@ -72,7 +72,7 @@ COMMANDS = {
 }
 
 
-def _gen_args(rng, cmd):
+def _gen_args(rng: random.Random, cmd: str) -> list[str]:
     opts = COMMANDS.get(cmd, {})
     args = []
     n = rng.choice([0, 1, 2, 3])
@@ -89,7 +89,7 @@ def _gen_args(rng, cmd):
     return args
 
 
-def test_cli_fuzz_no_traceback(tmp_path):
+def test_cli_fuzz_no_traceback(tmp_path: Path) -> None:
     rng = random.Random(42)
     env = _env(tmp_path)
     failures = []
@@ -118,7 +118,7 @@ def test_cli_fuzz_no_traceback(tmp_path):
     assert not failures, f"{len(failures)} fuzz failures; first: {failures[:3]}"
 
 
-def test_cli_md4_iteration_cap_is_in_band(tmp_path):
+def test_cli_md4_iteration_cap_is_in_band(tmp_path: Path) -> None:
     env = _env(tmp_path)
     p = subprocess.run(
         [sys.executable, "-m", "ethscan", "hash", "--password", "pw",

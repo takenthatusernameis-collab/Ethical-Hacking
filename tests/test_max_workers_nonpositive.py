@@ -12,6 +12,7 @@ worker so enumeration still completes.
 from __future__ import annotations
 
 import pytest
+from typing import Any
 
 from ethscan import scanner as scanner_mod
 from ethscan import service as service_mod
@@ -22,7 +23,7 @@ NON_POSITIVE = [0, -1, -100]
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_scan_ports_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_scan_ports_non_positive_workers_does_not_crash(monkeypatch: Any, workers: int) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_port", lambda host, port, timeout: (port, False)
     )
@@ -34,7 +35,7 @@ def test_scan_ports_non_positive_workers_does_not_crash(monkeypatch, workers) ->
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
 def test_scan_udp_ports_non_positive_workers_does_not_crash(
-    monkeypatch, workers
+    monkeypatch: Any, workers: int
 ) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_udp_port", lambda host, port, timeout: (port, False)
@@ -47,7 +48,7 @@ def test_scan_udp_ports_non_positive_workers_does_not_crash(
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
 def test_scan_ports_with_service_non_positive_workers_does_not_crash(
-    monkeypatch, workers
+    monkeypatch: Any, workers: int
 ) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_port", lambda host, port, timeout: (port, True)
@@ -61,7 +62,7 @@ def test_scan_ports_with_service_non_positive_workers_does_not_crash(
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_run_service_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_run_service_non_positive_workers_does_not_crash(monkeypatch: Any, workers: int) -> None:
     monkeypatch.setattr(
         service_mod,
         "grab_banner",
