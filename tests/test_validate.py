@@ -2,6 +2,7 @@
 
 import ipaddress
 import json
+import pytest
 from typing import Any, cast
 
 from ethscan.scanner import PortSpecError, parse_port_range
@@ -844,7 +845,7 @@ def test_ports_to_ranges_non_numeric_values() -> None:
     assert _ports_to_ranges([None, 1]) == ""
 
 
-def test_run_validate_ports_with_non_numeric_entries(monkeypatch) -> None:
+def test_run_validate_ports_with_non_numeric_entries(monkeypatch: pytest.MonkeyPatch) -> None:
     # Lines 242-243: the per-port all_ports update swallows ValueError/TypeError.
     # _validate_port_spec normally returns ints, so force a non-int result to hit the
     # defensive except branch and confirm run_validate does not raise.
@@ -1000,7 +1001,7 @@ def test_format_validate_report_markdown_non_dict_data() -> None:
     assert "## Summary" in output
 
 
-def test_run_validate_port_result_with_non_list_ports(monkeypatch) -> None:
+def test_run_validate_port_result_with_non_list_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     # Arc 253->251: a port result whose "ports" value is not a list is skipped
     # by the isinstance guard in run_validate's all_ports update loop.
     import ethscan.validate as v

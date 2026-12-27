@@ -31,7 +31,7 @@ HOSTILE_SHAPES = [
 
 
 @pytest.mark.parametrize("shape,label", HOSTILE_SHAPES)
-def test_format_ldap_report_markdown_hostile_root_dse(shape, label) -> None:
+def test_format_ldap_report_markdown_hostile_root_dse(shape: object, label: str) -> None:
     results = {"root_dse": shape, "accessible": True}
     report = format_ldap_report_markdown(results)
     assert isinstance(report, str)
@@ -39,7 +39,7 @@ def test_format_ldap_report_markdown_hostile_root_dse(shape, label) -> None:
 
 
 @pytest.mark.parametrize("shape,label", HOSTILE_SHAPES)
-def test_format_ldap_report_csv_hostile_root_dse(shape, label) -> None:
+def test_format_ldap_report_csv_hostile_root_dse(shape: object, label: str) -> None:
     results = {"root_dse": shape, "accessible": True}
     report = format_ldap_report_csv(results)
     assert isinstance(report, str)

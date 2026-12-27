@@ -21,7 +21,13 @@ def test_fmt_rtt_branch_gaps() -> None:
 
 def test_trace_single_reached_with_none_rtt_covers_170_172() -> None:
     # Force a "reached" probe that carries no RTT so the 170->172 false branch is taken.
-    def fake_probe_once(dst, port, ttl, timeout, family=socket.AF_INET):
+    def fake_probe_once(
+        dst: str | tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes],
+        port: int,
+        ttl: int,
+        timeout: float,
+        family: int = socket.AF_INET,
+    ) -> dict[str, Any]:
         return {"hop_ip": "1.2.3.4", "rtt_ms": None, "reached": True, "error": None}
 
     with patch("ethscan.trace.socket.getaddrinfo",
@@ -38,7 +44,13 @@ def test_trace_single_reached_with_none_rtt_covers_170_172() -> None:
 def test_recursive_trace_destination_not_reached_covers_270_263() -> None:
     # Main trace reaches destination with an intermediate hop so recursive tracing runs.
     # Recursive child trace does NOT reach destination -> 270 condition false, loop continues (270->263).
-    def fake_trace_single(target, port, max_hops, timeout, probes_per_hop):
+    def fake_trace_single(
+        target: str,
+        port: int,
+        max_hops: int,
+        timeout: float,
+        probes_per_hop: int,
+    ) -> dict[str, Any]:
         if target == "main.test":
             return {
                 "target": "main.test",

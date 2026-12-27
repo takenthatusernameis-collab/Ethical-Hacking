@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ethscan import ssh
+from ethscan.ssh import _SocketLike
 
 TARGET = "127.0.0.1"
 
@@ -70,7 +71,7 @@ def test_short_hostile_answer_is_reported_with_error() -> None:
 
 
 def test_transport_failure_is_reported_not_raised() -> None:
-    def connector(host: str, port: int, timeout: float):
+    def connector(host: str, port: int, timeout: float) -> _SocketLike:
         raise OSError("connection refused")
 
     results = ssh.run_ssh(TARGET, connector=connector)
@@ -79,7 +80,7 @@ def test_transport_failure_is_reported_not_raised() -> None:
 
 
 def test_unnamed_transport_failure_is_reported_not_raised() -> None:
-    def connector(host: str, port: int, timeout: float):
+    def connector(host: str, port: int, timeout: float) -> _SocketLike:
         raise RuntimeError("hostile transport")
 
     results = ssh.run_ssh(TARGET, connector=connector)

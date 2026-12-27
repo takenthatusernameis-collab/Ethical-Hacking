@@ -14,13 +14,14 @@ reported as a failed probe inside its own output.
 """
 
 import json
+from pathlib import Path
 
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from ethscan.cli import cli
 
 
-def _invoke(args: list[str]):
+def _invoke(args: list[str]) -> Result:
     return CliRunner().invoke(cli, args)
 
 
@@ -57,7 +58,7 @@ def test_readme_example_radix_mixed_address_families() -> None:
     )
 
 
-def test_readme_example_vuln_broken_services_file(tmp_path) -> None:
+def test_readme_example_vuln_broken_services_file(tmp_path: Path) -> None:
     broken = tmp_path / "broken.json"
     broken.write_text("not json{", encoding="utf-8")
     result = _invoke(["vuln", "--target", "example.com", "--services-file", str(broken)])
@@ -81,7 +82,7 @@ def test_readme_example_redis_port_out_of_range() -> None:
     )
 
 
-def test_readme_example_audit_non_utf8_file(tmp_path) -> None:
+def test_readme_example_audit_non_utf8_file(tmp_path: Path) -> None:
     passwords = tmp_path / "passwords.txt"
     passwords.write_bytes(b"bad\xffbyte")
     result = _invoke(["audit", "--file", str(passwords)])

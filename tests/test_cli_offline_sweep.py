@@ -199,7 +199,7 @@ def test_validate_cli_reports_a_port_it_cannot_use() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_wifi_cli_reports_a_scan_that_fails(monkeypatch) -> None:
+def test_wifi_cli_reports_a_scan_that_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     """The wifi command reports a scan tool that fails and exits 0.
 
     The scan is done by a local tool (``iw`` or ``iwlist``). A tool that
@@ -220,7 +220,7 @@ def test_wifi_cli_reports_a_scan_that_fails(monkeypatch) -> None:
         ],
     )
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.wifi.subprocess.run", boom)
@@ -231,7 +231,7 @@ def test_wifi_cli_reports_a_scan_that_fails(monkeypatch) -> None:
     assert any("hostile transport" in note for note in report["notes"])
 
 
-def test_completion_cli_reports_a_shell_it_cannot_generate(monkeypatch) -> None:
+def test_completion_cli_reports_a_shell_it_cannot_generate(monkeypatch: pytest.MonkeyPatch) -> None:
     """The completion command reports a shell it cannot generate for.
 
     The shell is one of the ones the option accepts, but the completion

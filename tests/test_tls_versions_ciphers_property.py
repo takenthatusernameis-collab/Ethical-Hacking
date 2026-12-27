@@ -19,7 +19,7 @@ from typing import Any, cast
 
 import pytest
 
-from ethscan.tls import enumerate_tls, TLS_VERSIONS, COMMON_CIPHERS
+from ethscan.tls import VersionSpec, enumerate_tls, TLS_VERSIONS, COMMON_CIPHERS
 
 # Use the actual supported sets from the module (these are the ground truth)
 _VERSIONS_SUPPORTED = {v.name for v in TLS_VERSIONS}
@@ -98,7 +98,12 @@ def _patch_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     # Our mock needs to handle both string aliases and enums, returning canonical names
     from ethscan.tls import _resolve_version, _version_name
 
-    def mock_probe_version(host, port, version, timeout=2.0):
+    def mock_probe_version(
+        host: str,
+        port: int,
+        version: VersionSpec,
+        timeout: float = 2.0,
+    ) -> dict[str, object]:
         # version could be a string alias or ssl.TLSVersion enum
         try:
             resolved = _resolve_version(version)
@@ -106,7 +111,12 @@ def _patch_probes(monkeypatch: pytest.MonkeyPatch) -> None:
         except ValueError:
             return {"version": str(version), "supported": True}
 
-    def mock_probe_cipher(host, port, cipher, timeout=2.0):
+    def mock_probe_cipher(
+        host: str,
+        port: int,
+        cipher: str,
+        timeout: float = 2.0,
+    ) -> dict[str, object]:
         return {"cipher": str(cipher).strip(), "supported": True}
 
     monkeypatch.setattr("ethscan.tls.probe_version", mock_probe_version)

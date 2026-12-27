@@ -20,7 +20,7 @@ HOSTILE_BODIES: tuple[bytes, ...] = (
 
 
 def _connector_for(body: bytes) -> Callable[..., tuple[bytes | None, str | None]]:
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return body, None
 
     return connector
@@ -34,7 +34,7 @@ def test_hostile_answer_is_reported_not_raised() -> None:
 
 
 def test_transport_failure_is_reported_not_raised() -> None:
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise OSError("connection refused")
 
     results = mysql.run_mysql(TARGET, connector=connector)

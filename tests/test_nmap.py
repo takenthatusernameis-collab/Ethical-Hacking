@@ -440,7 +440,7 @@ def test_parse_nmap_xml_raises_on_content_that_is_not_xml() -> None:
         parse_nmap_xml("this is not xml at all")
 
 
-def test_run_nmap_skips_a_port_with_an_invalid_id(tmp_path) -> None:
+def test_run_nmap_skips_a_port_with_an_invalid_id(tmp_path: Path) -> None:
     """A port with an invalid id does not abort the report of the other ports."""
     path = tmp_path / "scan.xml"
     path.write_text(
@@ -661,7 +661,7 @@ def _oracle_nmap_counts(xml: str) -> tuple[int, int, int]:
     return len(hosts), total_ports, open_ports
 
 
-def test_run_nmap_aggregation_counts_match_xml_oracle(tmp_path) -> None:
+def test_run_nmap_aggregation_counts_match_xml_oracle(tmp_path: Path) -> None:
     """Property test: report counts must match an independent XML oracle.
 
     Locks the user-visible aggregation invariants (hosts_scanned,

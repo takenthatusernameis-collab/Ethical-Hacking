@@ -1330,7 +1330,7 @@ def test_merge_overlapping_larger_second() -> None:
     assert out
 
 
-def test_collapse_value_error_branch(monkeypatch) -> None:
+def test_collapse_value_error_branch(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.radix as r
     monkeypatch.setattr(r, "_collapse_v4_networks", lambda a, b: (_ for _ in ()).throw(ValueError()))
     nets = [ipaddress.ip_network("192.168.0.0/24"), ipaddress.ip_network("192.168.1.0/24")]
@@ -1544,7 +1544,11 @@ def _contains_in_merged_oracle(
     return False, None
 
 
-def _common_prefix_of_pair_oracle(start, end, is_v4: bool) -> int:
+def _common_prefix_of_pair_oracle(
+    start: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    end: ipaddress.IPv4Address | ipaddress.IPv6Address,
+    is_v4: bool,
+) -> int:
     max_bits = 32 if is_v4 else 128
     return max(0, max_bits - (int(start) ^ int(end)).bit_length())
 

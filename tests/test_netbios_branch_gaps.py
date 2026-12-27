@@ -8,6 +8,7 @@ the guard `host.startswith("[") and "]:" in host` guarantees find("]:") >= 1.
 from __future__ import annotations
 
 import struct
+from typing import Callable
 
 import pytest
 
@@ -23,8 +24,8 @@ from ethscan.netbios import (
 from ethscan.target import TargetSpecError
 
 
-def _connector_for(body: bytes):
-    def connector(host: str, port: int, request: bytes, timeout: float):
+def _connector_for(body: bytes) -> Callable[..., tuple[bytes | None, str | None]]:
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return body, None
     return connector
 
@@ -32,7 +33,7 @@ def _connector_for(body: bytes):
 def _build_nbstat_response(
     transaction_id: int = 0x1234,
     qdname: bytes | None = None,
-    entries=None,
+    entries: bytes | None = None,
     rcode: int = 0,
     is_response: bool = True,
     qdcount: int = 1,
