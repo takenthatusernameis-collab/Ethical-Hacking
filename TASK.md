@@ -3458,3 +3458,28 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75306 passed at `9e57929`, 100% coverage, HEAD `8f6a830` green on focused checks). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 27 2026, BOM CLI ingestion regression tests; full gate green)
+
+## This session
+- No prior concrete task was pending (HANDOFF_NEXT/NEXT_TASK said "none pending"; the BOM fix was already committed in `8f6a830`). Rather than repeat verification-only checks, selected the remaining real gap: the BOM fix had unit and oracle coverage but no end-to-end CLI coverage, so a BOM-prefixed wordlist/CIDR/JSON could still leak or fail at the command boundary.
+- Added `tests/test_bom_cli_ingestion.py` with 3 deterministic offline CliRunner regressions: `radix --cidr-file` (read_lines), `audit --file` (read_lines skip_comments=False + `_require_utf8`), and `vuln --services-file` (load_json). No ethscan/ source change; fully reversible.
+- Negative control (in-process monkeypatch of the pre-fix IO behavior, repo untouched): radix exits 2 (BOM CIDR rejected), audit exits 0 but emits `\ufeffpassword123`, vuln exits 2 ("Unexpected UTF-8 BOM") — all three new assertions fail pre-fix, so the tests are real regressions.
+- Full gate with the new test file (the only later changes are these handoff docs, non-code): `coverage run --branch --source=ethscan -m pytest -q` → 75309 passed, 147 skipped, 0 failed (584.64s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing). This supersedes the prior 75306 figure (measured at `9e57929`, before the BOM commit and the new tests).
+- Focused BOM cluster: `tests/test_bom_cli_ingestion.py tests/test_fileio.py tests/test_oracle_verify_fileio.py tests/test_target.py` → 450 passed. `mypy ethscan/ tests/` → clean (434 source files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift, exit 0; `git diff --check` clean.
+
+## What changed
+- Added untracked `tests/test_bom_cli_ingestion.py` (3 tests). No ethscan/, oracle, README, or workflow modification. The test file is uncommitted and ready for the controller to `git add`/commit.
+
+## What was actually verified (evidence)
+- Focused 450 passed; full gate 75309 passed / 147 skipped / 0 failed with 100% branch coverage; mypy clean (434 files); ruff clean; check_readme 54/54 no drift; negative control reproduced pre-fix failures for all three new tests; `git diff --check` clean.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided; the work added real CLI-level regression coverage for the previously unit/oracle-only BOM fix.
+- Re-probing the BOM path unchanged: rejected — it is now covered at unit, oracle, and CLI levels.
+
+## Next task
+- **None pending.** Repository fully green (75309 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate, preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits); the new test file is untracked and must be added/committed by the controller.
