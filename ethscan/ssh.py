@@ -22,10 +22,10 @@ except ImportError:
 class _SocketLike(Protocol):
     """Minimal socket interface used by the SSH transport helpers."""
 
-    def settimeout(self, timeout: float) -> None: ...
-    def recv(self, bufsize: int) -> bytes: ...
-    def sendall(self, data: bytes) -> None: ...
-    def close(self) -> None: ...
+    def settimeout(self, timeout: float) -> None: ...  # pragma: no cover
+    def recv(self, bufsize: int) -> bytes: ...  # pragma: no cover
+    def sendall(self, data: bytes) -> None: ...  # pragma: no cover
+    def close(self) -> None: ...  # pragma: no cover
 
 
 class SshAlgorithms(TypedDict):

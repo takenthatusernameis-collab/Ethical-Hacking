@@ -29,10 +29,10 @@ from ethscan.target import TargetSpecError, check_port, parse_url, url_port
 class _SocketLike(Protocol):
     """Minimal socket interface used by the SMTP transport helpers."""
 
-    def settimeout(self, timeout: float) -> None: ...
-    def recv(self, bufsize: int) -> bytes: ...
-    def send(self, data: bytes) -> int: ...
-    def close(self) -> None: ...
+    def settimeout(self, timeout: float) -> None: ...  # pragma: no cover
+    def recv(self, bufsize: int) -> bytes: ...  # pragma: no cover
+    def send(self, data: bytes) -> int: ...  # pragma: no cover
+    def close(self) -> None: ...  # pragma: no cover
 
 
 DEFAULT_PORT = 25

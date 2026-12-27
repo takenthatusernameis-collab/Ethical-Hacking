@@ -1,12 +1,13 @@
-# Next task — none pending; repo green with widened mypy gate
+# Next task — none pending; full gate green after empty `--check` fix and coverage repair
 
 ## State
-- HEAD `3781d7c` == origin/main before this session's uncommitted edits; working tree modifies `pyproject.toml`, `tests/test_config_set_roundtrip_fuzz.py`, `oracle_verify_cert.py` (controller commits).
-- Added `check_untyped_defs` and `strict_equality` to mypy; fixed the 3 resulting fuzz-helper type errors and 1 oracle variable-shadowing error (`a`/`b` reused with inferred types `str`/`bool`).
-- Verified first-hand: full suite 75319 passed / 147 skipped / 0 failed; branch coverage 100% (17309 stmts, 6648 branches, 0 missing); mypy clean on 493 files including all oracle scripts; ruff clean; check_readme 54/0; all 58 oracles exit 0; diff clean.
+- HEAD `9353a5e` == origin/main; working tree modifies 4 files, uncommitted (controller commits): `ethscan/cli.py`, `ethscan/smtp.py`, `ethscan/ssh.py`, `tests/test_cli.py`.
+- Fixed `hash --check=` (empty digest) silently hashing by switching to `check_digest is not None`; added 2 regression tests in `tests/test_cli.py` (both fail pre-fix).
+- Repaired the coverage-gate regression introduced by 9353a5e: its `_SocketLike` Protocol stubs left 8 uncovered statements (TOTAL 99%, failing `fail_under=100`). Added `# pragma: no cover` to those 8 type-only stub lines; no behavior change.
+- Verified first-hand: full coverage suite 75321 passed / 147 skipped / 0 failed (~9m21s); coverage TOTAL 17326 stmts, 6648 branches, 0 missing, 100%; mypy clean (493 files); ruff clean; check_readme 54 commands, no drift; all 58 oracles exit 0; `git diff --check` clean.
 
 ## Task
-- None pending. Optional next: incremental migration toward `disallow_untyped_defs` (measured 4407 errors in 167 files) — batch by module, never enable globally in one step. Resume only if a concrete issue is reported; reproduce it concretely before fixing.
+- None pending. Optional next (only on a concrete reported issue): one test file at a time toward `disallow_untyped_defs` (4360 errors / 145 files) — low value, never enable globally — or reproduce and fix a reported CLI edge case. Do not re-probe unchanged paths.
 
 ## Constraints / known limitations
 - `oracle`/`postgresql` empty-target in-band exit 0 is intentional/out of scope; `ethscan/cli.py:4318` unreachable guard documented.
@@ -14,4 +15,4 @@
 - Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Approaches already tried / ruled out
-- All prior closed angles stand. Verification-only repetition on a green repo avoided; re-probing closed paths unchanged rejected. Do not re-probe unchanged.
+- Verification-only repetition on a green repo avoided beyond the single full re-verification after the coverage regression; re-probing closed paths unchanged rejected. The empty `--check` and coverage regressions were real and fixed.

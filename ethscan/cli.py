@@ -3794,7 +3794,7 @@ def hash_cmd(
         click.echo("No passwords provided.")
         return
 
-    if check_digest:
+    if check_digest is not None:
         # Check mode: compare the first password against the supplied digest.
         password = password_list[0]
         result = run_check(

@@ -16984,6 +16984,47 @@ def test_hash_check_unknown_length_error() -> None:
     assert "Could not infer algorithm" in parsed["error"]
 
 
+def test_hash_check_empty_digest_reports_inference_error() -> None:
+    # `--check=` explicitly enables check mode; an empty digest must not be
+    # silently treated as "no check" and hashed instead.
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["hash", "--password", "password", "--check=", "--format", "json"],
+    )
+    assert result.exit_code == 0
+    parsed = json.loads(result.output)
+    assert "digest" in parsed
+    assert parsed["digest"] == ""
+    assert parsed["match"] is None
+    assert parsed["error"] is not None
+    assert "Could not infer algorithm" in parsed["error"]
+    assert "passwords_hashed" not in parsed
+
+
+def test_hash_check_empty_digest_with_algorithm_mismatch() -> None:
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "hash",
+            "--password",
+            "password",
+            "--check=",
+            "--algorithm",
+            "md5",
+            "--format",
+            "json",
+        ],
+    )
+    assert result.exit_code == 0
+    parsed = json.loads(result.output)
+    assert parsed["digest"] == ""
+    assert parsed["match"] is False
+    assert parsed["computed"] == "5f4dcc3b5aa765d61d8327deb882cf99"
+    assert parsed["error"] is None
+
+
 def test_hash_check_with_out_option(tmp_path) -> None:
     out_file = tmp_path / "check.json"
     runner = CliRunner()
