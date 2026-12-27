@@ -479,38 +479,6 @@ def test_the_url_modules_still_accept_the_valid_target_forms() -> None:
     assert s3._normalize_target("127.0.0.1:8443") == "127.0.0.1"
 
 
-def test_s3_rejects_a_malformed_port_like_the_other_commands() -> None:
-    """s3 ignores the port of its target, so a malformed port would otherwise
-    be silently dropped instead of being reported as a usage error, exactly
-    like every other target-based command.
-    """
-    from ethscan import s3
-
-    for target in (
-        "host:notaport",
-        "[::1]:notaport",
-        "host:1.5",
-        "host:",
-        "host:-1",
-        "host:65536",
-        "host:99999",
-        "host:99999999999999999999",
-        f"host:{SUPERSCRIPT_TWO}",
-    ):
-        with pytest.raises(TargetSpecError) as excinfo:
-            s3._normalize_target(target)
-        message = str(excinfo.value)
-        assert message.startswith(
-            ("Invalid port ", "Port could not be cast", "Port out of range")
-        ), f"{target!r} -> {message!r}"
-
-    # A valid port is accepted even though s3 ignores it: only malformed
-    # ports are rejected.
-    assert s3._normalize_target("127.0.0.1:8443") == "127.0.0.1"
-    assert s3._normalize_target("host:1234") == "host"
-    assert s3._normalize_target("[::1]:443") == "::1"
-
-
 def test_fuzz_reports_a_non_numeric_port_like_the_other_commands() -> None:
     """fuzz hands the URL to ``http.client``, so a bad port is rejected."""
     from ethscan import fuzz

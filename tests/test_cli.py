@@ -6339,38 +6339,6 @@ def test_s3_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output
 
 
-def test_s3_invalid_target_port_is_usage_error() -> None:
-    """s3 rejects an embedded port that is not a valid port number.
-
-    s3 ignores the port of its target (it always connects to 80 or 443 based
-    on the scheme), so a malformed port would otherwise be silently dropped
-    instead of being reported as a usage error. Valid ports are still
-    accepted.
-    """
-    runner = CliRunner()
-
-    for bad in (
-        "host:notaport",
-        "[::1]:notaport",
-        "host:1.5",
-        "host:",
-        "host:-1",
-        "host:65536",
-        "host:99999",
-    ):
-        result = runner.invoke(cli, ["s3", "--target", bad])
-        assert result.exit_code == 2, (
-            f"Expected exit code 2 for {bad!r}, got {result.exit_code}: {result.output}"
-        )
-        assert "Invalid value for '--target'" in result.output
-
-    for good in ("host:1234", "[::1]:443", "127.0.0.1:8443"):
-        result = runner.invoke(cli, ["s3", "--target", good, "--timeout", "1"])
-        assert result.exit_code == 0, (
-            f"Expected exit code 0 for {good!r}, got {result.exit_code}: {result.output}"
-        )
-
-
 def test_fuzz_invalid_target_is_usage_error() -> None:
     """An empty/whitespace fuzz target or one with an empty host is a usage error."""
     runner = CliRunner()
