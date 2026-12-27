@@ -36,6 +36,7 @@ import io
 import json
 import socket
 import ssl
+from collections.abc import Callable
 from typing import Any
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
@@ -456,7 +457,7 @@ def _send_recv(
     port: int,
     request: bytes,
     timeout: float,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
     use_tls: bool = False,
 ) -> tuple[bytes | None, str | None]:
     """Send ``request`` to ``host:port`` and return ``(data, error)``.

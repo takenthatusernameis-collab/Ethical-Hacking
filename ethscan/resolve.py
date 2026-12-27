@@ -5,7 +5,7 @@ from ethscan.fileio import csv_writer
 import io
 import ipaddress
 import socket
-from typing import TypedDict
+from typing import Any, TypedDict
 from collections.abc import Mapping
 
 from ethscan.target import normalize_host
@@ -385,6 +385,6 @@ def format_resolve_report_csv(data: Mapping[str, object]) -> str:
             ])
     return output.getvalue().rstrip("\r\n")
 
-def resolve(target: str, record_type: str = "A", **kwargs) -> ResolveResult:
+def resolve(target: str, record_type: str = "A", **kwargs: Any) -> ResolveResult:
     """Compatibility wrapper around run_resolve for a single record type."""
     return run_resolve(target, record_types=[record_type], **kwargs)

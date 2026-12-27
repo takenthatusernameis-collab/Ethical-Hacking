@@ -7,7 +7,7 @@ import io
 import json
 import socket
 import struct
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, TypedDict, cast
 
 from ethscan.target import parse_url, url_port, normalize_host
@@ -482,7 +482,7 @@ def _ssh_connect(
     host: str,
     port: int,
     timeout: float,
-    connector=None,
+    connector: Callable[[str, int, float], socket.socket] | None = None,
 ) -> socket.socket:
     """Open a TCP connection to the SSH server.
 
@@ -499,7 +499,7 @@ def run_ssh(
     target: str,
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
-    connector=None,
+    connector: Callable[[str, int, float], socket.socket] | None = None,
 ) -> SshResult:
     """Run SSH security assessment against a target.
 

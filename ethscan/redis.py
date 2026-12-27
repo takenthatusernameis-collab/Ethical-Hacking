@@ -21,6 +21,7 @@ from ethscan.fileio import csv_writer
 import io
 import json
 import socket
+from collections.abc import Callable
 from typing import Any, cast
 from urllib.parse import SplitResult
 
@@ -184,7 +185,7 @@ def _send_recv(
     port: int,
     request: bytes,
     timeout: float,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> tuple[bytes | None, str | None]:
     """Send a TCP request and receive the response (injectable for tests).
 

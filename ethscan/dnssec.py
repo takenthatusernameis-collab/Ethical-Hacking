@@ -324,8 +324,8 @@ def _query_dnskey_raw(
     nameserver: str,
     domain: str,
     timeout: float = DEFAULT_TIMEOUT,
-    udp_query=None,
-    tcp_query=None,
+    udp_query: Callable[..., bytes | None] | None = None,
+    tcp_query: Callable[..., bytes | None] | None = None,
     port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DNSKEY records using raw UDP/TCP socket."""
@@ -344,8 +344,8 @@ def _query_ds_raw(
     nameserver: str,
     domain: str,
     timeout: float = DEFAULT_TIMEOUT,
-    udp_query=None,
-    tcp_query=None,
+    udp_query: Callable[..., bytes | None] | None = None,
+    tcp_query: Callable[..., bytes | None] | None = None,
     port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Query DS records using raw UDP/TCP socket."""
@@ -365,8 +365,8 @@ def _query_raw_with_seams(
     nameserver: str,
     zone: str,
     timeout: float,
-    udp_query,
-    tcp_query,
+    udp_query: Callable[..., bytes | None],
+    tcp_query: Callable[..., bytes | None],
     port: int = DNS_PORT,
 ) -> dict[str, object]:
     """Run a raw DNSSEC query, falling back for seams without keyword seams."""
@@ -600,11 +600,11 @@ def run_dnssec(
     timeout: float = DEFAULT_TIMEOUT,
     port: int = DNS_PORT,
     *,
-    nameserver_resolver=None,
-    udp_query=None,
-    tcp_query=None,
-    dnskey_dnspython=None,
-    ds_dnspython=None,
+    nameserver_resolver: Callable[[str, float], list[str]] | None = None,
+    udp_query: Callable[..., bytes | None] | None = None,
+    tcp_query: Callable[..., bytes | None] | None = None,
+    dnskey_dnspython: Callable[..., dict[str, object]] | None = None,
+    ds_dnspython: Callable[..., dict[str, object]] | None = None,
 ) -> dict[str, object]:
     """Validate DNSSEC for a target domain.
 

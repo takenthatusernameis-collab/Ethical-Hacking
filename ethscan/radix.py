@@ -93,7 +93,7 @@ class RadixResult(TypedDict):
 _parse_networks = parse_cidrs
 
 
-def _nth_bit(addr, bit_index: int, is_v4: bool) -> int:
+def _nth_bit(addr: int, bit_index: int, is_v4: bool) -> int:
     """Return the value (0/1) of the bit at the given index (MSB = 0)."""
     max_bits = 32 if is_v4 else 128
     if bit_index >= max_bits:
@@ -293,7 +293,7 @@ def _merge_networks(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddres
         merged = next_merged
 
 
-def _common_prefix_of_pair(start, end, is_v4: bool) -> int:
+def _common_prefix_of_pair(start: int, end: int, is_v4: bool) -> int:
     """Return the prefix length covering the range from start to end.
 
     The smallest CIDR block that contains both endpoints is their longest

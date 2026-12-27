@@ -383,7 +383,7 @@ from ethscan.wifi import (
 )
 
 
-def run_brute(*args, **kwargs):
+def run_brute(*args: Any, **kwargs: Any) -> Any:
     """Run a brute-force login attempt through the live ethscan.brute module.
 
     Resolved at call time via importlib, so the CLI honors a reloaded
@@ -491,7 +491,7 @@ class _TargetGroup(click.Group):
 )
 @click.version_option(__version__, "-v", "-V", "--version")
 @click.pass_context
-def cli(ctx, config_path: str | None) -> None:
+def cli(ctx: click.Context, config_path: str | None) -> None:
     """ethscan: ethical hacking toolkit."""
     if config_path:
         _check_config_path(config_path)
@@ -3760,7 +3760,18 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     type=click.Path(writable=True),
     help="Output file path (default: stdout)",
 )
-def hash_cmd(passwords, password_file, algorithm, salt, pepper, iterations, check_digest, fmt, output_fmt, out_path) -> None:
+def hash_cmd(
+    passwords: tuple[str, ...],
+    password_file: str | None,
+    algorithm: str | None,
+    salt: str | None,
+    pepper: str | None,
+    iterations: int | None,
+    check_digest: bool,
+    fmt: str,
+    output_fmt: str | None,
+    out_path: str | None,
+) -> None:
     """Generate cryptographic hashes for passwords (MD5, SHA-1, SHA-224, SHA-256, SHA-384, SHA-512, SHA3-224, SHA3-256, SHA3-384, SHA3-512, BLAKE2s, BLAKE2b, NTLM, MD4)."""
     if iterations is not None and not salt:
         raise click.UsageError("--iterations requires --salt to be supplied.")
@@ -4187,7 +4198,7 @@ def _back_up_config(path: str) -> str:
 )
 @click.pass_context
 def config(
-    ctx,
+    ctx: click.Context,
     config_path: str | None,
     init_path: str | None,
     set_values: tuple[str, ...],

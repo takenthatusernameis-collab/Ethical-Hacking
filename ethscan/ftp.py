@@ -18,6 +18,7 @@ import io
 import json
 import re
 import socket
+from collections.abc import Callable
 from typing import Any
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
@@ -72,7 +73,7 @@ def _connect(
     host: str,
     port: int,
     timeout: float,
-    connector=ftplib.FTP,
+    connector: Callable[[], Any] = ftplib.FTP,
 ) -> Any:
     """Open an FTP session to the server (injectable for tests).
 
@@ -128,7 +129,7 @@ def run_ftp(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     check_anonymous: bool = True,
-    connector=ftplib.FTP,
+    connector: Callable[[], Any] = ftplib.FTP,
 ) -> dict[str, Any]:
     """Run FTP reconnaissance against *target*.
 

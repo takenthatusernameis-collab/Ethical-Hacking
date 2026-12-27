@@ -632,7 +632,7 @@ class _PreservationDumper(yaml.Dumper):
     """YAML dumper that quotes strings containing line breaks."""
 
 
-def _represent_preservation_str(dumper, data):
+def _represent_preservation_str(dumper: Any, data: str) -> Any:
     style = '"' if ("\n" in data or "\r" in data) else None
     return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
 

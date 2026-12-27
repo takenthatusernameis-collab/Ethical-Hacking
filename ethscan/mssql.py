@@ -19,6 +19,7 @@ import io
 import json
 import socket
 import struct
+from collections.abc import Callable
 from typing import Any
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
@@ -279,7 +280,7 @@ def _build_prelogin_request(
     options = b""
 
     # Helper to add an option
-    def add_option(opt_type: int, value: bytes):
+    def add_option(opt_type: int, value: bytes) -> None:
         nonlocal options
         options += struct.pack("!BB", opt_type, len(value)) + value
 
@@ -346,7 +347,7 @@ def _send_recv(
     port: int,
     request: bytes,
     timeout: float,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> tuple[bytes | None, str | None]:
     """Send bytes over TCP and return received bytes.
 

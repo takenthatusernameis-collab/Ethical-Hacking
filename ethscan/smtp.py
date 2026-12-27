@@ -20,6 +20,7 @@ import json
 import re
 import socket
 import time
+from collections.abc import Callable
 from typing import Any
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
@@ -174,7 +175,7 @@ def _connect(
     host: str,
     port: int,
     timeout: float,
-    connector=socket.create_connection,
+    connector: Callable[[tuple[str, int], float], socket.socket] = socket.create_connection,
 ) -> socket.socket:
     """Open a TCP connection to the SMTP server (injectable for tests)."""
     return connector((host, port), timeout)
@@ -257,7 +258,7 @@ def run_smtp(
     check_starttls: bool = True,
     check_relay: bool = True,
     ehlo_name: str = DEFAULT_EHLO_NAME,
-    connector=socket.create_connection,
+    connector: Callable[[tuple[str, int], float], socket.socket] = socket.create_connection,
 ) -> dict[str, Any]:
     """Run SMTP reconnaissance against *target*.
 

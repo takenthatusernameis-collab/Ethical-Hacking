@@ -22,6 +22,7 @@ import io
 import json
 import re
 import socket
+from collections.abc import Callable
 from typing import Any, cast
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
@@ -445,7 +446,7 @@ def _send_recv(
     port: int,
     request: bytes,
     timeout: float,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> tuple[bytes | None, str | None]:
     """Send a UDP request and receive the response (injectable for tests).
 

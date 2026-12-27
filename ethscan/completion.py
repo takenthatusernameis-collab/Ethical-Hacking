@@ -118,7 +118,7 @@ def detect_shell() -> str | None:
     return None
 
 
-def _completion_class_for(shell: str):
+def _completion_class_for(shell: str) -> type[shell_completion.ShellComplete]:
     """Return the click ShellComplete subclass for ``shell``.
 
     Raises ``ValueError`` if the shell is not supported.

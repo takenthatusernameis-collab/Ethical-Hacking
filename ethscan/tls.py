@@ -192,7 +192,7 @@ def _build_context(
     return context
 
 
-def _probe(host: str, port: int, context: ssl.SSLContext, timeout: float):
+def _probe(host: str, port: int, context: ssl.SSLContext, timeout: float) -> tuple[str | None, str | None]:
     """Perform a TLS handshake with the given context.
 
     Args:
