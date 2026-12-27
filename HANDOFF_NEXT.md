@@ -1,6 +1,7 @@
-# Handoff — repo fully green at HEAD 050ed79; no concrete gap found; no work fabricated
+# Handoff — repo fully green at HEAD c1062ea; no concrete gap found; no work fabricated
 
-- Branch `main`; HEAD `050ed79` == origin/main (control-marker-only commit `050ed79` on top of verified `fc9bde0`; docs-only commits `d7b258b` and `5cfe1ba` between; no source/test changes since `fc9bde0`). Working tree clean. Controller commits; no source/test changes made this session.
+- Branch `main`; HEAD `c1062ea` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea` on top of verified `fc9bde0`; no source/test changes since `fc9bde0`). Working tree clean. Controller commits; no source/test changes made this session.
+- Fresh evidence at HEAD `c1062ea`: `mypy ethscan/ tests/` -> Success: no issues found in 433 source files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `check_readme.py` -> 54 commands, 0 drift; git status clean, HEAD == origin/main == c1062ea. Prior full gate at `fc9bde0`: `pytest -q` -> 75302 passed, 147 skipped, 0 failed; coverage TOTAL 100% (17307 stmts, 6646 branches, 0 missing). No source or test changes since, so those results still hold.
 
 ## What changed (this session)
 
@@ -8,15 +9,11 @@
 
 ## What was actually verified (first-hand evidence, this tree)
 
-- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (~9m32s).
+- `git status` clean; HEAD == origin/main == c1062ea (all commits since fc9bde0 are docs-only).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-- `git status` clean; HEAD == origin/main == 050ed79.
-
-## Cross-reference: ethscan modules vs oracle_verify scripts
-
-- All non-`__` ethscan modules have a matching `oracle_verify_*.py` except `ethscan/main.py` (pure `sys.path` side effects + `cli()` import; no deterministic pure logic to oracle-verify, so an `oracle_verify_main.py` would be fabricated busywork — correctly absent) and `oracle_verify_netbios_helpers.py` (helpers live inside `ethscan/netbios.py`; not a gap).
+- Prior full gate at fc9bde0 (no source/test changes since): `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed; coverage TOTAL 100%.
 
 ## Remaining / known limitations (intentionally out of scope)
 

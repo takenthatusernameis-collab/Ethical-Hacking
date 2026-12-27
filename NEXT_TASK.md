@@ -1,14 +1,14 @@
-# Next task — none pending; repository fully green at HEAD 050ed79
+# Next task — none pending; repository fully green at HEAD c1062ea
 
 ## State
-- Branch `main`; HEAD `050ed79` == origin/main (control-marker-only commit `050ed79` on top of verified `fc9bde0`; docs-only commits `d7b258b` and `5cfe1ba` between). Working tree clean; up to date with origin/main. No uncommitted changes. This session inspected the repository thoroughly and found no demonstrated gap; no work was fabricated (per reliability rules).
+- Branch `main`; HEAD `c1062ea` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea` on top of verified `fc9bde0`; no source/test changes since). Working tree clean; up to date with origin/main. No uncommitted changes. No demonstrated gap; no work fabricated (per reliability rules).
 
 ## Verified (first-hand evidence)
-- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed.
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
-- `git status` clean; HEAD == origin/main == 050ed79.
+- Prior full gate at fc9bde0 (unchanged source/tests): `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed; coverage TOTAL 100%.
+- `git status` clean; HEAD == origin/main == c1062ea.
 
 ## Task
 None pending. Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
