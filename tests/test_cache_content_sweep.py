@@ -133,7 +133,7 @@ def _cached_or_fetch(user: _CacheUser) -> dict[str, object]:
 
 
 @pytest.mark.parametrize("user", CACHE_USERS, ids=lambda u: u.name)
-def test_a_hostile_cache_file_is_an_empty_cache(user: _CacheUser, tmp_path) -> None:
+def test_a_hostile_cache_file_is_an_empty_cache(user: _CacheUser, tmp_path: Any) -> None:
     """A cache file that cannot be used is read as an empty cache."""
     for label, content in _hostile_contents(user.key):
         cache_file = tmp_path / f"{user.name}-cache.json"
@@ -148,7 +148,7 @@ def test_a_hostile_cache_file_is_an_empty_cache(user: _CacheUser, tmp_path) -> N
 
 
 @pytest.mark.parametrize("user", CACHE_USERS, ids=lambda u: u.name)
-def test_a_hostile_cache_entry_is_never_fresh(user: _CacheUser, tmp_path) -> None:
+def test_a_hostile_cache_entry_is_never_fresh(user: _CacheUser, tmp_path: Any) -> None:
     """A cache entry that cannot be checked is never served as fresh."""
     for label, content in _hostile_contents(user.key):
         cache_file = tmp_path / f"{user.name}-cache.json"
@@ -162,7 +162,7 @@ def test_a_hostile_cache_entry_is_never_fresh(user: _CacheUser, tmp_path) -> Non
 
 
 @pytest.mark.parametrize("user", CACHE_USERS, ids=lambda u: u.name)
-def test_a_hostile_cache_file_never_leaks_a_traceback(user: _CacheUser, tmp_path) -> None:
+def test_a_hostile_cache_file_never_leaks_a_traceback(user: _CacheUser, tmp_path: Any) -> None:
     """A hostile cache file is answered with a result, not with a traceback."""
     for label, content in _hostile_contents(user.key):
         cache_file = tmp_path / f"{user.name}-cache.json"
@@ -224,7 +224,7 @@ def test_a_hostile_cache_file_never_leaks_a_traceback_on_the_command_line(
 
 
 @pytest.mark.parametrize("user", CACHE_USERS, ids=lambda u: u.name)
-def test_a_valid_cache_entry_is_still_served(user: _CacheUser, tmp_path) -> None:
+def test_a_valid_cache_entry_is_still_served(user: _CacheUser, tmp_path: Any) -> None:
     """A cache file that the toolkit wrote is still served from the cache."""
     entry = {"status": "success", "timestamp": time.time()}
     cache_file = tmp_path / f"{user.name}-cache.json"

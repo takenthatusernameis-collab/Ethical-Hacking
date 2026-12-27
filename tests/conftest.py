@@ -15,6 +15,7 @@ target of the sweeps behave as they do otherwise.
 from __future__ import annotations
 
 import socket
+from typing import Any
 
 import pytest
 
@@ -24,7 +25,7 @@ _REAL_GETHOSTBYNAME = socket.gethostbyname
 
 
 @pytest.fixture
-def no_external_network(monkeypatch) -> None:
+def no_external_network(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make the external network fail at once, so a sweep needs no internet.
 
     A name that is not a numeric address fails the way a name that does not
@@ -33,20 +34,20 @@ def no_external_network(monkeypatch) -> None:
     report, so the sweep keeps checking what it is meant to check.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise OSError("external network blocked")
 
-    def unresolvable(*args, **kwargs):
+    def unresolvable(*args: Any, **kwargs: Any) -> None:
         raise socket.gaierror("name does not resolve")
 
-    def guarded_getaddrinfo(host, *args, **kwargs):
+    def guarded_getaddrinfo(host: str, *args: Any, **kwargs: Any) -> Any:
         try:
             socket.inet_aton(host)
         except (OSError, TypeError):
             unresolvable()
         return _REAL_GETADDRINFO(host, *args, **kwargs)
 
-    def guarded_gethostbyname(host):
+    def guarded_gethostbyname(host: str) -> str:
         try:
             socket.inet_aton(host)
         except (OSError, TypeError):
