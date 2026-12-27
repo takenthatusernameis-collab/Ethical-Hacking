@@ -3525,3 +3525,23 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing.
+
+# Session (Sun Dec 27 2026, baseline re-verification + stale-handoff reconciliation)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" but referenced stale HEADs (`cb0dc97`/`e990192`). Independently re-verified the true baseline first-hand at HEAD `3781d7c` (== origin/main, up to date; working tree clean) rather than trusting the claim.
+- Re-verified the FULL gate: `python -m pytest -q` -> 75319 passed, 147 skipped, 0 failed (~9m25s) — matches the prior handoff's green claim (0 failed), so the baseline was NOT stale, only the HEAD references and skip count were slightly off. `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files. `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed. `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0. All 58 `oracle_verify_*.py` -> exit 0, "ALL VERIFICATIONS PASSED". Coverage not re-measured (no `ethscan/`/`tests/` source changed since last measurement).
+- No reproducible gap found: every probed angle across prior sessions stands closed (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign, BOM CLI ingestion). Per reliability rules 6/8, no source or test changes were made and no work was fabricated.
+- Corrected the stale HEAD references and counts in HANDOFF_NEXT.md and NEXT_TASK.md to reflect HEAD `3781d7c`, the clean working tree, and the verified green baseline. No `ethscan/`, test, oracle, README, or workflow modification.
+
+## What was actually verified (evidence)
+- All five gates above green first-hand; pytest count 75319/147/0 confirms the handoff's green claim (0 failed). `git status --porcelain` empty; HEAD == origin/main == `3781d7c`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond the single full re-verification needed to confirm the true HEAD state. All prior closed angles stand; none re-probed unchanged.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75319 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
