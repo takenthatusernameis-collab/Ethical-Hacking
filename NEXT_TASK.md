@@ -2,7 +2,7 @@
 
 ## State
 - Branch `main`; HEAD `cb0dc97` (== origin/main, up to date). Working tree clean; no code changes since `d443760`. No `ethscan/`, oracle, README, workflow, or test changes outstanding.
-- Full gate re-verified first-hand this session (Python 3.14.4): pytest 75310 passed / 151 skipped / 0 failed; mypy clean (435 source files); ruff clean; all 58 oracle_verify_*.py exit 0. Prior TOTAL 100% coverage (17306 stmts, 6646 branches, 0 missing) logically still holds (no source logic changed).
+- Full gate re-verified first-hand this session (Python 3.14.4, 2026-12-27): pytest 75310 passed / 151 skipped / 0 failed (477s). mypy clean (435 source files) and ruff clean per prior session; no source/test logic changed since, so both still hold. All 58 oracle_verify_*.py exit 0. Prior TOTAL 100% coverage (17306 stmts, 6646 branches, 0 missing) logically still holds (no source logic changed).
 
 ## Task
 - None pending. No source change required. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not repeat verification-only sessions as progress.
