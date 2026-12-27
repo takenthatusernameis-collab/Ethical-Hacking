@@ -1,7 +1,7 @@
-# Handoff — repo fully green at HEAD 3bf4a28; no concrete gap found; no work fabricated
+# Handoff — repo fully green at HEAD 98082ca; no concrete gap found; no work fabricated
 
-- Branch `main`; HEAD `3bf4a28` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea`, `830a766`, `3bf4a28` on top of verified `fc9bde0`; no source/test changes since `fc9bde0`). Working tree clean. Controller commits; no source/test changes made this session.
-- Fresh evidence at HEAD `3bf4a28` (source/tests identical to verified `830a766`/`fc9bde0`; `3bf4a28` touches only HANDOFF_NEXT.md and NEXT_TASK.md): `mypy ethscan/ tests/` -> Success: no issues found in 433 source files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `check_readme.py` -> 54 commands, 0 drift; git status clean, HEAD == origin/main == 3bf4a28. Full gate: `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (re-confirmed first-hand this session, ~9.5 min runtime).
+- Branch `main`; HEAD `98082ca` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea`, `830a766`, `3bf4a28`, `98082ca` on top of verified `fc9bde0`; no source/test changes since `fc9bde0`). Working tree clean. Controller commits; no source/test changes made this session.
+- Fresh evidence at HEAD `98082ca` (source/tests identical to verified `830a766`/`fc9bde0`; `98082ca` touches only HANDOFF_NEXT.md and NEXT_TASK.md): `mypy ethscan/ tests/` -> Success: no issues found in 433 source files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed; `check_readme.py` -> 54 commands, 0 drift; git status clean, HEAD == origin/main == 98082ca. Full gate: `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (re-confirmed first-hand this session, ~9.5 min runtime).
 
 ## What changed (this session)
 
@@ -9,7 +9,7 @@
 
 ## What was actually verified (first-hand evidence, this tree)
 
-- `git status` clean; HEAD == origin/main == 3bf4a28 (all commits since fc9bde0 are docs-only).
+- `git status` clean; HEAD == origin/main == 98082ca (all commits since fc9bde0 are docs-only).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.

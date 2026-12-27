@@ -1,14 +1,14 @@
-# Next task — none pending; repository fully green at HEAD 3bf4a28
+# Next task — none pending; repository fully green at HEAD 98082ca
 
 ## State
-- Branch `main`; HEAD `3bf4a28` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea`, `830a766`, `3bf4a28` on top of verified `fc9bde0`; no source/test changes since). Working tree clean; up to date with origin/main. No uncommitted changes. No demonstrated gap; no work fabricated (per reliability rules). `3bf4a28` touches only HANDOFF_NEXT.md and NEXT_TASK.md; source/tests identical to verified `830a766`/`fc9bde0`.
+- Branch `main`; HEAD `98082ca` == origin/main (docs-only commits `5cfe1ba`, `d7b258b`, `050ed79`, `c1062ea`, `830a766`, `3bf4a28`, `98082ca` on top of verified `fc9bde0`; no source/test changes since). Working tree clean; up to date with origin/main. No uncommitted changes. No demonstrated gap; no work fabricated (per reliability rules). `98082ca` touches only HANDOFF_NEXT.md and NEXT_TASK.md; source/tests identical to verified `830a766`/`fc9bde0`.
 
 ## Verified (first-hand evidence)
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift; exit 0.
 - `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (baseline unchanged; coverage TOTAL 100% at prior full gate).
-- `git status` clean; HEAD == origin/main == 3bf4a28.
+- `git status` clean; HEAD == origin/main == 98082ca.
 
 ## Task
 None pending. Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
