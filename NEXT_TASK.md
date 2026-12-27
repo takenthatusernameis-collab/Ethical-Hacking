@@ -1,7 +1,7 @@
 # Next task — none pending; repo fully green (75310 passed, 0 failed)
 
 ## State
-- Branch `main`; HEAD `abd2760` (== origin/main, up to date). Working tree clean; no code changes since `d443760` (`abd2760` is this session's docs-only sync). No other `ethscan/`, oracle, README, workflow, or test changes outstanding.
+- Branch `main`; HEAD `cb0dc97` (== origin/main, up to date). Working tree clean; no code changes since `d443760` (`cb0dc97` is a docs-only sync). No other `ethscan/`, oracle, README, workflow, or test changes outstanding.
 - Full gate previously re-verified first-hand at `d443760`: pytest 75310 passed / 151 skipped / 0 failed; mypy clean (435 files); ruff clean; check_readme 54 commands, 0 drift; all 58 oracle_verify_*.py exit 0. Coverage not re-measured (not installed); prior TOTAL 100% (17306 stmts, 6646 branches, 0 missing) logically still holds. This session confirmed the environment is functional (ruff clean; focused pytest subset 490 passed).
 
 ## Task
