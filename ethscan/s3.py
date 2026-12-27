@@ -155,6 +155,12 @@ def _normalize_target(target: str) -> str:
     # instead of being reported as a usage error, exactly like every other
     # target-based command.
     url_port(parsed)
+    # ``url_port`` collapses an explicitly empty port (``host:``) to ``None``,
+    # so it does not reject it. s3 ignores the port of its target, so a
+    # silently-dropped empty port would not be reported as a usage error;
+    # reject it explicitly here.
+    if parsed.port is None and parsed.netloc.endswith(":"):
+        raise TargetSpecError("Invalid port ''")
     # Use only the parsed hostname, never the raw netloc: ``urlparse`` returns
     # an empty ``hostname`` for an authority that carries no host (e.g.
     # ``https://:8080`` or ``https://user@:8080``), and falling back to the

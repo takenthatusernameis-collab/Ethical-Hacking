@@ -28,7 +28,7 @@ from ethscan.s3 import (
     _build_s3_url,
     _build_bucket_candidates,
 )
-from ethscan.target import TargetSpecError, parse_url
+from ethscan.target import TargetSpecError, parse_url, url_port
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Oracle implementations using stdlib only
@@ -101,6 +101,14 @@ def oracle_normalize_target(target: str) -> str | None:
         raise ValueError("Target host contains a space or control character")
 
     parsed = parse_url(normalized)
+    # Reject an embedded port that is not a valid port number (including an
+    # explicitly empty port, ``host:``), so the oracle agrees with the
+    # implementation: a malformed port is unusable, not silently dropped.
+    url_port(parsed)
+    # ``url_port`` collapses an explicitly empty port (``host:``) to ``None``,
+    # so reject it explicitly to agree with the implementation.
+    if parsed.port is None and parsed.netloc.endswith(":"):
+        raise ValueError("Invalid port ''")
     host = (parsed.hostname or "").lower()
     if not host:
         raise ValueError(f"Could not parse host from target {target!r}")
