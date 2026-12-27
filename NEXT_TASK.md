@@ -1,8 +1,9 @@
-# Next task — none pending; repository fully green (75309 passed, 100% coverage)
+# Next task — none pending; repository fully green (75305 passed, 0 failed)
 
 ## State
-- Branch `main`; HEAD == origin/main. Working tree clean; `git diff --check` clean. `tests/test_bom_cli_ingestion.py` is tracked/committed (the prior "untracked file" claim was stale). No `ethscan/` or oracle changes outstanding.
-- The BOM fix (`ethscan/fileio.py`, `oracle_verify_fileio.py`, `tests/test_fileio.py`) is committed; `tests/test_bom_cli_ingestion.py` (3 offline CLI BOM regression tests) is committed too.
+- Branch `main`; HEAD == origin/main. Working tree clean; `git diff --check` clean. `tests/test_bom_cli_ingestion.py` is tracked/committed. No `ethscan/` or oracle changes outstanding.
+- This session independently re-verified (first-hand, not trusted): mypy clean (434 files); ruff all checks passed; check_readme 54 commands, 0 drift, exit 0; `pytest -q` → 75305 passed, 151 skipped, 0 failed (~8m13s).
+- Full gate last verified green incl. coverage: pytest → 75309 passed, 147 skipped, 0 failed (~9m35s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing).
 
 ## Task
 - None pending. No code change required. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not repeat verification-only sessions as progress.
@@ -11,8 +12,7 @@
 - `mypy ethscan/ tests/` → Success, no issues in 434 source files.
 - `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
-- Focused pytest `test_bom_cli_ingestion.py test_fileio.py test_target.py` → 449 passed.
-- Full gate (prior session): 75309 passed, 147 skipped, 0 failed (~9m35s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing).
+- `python -m pytest -q` → 75305 passed, 151 skipped, 0 failed.
 
 ## Constraints / known limitations
 - `oracle`/`postgresql` empty-target in-band exit 0 is intentional/out of scope; `ethscan/cli.py:4318` unreachable guard documented.
