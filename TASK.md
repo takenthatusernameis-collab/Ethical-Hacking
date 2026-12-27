@@ -3504,3 +3504,24 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75310 passed, 100% coverage logically held). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 27 2026, pragma hygiene + baseline re-verification)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green". Independently re-verified the true baseline first-hand at HEAD `e990192` rather than trusting the claim, and ran a fresh extended hostile-value formatter probe (generators, frozensets, cyclic containers, deep nesting, custom Mapping/Sequence, non-string keys): 0 per-field crashes (all 158 crashes were whole-input JSON serialization failures on inherently non-serializable inputs, not formatter bugs).
+- Made one bounded, reversible hygiene change: removed a duplicated `# pragma: no cover - defensive` comment in `ethscan/mssql.py:602` (no behavior change).
+- No reproducible gap found; all closed angles stand.
+
+## Verification
+- `python -m pytest -q` -> 75310 passed, 151 skipped, 0 failed (~8m01s).
+- `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
+- All 58 `oracle_verify_*.py` -> exit 0, "ALL VERIFICATIONS PASSED".
+- `git diff --check` clean.
+
+## Blockers
+- None.
+
+## Next task
+- None pending. Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing.
