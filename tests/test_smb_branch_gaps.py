@@ -116,7 +116,7 @@ def test_build_banner_without_challenge_omits_marker() -> None:
 def test_run_smb2_signing_disabled_skips_note() -> None:
     """Both signing bits clear exercises the 754->761 false arc in run_smb2."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes, None]:
         return _build_smb2_negotiate_response(security_mode=0), None
 
     results = run_smb2("192.168.1.100", connector=connector)

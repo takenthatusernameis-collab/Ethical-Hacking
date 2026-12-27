@@ -85,7 +85,7 @@ def test_ntp_probe_uses_bare_ipv6_host() -> None:
     """The probe must dial the IPv6 literal itself, not host ``:`` port 1."""
     seen: list[tuple[str, int]] = []
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         seen.append((host, port))
         return None, "timeout"
 

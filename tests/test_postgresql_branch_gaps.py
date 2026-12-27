@@ -10,6 +10,8 @@ Covered in this file (reachable):
 """
 from __future__ import annotations
 
+import pytest
+
 from ethscan.postgresql import _parse_startup_response, _send_recv
 
 
@@ -36,7 +38,7 @@ def _pg_msg(msg_type: bytes, body: bytes = b"") -> bytes:
     return msg_type + length.to_bytes(4, "big") + body
 
 
-def test_send_recv_empty_request_skips_send(monkeypatch) -> None:
+def test_send_recv_empty_request_skips_send(monkeypatch: pytest.MonkeyPatch) -> None:
     # 138->140: a falsy request must not be sent, but the reply is still read.
     fake = _FakeSocket()
     monkeypatch.setattr(

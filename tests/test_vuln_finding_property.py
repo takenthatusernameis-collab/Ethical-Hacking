@@ -90,7 +90,7 @@ def _valid_entry(**overrides: object) -> dict[str, object]:
         ),
     ],
 )
-def test_finding_spec_vectors(entry, extra, expected) -> None:
+def test_finding_spec_vectors(entry: dict[str, object], extra: dict[str, object], expected: dict[str, object]) -> None:
     assert _finding(entry, **extra) == expected
 
 

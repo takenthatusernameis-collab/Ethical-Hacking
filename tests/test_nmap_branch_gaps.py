@@ -1,5 +1,6 @@
 """Focused branch-coverage tests for ethscan/nmap.py edge cases."""
 
+from pathlib import Path
 from typing import cast
 
 from ethscan.nmap import (
@@ -69,7 +70,7 @@ def test_parse_host_without_ports_element() -> None:
 # --- run_nmap integration: the three parser branches through a file ---
 
 
-def test_run_nmap_exercises_parser_branch_gaps(tmp_path) -> None:
+def test_run_nmap_exercises_parser_branch_gaps(tmp_path: Path) -> None:
     xml = (
         '<?xml version="1.0"?>'
         '<nmaprun scanner="nmap">'

@@ -8,7 +8,7 @@ from ethscan import ssh
 
 def test_read_packet_generic_exception() -> None:
     sock = MagicMock()
-    def raise_exc(*args, **kwargs):
+    def raise_exc(*args: object, **kwargs: object) -> None:
         raise RuntimeError("boom")
     sock.recv.side_effect = raise_exc
     assert ssh._read_packet(sock) is None

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import random
 import struct
-from typing import Any, cast
+from typing import Any, Callable, cast
 
 import pytest
 
@@ -82,7 +82,7 @@ def _ds_rdata(answer: dict[str, Any]) -> bytes:
     )
 
 
-def _build_message(spec: dict[str, Any], rdata_of) -> bytes:
+def _build_message(spec: dict[str, Any], rdata_of: Callable[[dict[str, Any]], bytes]) -> bytes:
     header = struct.pack(
         ">HHHHHH",
         spec.get("qid", 0x1234),

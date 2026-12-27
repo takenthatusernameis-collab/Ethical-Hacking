@@ -16,6 +16,7 @@ excludes them.
 from __future__ import annotations
 
 import signal
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -83,7 +84,7 @@ def _input_file_params(cmd: Any) -> list:
 
 
 @pytest.mark.parametrize("name", sorted(cli.cli.commands))
-def test_every_input_file_survives_hostile_content(name: str, tmp_path) -> None:
+def test_every_input_file_survives_hostile_content(name: str, tmp_path: Path) -> None:
     """Every input file of every command is read without leaking a traceback.
 
     A hostile file holds bytes that are not valid UTF-8, a null byte, a space

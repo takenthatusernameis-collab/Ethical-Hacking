@@ -1,16 +1,27 @@
-# Handoff — repository fully green; one bounded typing-hygiene change landed
+# Handoff — repository fully green; `disallow_untyped_defs` migration advanced 14 files
 
-- HEAD `dd4e1ea` == origin/main; `disallow_untyped_defs` enabled for `ethscan.*` only (tests/ still `check_untyped_defs`/`strict_equality`).
-- Working tree has ONE uncommitted change (NOT committed — controller commits): `tests/test_trace.py` (1 insertion, 1 deletion).
-- Changes this session: incremental `disallow_untyped_defs` migration for `tests/`, one file at a time (forward work flagged in prior handoffs).
-  - `tests/test_trace.py:660`: annotated untyped `@patch` parameters `mock_getaddr`/`mock_probe` as `: MagicMock` (`MagicMock` already imported at line 7). Annotation-only; no behavior change; fully reversible.
-- Audited and ruled out (exhaustive closed angles — do not re-probe unchanged): formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config `--validate`/`output_fmt`, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign (all 58 `oracle_verify_*.py` pass), BOM CLI ingestion.
+- HEAD `43a54bc` == origin/main; working tree has 14 uncommitted test annotation changes (NOT committed — controller commits) plus this HANDOFF_NEXT.md/NEXT_TASK.md update.
+- This session: continued the incremental `disallow_untyped_defs` migration for `tests/`, one file at a time, fixing the 14 remaining one-error files (annotations only; no behavior change):
+  - `tests/test_bare_ipv6_target_parsing.py:88` (return type `tuple[bytes | None, str | None]`)
+  - `tests/test_dnssec_response_property.py:85` (`rdata_of: Callable[[dict[str, Any]], bytes]`; added `Callable` import)
+  - `tests/test_file_content_sweep.py:86` (`tmp_path: Path`; added `from pathlib import Path`)
+  - `tests/test_file_option_sweep.py:61` (`no_external_network: None`)
+  - `tests/test_finite_timeout_options.py:114` (`tmp_path: Path, value: float`; added `from pathlib import Path`)
+  - `tests/test_ipv6_transport_e2e.py:1020` (`monkeypatch: pytest.MonkeyPatch`)
+  - `tests/test_ipv6_transport_e2e_modules.py:344` (`monkeypatch: pytest.MonkeyPatch`)
+  - `tests/test_nmap_branch_gaps.py:72` (`tmp_path: Path`; added `from pathlib import Path`)
+  - `tests/test_option_sweep.py:93` (`no_external_network: None`)
+  - `tests/test_oracle_verify_target.py:1250` (`monkeypatch: pytest.MonkeyPatch`, `-> None`)
+  - `tests/test_postgresql_branch_gaps.py:39` (`monkeypatch: pytest.MonkeyPatch`; added `import pytest`)
+  - `tests/test_smb_branch_gaps.py:119` (return type `tuple[bytes, None]`)
+  - `tests/test_ssh_extra.py:11` (`raise_exc(*args: object, **kwargs: object) -> None`)
+  - `tests/test_vuln_finding_property.py:93` (`entry/extra/expected: dict[str, object]`)
 - Verified first-hand (Python 3.14.4):
-  - `python -m pytest -q` -> 75321 passed, 147 skipped, 0 failed (~9m16s; baseline unchanged)
-  - `python -m mypy --disallow-untyped-defs tests/test_trace.py` -> Success: no issues found (was 1 error)
-  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files (`check_untyped_defs`, `strict_equality`; `disallow_untyped_defs` override for `ethscan.*`)
+  - each target: `python -m mypy --disallow-untyped-defs tests/<file>` -> Success (0 errors); all 14 confirmed clean (they no longer appear in the `tests/` error map)
+  - `python -m pytest -q` -> 75321 passed, 147 skipped, 0 failed (~9m22s; baseline unchanged)
+  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed
   - `python3 check_readme.py` -> 54 commands, no drift, exit 0
-- Remaining / known limitations (unchanged, intentionally out of scope): `oracle`/`postgresql` empty-target in-band exit 0 per contract; `ethscan/cli.py:4318` unreachable defensive guard. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
-- Next task: continue the incremental `disallow_untyped_defs` migration for `tests/` one file at a time (smallest remaining files carry 1 error each: `tests/test_trace.py` done; next candidates include `tests/test_bare_ipv6_target_parsing.py`, `tests/test_dnssec_response_property.py`, `tests/test_file_content_sweep.py`, `tests/test_file_option_sweep.py`, `tests/test_finite_timeout_options.py`, `tests/test_ipv6_transport_e2e.py`, `tests/test_ipv6_transport_e2e_modules.py`, `tests/test_nmap_branch_gaps.py`, `tests/test_option_sweep.py`, `tests/test_oracle_verify_target.py`, `tests/test_postgresql_branch_gaps.py`, `tests/test_smb_branch_gaps.py`, `tests/test_ssh_extra.py`, `tests/test_trace.py`, `tests/test_vuln_finding_property.py` — reproduce each with `python -m mypy --disallow-untyped-defs tests/<file>` first, fix minimally, then re-run focused + full gate). If no concrete issue is reported, resume with "none pending" — do not fabricate work or repeat verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope.
-- Approaches already tried / ruled out: verification-only repetition on a green repo avoided beyond the single confirmation run; re-probing closed paths unchanged rejected. No gap was reproduced, so no fix was fabricated beyond the bounded typing-hygiene change above.
+- Remaining `disallow_untyped_defs` errors in `tests/` (full scan): smallest are `tests/test_redis.py` (23) and `tests/test_ntp.py` (23), then `tests/test_report.py`/`tests/test_mysql.py`/`tests/test_headers.py`/`tests/test_cert.py` (24 each); `tests/test_cli.py` is large (1276). The prior one-error candidates are all 0 now.
+- Known limitations (unchanged, intentionally out of scope): `oracle`/`postgresql` empty-target in-band exit 0 per contract; `ethscan/cli.py:4318` unreachable defensive guard. Do not modify `.github/workflows/**`. Do not commit manually (controller commits). Never enable `disallow_untyped_defs` globally in one step.
+- Next task: continue the incremental `disallow_untyped_defs` migration for `tests/` one file at a time, starting with the next-smallest file `tests/test_redis.py` (23 errors) — reproduce first with `python -m mypy --disallow-untyped-defs tests/test_redis.py`, fix minimally (annotations only), then re-run focused + full gate. If continuing is not wanted / no concrete bounded issue, state "none pending".

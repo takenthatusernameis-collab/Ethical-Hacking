@@ -1247,7 +1247,7 @@ def test_standalone_oracle_verifier_passes() -> None:
     assert "Verifying oracle check_port type guard...\n  OK" in proc.stderr
 
 
-def test_standalone_guard_catches_dropped_oracle_guard(monkeypatch):  # noqa: N803
+def test_standalone_guard_catches_dropped_oracle_guard(monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: N803
     """Monkeypatching a dropped oracle guard must make the standalone verifier fail.
 
     Control call: the clean guard returns [] and raises TargetSpecError for

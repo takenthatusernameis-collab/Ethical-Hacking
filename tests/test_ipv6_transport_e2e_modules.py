@@ -341,7 +341,7 @@ def test_dnssec_tcp_over_ipv6_loopback() -> None:
 
 
 @requires_ipv6
-def test_dnssec_cli_port_over_ipv6_loopback(monkeypatch) -> None:
+def test_dnssec_cli_port_over_ipv6_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.cli as cli_module
 
     with _udp_server("::1", _dns_udp_handler) as (_server, port):

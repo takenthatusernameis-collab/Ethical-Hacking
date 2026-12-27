@@ -1018,7 +1018,7 @@ def test_dnssec_falls_back_to_tcp_on_truncated_udp_response() -> None:
 
 @requires_ipv6
 def test_dnssec_raw_backend_falls_back_to_tcp_on_truncated_udp_response(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The stdlib raw backend also retries TC=1 over TCP before reporting.
 

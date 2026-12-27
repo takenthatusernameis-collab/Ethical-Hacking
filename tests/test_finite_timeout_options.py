@@ -20,6 +20,7 @@ import click
 import pytest
 import yaml
 from click.testing import CliRunner
+from pathlib import Path
 
 import ethscan.cli as cli_module
 from ethscan.cli import cli
@@ -111,7 +112,7 @@ def test_nonfinite_timeout_option_is_a_usage_error() -> None:
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
-def test_nonfinite_timeout_in_config_file_is_a_usage_error(tmp_path, value) -> None:
+def test_nonfinite_timeout_in_config_file_is_a_usage_error(tmp_path: Path, value: float) -> None:
     """A non-finite timeout from the config file is refused the same way."""
     path = tmp_path / "ethscan.yaml"
     path.write_text(
