@@ -1,18 +1,18 @@
-# Handoff — repo fully green at HEAD 5cfe1ba; inspected, no concrete gap found; no work fabricated
+# Handoff — repo fully green at HEAD 050ed79; no concrete gap found; no work fabricated
 
-- Branch `main`; HEAD `5cfe1ba` == origin/main (docs-only commits `d7b258b` and `5cfe1ba` on top of verified `fc9bde0`; no source/test changes since the last full gate). Working tree clean. Controller commits; no source/test changes made this session.
+- Branch `main`; HEAD `050ed79` == origin/main (control-marker-only commit `050ed79` on top of verified `fc9bde0`; docs-only commits `d7b258b` and `5cfe1ba` between; no source/test changes since `fc9bde0`). Working tree clean. Controller commits; no source/test changes made this session.
 
 ## What changed (this session)
 
 - No source or test changes. Per reliability rules, no work was fabricated: the repository already has no demonstrated gap, so no bounded fix was invented.
 
-## What was actually verified (first-hand evidence)
+## What was actually verified (first-hand evidence, this tree)
 
+- `python -m pytest -q` -> 75302 passed, 147 skipped, 0 failed (~9m32s).
 - `python -m mypy ethscan/ tests/` -> Success: no issues found in 433 source files.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
 - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-- `git status` clean; HEAD == origin/main == 5cfe1ba.
-- Full pytest/coverage gate last verified green at HEAD `fc9bde0` (75302 passed, 147 skipped, 0 failed; TOTAL 100% 17307 stmts / 6646 branches / 0 missing); commits since (`d7b258b`, `5cfe1ba`) are docs-only, so source state is unchanged and the green result carries forward.
+- `git status` clean; HEAD == origin/main == 050ed79.
 
 ## Cross-reference: ethscan modules vs oracle_verify scripts
 
@@ -30,6 +30,4 @@ None pending. Repository fully green with no demonstrated gap. Resume only with 
 
 ## Approaches already tried / ruled out
 
-- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep nesting, cyclic YAML, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
-
-(End of file)
+- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, empty-target except intentional oracle/postgresql). Do not re-probe unchanged.
