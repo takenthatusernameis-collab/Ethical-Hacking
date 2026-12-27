@@ -3574,3 +3574,27 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with the widened mypy gate (493 files). Optional forward task: incremental migration toward `disallow_untyped_defs` (4407 errors / 167 files), batched by module, never enabled globally in one step; smallest reversible fixes, mirror affected oracle scripts, add tests, rerun the full gate. Resume only if a concrete issue is reported. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); `oracle`/`postgresql` empty-target and `ethscan/cli.py:4318` remain intentionally out of scope.
+
+# Session (Sun Dec 27 2026, gap-probing confirmation — none pending)
+
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" but referenced stale HEAD `8e9ae9c`. Independently re-verified the true baseline first-hand at HEAD `dd4e1ea` (== origin/main, up to date; working tree clean) rather than trusting the claim.
+- Re-verified the FULL gate:
+  - `python -m pytest -q` -> 75321 passed, 147 skipped, 0 failed (~9m22s)
+  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files (strict: `check_untyped_defs`, `strict_equality`; `disallow_untyped_defs` override for `ethscan.*`)
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed
+  - `python3 check_readme.py` -> 54 commands, no drift, exit 0
+- No reproducible gap found: exhaustive closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign, BOM CLI ingestion). Per reliability rules 6/8, no source or test changes were made and no work was fabricated.
+- Corrected the stale HEAD reference (`8e9ae9c` -> `dd4e1ea`) and the typing-state narrative in HANDOFF_NEXT.md/NEXT_TASK.md to reflect the committed, green tree. No `ethscan/`, test, oracle, README, or workflow modification.
+
+## What was actually verified (evidence)
+- All four gates above green first-hand; pytest count 75321/147/0. `git status --porcelain` empty; HEAD == origin/main == `dd4e1ea`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond this single confirmation run; re-probing closed paths unchanged rejected. No gap reproduced, so no fix fabricated.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75321 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
