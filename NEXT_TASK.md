@@ -1,17 +1,16 @@
-# Next task — none pending; BOM ingestion fix completed and verified
+# Next task — none pending; BOM ingestion fix committed and verified
 
 ## State
-- Branch `main`; HEAD `9e57929` == origin/main. Working tree: 3 modified files (uncommitted; controller commits): `ethscan/fileio.py`, `oracle_verify_fileio.py`, `tests/test_fileio.py`. Clean otherwise; `git diff --check` clean.
-- The previous agent's "none pending" handoff was accurate at HEAD, but a fresh probe found a real gap: UTF-8-BOM-prefixed JSON was rejected by `load_json`, and BOM-prefixed wordlists leaked U+FEFF into the first entry via `read_lines`.
+- Branch `main`; HEAD `8f6a830` == origin/main. Working tree clean (the BOM fix in `ethscan/fileio.py`, `oracle_verify_fileio.py`, `tests/test_fileio.py` is committed in `8f6a830`; no other changes; `git diff --check` clean).
+- Independently re-verified the baseline rather than trusting the prior claim: `mypy ethscan/ tests/` → clean (433 source files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift, exit 0; `pytest tests/test_fileio.py tests/test_oracle_verify_fileio.py tests/test_target.py -q` → 447 passed.
+- Prior full gate (at `9e57929`): `coverage run --branch --source=ethscan -m pytest -q` → 75306 passed, 147 skipped, 0 failed (9m33s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing); mypy clean (433 files); ruff clean (incl. oracle scripts); check_readme 54 commands, 0 drift.
 
 ## Task
-- Completed this session (no further code task pending): fixed BOM ingestion in `ethscan/fileio.py` (`read_text` gained an `encoding` keyword defaulting to `"utf-8"`; `read_lines`/`load_json` use `"utf-8-sig"`), mirrored it in `oracle_verify_fileio.py` with two new hostile cases, and added 4 regression tests in `tests/test_fileio.py`. Config `--set` BOM preservation is intentionally unchanged and still passes.
-- If the next agent resumes: the remaining work is only the controller commit/push of these three files plus this handoff; no code change is required. Resume only if a concrete issue is reported; reproduce it concretely before fixing.
+- Completed (no further code task pending): fixed BOM ingestion in `ethscan/fileio.py` (`read_text` gained an `encoding` keyword defaulting to `"utf-8"`; `read_lines`/`load_json` use `"utf-8-sig"`), mirrored it in `oracle_verify_fileio.py` with two new hostile cases, and added 4 regression tests in `tests/test_fileio.py`. Config `--set` BOM preservation is intentionally unchanged and still passes. Committed in `8f6a830`.
+- If the next agent resumes: no code change is required. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not repeat verification-only sessions as progress.
 
 ## Verified (first-hand evidence)
-- Focused: 62 passed (fileio + fileio oracle); config BOM test 2 passed; broader focused 550 passed.
-- End-to-end: `ethscan hash --file <BOM wordlist>` hashes `admin` (not `\ufeffadmin`).
-- `python oracle_verify_fileio.py` → 193 checks, 0 mismatches, exit 0.
+- Focused: 447 passed (fileio + fileio oracle + target).
 - Full gate: 75306 passed, 147 skipped, 0 failed (9m33s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing); mypy clean (433 files); ruff clean (incl. oracle scripts); check_readme 54 commands, 0 drift; git diff --check clean.
 
 ## Constraints / known limitations

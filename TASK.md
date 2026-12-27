@@ -3435,3 +3435,26 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75302 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 27 2026, handoff reconciliation with actual HEAD 8f6a830)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" but referenced stale HEAD `9e57929`. Independently re-verified the true baseline first-hand at HEAD `8f6a830` rather than trusting the claim.
+- Confirmed HEAD `8f6a830` == origin/main; working tree clean; `git diff --check` clean. The BOM fix (`ethscan/fileio.py`, `oracle_verify_fileio.py`, `tests/test_fileio.py`) is committed in `8f6a830`; no uncommitted changes remain (the handoff's "3 modified files, uncommitted" claim was stale).
+- Independently re-verified the baseline gates: `python -m mypy ethscan/ tests/` → Success: no issues found in 433 source files; `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `python3 check_readme.py` → 54 commands, 0 drift both directions, exit 0; `pytest tests/test_fileio.py tests/test_oracle_verify_fileio.py tests/test_target.py -q` → 447 passed.
+- Prior full gate (at `9e57929`): 75306 passed, 147 skipped, 0 failed (9m33s); coverage TOTAL 100% (17306 stmts, 6646 branches, 0 missing).
+
+## What changed
+- Reconciled `HANDOFF_NEXT.md` and `NEXT_TASK.md` to reflect HEAD `8f6a830`, working tree clean, and the independently-verified green baseline. No `ethscan/`, test, oracle, or README modification.
+
+## What was actually verified (evidence)
+- All gates above green first-hand; `git status` clean; HEAD == origin/main == `8f6a830`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond the single re-verification needed to confirm the true HEAD state. All prior closed angles stand; none re-probed unchanged.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75306 passed at `9e57929`, 100% coverage, HEAD `8f6a830` green on focused checks). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
