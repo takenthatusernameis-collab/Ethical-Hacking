@@ -3483,3 +3483,24 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green (75309 passed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate, preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits); the new test file is untracked and must be added/committed by the controller.
+
+# Session (Sun Dec 27 2026, independent baseline re-verification; stale-handoff reconciliation)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" but referenced stale HEADs (`8f6a830`/`fc9bde0`/`9e57929`). Independently re-verified the true baseline first-hand at HEAD `a440263` (== origin/main, up to date; working tree clean) rather than trusting the claim.
+- Re-verified the FULL gate: `python -m pytest -q` -> 75310 passed, 151 skipped, 0 failed (~8m07s) — matches the prior handoff's green claim exactly, so the baseline was NOT stale, only the HEAD references were. `python -m mypy ethscan/ tests/` -> Success: no issues in 435 source files. `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed. `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0. Coverage NOT re-measured (coverage not installed in this env); no `ethscan/` source changed since the last measurement, so prior TOTAL 100% (17306 stmts, 6646 branches, 0 missing) logically still holds.
+- Confirmed the working tree is clean and that `tests/test_bom_cli_ingestion.py` and `tests/test_cli_docs_contract.py` referenced by older handoffs are already committed; nothing untracked remains.
+- No reproducible gap found: every probed angle across prior sessions stands closed (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign, BOM CLI ingestion). Per reliability rules 6/8, no source or test changes were made and no work was fabricated.
+- Corrected the stale HEAD references and untracked-file claims in HANDOFF_NEXT.md and NEXT_TASK.md to reflect HEAD `a440263`, the clean working tree, and the verified green baseline. No `ethscan/`, test, oracle, README, or workflow modification.
+
+## What was actually verified (evidence)
+- All five gates above green first-hand; pytest count 75310/151/0 matches the handoff claim. `git status --porcelain` empty; HEAD == origin/main == `a440263`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond the single full re-verification needed to confirm the true HEAD state. All prior closed angles stand; none re-probed unchanged.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75310 passed, 100% coverage logically held). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
