@@ -94,7 +94,7 @@ def test_parse_config() -> None:
 
 
 def test_send_recv_with_connector() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"+PONG\r\n", None
     data, err = _send_recv("h", 6379, b"req", 5.0, connector=fake)
     assert data == b"+PONG\r\n"
@@ -102,7 +102,7 @@ def test_send_recv_with_connector() -> None:
 
 
 def test_send_recv_connector_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "boom"
     data, err = _send_recv("h", 6379, b"req", 5.0, connector=fake)
     assert data is None
@@ -112,7 +112,7 @@ def test_send_recv_connector_error() -> None:
 def test_run_redis_ping_only() -> None:
     calls = []
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         calls.append(req)
         return b"+PONG\r\n", None
 
@@ -123,7 +123,7 @@ def test_run_redis_ping_only() -> None:
 
 
 def test_run_redis_all_probes() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode('utf-8', errors='replace')
         if 'PING' in s:
             return b"+PONG\r\n", None
@@ -335,9 +335,9 @@ def test_parse_resp_unknown_type() -> None:
 
 
 def test_send_recv_connector_passes_all_args() -> None:
-    received = {}
+    received: dict[str, object] = {}
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         received["host"] = host
         received["port"] = port
         received["req"] = req
@@ -652,7 +652,7 @@ def test_markdown_escape_non_string() -> None:
 
 
 def test_run_redis_ping_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     res = run_redis("example.com", port=6379, timeout=1.0, probes=["ping"], connector=fake)
@@ -662,7 +662,7 @@ def test_run_redis_ping_error() -> None:
 
 
 def test_run_redis_info_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -675,7 +675,7 @@ def test_run_redis_info_error() -> None:
 
 
 def test_run_redis_config_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -692,7 +692,7 @@ def test_run_redis_config_error() -> None:
 def test_run_redis_info_fallback_to_full() -> None:
     call_count = {"info_server": 0, "info_full": 0}
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -715,7 +715,7 @@ def test_run_redis_info_fallback_to_full() -> None:
 def test_run_redis_info_fallback_error() -> None:
     call_count = {"info_server": 0, "info_full": 0}
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -734,7 +734,7 @@ def test_run_redis_info_fallback_error() -> None:
 
 
 def test_run_redis_config_only() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "CONFIG" in s:
             return b'*2\r\n$4\r\nbind\r\n$7\r\n0.0.0.0\r\n', None
@@ -751,7 +751,7 @@ def test_run_redis_empty_probes_defaults() -> None:
     """An empty/falsy probes list defaults to DEFAULT_PROBES."""
     calls = []
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         calls.append(req)
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
@@ -769,7 +769,7 @@ def test_run_redis_empty_probes_defaults() -> None:
 
 
 def test_run_redis_ping_bytes_response() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if b"PING" in req:
             return b"+PONG\r\n", None
         return b"+OK\r\n", None
@@ -780,7 +780,7 @@ def test_run_redis_ping_bytes_response() -> None:
 
 
 def test_run_redis_ping_bytes_response_non_pong() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if b"PING" in req:
             return b"$4\r\nPONG\r\n", None
         return b"+OK\r\n", None
@@ -791,7 +791,7 @@ def test_run_redis_ping_bytes_response_non_pong() -> None:
 
 
 def test_run_redis_custom_probes_subset() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -812,7 +812,7 @@ def test_run_redis_default_probes() -> None:
 
 
 def test_run_redis_port_from_target() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"+PONG\r\n", None
 
     res = run_redis("example.com:6380", timeout=1.0, probes=["ping"], connector=fake)
@@ -1040,7 +1040,7 @@ def test_parse_config_exception() -> None:
 
 
 def test_run_redis_ping_bytes_decode_branch() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"+PONG\r\n", None
 
     with patch("ethscan.redis._parse_resp", return_value=(b"PONG", 5)):
@@ -1051,7 +1051,7 @@ def test_run_redis_ping_bytes_decode_branch() -> None:
 
 
 def test_run_redis_ping_integer_response() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b":42\r\n", None
 
     res = run_redis("example.com", port=6379, timeout=1.0, probes=["ping"], connector=fake)
@@ -1060,7 +1060,7 @@ def test_run_redis_ping_integer_response() -> None:
 
 
 def test_run_redis_ping_non_pong() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"+OK\r\n", None
 
     res = run_redis("example.com", port=6379, timeout=1.0, probes=["ping"], connector=fake)
@@ -1088,8 +1088,8 @@ def test_normalize_target_ipv6_bracket_end_nonpositive_branch() -> None:
     pass
 
 
-def test_run_redis_assess_raises(monkeypatch) -> None:
-    def fake(host, port, req, timeout):
+def test_run_redis_assess_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         s = req.decode("utf-8", errors="replace")
         if "PING" in s:
             return b"+PONG\r\n", None
@@ -1146,7 +1146,7 @@ HOSTILE_SCALARS = [1, 0, "config", None, True, 3.14]
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_redis_report_markdown_hostile_config(value) -> None:
+def test_format_redis_report_markdown_hostile_config(value: object) -> None:
     """A non-dict ``config`` field is treated as empty (line 422)."""
     rendered = format_redis_report_markdown({"config": value})
     assert "Configuration (selected)" not in rendered
@@ -1154,7 +1154,7 @@ def test_format_redis_report_markdown_hostile_config(value) -> None:
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_redis_report_csv_hostile_config(value) -> None:
+def test_format_redis_report_csv_hostile_config(value: object) -> None:
     """A non-dict ``config`` field is treated as empty (line 469)."""
     rendered = format_redis_report_csv({"config": value})
     lines = rendered.strip().splitlines()

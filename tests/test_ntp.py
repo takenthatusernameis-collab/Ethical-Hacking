@@ -5,6 +5,7 @@ import io
 import json
 import socket
 import struct
+from typing import Any, Callable, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -306,7 +307,7 @@ def test_format_ref_id_stratum_2_hex() -> None:
 
 
 def test_send_recv_timeout() -> None:
-    def fake_conn(host, port, request, timeout):
+    def fake_conn(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     data, err = _send_recv("127.0.0.1", 123, b"\x00", 0.1, connector=fake_conn)
@@ -315,7 +316,7 @@ def test_send_recv_timeout() -> None:
 
 
 def test_send_recv_oserror() -> None:
-    def fake_conn(host, port, request, timeout):
+    def fake_conn(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "Network is unreachable"
 
     data, err = _send_recv("127.0.0.1", 123, b"\x00", 1.0, connector=fake_conn)
@@ -354,26 +355,26 @@ def test_send_recv_real_socket_oserror() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-connector path: ::1 resolves to AF_INET6 socket."""
-    captured = {}
+    captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def sendto(self, data, sockaddr):
+        def sendto(self, data: bytes, sockaddr: object) -> None:
             captured["sendto_sockaddr"] = sockaddr
 
-        def recvfrom(self, size):
+        def recvfrom(self, size: int) -> tuple[bytes, object]:
             return (b"\x10" * 48, ("::1", 123))
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.ntp.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -385,29 +386,29 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert data == b"\x10" * 48
     assert err is None
     assert captured["family"] == socket.AF_INET6
-    assert captured["sendto_sockaddr"][0] == "::1"
+    assert cast(tuple[str, int], captured["sendto_sockaddr"])[0] == "::1"
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-connector path: 127.0.0.1 resolves to AF_INET socket."""
-    captured = {}
+    captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def sendto(self, data, sockaddr):
+        def sendto(self, data: bytes, sockaddr: object) -> None:
             captured["sendto_sockaddr"] = sockaddr
 
-        def recvfrom(self, size):
+        def recvfrom(self, size: int) -> tuple[bytes, object]:
             return (b"\x10" * 48, ("127.0.0.1", 123))
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.ntp.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -419,10 +420,10 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert data == b"\x10" * 48
     assert err is None
     assert captured["family"] == socket.AF_INET
-    assert captured["sendto_sockaddr"][0] == "127.0.0.1"
+    assert cast(tuple[str, int], captured["sendto_sockaddr"])[0] == "127.0.0.1"
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-connector path: getaddrinfo failure is reported as error."""
     monkeypatch.setattr("ethscan.ntp.socket.getaddrinfo", lambda *a, **kw: (_ for _ in ()).throw(OSError("name resolution failed")))
 
@@ -432,7 +433,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-connector path: empty getaddrinfo result is reported as error."""
     monkeypatch.setattr("ethscan.ntp.socket.getaddrinfo", lambda *a, **kw: [])
 
@@ -448,15 +449,15 @@ def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
 
 
 def _make_fake_connector(
-    time_data=None,
-    time_err=None,
-    monlist_data=None,
-    monlist_err=None,
-):
+    time_data: bytes | None = None,
+    time_err: str | None = None,
+    monlist_data: bytes | None = None,
+    monlist_err: str | None = None,
+) -> Callable[[str, int, bytes, float], tuple[bytes | None, str | None]]:
     """Build a fake connector that returns canned responses based on request mode."""
     state = {"calls": 0}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         state["calls"] += 1
         mode = request[0] & 0x07
         if mode == 3:
@@ -472,7 +473,7 @@ def _make_fake_connector(
 def test_run_ntp_full_interaction_with_reflector() -> None:
     time_data = _build_time_response(stratum=2)
     monlist_data = _build_monlist_response(peer_count=3)
-    connector = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
+    connector: Any = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
 
     result = run_ntp("ntp.example.com", timeout=2.0, connector=connector)
     assert result["host"] == "ntp.example.com"
@@ -490,7 +491,7 @@ def test_run_ntp_full_interaction_with_reflector() -> None:
 def test_run_ntp_no_monlist_check() -> None:
     time_data = _build_time_response(stratum=2)
     monlist_data = _build_monlist_response(peer_count=3)
-    connector = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
+    connector: Any = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
 
     result = run_ntp("ntp.example.com", timeout=2.0, check_monlist=False, connector=connector)
     assert result["monlist_response"] is None
@@ -501,7 +502,7 @@ def test_run_ntp_no_monlist_check() -> None:
 
 
 def test_run_ntp_time_timeout() -> None:
-    connector = _make_fake_connector(time_err="timeout")
+    connector: Any = _make_fake_connector(time_err="timeout")
     result = run_ntp("127.0.0.1", port=1, timeout=1.0, connector=connector)
     assert result["error"] is not None
     assert "time request failed" in result["error"]
@@ -510,7 +511,7 @@ def test_run_ntp_time_timeout() -> None:
 
 
 def test_run_ntp_time_connection_error() -> None:
-    connector = _make_fake_connector(time_err="Network is unreachable")
+    connector: Any = _make_fake_connector(time_err="Network is unreachable")
     result = run_ntp("127.0.0.1", timeout=1.0, connector=connector)
     assert result["error"] is not None
     assert "time request failed" in result["error"]
@@ -518,7 +519,7 @@ def test_run_ntp_time_connection_error() -> None:
 
 def test_run_ntp_time_response_parse_error() -> None:
     """_parse_time_response returns an error dict for a too-short packet."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[0] & 0x07 == 3:
             return b"\x00" * 10, None  # too short for a 48-byte time packet
         return None, "unexpected request"
@@ -531,7 +532,7 @@ def test_run_ntp_time_response_parse_error() -> None:
 
 def test_run_ntp_monlist_timeout() -> None:
     time_data = _build_time_response(stratum=2)
-    connector = _make_fake_connector(time_data=time_data, monlist_err="timeout")
+    connector: Any = _make_fake_connector(time_data=time_data, monlist_err="timeout")
 
     result = run_ntp("ntp.example.com", timeout=2.0, connector=connector)
     assert result["time_response"] is not None
@@ -543,7 +544,7 @@ def test_run_ntp_monlist_timeout() -> None:
 def test_run_ntp_no_reflector_zero_peers() -> None:
     time_data = _build_time_response(stratum=2)
     monlist_data = _build_monlist_response(peer_count=0)
-    connector = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
+    connector: Any = _make_fake_connector(time_data=time_data, monlist_data=monlist_data)
 
     result = run_ntp("ntp.example.com", timeout=2.0, connector=connector)
     assert result["monlist_response"]["peer_count"] == 0
@@ -552,9 +553,9 @@ def test_run_ntp_no_reflector_zero_peers() -> None:
 
 
 def test_run_ntp_port_override() -> None:
-    captured = {}
+    captured: dict[str, object] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["host"] = host
         captured["port"] = port
         return _build_time_response(stratum=2), None
@@ -578,7 +579,7 @@ def test_run_ntp_flags_old_version() -> None:
     li_vn_mode = (0 << 6) | (3 << 3) | 4  # version 3, mode 4 (server)
     time_data = struct.pack("!BBBbIIIQQQQ", li_vn_mode, 2, 4, -20, 0, 0, 0, 0, 0, 0, 0)
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[0] & 0x07 == 3:
             return time_data, None
         return None, "unexpected request"
@@ -594,7 +595,7 @@ def test_run_ntp_modern_version_no_old_finding() -> None:
     li_vn_mode = (0 << 6) | (4 << 3) | 4  # version 4, mode 4 (server)
     time_data = struct.pack("!BBBbIIIQQQQ", li_vn_mode, 2, 4, -20, 0, 0, 0, 0, 0, 0, 0)
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[0] & 0x07 == 3:
             return time_data, None
         return None, "unexpected request"
@@ -1150,7 +1151,7 @@ def test_format_ntp_report_markdown_finite_timestamp_still_iso() -> None:
 
 
 def test_run_ntp_connector_exception_caught() -> None:
-    def _boom(*args, **kwargs):
+    def _boom(*args: object, **kwargs: object) -> tuple[bytes | None, str | None]:
         raise RuntimeError("boom")
 
     result = run_ntp("ntp.example.com", timeout=2.0, check_monlist=False, connector=_boom)
