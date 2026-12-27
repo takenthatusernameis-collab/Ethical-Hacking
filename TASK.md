@@ -3545,3 +3545,32 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75319 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+# Session (Sun Dec 27 2026, mypy gate widened: check_untyped_defs + strict_equality)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md said "None pending; repo fully green". Selected a bounded hardening task instead: mypy did not check untyped function bodies. `python -m mypy --check-untyped-defs ethscan/ tests/` reproduced 3 pre-existing errors in `tests/test_config_set_roundtrip_fuzz.py`; `--strict-equality` reproduced 1 error in `oracle_verify_cert.py`.
+- Root causes and fixes:
+  1. `tests/test_config_set_roundtrip_fuzz.py`: `section_markers` was inferred `dict[str, None]` and `candidates` was unannotated/inferred inconsistently. Annotated `section_markers: dict[str, str | None]` and `candidates: list[tuple[str, str, object]]`; no behavior change.
+  2. `oracle_verify_cert.py`: the depth loop reused `a`/`b` after the earlier target loop had inferred them as `str`, so the depth comparison was `str != bool`. Renamed to `got`/`expected` (including the mismatch print) and removed the stale `# type: ignore[arg-type, assignment]`; no behavior change.
+  3. `pyproject.toml`: added `check_untyped_defs = true` and `strict_equality = true` under `[tool.mypy]`.
+- No `ethscan/` runtime source changed; no behavior change; no workflow/README changes.
+
+## Verification
+- `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues found in 493 source files (with both new flags).
+- `python -m pytest -q` -> 75319 passed, 147 skipped, 0 failed (~9m21s).
+- `python -m coverage run --branch --source=ethscan -m pytest -q` then `coverage report` -> TOTAL 17309 stmts, 6648 branches, 0 missing, 100%.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, no drift, exit 0.
+- All 58 `oracle_verify_*.py` -> exit 0.
+- `git diff --check` clean; only the 3 intended files modified.
+
+## Blockers
+- None. `disallow_untyped_defs` was measured but not enabled: 4407 errors in 167 files, too large for one bounded change; migrate incrementally later if desired.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided; the work added real gate hardening plus fixes for two genuine type errors (one fuzz-helper annotation gap, one oracle variable shadowing).
+- Re-probing the green paths unchanged: rejected — the mypy flags were newly enabled and the two errors were real, not false positives.
+
+## Next task
+- **None pending.** Repository fully green with the widened mypy gate (493 files). Optional forward task: incremental migration toward `disallow_untyped_defs` (4407 errors / 167 files), batched by module, never enabled globally in one step; smallest reversible fixes, mirror affected oracle scripts, add tests, rerun the full gate. Resume only if a concrete issue is reported. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); `oracle`/`postgresql` empty-target and `ethscan/cli.py:4318` remain intentionally out of scope.

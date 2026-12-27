@@ -209,11 +209,11 @@ def main():
     ]
     for cd in depth_cases:
         cases += 1
-        a = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type, assignment]
-        b = oracle_exceeds_max_fetch_depth(cd)
-        if a != b:
+        got = _exceeds_max_fetch_depth(cd)
+        expected = oracle_exceeds_max_fetch_depth(cd)
+        if got != expected:
             mism += 1
-            print("MISMATCH fetch depth", repr(cd)[:120], a, b)
+            print("MISMATCH fetch depth", repr(cd)[:120], got, expected)
             if mism > 20:
                 break
 

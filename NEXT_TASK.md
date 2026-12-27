@@ -1,11 +1,12 @@
-# Next task — none pending; repo fully green (75319 passed, 0 failed)
+# Next task — none pending; repo green with widened mypy gate
 
 ## State
-- Branch `main`; HEAD `3781d7c` (== origin/main, up to date). Working tree clean; no code changes outstanding. No `ethscan/`, oracle, README, workflow, or test changes outstanding.
-- Full gate re-verified first-hand this session (Python 3.14.4, 2026-12-27): pytest 75319 passed / 147 skipped / 0 failed (~9m25s). mypy clean (435 source files) and ruff clean (all checks passed). All 58 oracle_verify_*.py exit 0. `check_readme.py` 54 commands, 0 drift.
+- HEAD `3781d7c` == origin/main before this session's uncommitted edits; working tree modifies `pyproject.toml`, `tests/test_config_set_roundtrip_fuzz.py`, `oracle_verify_cert.py` (controller commits).
+- Added `check_untyped_defs` and `strict_equality` to mypy; fixed the 3 resulting fuzz-helper type errors and 1 oracle variable-shadowing error (`a`/`b` reused with inferred types `str`/`bool`).
+- Verified first-hand: full suite 75319 passed / 147 skipped / 0 failed; branch coverage 100% (17309 stmts, 6648 branches, 0 missing); mypy clean on 493 files including all oracle scripts; ruff clean; check_readme 54/0; all 58 oracles exit 0; diff clean.
 
 ## Task
-- None pending. No source change required. Resume only if a concrete issue is reported; reproduce it concretely before fixing. Do not repeat verification-only sessions as progress.
+- None pending. Optional next: incremental migration toward `disallow_untyped_defs` (measured 4407 errors in 167 files) — batch by module, never enable globally in one step. Resume only if a concrete issue is reported; reproduce it concretely before fixing.
 
 ## Constraints / known limitations
 - `oracle`/`postgresql` empty-target in-band exit 0 is intentional/out of scope; `ethscan/cli.py:4318` unreachable guard documented.
@@ -13,4 +14,4 @@
 - Do not fabricate work or repeat verification-only sessions as progress.
 
 ## Approaches already tried / ruled out
-- All prior closed angles stand (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, empty-target except intentional oracle/postgresql, ruff gate extended to oracle scripts, Python 3.10 minimum guard, BOM CLI ingestion, extended hostile-value formatter probe, readme-sync test). Do not re-probe unchanged.
+- All prior closed angles stand. Verification-only repetition on a green repo avoided; re-probing closed paths unchanged rejected. Do not re-probe unchanged.

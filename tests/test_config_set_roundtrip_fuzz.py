@@ -157,7 +157,7 @@ def _make_case(seed):
     if defaults is None and commands is None:
         commands = _commands(rng)
 
-    section_markers = {"defaults": None, "commands": None}
+    section_markers: dict[str, str | None] = {"defaults": None, "commands": None}
     for section in section_markers:
         exists = (section == "defaults" and defaults is not None) or (
             section == "commands" and commands is not None
@@ -222,7 +222,7 @@ def _make_case(seed):
         base["commands"] = copy.deepcopy(commands)
     base["unknown"] = copy.deepcopy(unknown)
 
-    candidates = []
+    candidates: list[tuple[str, str, object]] = []
     if defaults is not None:
         candidates.extend(("defaults", path, value) for path, value in _leaves(defaults))
     if commands is not None:
