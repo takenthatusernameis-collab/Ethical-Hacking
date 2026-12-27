@@ -66,20 +66,23 @@ def oracle_sanitize_csv_cell(value: Any) -> Any:
     return value
 
 
-def oracle_read_text(path: str | Path) -> str:
+def oracle_read_text(path: str | Path, *, encoding: str = "utf-8") -> str:
     """Oracle for read_text: decode bytes as UTF-8, replacing errors.
 
     Text-mode reading applies universal newlines (``\r\n`` and ``\r`` become
-    ``\n``), so the oracle mirrors that translation.
+    ``\n``), so the oracle mirrors that translation. The encoding defaults to
+    ``utf-8`` (a leading BOM is content); the list/JSON ingestion oracles pass
+    ``utf-8-sig`` to treat a leading BOM as a file signature.
     """
-    raw = Path(path).read_bytes().decode("utf-8", errors="replace")
+    raw = Path(path).read_bytes().decode(encoding, errors="replace")
     return raw.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def oracle_read_lines(path: str | Path, *, skip_comments: bool = True) -> list[str]:
     """Oracle for read_lines: split on \n, strip, drop blanks/comments."""
+    text = oracle_read_text(path, encoding="utf-8-sig")
     lines: list[str] = []
-    for raw_line in oracle_read_text(path).split("\n"):
+    for raw_line in text.split("\n"):
         stripped = raw_line.strip()
         if not stripped:
             continue
@@ -91,7 +94,7 @@ def oracle_read_lines(path: str | Path, *, skip_comments: bool = True) -> list[s
 
 def oracle_load_json(path: str | Path) -> Any:
     """Oracle for load_json: depth guard then json.loads, RecursionError -> ValueError."""
-    text = Path(path).read_text(encoding="utf-8", errors="replace")
+    text = Path(path).read_text(encoding="utf-8-sig", errors="replace")
     depth = 0
     max_depth = 0
     in_string = False
@@ -212,6 +215,8 @@ def generate_hostile_files() -> list[str]:
         ("non-utf8-block", b"\xff\xfe not utf-8\n"),
         ("mixed-endings", b"first\r\nsecond\rthird\n"),
         ("with-bom", b"\xef\xbb\xff" + "café\n".encode("utf-8")),
+        ("utf8-bom", b"\xef\xbb\xbf" + b"admin\nsecret\n"),
+        ("json-utf8-bom", b"\xef\xbb\xbf" + b'{"port": 80, "host": "127.0.0.1"}\n'),
         ("comments", b"# comment\n  first\n\nsecond\n"),
         ("valid-json", b'{"port": 80, "host": "127.0.0.1"}\n'),
         ("broken-json", b"{ not json\n"),

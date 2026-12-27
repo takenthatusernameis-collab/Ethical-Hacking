@@ -31,6 +31,13 @@ def test_read_text_replaces_the_bytes_that_are_not_utf8(tmp_path) -> None:
     assert read_text(str(path)) == "caf\ufffd\n"
 
 
+def test_read_text_preserves_a_leading_utf8_bom(tmp_path) -> None:
+    """read_text keeps the BOM; ingestion paths treat it as a signature."""
+    path = tmp_path / "file.txt"
+    path.write_bytes(b"\xef\xbb\xbf" + "hello\n".encode("utf-8"))
+    assert read_text(str(path)) == "\ufeffhello\n"
+
+
 def test_read_lines_strips_the_lines_and_drops_the_empty_ones(tmp_path) -> None:
     path = tmp_path / "file.txt"
     path.write_text("  first  \n\nsecond\n")
@@ -59,6 +66,18 @@ def test_read_lines_splits_on_every_line_ending(tmp_path) -> None:
     path = tmp_path / "file.txt"
     path.write_bytes(b"first\r\nsecond\rthird\n")
     assert read_lines(str(path)) == ["first", "second", "third"]
+
+
+def test_read_lines_strips_a_leading_utf8_bom(tmp_path) -> None:
+    path = tmp_path / "words.txt"
+    path.write_bytes(b"\xef\xbb\xbf" + "admin\nsecret\n".encode("utf-8"))
+    assert read_lines(str(path)) == ["admin", "secret"]
+
+
+def test_read_lines_keeps_a_bom_that_is_not_at_the_start(tmp_path) -> None:
+    path = tmp_path / "words.txt"
+    path.write_bytes("admin\n\ufeffsecret\n".encode("utf-8"))
+    assert read_lines(str(path)) == ["admin", "\ufeffsecret"]
 
 
 def test_load_json_reads_an_object(tmp_path) -> None:
@@ -405,6 +424,13 @@ def test_load_json_accepts_a_bracket_heavy_string(tmp_path) -> None:
     payload = {"pattern": "[" * 1500 + "{" * 1500}
     path.write_text(json.dumps(payload))
     assert load_json(str(path)) == payload
+
+
+def test_load_json_accepts_a_leading_utf8_bom(tmp_path) -> None:
+    """A BOM-prefixed JSON document is a signature, not content."""
+    path = tmp_path / "file.json"
+    path.write_bytes(b"\xef\xbb\xbf" + b'{"port": 80, "host": "127.0.0.1"}\n')
+    assert load_json(str(path)) == {"port": 80, "host": "127.0.0.1"}
 
 
 def test_load_json_accepts_escaped_quotes_around_brackets(tmp_path) -> None:

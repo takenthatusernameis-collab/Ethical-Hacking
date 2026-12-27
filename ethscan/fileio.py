@@ -23,7 +23,12 @@ from typing import IO, Any, Callable, Iterable
 MAX_JSON_DEPTH = 500
 
 
-def read_text(path: str | Path, *, newline: str | None = None) -> str:
+def read_text(
+    path: str | Path,
+    *,
+    newline: str | None = None,
+    encoding: str = "utf-8",
+) -> str:
     """Read a text file leniently.
 
     The bytes that are not valid UTF-8 are replaced instead of raising a
@@ -36,11 +41,16 @@ def read_text(path: str | Path, *, newline: str | None = None) -> str:
             universal-newline translation; ``""`` preserves the file's exact
             line endings, which callers that rewrite the content in place
             need.
+        encoding: Text encoding used to decode the file. Defaults to
+            ``"utf-8"``, which preserves a leading byte-order mark. Callers
+            that ingest user-supplied lists or JSON pass ``"utf-8-sig"`` so a
+            leading UTF-8 BOM is treated as a file signature rather than as
+            content.
 
     Returns:
         The content of the file.
     """
-    with open(path, encoding="utf-8", errors="replace", newline=newline) as handle:
+    with open(path, encoding=encoding, errors="replace", newline=newline) as handle:
         return handle.read()
 
 
@@ -55,7 +65,10 @@ def read_lines(path: str | Path, *, skip_comments: bool = True) -> list[str]:
         The lines of the file, stripped, without the empty ones.
     """
     lines: list[str] = []
-    for raw_line in read_text(path).split("\n"):
+    # A UTF-8 BOM is a file signature, not a list entry: without this the
+    # first word/path/credential would carry a leading U+FEFF (and a BOM
+    #-prefixed JSON file would be rejected outright by load_json below).
+    for raw_line in read_text(path, encoding="utf-8-sig").split("\n"):
         stripped = raw_line.strip()
         if not stripped:
             continue
@@ -84,8 +97,10 @@ def load_json(path: str | Path) -> Any:
             is a ``ValueError``), or it nests too deeply to be parsed.
         OSError: The file cannot be read.
     """
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        text = handle.read()
+    # utf-8-sig strips a leading UTF-8 BOM when present and is identical to
+    # utf-8 otherwise, so a BOM-prefixed JSON document (common from Windows
+    # tools) loads instead of raising "Unexpected UTF-8 BOM".
+    text = read_text(path, encoding="utf-8-sig")
     # Guard against inputs that nest deeper than the report formatters can
     # safely render (Python's json parser may not raise RecursionError on
     # every version, and even when it parses, the formatters recurse per
