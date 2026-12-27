@@ -1,10 +1,8 @@
 # Handoff — empty `--check` fixed; coverage-gate regression from 9353a5e repaired; full gate green
 
-- HEAD `9353a5e` (controller commit: connector annotations, `_SocketLike` Protocols in smtp/ssh, radix `_as_int`, updated test fakes). Working tree has 4 modified files, uncommitted (controller commits): `ethscan/cli.py`, `ethscan/smtp.py`, `ethscan/ssh.py`, `tests/test_cli.py`.
-- Changes this session:
-  1. `ethscan/cli.py` `hash_cmd`: `if check_digest:` -> `if check_digest is not None:`. `--check=` (empty digest) previously fell through to hashing, silently ignoring the explicit `--check`; it now runs check mode and reports "Could not infer algorithm..." (or a mismatch when `--algorithm` is supplied).
-  2. `tests/test_cli.py`: two regression tests — `test_hash_check_empty_digest_reports_inference_error` and `test_hash_check_empty_digest_with_algorithm_mismatch`. Both fail on the pre-fix code (the first produces a hash report with `passwords_hashed` and no `digest`; the second follows the same falsy branch). The pre-fix hash output was reproduced manually before editing.
-  3. Coverage-gate repair: 9353a5e added `_SocketLike` Protocol stubs in `ethscan/smtp.py` (4 one-line `...` methods) and `ethscan/ssh.py` (4). Coverage counted those 8 stub bodies as uncovered, dropping TOTAL to 99% and failing `fail_under = 100`. Added `# pragma: no cover` to those 8 type-only stub lines (no behavior change). The old handoff's 100% claim predates 9353a5e, which introduced the stubs.
+- HEAD `8e9ae9c` (controller commit: hash --check empty fix, Protocol-stub pragma repair, handoff reconciliation). Working tree clean.
+- Changes this session: None (verification/gap-probing). Reconciled handoff docs to true HEAD.
+- Audited (ruled out): explicit-empty `--salt`/`--pepper` in `hash` (empty treated as absent per oracle contract; honoring empty would break 224 `oracle_verify_hash.py` cases). Empty `--check` remains the only explicit-empty option that enables a mode."
 - Verified first-hand (2026-12-27, Python 3.14.4):
   - `python -m coverage run --branch --source=ethscan -m pytest -q` + `coverage report` -> 75321 passed, 147 skipped, 0 failed (~9m21s); TOTAL 17326 stmts, 6648 branches, 0 missing, 100%, EXIT:0.
   - `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success, no issues in 493 files.
