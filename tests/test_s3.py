@@ -302,6 +302,56 @@ def test_check_bucket_public_url_error(monkeypatch) -> None:
     assert result["error"] is not None
 
 
+def test_check_bucket_public_urlopen_unexpected_status(monkeypatch) -> None:
+    """urlopen succeeding with a non-2xx, non-403 status is a failed probe."""
+    monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
+    monkeypatch.setattr(
+        "ethscan.s3.urllib.request.urlopen",
+        lambda req, timeout=None: _FakeResponse(301),
+    )
+    result = check_bucket_public("mybucket", "us-east-1", 1.0)
+    assert result["status_code"] == 301
+    assert result["exists"] is False
+    assert result["public"] is False
+    assert result["error"] == "Unexpected HTTP status 301"
+
+
+def test_check_bucket_public_httperror_server_error(monkeypatch) -> None:
+    monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
+
+    def _raise(req, timeout=None):
+        err = urllib.error.HTTPError(
+            "https://x", 500, "Internal Server Error", cast(Any, {}), None
+        )
+        err.close()
+        raise err
+
+    monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
+    result = check_bucket_public("mybucket", "us-east-1", 1.0)
+    assert result["status_code"] == 500
+    assert result["exists"] is False
+    assert result["public"] is False
+    assert result["error"] == "Server error: HTTP 500"
+
+
+def test_check_bucket_public_httperror_unexpected_status(monkeypatch) -> None:
+    monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
+
+    def _raise(req, timeout=None):
+        err = urllib.error.HTTPError(
+            "https://x", 401, "Unauthorized", cast(Any, {}), None
+        )
+        err.close()
+        raise err
+
+    monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
+    result = check_bucket_public("mybucket", "us-east-1", 1.0)
+    assert result["status_code"] == 401
+    assert result["exists"] is False
+    assert result["public"] is False
+    assert result["error"] == "Unexpected HTTP status 401"
+
+
 def test_check_bucket_public_timeout(monkeypatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
