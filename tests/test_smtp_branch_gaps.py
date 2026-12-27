@@ -65,7 +65,7 @@ def test_ehlo_capability_empty_keyword_continues(monkeypatch: pytest.MonkeyPatch
     result = smtp_mod.run_smtp(
         "mail.example.com",
         timeout=1.0,
-        connector=lambda h, p, timeout=None: sock,
+        connector=lambda _host_port, _timeout: sock,
         check_starttls=True,
         check_relay=False,
     )
@@ -109,7 +109,7 @@ def test_relay_oserror_sets_error_when_none(monkeypatch: pytest.MonkeyPatch) -> 
     result = smtp_mod.run_smtp(
         "mail.example.com",
         timeout=1.0,
-        connector=lambda h, p, timeout=None: sock,
+        connector=lambda _host_port, _timeout: sock,
         check_starttls=True,
         check_relay=True,
     )
@@ -136,7 +136,7 @@ def test_relay_generic_exception_sets_error_when_none(monkeypatch: pytest.Monkey
     result = smtp_mod.run_smtp(
         "mail.example.com",
         timeout=1.0,
-        connector=lambda h, p, timeout=None: sock,
+        connector=lambda _host_port, _timeout: sock,
         check_starttls=True,
         check_relay=True,
     )
@@ -169,7 +169,7 @@ def test_run_smtp_outer_exception_closes_socket(monkeypatch: pytest.MonkeyPatch)
         smtp_mod.run_smtp(
             "mail.example.com",
             timeout=1.0,
-            connector=lambda h, p, timeout=None: sock,
+            connector=lambda _host_port, _timeout: sock,
             check_starttls=True,
         )
     assert sock.closed is True

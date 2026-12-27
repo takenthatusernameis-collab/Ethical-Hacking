@@ -349,7 +349,7 @@ def run_oracle(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     probes: list[str] | None = None,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run Oracle reconnaissance probes against *target*.
 

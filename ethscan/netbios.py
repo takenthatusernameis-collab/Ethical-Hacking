@@ -545,7 +545,7 @@ def run_netbios(
     timeout: float = DEFAULT_TIMEOUT,
     name: str = DEFAULT_NAME,
     suffix: int = DEFAULT_SUFFIX,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run NetBIOS (NBNS) NODE STATUS reconnaissance against *target*.
 

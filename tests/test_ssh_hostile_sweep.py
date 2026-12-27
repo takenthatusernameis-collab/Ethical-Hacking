@@ -46,8 +46,8 @@ class _ScriptedSocket:
         pass
 
 
-def _connector_for(body: bytes) -> Callable[..., object]:
-    def connector(host: str, port: int, timeout: float):
+def _connector_for(body: bytes) -> Callable[[str, int, float], _ScriptedSocket]:
+    def connector(host: str, port: int, timeout: float) -> _ScriptedSocket:
         return _ScriptedSocket(body)
 
     return connector

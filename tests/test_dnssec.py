@@ -2872,7 +2872,15 @@ def test_query_raw_with_seams_retries_with_port_on_type_error() -> None:
         return {}
 
     with pytest.raises(TypeError):
-        _query_raw_with_seams(fn, "ns", "zone", 1.0, None, None, 53)
+        _query_raw_with_seams(
+            fn,
+            "ns",
+            "zone",
+            1.0,
+            lambda *args, **kwargs: None,
+            lambda *args, **kwargs: None,
+            53,
+        )
     # The first attempt fails at argument binding (``udp_query``/``tcp_query``
     # are unexpected keywords), so only the retry that re-adds ``port`` runs
     # the body -- that retry is what line 374 guards.

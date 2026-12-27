@@ -895,6 +895,10 @@ def test_run_smtp_ehlo_failure_sets_error_and_ehlo_false() -> None:
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -922,6 +926,12 @@ def test_run_smtp_vrfy_skips_empty_user() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
+        def settimeout(self, t):
+            pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -954,6 +964,10 @@ def test_run_smtp_vrfy_exception_stores_error() -> None:
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -986,6 +1000,10 @@ def test_run_smtp_relay_mail_from_exception_sets_open_relay_none_and_error() -> 
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -1019,6 +1037,10 @@ def test_run_smtp_relay_rcpt_exception_sets_open_relay_none_and_preserves_error(
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -1055,6 +1077,10 @@ def test_run_smtp_relay_failure_keeps_users_in_csv() -> None:
         def settimeout(self, t):
             pass
 
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -1107,6 +1133,10 @@ def test_run_smtp_quit_exception_ignored() -> None:
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -1155,6 +1185,10 @@ def test_run_smtp_ehlo_produces_caps_and_no_ok_first_line_skip() -> None:
     class FakeSock:
         def settimeout(self, t):
             pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self):
             pass
 
@@ -1255,6 +1289,10 @@ def test_ehlo_caps_with_short_lines_and_ok_at_idx0_skipped() -> None:
 
     class FakeSock:
         def settimeout(self, t): pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self): pass
 
     orig_send = smtp_mod._send_command
@@ -1320,6 +1358,10 @@ def test_ehlo_line_length_exactly_four_continues() -> None:
 
     class FakeSock:
         def settimeout(self, t): pass
+        def send(self, data: bytes) -> int:
+            return len(data)
+        def recv(self, n: int) -> bytes:
+            return b""
         def close(self): pass
 
     orig_send = smtp_mod._send_command

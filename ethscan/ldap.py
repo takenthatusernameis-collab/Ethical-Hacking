@@ -564,7 +564,7 @@ def run_ldap(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     ldap_version: int = DEFAULT_LDAP_VERSION,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run LDAP reconnaissance against ``target``.
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from ethscan.fileio import csv_writer
 import io
 import ipaddress
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 from collections.abc import Mapping, Sequence
 
 if TYPE_CHECKING:
@@ -93,12 +93,28 @@ class RadixResult(TypedDict):
 _parse_networks = parse_cidrs
 
 
-def _nth_bit(addr: int, bit_index: int, is_v4: bool) -> int:
+def _as_int(
+    value: int | ipaddress._BaseAddress | ipaddress._IPAddressBase,
+) -> int:
+    """Return the integer value of an address or int.
+
+    Address types implement ``__int__`` at runtime; typeshed does not model
+    the private base classes as ``SupportsInt``, so the conversion goes
+    through ``Any`` here.
+    """
+    return int(cast(Any, value))
+
+
+def _nth_bit(
+    addr: int | ipaddress._BaseAddress | ipaddress._IPAddressBase,
+    bit_index: int,
+    is_v4: bool,
+) -> int:
     """Return the value (0/1) of the bit at the given index (MSB = 0)."""
     max_bits = 32 if is_v4 else 128
     if bit_index >= max_bits:
         return 0
-    return (int(addr) >> (max_bits - 1 - bit_index)) & 1
+    return (_as_int(addr) >> (max_bits - 1 - bit_index)) & 1
 
 
 def _common_prefix_length(networks: Sequence[ipaddress._BaseNetwork]) -> int:
@@ -293,7 +309,11 @@ def _merge_networks(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddres
         merged = next_merged
 
 
-def _common_prefix_of_pair(start: int, end: int, is_v4: bool) -> int:
+def _common_prefix_of_pair(
+    start: int | ipaddress._BaseAddress | ipaddress._IPAddressBase,
+    end: int | ipaddress._BaseAddress | ipaddress._IPAddressBase,
+    is_v4: bool,
+) -> int:
     """Return the prefix length covering the range from start to end.
 
     The smallest CIDR block that contains both endpoints is their longest
@@ -305,7 +325,7 @@ def _common_prefix_of_pair(start: int, end: int, is_v4: bool) -> int:
     correct aggregate is ``/30``.
     """
     max_bits = 32 if is_v4 else 128
-    span = int(end) ^ int(start)
+    span = _as_int(end) ^ _as_int(start)
     return max(0, max_bits - span.bit_length())
 
 

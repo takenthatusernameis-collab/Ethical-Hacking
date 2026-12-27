@@ -355,7 +355,7 @@ def run_ntp(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     check_monlist: bool = True,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run NTP reconnaissance against *target*.
 

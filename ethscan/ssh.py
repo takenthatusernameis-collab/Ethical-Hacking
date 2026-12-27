@@ -8,7 +8,7 @@ import json
 import socket
 import struct
 from collections.abc import Callable, Mapping
-from typing import Any, TypedDict, cast
+from typing import Any, Protocol, TypedDict, cast
 
 from ethscan.target import parse_url, url_port, normalize_host
 
@@ -17,6 +17,15 @@ try:
     PARAMIKO_AVAILABLE = True
 except ImportError:
     PARAMIKO_AVAILABLE = False
+
+
+class _SocketLike(Protocol):
+    """Minimal socket interface used by the SSH transport helpers."""
+
+    def settimeout(self, timeout: float) -> None: ...
+    def recv(self, bufsize: int) -> bytes: ...
+    def sendall(self, data: bytes) -> None: ...
+    def close(self) -> None: ...
 
 
 class SshAlgorithms(TypedDict):
@@ -154,7 +163,7 @@ def _extract_port(target: str, default: int = DEFAULT_PORT) -> int:
     return url_port(parsed) or default
 
 
-def _ssh_banner_exchange(sock: socket.socket, timeout: float) -> str | None:
+def _ssh_banner_exchange(sock: _SocketLike, timeout: float) -> str | None:
     """Perform SSH banner exchange and return server banner."""
     sock.settimeout(timeout)
     try:
@@ -260,7 +269,7 @@ def _assess_ssh_banner(banner: str) -> list[dict[str, Any]]:
     return findings
 
 
-def _send_kexinit(sock: socket.socket) -> None:
+def _send_kexinit(sock: _SocketLike) -> None:
     """Send a minimal SSH_MSG_KEXINIT packet to trigger server's algorithm list."""
     cookie = b"\x00" * 16
 
@@ -347,7 +356,7 @@ def _send_kexinit(sock: socket.socket) -> None:
     sock.sendall(packet_len + payload)
 
 
-def _read_packet(sock: socket.socket) -> bytes | None:
+def _read_packet(sock: _SocketLike) -> bytes | None:
     """Read a single SSH packet and return its payload."""
     try:
         length_bytes = sock.recv(4)
@@ -482,8 +491,8 @@ def _ssh_connect(
     host: str,
     port: int,
     timeout: float,
-    connector: Callable[[str, int, float], socket.socket] | None = None,
-) -> socket.socket:
+    connector: Callable[[str, int, float], _SocketLike] | None = None,
+) -> _SocketLike:
     """Open a TCP connection to the SSH server.
 
     Tests may provide a ``connector`` callable that returns a socket-like
@@ -499,7 +508,7 @@ def run_ssh(
     target: str,
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
-    connector: Callable[[str, int, float], socket.socket] | None = None,
+    connector: Callable[[str, int, float], _SocketLike] | None = None,
 ) -> SshResult:
     """Run SSH security assessment against a target.
 
@@ -532,7 +541,7 @@ def run_ssh(
         "error": None,
     }
 
-    sock = None
+    sock: _SocketLike | None = None
     try:
         sock = _ssh_connect(host, resolved_port, timeout, connector)
         banner = _ssh_banner_exchange(sock, timeout)

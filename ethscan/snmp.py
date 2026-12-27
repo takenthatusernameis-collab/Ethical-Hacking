@@ -508,7 +508,7 @@ def _probe_community(
     port: int,
     community: str,
     timeout: float,
-    connector,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None,
 ) -> dict[str, Any]:
     """Probe a single community string with v2c first, then v1."""
     entry: dict[str, Any] = {
@@ -602,7 +602,7 @@ def run_snmp(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     communities: list[str] | None = None,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run SNMP reconnaissance against *target*.
 

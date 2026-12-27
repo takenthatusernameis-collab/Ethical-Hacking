@@ -3767,7 +3767,7 @@ def hash_cmd(
     salt: str | None,
     pepper: str | None,
     iterations: int | None,
-    check_digest: bool,
+    check_digest: str | None,
     fmt: str,
     output_fmt: str | None,
     out_path: str | None,

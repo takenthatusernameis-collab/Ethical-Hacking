@@ -714,7 +714,7 @@ def run_smb2(
     port: int | None = None,
     timeout: float = DEFAULT_TIMEOUT,
     dialects: tuple[int, ...] = DEFAULT_SMB2_DIALECTS,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run an SMB2/SMB3 ``SMB2_NEGOTIATE`` probe against ``target``.
 
@@ -793,7 +793,7 @@ def run_smb(
     dialects: tuple[str, ...] | None = None,
     smb2: bool = False,
     smb2_dialects: tuple[int, ...] | None = None,
-    connector=None,
+    connector: Callable[[str, int, bytes, float], tuple[bytes | None, str | None]] | None = None,
 ) -> dict[str, Any]:
     """Run SMB reconnaissance probes against ``target``.
 

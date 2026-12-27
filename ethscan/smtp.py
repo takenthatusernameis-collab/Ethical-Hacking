@@ -21,9 +21,19 @@ import re
 import socket
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Protocol
 
 from ethscan.target import TargetSpecError, check_port, parse_url, url_port
+
+
+class _SocketLike(Protocol):
+    """Minimal socket interface used by the SMTP transport helpers."""
+
+    def settimeout(self, timeout: float) -> None: ...
+    def recv(self, bufsize: int) -> bytes: ...
+    def send(self, data: bytes) -> int: ...
+    def close(self) -> None: ...
+
 
 DEFAULT_PORT = 25
 DEFAULT_TIMEOUT = 2.0
@@ -116,7 +126,7 @@ def _parse_smtp_response(lines: list[str]) -> tuple[int, str, bool]:
     return code, message, complete
 
 
-def _read_response(sock: socket.socket, timeout: float, max_lines: int = 100) -> list[str]:
+def _read_response(sock: _SocketLike, timeout: float, max_lines: int = 100) -> list[str]:
     """Read a complete SMTP response (all continuation lines) from *sock*.
 
     A response is complete once a line whose fourth character is a space
@@ -158,7 +168,7 @@ def _read_response(sock: socket.socket, timeout: float, max_lines: int = 100) ->
     return lines
 
 
-def _send_command(sock: socket.socket, command: str, timeout: float) -> list[str]:
+def _send_command(sock: _SocketLike, command: str, timeout: float) -> list[str]:
     """Send *command* over *sock* and return the parsed response lines."""
     sock.settimeout(timeout)
     data = (command + "\r\n").encode("utf-8")
@@ -175,8 +185,8 @@ def _connect(
     host: str,
     port: int,
     timeout: float,
-    connector: Callable[[tuple[str, int], float], socket.socket] = socket.create_connection,
-) -> socket.socket:
+    connector: Callable[[tuple[str, int], float], _SocketLike] = socket.create_connection,
+) -> _SocketLike:
     """Open a TCP connection to the SMTP server (injectable for tests)."""
     return connector((host, port), timeout)
 
@@ -258,7 +268,7 @@ def run_smtp(
     check_starttls: bool = True,
     check_relay: bool = True,
     ehlo_name: str = DEFAULT_EHLO_NAME,
-    connector: Callable[[tuple[str, int], float], socket.socket] = socket.create_connection,
+    connector: Callable[[tuple[str, int], float], _SocketLike] = socket.create_connection,
 ) -> dict[str, Any]:
     """Run SMTP reconnaissance against *target*.
 
@@ -294,7 +304,7 @@ def run_smtp(
         "error": None,
     }
 
-    sock: socket.socket | None = None
+    sock: _SocketLike | None = None
     try:
         sock = _connect(host, server_port, timeout, connector=connector)
         results["connected"] = True
