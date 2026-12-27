@@ -1,7 +1,7 @@
 # Next task — none pending; repo fully green (75310 passed, 0 failed)
 
 ## State
-- Branch `main`; HEAD `e990192` (== origin/main, up to date). Working tree has one pending hygiene change: removed a duplicated `# pragma: no cover` comment in `ethscan/mssql.py:602` (no behavior change). No other `ethscan/`, oracle, README, workflow, or test changes outstanding.
+- Branch `main`; HEAD `d443760` (== origin/main, up to date). Working tree clean; the one-line `ethscan/mssql.py:602` `# pragma: no cover` duplication cleanup is committed in `d443760` (no behavior change). No other `ethscan/`, oracle, README, workflow, or test changes outstanding.
 - Full gate re-verified first-hand this session: pytest 75310 passed / 151 skipped / 0 failed; mypy clean (435 files); ruff clean; check_readme 54 commands, 0 drift; all 58 oracle_verify_*.py exit 0. Coverage not re-measured (not installed); prior TOTAL 100% (17306 stmts, 6646 branches, 0 missing) logically still holds.
 
 ## Task
