@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from ethscan.target import TargetSpecError, check_target_host, parse_url
+from ethscan.target import TargetSpecError, check_target_host, parse_url, url_port
 
 DEFAULT_TIMEOUT = 5.0
 DEFAULT_MAX_WORKERS = 20
@@ -149,6 +149,12 @@ def _normalize_target(target: str) -> str:
         normalized = "https://" + normalized
     check_target_host(normalized)
     parsed = parse_url(normalized)
+    # Reject an embedded port that is not a valid port number: s3 ignores the
+    # port of the target (it always connects to 80 or 443 based on the
+    # scheme), so a malformed port would otherwise be silently dropped
+    # instead of being reported as a usage error, exactly like every other
+    # target-based command.
+    url_port(parsed)
     # Use only the parsed hostname, never the raw netloc: ``urlparse`` returns
     # an empty ``hostname`` for an authority that carries no host (e.g.
     # ``https://:8080`` or ``https://user@:8080``), and falling back to the
