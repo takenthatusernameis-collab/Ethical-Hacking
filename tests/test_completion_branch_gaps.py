@@ -55,7 +55,7 @@ def _make_cli() -> click.Command:
     return grp
 
 
-def _monkeypatch_home(monkeypatch, fake_home: Path) -> None:
+def _monkeypatch_home(monkeypatch: pytest.MonkeyPatch, fake_home: Path) -> None:
     """Redirect ``~`` expansion to ``fake_home`` for the duration of a test."""
     original_expanduser = os.path.expanduser
 
@@ -69,7 +69,9 @@ def _monkeypatch_home(monkeypatch, fake_home: Path) -> None:
     monkeypatch.setattr(os.path, "expanduser", fake_expanduser)
 
 
-def test_detect_shell_returns_none_for_unknown_shell(monkeypatch) -> None:
+def test_detect_shell_returns_none_for_unknown_shell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A set-but-unrecognized ``$SHELL`` yields ``None`` (line 77).
 
     ``install_completion`` relies on this to produce a helpful "specify
@@ -79,7 +81,9 @@ def test_detect_shell_returns_none_for_unknown_shell(monkeypatch) -> None:
     assert detect_shell() is None
 
 
-def test_detect_shell_returns_name_for_known_shell(monkeypatch) -> None:
+def test_detect_shell_returns_name_for_known_shell(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A recognized ``$SHELL`` returns its base name (complements the gap above)."""
     monkeypatch.setenv("SHELL", "/usr/bin/zsh")
     assert detect_shell() == "zsh"
@@ -96,7 +100,7 @@ def test_install_completion_rejects_unsupported_shell_directly() -> None:
 
 
 def test_install_completion_appends_to_existing_rc_without_source_line(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Appending to an existing RC file that lacks the source line.
 
@@ -129,7 +133,9 @@ def test_install_completion_appends_to_existing_rc_without_source_line(
     assert "_ethscan_completion" in script_path.read_text(encoding="utf-8")
 
 
-def test_install_completion_preserves_empty_existing_rc(monkeypatch, tmp_path) -> None:
+def test_install_completion_preserves_empty_existing_rc(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """An existing but empty RC file (no source line) is appended to.
 
     Complements the non-empty case above: with empty content the
@@ -154,7 +160,7 @@ def test_install_completion_preserves_empty_existing_rc(monkeypatch, tmp_path) -
 
 
 def test_install_completion_tolerates_non_utf8_rc_without_trailing_newline(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A non-UTF-8 RC file without a trailing newline installs losslessly.
 
@@ -184,7 +190,7 @@ def test_install_completion_tolerates_non_utf8_rc_without_trailing_newline(
 
 
 def test_install_completion_tolerates_non_utf8_rc_with_trailing_newline(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A non-UTF-8 RC file already ending in a newline installs losslessly.
 

@@ -20,6 +20,7 @@ notes of the report, never raised.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 import json
 import socket
 from pathlib import Path
@@ -43,7 +44,7 @@ pytestmark = pytest.mark.usefixtures("no_external_network")
 
 
 @pytest.fixture(autouse=True)
-def _restore_default_socket_timeout():
+def _restore_default_socket_timeout() -> Iterator[None]:
     """Restore the process-wide default socket timeout after every check.
 
     The resolution helpers call ``socket.setdefaulttimeout()``, which changes
@@ -65,14 +66,14 @@ def _run_cli(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
-def _hostile_transport(monkeypatch, seam: str) -> None:
+def _hostile_transport(monkeypatch: pytest.MonkeyPatch, seam: str) -> None:
     """Make the transport at *seam* fail with an error type the module ignores.
 
     A failure the module does not know is the interesting one: it has to be
     reported through the module's own failure field, never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(seam, boom)
@@ -85,7 +86,9 @@ def _write_json(tmp_path: Path, name: str, payload: dict[str, Any]) -> str:
     return str(path)
 
 
-def test_vuln_cli_reports_a_failed_service_detection(monkeypatch) -> None:
+def test_vuln_cli_reports_a_failed_service_detection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The vuln command reports a failed service detection and exits 0.
 
     vuln detects the services of the target with the service module; a
@@ -184,7 +187,9 @@ def test_vuln_cli_reports_service_entries_that_are_not_objects(tmp_path: Path) -
     assert "Service data holds entries that are not objects" in report["notes"]
 
 
-def test_report_cli_reports_a_failed_scan(monkeypatch) -> None:
+def test_report_cli_reports_a_failed_scan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The report command reports a failed scan and exits 0.
 
     The report command scans the ports of the target with the scanner
@@ -202,7 +207,9 @@ def test_report_cli_reports_a_failed_scan(monkeypatch) -> None:
     assert all(not entry["open"] for entry in report["scan"]["details"])
 
 
-def test_recon_cli_reports_the_failure_of_every_module(monkeypatch) -> None:
+def test_recon_cli_reports_the_failure_of_every_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The recon command reports the failure of every module it runs.
 
     Each module of a recon run keeps its own failure signal: the subdomains
@@ -230,7 +237,9 @@ def test_recon_cli_reports_the_failure_of_every_module(monkeypatch) -> None:
     assert report["trace"]["reached"] is False
 
 
-def test_recon_cli_reports_a_failed_module(monkeypatch) -> None:
+def test_recon_cli_reports_a_failed_module(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """The recon command reports a module that fails and exits 0.
 
     A module that cannot run at all is caught by the recon module and

@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+import pytest
 
+from pathlib import Path
 from typing import Any, cast
 
 from ethscan.hash import (
@@ -125,33 +127,31 @@ def test_normalize_passwords_non_list_returns_empty() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_load_passwords_from_file_basic(tmp_path) -> None:
+def test_load_passwords_from_file_basic(tmp_path: Path) -> None:
     path = tmp_path / "passwords.txt"
     path.write_text("password\n123456\n", encoding="utf-8")
     assert load_passwords_from_file(str(path)) == ["password", "123456"]
 
 
-def test_load_passwords_from_file_strips_and_skips_empty(tmp_path) -> None:
+def test_load_passwords_from_file_strips_and_skips_empty(tmp_path: Path) -> None:
     path = tmp_path / "passwords.txt"
     path.write_text("  password  \n\n   \nsecret\n", encoding="utf-8")
     assert load_passwords_from_file(str(path)) == ["password", "secret"]
 
 
-def test_load_passwords_from_file_empty_file(tmp_path) -> None:
+def test_load_passwords_from_file_empty_file(tmp_path: Path) -> None:
     path = tmp_path / "empty.txt"
     path.write_text("", encoding="utf-8")
     assert load_passwords_from_file(str(path)) == []
 
 
-def test_load_passwords_from_file_missing_raises(tmp_path) -> None:
-    import pytest
-
+def test_load_passwords_from_file_missing_raises(tmp_path: Path) -> None:
     missing = tmp_path / "does-not-exist.txt"
     with pytest.raises(FileNotFoundError):
         load_passwords_from_file(str(missing))
 
 
-def test_load_passwords_from_file_preserves_special_characters(tmp_path) -> None:
+def test_load_passwords_from_file_preserves_special_characters(tmp_path: Path) -> None:
     path = tmp_path / "passwords.txt"
     path.write_text("p@ss|word\n#notacomment\n", encoding="utf-8")
     assert load_passwords_from_file(str(path)) == ["p@ss|word", "#notacomment"]
@@ -913,7 +913,9 @@ def test_compute_pbkdf2_hash_sha256_iteration_cap() -> None:
         assert "<= 1000000" in str(exc)
 
 
-def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap(monkeypatch) -> None:
+def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import ethscan.hash
 
     # Force the pure-Python path: platforms whose OpenSSL exposes MD4 would
@@ -942,7 +944,9 @@ def test_compute_pbkdf2_hash_md4_pure_python_iteration_cap(monkeypatch) -> None:
     assert calls == [100_000]
 
 
-def test_compute_pbkdf2_hash_md4_hashlib_iteration_cap(monkeypatch) -> None:
+def test_compute_pbkdf2_hash_md4_hashlib_iteration_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import ethscan.hash
 
     # When hashlib exposes MD4, the implementation-aware ceiling is 1M.
@@ -1654,15 +1658,11 @@ def test_format_check_report_csv_non_dict_data() -> None:
 
 
 def test_compute_hash_unsupported_algorithm_raises() -> None:
-    import pytest
-
     with pytest.raises(ValueError, match="Unsupported algorithm"):
         _compute_hash("password", "ripemd160")
 
 
 def test_compute_password_hash_salt_and_pepper_unsupported_algorithm_raises() -> None:
-    import pytest
-
     with pytest.raises(ValueError, match="does not support HMAC"):
         _compute_password_hash("password", "ntlm", salt="saltvalue", pepper="pepper")
 
@@ -1700,7 +1700,9 @@ def test_infer_algorithm_accepts_surrounding_whitespace() -> None:
     assert _infer_algorithm("  " + "a" * 32 + "\n") == "md5"
 
 
-def test_infer_algorithm_multiple_matches_without_md5(monkeypatch) -> None:
+def test_infer_algorithm_multiple_matches_without_md5(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import ethscan.hash
 
     # Two distinct keys share a length and neither is md5, so the

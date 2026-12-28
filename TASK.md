@@ -3598,3 +3598,35 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75321 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Sun Dec 28 2026, strict no-untyped-def batch)
+
+## This session
+- No prior concrete agent assignment existed (HANDOFF_NEXT/NEXT_TASK said "none pending"). Selected the explicitly offered optional forward task: incremental migration toward `disallow_untyped_defs` for tests, batched by module. Closed 36 untyped-def errors across 5 small test files (annotations only; no runtime behavior change):
+  - `tests/test_cli_aggregator_unreachable_sweep.py` (7): fixture `-> Iterator[None]`, `_hostile_transport(monkeypatch: pytest.MonkeyPatch, ...)`, nested `boom` annotations, 4 test signatures.
+  - `tests/test_completion_branch_gaps.py` (7): helper + 2 detect_shell + 3 install tests (`monkeypatch: pytest.MonkeyPatch`, `tmp_path: Path`).
+  - `tests/test_dns_hostile_sweep.py` (7): 3 test signatures, nested `boom`/`garbage`/`BoomResolver` annotations; added top-level `import pytest`.
+  - `tests/test_max_workers_siblings_nonpositive.py` (7): 7 parametrized tests (`monkeypatch: pytest.MonkeyPatch, workers: int`).
+  - `tests/test_hash.py` (8): 5 `tmp_path: Path`, 3 `monkeypatch: pytest.MonkeyPatch`; added top-level pytest/Path imports, removed 3 redundant local imports.
+- Independently re-verified the FULL gate after the batch: `python -m pytest -q` → 75321 passed, 147 skipped, 0 failed (~7m58s); `coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (17326 stmts, 6648 branches, 0 missing); `mypy ethscan/ tests/` → Success, 435 files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `check_readme.py` → 54 commands, no drift; `scripts/verify_oracles.sh` → all 58 exit 0.
+- Strict-batch progress: `mypy --disallow-untyped-defs tests/` → 4144 errors/86 files before, 4108/81 after (-36/-5). Focused: 231 passed on the 5 edited files; strict mypy clean on the 5; ruff clean.
+- No functional gap reproduced; known limitations unchanged (`oracle`/`postgresql` empty-target in-band exit 0, `cli.py:4318` unreachable guard, PBKDF2+NTLM unsupported). No `.github/workflows/**` modification. No manual commit (controller commits); 5 test files left uncommitted.
+
+## What was actually verified (evidence)
+- Full pytest 75321/147/0; coverage TOTAL 100% (17326/6648/0); global mypy clean (435 files); ruff clean; check_readme 54/54 no drift; all 58 oracles exit 0; focused 231 passed; strict mypy clean on the 5 edited files.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- All prior closed angles stand. No source/behavior change was made this session, so no prior probe was invalidated.
+- Verification-only repetition avoided beyond the single full re-verification needed to confirm the true state.
+
+## Next task
+- **Continue the incremental `disallow_untyped_defs` batch** with the next five smallest files (36 errors total), one file per edit, verifying each with `python -m mypy --disallow-untyped-defs <file>`, `python -m ruff check <file>`, focused pytest, then the full gate:
+  - `tests/test_dns_run_property.py` (8)
+  - `tests/test_mongodb_branch_gaps.py` (8)
+  - `tests/test_osdetect_branch_gaps.py` (8)
+  - `tests/test_cli_cov_gaps.py` (10)
+  - `tests/test_urlcheck.py` (10)
+- Optional after the batch: add per-module mypy overrides (or a documented gate invocation) so migrated modules stay enforced; do not enable `disallow_untyped_defs` globally in one step (4108 errors / 81 files remain). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

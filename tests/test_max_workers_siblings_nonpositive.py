@@ -41,7 +41,9 @@ NON_POSITIVE = [0, -1, -100]
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_run_brute_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_run_brute_non_positive_workers_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
     monkeypatch.setattr(
         brute_mod,
         "_attempt_ftp",
@@ -66,7 +68,9 @@ def test_run_brute_non_positive_workers_does_not_crash(monkeypatch, workers) -> 
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_run_stale_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_run_stale_non_positive_workers_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
     monkeypatch.setattr(
         stale_mod,
         "resolve_domain_all",
@@ -88,7 +92,7 @@ def test_run_stale_non_positive_workers_does_not_crash(monkeypatch, workers) -> 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
 def test_run_dnsbrute_non_positive_workers_does_not_crash(
-    monkeypatch, workers
+    monkeypatch: pytest.MonkeyPatch, workers: int
 ) -> None:
     monkeypatch.setattr(
         dnsbrute_mod,
@@ -111,7 +115,9 @@ def test_run_dnsbrute_non_positive_workers_does_not_crash(
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_run_s3_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_run_s3_non_positive_workers_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
     monkeypatch.setattr(
         s3_mod,
         "check_bucket_public",
@@ -131,7 +137,7 @@ def test_run_s3_non_positive_workers_does_not_crash(monkeypatch, workers) -> Non
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
 def test_run_subdomains_non_positive_workers_does_not_crash(
-    monkeypatch, workers
+    monkeypatch: pytest.MonkeyPatch, workers: int
 ) -> None:
     monkeypatch.setattr(
         subdomains_mod,
@@ -146,7 +152,9 @@ def test_run_subdomains_non_positive_workers_does_not_crash(
 
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
-def test_run_subtake_non_positive_workers_does_not_crash(monkeypatch, workers) -> None:
+def test_run_subtake_non_positive_workers_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch, workers: int
+) -> None:
     monkeypatch.setattr(
         subtake_mod,
         "resolve_cname",
@@ -171,7 +179,7 @@ def test_run_subtake_non_positive_workers_does_not_crash(monkeypatch, workers) -
 
 @pytest.mark.parametrize("workers", NON_POSITIVE)
 def test_enumerate_tls_non_positive_workers_does_not_crash(
-    monkeypatch, workers
+    monkeypatch: pytest.MonkeyPatch, workers: int
 ) -> None:
     monkeypatch.setattr(
         tls_mod,

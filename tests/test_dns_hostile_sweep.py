@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import socket
 
+import pytest
 
 from ethscan import dns
 
@@ -10,8 +11,10 @@ from ethscan import dns
 TARGET = "example.com"
 
 
-def test_hostile_socket_failure_not_raised(monkeypatch) -> None:
-    def boom(*a, **k):
+def test_hostile_socket_failure_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def boom(*a: object, **k: object) -> None:
         raise OSError("network unreachable")
 
     monkeypatch.setattr(socket, "getaddrinfo", boom)
@@ -23,8 +26,10 @@ def test_hostile_socket_failure_not_raised(monkeypatch) -> None:
         assert isinstance(result.get("records"), dict)
 
 
-def test_hostile_socket_garbage_not_raised(monkeypatch) -> None:
-    def garbage(*a, **k):
+def test_hostile_socket_garbage_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def garbage(*a: object, **k: object) -> list[tuple[object, ...]]:
         return [("garbage",)] * 5
 
     monkeypatch.setattr(socket, "getaddrinfo", garbage)
@@ -34,17 +39,19 @@ def test_hostile_socket_garbage_not_raised(monkeypatch) -> None:
     assert isinstance(result.get("records"), dict)
 
 
-def test_hostile_dnspython_failure_not_raised(monkeypatch) -> None:
+def test_hostile_dnspython_failure_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [])
 
     dns_pkg = getattr(dns, "dns", None)
     resolver_mod = getattr(dns_pkg, "resolver", None)
     if dns.DNS_AVAILABLE and resolver_mod is not None:
         class BoomResolver:
-            def __init__(self, *a, **k):
+            def __init__(self, *a: object, **k: object) -> None:
                 pass
 
-            def resolve(self, *a, **k):
+            def resolve(self, *a: object, **k: object) -> None:
                 raise RuntimeError("boom")
 
         monkeypatch.setattr(resolver_mod, "Resolver", BoomResolver)
