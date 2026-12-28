@@ -280,7 +280,7 @@ def test_fetch_cert_data_custom_api_url() -> None:
 
     called_url = []
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> Any:
         called_url.append(req.full_url)
         return mock_urlopen
 
@@ -387,7 +387,7 @@ def test_get_cached_or_fetch_cache_hit(tmp_path) -> None:
     assert result["count"] == 1
 
 
-def test_get_cached_or_fetch_cache_miss_fetches(monkeypatch) -> None:
+def test_get_cached_or_fetch_cache_miss_fetches(monkeypatch: Any) -> None:
     entry = {"name_value": "sub.example.com"}
     mock_data = json.dumps([entry]).encode("utf-8")
     mock_urlopen = MagicMock()
@@ -402,7 +402,7 @@ def test_get_cached_or_fetch_cache_miss_fetches(monkeypatch) -> None:
     assert result["count"] == 1
 
 
-def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path: Any) -> None:
     cache_file = tmp_path / "cert_cache.json"
     cache_file.write_text("{}")
 
@@ -415,7 +415,7 @@ def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
     assert result["cached"] is False
 
 
-def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path: Any) -> None:
     cached_data = {
         "domain": "example.com",
         "entries": [{"name_value": "cached.example.com"}],
@@ -433,7 +433,7 @@ def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path) -> None:
     assert result["count"] == 1
 
 
-def test_get_cached_or_fetch_no_cache_disabled(monkeypatch) -> None:
+def test_get_cached_or_fetch_no_cache_disabled(monkeypatch: Any) -> None:
     entry = {"name_value": "sub.example.com"}
     mock_data = json.dumps([entry]).encode("utf-8")
     mock_urlopen = MagicMock()
@@ -572,7 +572,7 @@ def test_run_cert_offline_target() -> None:
     assert any("Could not resolve" in note for note in result["notes"])
 
 
-def test_run_cert_success(monkeypatch) -> None:
+def test_run_cert_success(monkeypatch: Any) -> None:
     entry = {"name_value": "www.example.com"}
     mock_data = json.dumps([entry]).encode("utf-8")
     mock_urlopen = MagicMock()
@@ -592,7 +592,7 @@ def test_run_cert_success(monkeypatch) -> None:
     assert result["subdomains"] == ["www.example.com"]
 
 
-def test_run_cert_url_target(monkeypatch) -> None:
+def test_run_cert_url_target(monkeypatch: Any) -> None:
     mock_data = json.dumps([]).encode("utf-8")
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = mock_data
@@ -607,7 +607,7 @@ def test_run_cert_url_target(monkeypatch) -> None:
     assert result["ip"] == "93.184.216.34"
 
 
-def test_run_cert_cached_result(monkeypatch, tmp_path) -> None:
+def test_run_cert_cached_result(monkeypatch: Any, tmp_path: Any) -> None:
     cached_data = {
         "domain": "example.com",
         "entries": [{"name_value": "cached.example.com"}],
@@ -627,14 +627,14 @@ def test_run_cert_cached_result(monkeypatch, tmp_path) -> None:
     assert any("cache" in note.lower() for note in result["notes"])
 
 
-def test_run_cert_custom_api_url(monkeypatch) -> None:
+def test_run_cert_custom_api_url(monkeypatch: Any) -> None:
     mock_data = json.dumps([]).encode("utf-8")
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = mock_data
 
     called_url = []
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> Any:
         called_url.append(req.full_url)
         return mock_urlopen
 
@@ -648,7 +648,7 @@ def test_run_cert_custom_api_url(monkeypatch) -> None:
     assert called_url[0].startswith("https://custom.example.com/")
 
 
-def test_run_cert_api_fails_offline_fallback(monkeypatch, tmp_path) -> None:
+def test_run_cert_api_fails_offline_fallback(monkeypatch: Any, tmp_path: Any) -> None:
     cached_data = {
         "domain": "example.com",
         "entries": [{"name_value": "cached.example.com"}],
@@ -670,7 +670,7 @@ def test_run_cert_api_fails_offline_fallback(monkeypatch, tmp_path) -> None:
     assert any("offline fallback" in note.lower() for note in result["notes"])
 
 
-def test_run_cert_no_cache(monkeypatch) -> None:
+def test_run_cert_no_cache(monkeypatch: Any) -> None:
     mock_data = json.dumps([]).encode("utf-8")
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = mock_data
@@ -952,10 +952,10 @@ def test_format_cert_report_csv_non_dict_data() -> None:
     assert reader[1] == ["", "", "", ""]
 
 
-def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch: Any) -> None:
     """A resolver that fails with an unknown error type is a failed lookup, not a raise."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile resolver")
 
     monkeypatch.setattr("ethscan.cert.socket.getaddrinfo", boom)
@@ -968,14 +968,14 @@ def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
     assert any("Could not resolve host" in note for note in result["notes"])
 
 
-def test_resolver_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_unnamed_type_is_reported(monkeypatch: Any) -> None:
     """A resolver that fails with an unnamed error type is reported, not raised.
 
     A TypeError from getaddrinfo used to escape _resolve_host's narrow except
     tuple and crash run_cert; it is now reported as a failed lookup.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise TypeError("hostile resolver")
 
     monkeypatch.setattr("ethscan.cert.socket.getaddrinfo", boom)
