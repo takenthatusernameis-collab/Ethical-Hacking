@@ -199,14 +199,14 @@ def test_format_dnssec_report_markdown_query_failed() -> None:
     assert "*Query failed: no response*" in output
 
 
-def test_run_dnssec_offline_basic(monkeypatch) -> None:
-    def mock_query_dnskey_raw(nameserver, domain, timeout):
+def test_run_dnssec_offline_basic(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query_dnskey_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         return {"success": True, "keys": [{"name": "example.com.", "flags": 257, "protocol": 3, "algorithm": 8, "algorithm_name": "RSASHA256", "key_tag": 12345, "key_data": "abc123"}], "error": None}
 
-    def mock_query_ds_raw(nameserver, domain, timeout):
+    def mock_query_ds_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         return {"success": True, "records": [{"name": "example.com.", "key_tag": 12345, "algorithm": 8, "algorithm_name": "RSASHA256", "digest_type": 2, "digest_type_name": "SHA-256", "digest": "abcdef123456"}], "error": None}
 
-    def mock_resolve_nameservers(domain, timeout):
+    def mock_resolve_nameservers(domain: Any, timeout: Any) -> Any:
         return ["8.8.8.8"]
 
     monkeypatch.setattr("ethscan.dnssec._query_dnskey_raw", mock_query_dnskey_raw)
@@ -228,8 +228,8 @@ def test_run_dnssec_offline_basic(monkeypatch) -> None:
     assert len(cast("list[object]", results["notes"])) > 0
 
 
-def test_run_dnssec_no_dnspython_no_server(monkeypatch) -> None:
-    def mock_resolve_nameservers(domain, timeout):
+def test_run_dnssec_no_dnspython_no_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_nameservers(domain: Any, timeout: Any) -> Any:
         return []
 
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", mock_resolve_nameservers)
@@ -245,18 +245,18 @@ def test_run_dnssec_no_dnspython_no_server(monkeypatch) -> None:
     assert results["dnspython_available"] is False
 
 
-def test_run_dnssec_stdlib_custom_server(monkeypatch) -> None:
+def test_run_dnssec_stdlib_custom_server(monkeypatch: pytest.MonkeyPatch) -> None:
     received: list[tuple[str, str, str]] = []
 
-    def mock_query_dnskey_raw(nameserver, domain, timeout):
+    def mock_query_dnskey_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         received.append(("dnskey", nameserver, domain))
         return {"success": True, "keys": [{"name": "example.com."}], "error": None}
 
-    def mock_query_ds_raw(nameserver, domain, timeout):
+    def mock_query_ds_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         received.append(("ds", nameserver, domain))
         return {"success": True, "records": [{"name": "example.com."}], "error": None}
 
-    def mock_resolve_nameservers(domain, timeout):
+    def mock_resolve_nameservers(domain: Any, timeout: Any) -> Any:
         raise AssertionError("resolver must not be used when a custom server is supplied")
 
     monkeypatch.setattr("ethscan.dnssec._query_dnskey_raw", mock_query_dnskey_raw)
@@ -275,11 +275,11 @@ def test_run_dnssec_stdlib_custom_server(monkeypatch) -> None:
     assert cast("dict[str, object]", chain[1])["zone"] == "com"
 
 
-def test_run_dnssec_with_dnspython_mocked(monkeypatch) -> None:
-    def mock_query_dnskey_dnspython(domain, server, timeout):
+def test_run_dnssec_with_dnspython_mocked(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query_dnskey_dnspython(domain: Any, server: Any, timeout: Any) -> Any:
         return {"success": True, "keys": [{"name": "example.com.", "flags": 257, "protocol": 3, "algorithm": 8, "algorithm_name": "RSASHA256", "key_tag": 12345, "key_data": "abc123"}], "error": None}
 
-    def mock_query_ds_dnspython(domain, server, timeout):
+    def mock_query_ds_dnspython(domain: Any, server: Any, timeout: Any) -> Any:
         return {"success": True, "records": [{"name": "example.com.", "key_tag": 12345, "algorithm": 8, "algorithm_name": "RSASHA256", "digest_type": 2, "digest_type_name": "SHA-256", "digest": "abcdef123456"}], "error": None}
 
     monkeypatch.setattr("ethscan.dnssec._query_dnskey_dnspython", mock_query_dnskey_dnspython)
@@ -298,21 +298,21 @@ def test_run_dnssec_with_dnspython_mocked(monkeypatch) -> None:
     assert len(cast("list[object]", ds["records"])) == 1
 
 
-def test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot(monkeypatch) -> None:
+def test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot(monkeypatch: pytest.MonkeyPatch) -> None:
     # _get_parent_zone("com") == ".", so the parent-zone DS lookup must be
     # skipped (the false branch of the ``if parent != "."`` guard) when
     # dnspython is unavailable and a custom server is supplied.
     received: list[tuple[str, str, str]] = []
 
-    def mock_query_dnskey_raw(nameserver, domain, timeout):
+    def mock_query_dnskey_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         received.append(("dnskey", nameserver, domain))
         return {"success": True, "keys": [{"name": "com."}], "error": None}
 
-    def mock_query_ds_raw(nameserver, domain, timeout):
+    def mock_query_ds_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         received.append(("ds", nameserver, domain))
         raise AssertionError("DS query must not be issued for parent zone '.'")
 
-    def mock_resolve_nameservers(domain, timeout):
+    def mock_resolve_nameservers(domain: Any, timeout: Any) -> Any:
         raise AssertionError("resolver must not be used when a custom server is supplied")
 
     monkeypatch.setattr("ethscan.dnssec._query_dnskey_raw", mock_query_dnskey_raw)
@@ -328,14 +328,14 @@ def test_run_dnssec_stdlib_skips_ds_for_parent_zone_dot(monkeypatch) -> None:
     assert ds["error"] is None
 
 
-def test_run_dnssec_url_target(monkeypatch) -> None:
-    def mock_query_dnskey_raw(nameserver, domain, timeout):
+def test_run_dnssec_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query_dnskey_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         return {"success": True, "keys": [], "error": None}
 
-    def mock_query_ds_raw(nameserver, domain, timeout):
+    def mock_query_ds_raw(nameserver: Any, domain: Any, timeout: Any) -> Any:
         return {"success": True, "records": [], "error": None}
 
-    def mock_resolve_nameservers(domain, timeout):
+    def mock_resolve_nameservers(domain: Any, timeout: Any) -> Any:
         return ["8.8.8.8"]
 
     monkeypatch.setattr("ethscan.dnssec._query_dnskey_raw", mock_query_dnskey_raw)
@@ -851,7 +851,7 @@ def test_parse_ds_response_wrong_record_type() -> None:
     assert res["records"] == []
 
 
-def _mock_udp_sock(recvfrom_ret=None, recvfrom_exc=None):
+def _mock_udp_sock(recvfrom_ret: Any=None, recvfrom_exc: Any=None) -> Any:
     inst = MagicMock()
     inst.__enter__.return_value = inst
     if recvfrom_exc is not None:
@@ -892,38 +892,38 @@ def test_query_udp_oserror() -> None:
         assert _query_udp("1.2.3.4", b"q", 1.0) is None
 
 
-def _mock_tcp_sock(recv_side_effect):
+def _mock_tcp_sock(recv_side_effect: Any) -> Any:
     inst = MagicMock()
     inst.__enter__.return_value = inst
     inst.recv.side_effect = recv_side_effect
     return inst
 
 
-def test_query_tcp_success(monkeypatch) -> None:
+def test_query_tcp_success(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if n == 2:
                 return struct.pack(">H", 5)
             return b"hello"
@@ -940,31 +940,31 @@ def test_query_tcp_success(monkeypatch) -> None:
     assert r == b"hello"
 
 
-def test_query_tcp_short_length_prefix(monkeypatch) -> None:
+def test_query_tcp_short_length_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"\x00"
 
     monkeypatch.setattr(
@@ -978,31 +978,31 @@ def test_query_tcp_short_length_prefix(monkeypatch) -> None:
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_truncated_data(monkeypatch) -> None:
+def test_query_tcp_truncated_data(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if n == 2:
                 return struct.pack(">H", 10)
             if not hasattr(self, "_recv_called"):
@@ -1021,31 +1021,31 @@ def test_query_tcp_truncated_data(monkeypatch) -> None:
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) == b"ab"
 
 
-def test_query_tcp_connection_refused(monkeypatch) -> None:
+def test_query_tcp_connection_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             raise ConnectionRefusedError()
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b""
 
     monkeypatch.setattr(
@@ -1059,31 +1059,31 @@ def test_query_tcp_connection_refused(monkeypatch) -> None:
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_timeout(monkeypatch) -> None:
+def test_query_tcp_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             raise socket.timeout()
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b""
 
     monkeypatch.setattr(
@@ -1097,31 +1097,31 @@ def test_query_tcp_timeout(monkeypatch) -> None:
     assert dnssec_mod._query_tcp("1.2.3.4", b"q", 1.0) is None
 
 
-def test_query_tcp_oserror(monkeypatch) -> None:
+def test_query_tcp_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     import ethscan.dnssec as dnssec_mod
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             raise OSError("unreachable")
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b""
 
     monkeypatch.setattr(
@@ -1138,7 +1138,7 @@ def test_query_tcp_oserror(monkeypatch) -> None:
 # --- Family-aware transport tests for _query_udp ---
 
 
-def test_query_udp_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_query_udp_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 nameserver resolves to an AF_INET6 UDP socket."""
     import socket
 
@@ -1147,25 +1147,25 @@ def test_query_udp_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> Any:
             captured["sent"] = data
             captured["sockaddr"] = addr
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             return b"resp", ("::1", 53, 0, 0)
 
     monkeypatch.setattr(
@@ -1188,7 +1188,7 @@ def test_query_udp_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 53, 0, 0)
 
 
-def test_query_udp_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_query_udp_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 nameserver resolves to an AF_INET UDP socket."""
     import socket
 
@@ -1197,22 +1197,22 @@ def test_query_udp_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> Any:
             captured["sockaddr"] = addr
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             return b"resp", ("1.2.3.4", 53)
 
     monkeypatch.setattr(
@@ -1235,7 +1235,7 @@ def test_query_udp_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("1.2.3.4", 53)
 
 
-def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as None."""
     import socket
 
@@ -1250,7 +1250,7 @@ def test_query_udp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert r is None
 
 
-def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as None."""
     import ethscan.dnssec as dnssec_mod
 
@@ -1266,7 +1266,7 @@ def test_query_udp_empty_getaddrinfo_is_reported(monkeypatch) -> None:
 # --- Family-aware transport tests for _query_tcp ---
 
 
-def test_query_tcp_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_query_tcp_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 nameserver resolves to an AF_INET6 TCP socket via getaddrinfo."""
     import socket
 
@@ -1275,27 +1275,27 @@ def test_query_tcp_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             captured["sockaddr"] = addr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             captured["sent"] = data
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if n == 2:
                 return struct.pack(">H", 5)
             return b"hello"
@@ -1319,7 +1319,7 @@ def test_query_tcp_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["family"] == socket.AF_INET6
 
 
-def test_query_tcp_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_query_tcp_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 nameserver resolves to an AF_INET TCP socket via getaddrinfo."""
     import socket
 
@@ -1328,25 +1328,25 @@ def test_query_tcp_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if n == 2:
                 return struct.pack(">H", 5)
             return b"hello"
@@ -1370,7 +1370,7 @@ def test_query_tcp_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["family"] == socket.AF_INET
 
 
-def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as None."""
     import socket
 
@@ -1385,7 +1385,7 @@ def test_query_tcp_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert r is None
 
 
-def test_query_tcp_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_query_tcp_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as None."""
     import ethscan.dnssec as dnssec_mod
 
@@ -1430,7 +1430,7 @@ def test_resolve_nameservers_restores_default_socket_timeout() -> None:
     other) default timeout from this call.
     """
 
-    def blocked(*args, **kwargs):
+    def blocked(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("blocked")
 
     with patch("ethscan.dnssec.socket.getaddrinfo", blocked):
@@ -1535,7 +1535,7 @@ def test_query_ds_raw_both_none() -> None:
         assert r == {"success": False, "records": [], "error": "no response"}
 
 
-def test_run_dnssec_dnspython_dnskey_failed(monkeypatch) -> None:
+def test_run_dnssec_dnspython_dnskey_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnssec._query_dnskey_dnspython",
@@ -1553,7 +1553,7 @@ def test_run_dnssec_dnspython_dnskey_failed(monkeypatch) -> None:
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_dnspython_unsigned_zone(monkeypatch) -> None:
+def test_run_dnssec_dnspython_unsigned_zone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnssec._query_dnskey_dnspython",
@@ -1570,14 +1570,14 @@ def test_run_dnssec_dnspython_unsigned_zone(monkeypatch) -> None:
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_single_label_no_ds_query(monkeypatch) -> None:
+def test_run_dnssec_single_label_no_ds_query(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     called = {"ds": False}
 
-    def fake_dnskey(domain, server, timeout):
+    def fake_dnskey(domain: Any, server: Any, timeout: Any) -> Any:
         return {"success": True, "keys": [{"name": "com."}], "error": None}
 
-    def fake_ds(domain, server, timeout):
+    def fake_ds(domain: Any, server: Any, timeout: Any) -> Any:
         called["ds"] = True
         return {"success": True, "records": [], "error": None}
 
@@ -1590,7 +1590,7 @@ def test_run_dnssec_single_label_no_ds_query(monkeypatch) -> None:
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_stdlib_nameservers_found(monkeypatch) -> None:
+def test_run_dnssec_stdlib_nameservers_found(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: ["8.8.8.8"])
     monkeypatch.setattr(
@@ -1608,7 +1608,7 @@ def test_run_dnssec_stdlib_nameservers_found(monkeypatch) -> None:
     assert len(results["chain"]) == 2
 
 
-def test_run_dnssec_stdlib_ds_failure(monkeypatch) -> None:
+def test_run_dnssec_stdlib_ds_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: ["8.8.8.8"])
     monkeypatch.setattr(
@@ -1625,7 +1625,7 @@ def test_run_dnssec_stdlib_ds_failure(monkeypatch) -> None:
     assert len(results["chain"]) == 1
 
 
-def test_run_dnssec_no_nameservers(monkeypatch) -> None:
+def test_run_dnssec_no_nameservers(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", False)
     monkeypatch.setattr("ethscan.dnssec._resolve_nameservers", lambda domain, timeout: [])
     results: dict[str, Any] = run_dnssec("example.com", timeout=1.0)
@@ -1635,15 +1635,15 @@ def test_run_dnssec_no_nameservers(monkeypatch) -> None:
     assert any("no nameservers found" in n for n in results["notes"])
 
 
-def test_run_dnssec_custom_server(monkeypatch) -> None:
+def test_run_dnssec_custom_server(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnssec.DNS_AVAILABLE", True)
     received = {}
 
-    def fake_dnskey(domain, server, timeout):
+    def fake_dnskey(domain: Any, server: Any, timeout: Any) -> Any:
         received["server"] = server
         return {"success": True, "keys": [{"name": "example.com."}], "error": None}
 
-    def fake_ds(domain, server, timeout):
+    def fake_ds(domain: Any, server: Any, timeout: Any) -> Any:
         received["ds_server"] = server
         return {"success": True, "records": [{"name": "example.com."}], "error": None}
 
@@ -1872,7 +1872,7 @@ def test_parse_ds_response_truncated_key_data() -> None:
     assert res["records"] == []
 
 
-def test_query_dnskey_dnspython_success(monkeypatch) -> None:
+def test_query_dnskey_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_dns = MagicMock()
     mock_rdata = MagicMock()
     mock_rdata.rdtype = mock_dns.rdatatype.DNSKEY
@@ -1900,7 +1900,7 @@ def test_query_dnskey_dnspython_success(monkeypatch) -> None:
     assert r["keys"][0]["algorithm_name"] == "RSASHA256"
 
 
-def test_query_dnskey_dnspython_error(monkeypatch) -> None:
+def test_query_dnskey_dnspython_error(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_dns = MagicMock()
 
     class FakeDNSException(Exception):
@@ -1918,7 +1918,7 @@ def test_query_dnskey_dnspython_error(monkeypatch) -> None:
     assert "network down" in r["error"]
 
 
-def test_query_ds_dnspython_success(monkeypatch) -> None:
+def test_query_ds_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_dns = MagicMock()
     mock_rdata = MagicMock()
     mock_rdata.rdtype = mock_dns.rdatatype.DS
@@ -1947,7 +1947,7 @@ def test_query_ds_dnspython_success(monkeypatch) -> None:
     assert rec["digest_type_name"] == "SHA-256"
 
 
-def test_query_ds_dnspython_error(monkeypatch) -> None:
+def test_query_ds_dnspython_error(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_dns = MagicMock()
 
     class FakeDNSException(Exception):
@@ -1965,7 +1965,7 @@ def test_query_ds_dnspython_error(monkeypatch) -> None:
     assert "servfail" in r["error"]
 
 
-def test_query_dnskey_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> None:
+def test_query_dnskey_dnspython_tcp_fallback_on_truncated_udp(monkeypatch: pytest.MonkeyPatch) -> None:
     """A UDP reply with the TC flag 0x0200 triggers a TCP retry and uses TCP data."""
     mock_dns = MagicMock()
     mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
@@ -2011,7 +2011,7 @@ def test_query_dnskey_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> No
     assert kwargs["port"] == 5353
 
 
-def test_query_ds_dnspython_tcp_fallback_on_truncated_udp(monkeypatch) -> None:
+def test_query_ds_dnspython_tcp_fallback_on_truncated_udp(monkeypatch: pytest.MonkeyPatch) -> None:
     """A UDP reply with the TC flag 0x0200 triggers a TCP retry and uses TCP data."""
     mock_dns = MagicMock()
     mock_dns.resolver.Resolver.return_value.nameservers = ["1.2.3.4"]
@@ -2091,7 +2091,7 @@ def _build_dnskey_tcp_fallback_mocks() -> tuple[Any, Any]:
     return mock_dns, truncated
 
 
-def test_query_dnskey_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch) -> None:
+def test_query_dnskey_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     """Control: TCP retry supplies the key; mutation (tcp=udp) drops it."""
     mock_dns, truncated = _build_dnskey_tcp_fallback_mocks()
     import ethscan.dnssec as dnssec_mod
@@ -2141,7 +2141,7 @@ def _build_ds_tcp_fallback_mocks() -> tuple[Any, Any]:
     return mock_dns, truncated
 
 
-def test_query_ds_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch) -> None:
+def test_query_ds_dnspython_tcp_fallback_detects_dropped_tcp_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     """Control: TCP retry supplies the record; mutation (tcp=udp) drops it."""
     mock_dns, truncated = _build_ds_tcp_fallback_mocks()
     import ethscan.dnssec as dnssec_mod
@@ -2180,7 +2180,7 @@ def test_format_dnssec_report_markdown_ds_query_failed_unknown_error() -> None:
     assert "*Query failed: unknown error*" in out
 
 
-def test_dnssec_import_error(monkeypatch) -> None:
+def test_dnssec_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test DNS_AVAILABLE is False when dns modules are missing."""
     import sys
     from importlib import reload
@@ -2208,7 +2208,7 @@ ESCAPE_TYPES = [
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """_query_dnskey_dnspython returns a failure dict instead of raising unlisted exceptions (line 404)."""
     mock_dns = MagicMock()
 
@@ -2228,7 +2228,7 @@ def test_query_dnskey_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """_query_ds_dnspython returns a failure dict instead of raising unlisted exceptions (line 436)."""
     mock_dns = MagicMock()
 
@@ -2248,7 +2248,7 @@ def test_query_ds_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> No
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dnssec_does_not_crash_on_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_run_dnssec_does_not_crash_on_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """run_dnssec reports a failed DNSKEY/DS query instead of crashing on unlisted exceptions."""
     mock_dns = MagicMock()
 
@@ -2279,7 +2279,7 @@ class Hostile(Exception):
     """
 
 
-def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch) -> None:
+def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """_query_dnskey_dnspython returns a failure dict when the transport raises an unlisted type."""
     mock_dns = MagicMock()
 
@@ -2298,7 +2298,7 @@ def test_query_dnskey_dnspython_swallows_hostile_exception(monkeypatch) -> None:
     assert "hostile" in r["error"]
 
 
-def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch) -> None:
+def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """_query_ds_dnspython returns a failure dict when the transport raises an unlisted type."""
     mock_dns = MagicMock()
 
@@ -2317,7 +2317,7 @@ def test_query_ds_dnspython_swallows_hostile_exception(monkeypatch) -> None:
     assert "hostile" in r["error"]
 
 
-def test_run_dnssec_does_not_crash_on_hostile_exception(monkeypatch) -> None:
+def test_run_dnssec_does_not_crash_on_hostile_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dnssec reports a failed DNSKEY/DS query instead of crashing on an unlisted exception."""
     mock_dns = MagicMock()
 
@@ -2337,7 +2337,7 @@ def test_run_dnssec_does_not_crash_on_hostile_exception(monkeypatch) -> None:
     assert any("DNSKEY query failed" in n for n in results["notes"])
 
 
-def test_dnssec_dns_availability_flag_false(monkeypatch) -> None:
+def test_dnssec_dns_availability_flag_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """DNS_AVAILABLE is False when dns is not importable (the except branch)."""
     import sys
     from importlib import reload
@@ -2357,7 +2357,7 @@ def test_dnssec_dns_availability_flag_false(monkeypatch) -> None:
         reload(dnssec_mod)
 
 
-def test_dnssec_inner_dns_import_failure(monkeypatch) -> None:
+def test_dnssec_inner_dns_import_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """Inner try/except when dns.enum or dns.message fail to import."""
     import sys
     from importlib import reload
@@ -2507,10 +2507,10 @@ class HostileExc(Exception):
     pass
 
 
-def test_run_dnssec_catches_hostile_exception_in_main_try(monkeypatch) -> None:
+def test_run_dnssec_catches_hostile_exception_in_main_try(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.dnssec as dnssec_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise HostileExc("boom")
 
     monkeypatch.setattr(dnssec_mod, "_query_dnskey_dnspython", boom)
@@ -2581,7 +2581,7 @@ def test_format_dnssec_report_markdown_chain_ds_records_not_list() -> None:
     assert "record(s) found" in md
 
 
-def test_dnssec_outer_except_on_later_import_failure(monkeypatch) -> None:
+def test_dnssec_outer_except_on_later_import_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     import sys
     from importlib import reload
 
@@ -2689,15 +2689,15 @@ def test_format_dnssec_report_csv_non_dict() -> None:
     assert "target,domain,validated,record_type,name" in output
 
 
-def test_run_dnssec_forwards_port_to_dnspython(monkeypatch) -> None:
+def test_run_dnssec_forwards_port_to_dnspython(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: dict[str, tuple[str | None, int]] = {}
     module_globals = run_dnssec.__globals__
 
-    def fake_dk(domain, server=None, timeout=DEFAULT_TIMEOUT, port=53):
+    def fake_dk(domain: Any, server: Any=None, timeout: Any=DEFAULT_TIMEOUT, port: Any=53) -> Any:
         calls["dnskey"] = (server, port)
         return {"success": True, "keys": [{"flags": 257}], "error": None}
 
-    def fake_ds(domain, server=None, timeout=DEFAULT_TIMEOUT, port=53):
+    def fake_ds(domain: Any, server: Any=None, timeout: Any=DEFAULT_TIMEOUT, port: Any=53) -> Any:
         calls["ds"] = (server, port)
         return {"success": True, "records": [{"key_tag": 1}], "error": None}
 
@@ -2710,15 +2710,15 @@ def test_run_dnssec_forwards_port_to_dnspython(monkeypatch) -> None:
     assert results["validated"] is True
 
 
-def test_run_dnssec_3arg_dnspython_seams_still_work_with_port(monkeypatch) -> None:
+def test_run_dnssec_3arg_dnspython_seams_still_work_with_port(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: dict[str, tuple[str | None, float]] = {}
     module_globals = run_dnssec.__globals__
 
-    def fake_dk(domain, server=None, timeout=DEFAULT_TIMEOUT):
+    def fake_dk(domain: Any, server: Any=None, timeout: Any=DEFAULT_TIMEOUT) -> Any:
         calls["dnskey"] = (server, timeout)
         return {"success": True, "keys": [{"flags": 257}], "error": None}
 
-    def fake_ds(domain, server=None, timeout=DEFAULT_TIMEOUT):
+    def fake_ds(domain: Any, server: Any=None, timeout: Any=DEFAULT_TIMEOUT) -> Any:
         calls["ds"] = (server, timeout)
         return {"success": True, "records": [{"key_tag": 1}], "error": None}
 
@@ -2731,15 +2731,15 @@ def test_run_dnssec_3arg_dnspython_seams_still_work_with_port(monkeypatch) -> No
     assert results["validated"] is True
 
 
-def test_run_dnssec_3arg_raw_seams_still_work_with_port(monkeypatch) -> None:
+def test_run_dnssec_3arg_raw_seams_still_work_with_port(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, str, str, float]] = []
     module_globals = run_dnssec.__globals__
 
-    def fake_dk(nameserver, domain, timeout):
+    def fake_dk(nameserver: Any, domain: Any, timeout: Any) -> Any:
         calls.append(("dnskey", nameserver, domain, timeout))
         return {"success": True, "keys": [{"flags": 257}], "error": None}
 
-    def fake_ds(nameserver, domain, timeout):
+    def fake_ds(nameserver: Any, domain: Any, timeout: Any) -> Any:
         calls.append(("ds", nameserver, domain, timeout))
         return {"success": True, "records": [{"key_tag": 1}], "error": None}
 
@@ -2755,13 +2755,13 @@ def test_run_dnssec_3arg_raw_seams_still_work_with_port(monkeypatch) -> None:
     ]
 
 
-def test_query_dnskey_dnspython_passes_port(monkeypatch) -> None:
+def test_query_dnskey_dnspython_passes_port(monkeypatch: pytest.MonkeyPatch) -> None:
     dns = pytest.importorskip("dns")
     from ethscan import dnssec
 
     captured: dict[str, object] = {}
 
-    def fake_udp(request, host, port=53, timeout=None, **kwargs):
+    def fake_udp(request: Any, host: Any, port: Any=53, timeout: Any=None, **kwargs: Any) -> Any:
         captured["host"] = host
         captured["port"] = port
         response = dns.message.make_response(request)
@@ -2778,13 +2778,13 @@ def test_query_dnskey_dnspython_passes_port(monkeypatch) -> None:
     assert len(cast("list[object]", result["keys"])) == 1
 
 
-def test_query_ds_dnspython_passes_port(monkeypatch) -> None:
+def test_query_ds_dnspython_passes_port(monkeypatch: pytest.MonkeyPatch) -> None:
     dns = pytest.importorskip("dns")
     from ethscan import dnssec
 
     captured: dict[str, object] = {}
 
-    def fake_udp(request, host, port=53, timeout=None, **kwargs):
+    def fake_udp(request: Any, host: Any, port: Any=53, timeout: Any=None, **kwargs: Any) -> Any:
         captured["host"] = host
         captured["port"] = port
         response = dns.message.make_response(request)
