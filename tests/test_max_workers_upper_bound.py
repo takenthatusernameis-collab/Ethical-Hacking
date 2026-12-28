@@ -13,6 +13,7 @@ values and rely on this library clamp.
 from __future__ import annotations
 
 from concurrent.futures import Future
+from typing import Callable, Literal, cast
 from unittest import mock
 
 import pytest
@@ -43,7 +44,9 @@ from ethscan.tls import enumerate_tls
 LARGE_WORKERS = 10 ** 6
 
 
-def test_scan_ports_large_workers_clamped(monkeypatch) -> None:
+def test_scan_ports_large_workers_clamped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_port", lambda host, port, timeout: (port, False)
     )
@@ -51,7 +54,9 @@ def test_scan_ports_large_workers_clamped(monkeypatch) -> None:
     assert result == [(1, False), (2, False), (3, False)]
 
 
-def test_scan_udp_ports_large_workers_clamped(monkeypatch) -> None:
+def test_scan_udp_ports_large_workers_clamped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_udp_port", lambda host, port, timeout: (port, False)
     )
@@ -61,7 +66,9 @@ def test_scan_udp_ports_large_workers_clamped(monkeypatch) -> None:
     assert result == [(1, False), (2, False), (3, False)]
 
 
-def test_scan_ports_with_service_large_workers_clamped(monkeypatch) -> None:
+def test_scan_ports_with_service_large_workers_clamped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         scanner_mod, "scan_port", lambda host, port, timeout: (port, True)
     )
@@ -83,7 +90,14 @@ SIBLING_CALLS = [
 
 
 @pytest.mark.parametrize("fn,kwargs,count_key,count_value,patches", SIBLING_CALLS)
-def test_sibling_large_workers_does_not_crash(monkeypatch, fn, kwargs, count_key, count_value, patches) -> None:
+def test_sibling_large_workers_does_not_crash(
+    monkeypatch: pytest.MonkeyPatch,
+    fn: Callable[..., dict[str, object]],
+    kwargs: dict[str, object],
+    count_key: str | None,
+    count_value: int | None,
+    patches: dict[str, Callable[..., object]],
+) -> None:
     for name, fake in patches.items():
         monkeypatch.setattr(
             {
@@ -101,9 +115,9 @@ def test_sibling_large_workers_does_not_crash(monkeypatch, fn, kwargs, count_key
     result = fn(max_workers=LARGE_WORKERS, **kwargs)
     assert isinstance(result, dict)
     if count_value is not None:
-        assert result[count_key] == count_value
+        assert result[cast(str, count_key)] == count_value
     elif count_key is not None:
-        assert result[count_key] >= 1
+        assert cast(int, result[count_key]) >= 1
 
 
 class _RecorderExecutor:
@@ -111,29 +125,37 @@ class _RecorderExecutor:
 
     last_max_workers: object = None
 
-    def __init__(self, max_workers=None, **kwargs):
+    def __init__(
+        self, max_workers: int | None = None, **kwargs: object
+    ) -> None:
         type(self).last_max_workers = max_workers
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(
+        self, fn: Callable[..., object], *args: object, **kwargs: object
+    ) -> Future[object]:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> _RecorderExecutor:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _fake_fuzz_path(base_url, path, timeout=5.0):
+def _fake_fuzz_path(
+    base_url: str, path: str, timeout: float = 5.0
+) -> dict[str, object]:
     return {"path": path, "status_code": 404, "error": None}
 
 
-def _fake_probe_syn(host, port, timeout=5.0):
+def _fake_probe_syn(
+    host: str, port: int, timeout: float = 5.0
+) -> dict[str, object]:
     return {
         "port": port,
         "probe_type": "SYN",
@@ -148,7 +170,9 @@ _CLAMP_CASES = [(7, 7), (512, 512), (513, 512), (LARGE_WORKERS, 512)]
 
 
 @pytest.mark.parametrize("workers,expected", _CLAMP_CASES)
-def test_run_fuzz_workers_clamped_before_executor(workers, expected) -> None:
+def test_run_fuzz_workers_clamped_before_executor(
+    workers: int, expected: int
+) -> None:
     """run_fuzz (wordlist-sized task count) clamps before building its pool."""
     _RecorderExecutor.last_max_workers = None
     with mock.patch.dict(
@@ -164,7 +188,9 @@ def test_run_fuzz_workers_clamped_before_executor(workers, expected) -> None:
 
 
 @pytest.mark.parametrize("workers,expected", _CLAMP_CASES)
-def test_run_dns_workers_clamped_before_executor(workers, expected) -> None:
+def test_run_dns_workers_clamped_before_executor(
+    workers: int, expected: int
+) -> None:
     """run_dns clamps before building its pool."""
     _RecorderExecutor.last_max_workers = None
     with mock.patch.dict(
@@ -181,7 +207,9 @@ def test_run_dns_workers_clamped_before_executor(workers, expected) -> None:
 
 
 @pytest.mark.parametrize("workers,expected", _CLAMP_CASES)
-def test_run_osdetect_workers_clamped_before_executor(workers, expected) -> None:
+def test_run_osdetect_workers_clamped_before_executor(
+    workers: int, expected: int
+) -> None:
     """run_osdetect (port-list-sized task count) clamps before its pool."""
     _RecorderExecutor.last_max_workers = None
     with mock.patch.dict(

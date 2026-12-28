@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import socket
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,7 @@ UNREACHABLE_URL = "https://127.0.0.1:9/"
 
 
 @pytest.fixture(autouse=True)
-def _restore_default_socket_timeout():
+def _restore_default_socket_timeout() -> Iterator[None]:
     """Restore the process-wide default socket timeout after every check.
 
     The resolution helpers call ``socket.setdefaulttimeout()``, which changes
@@ -55,29 +56,31 @@ def _run_cli(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
-def _hostile_transport(monkeypatch, seam: str) -> None:
+def _hostile_transport(monkeypatch: pytest.MonkeyPatch, seam: str) -> None:
     """Make the transport at *seam* fail with an error type the module ignores.
 
     A failure the module does not know is the interesting one: it has to be
     reported through the module's own failure field, never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(seam, boom)
 
 
-def _unresolvable_name(monkeypatch, seam: str) -> None:
+def _unresolvable_name(
+    monkeypatch: pytest.MonkeyPatch, seam: str
+) -> None:
     """Make the name resolution at *seam* fail the way a missing name does."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise socket.gaierror("name does not resolve")
 
     monkeypatch.setattr(seam, boom)
 
 
-def test_web_cli_reports_a_failed_fetch(monkeypatch) -> None:
+def test_web_cli_reports_a_failed_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
     """The web command reports a failed fetch and exits 0."""
     _hostile_transport(monkeypatch, "urllib.request.urlopen")
     _hostile_transport(monkeypatch, "ethscan.web.socket.create_connection")
@@ -91,7 +94,7 @@ def test_web_cli_reports_a_failed_fetch(monkeypatch) -> None:
     assert report["ssl"]["valid"] is False
 
 
-def test_headers_cli_reports_a_failed_fetch(monkeypatch) -> None:
+def test_headers_cli_reports_a_failed_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
     """The headers command reports a failed fetch and exits 0."""
     _hostile_transport(monkeypatch, "urllib.request.urlopen")
 
@@ -102,7 +105,7 @@ def test_headers_cli_reports_a_failed_fetch(monkeypatch) -> None:
     assert report["security_headers"]["present_count"] == 0
 
 
-def test_fuzz_cli_reports_a_failed_probe(monkeypatch, tmp_path: Path) -> None:
+def test_fuzz_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The fuzz command reports a failed probe per path and exits 0."""
     wordlist = tmp_path / "paths.txt"
     wordlist.write_text("/admin\n/login\n")
@@ -129,7 +132,7 @@ def test_fuzz_cli_reports_a_failed_probe(monkeypatch, tmp_path: Path) -> None:
         assert "hostile transport" in (entry["error"] or "")
 
 
-def test_urlcheck_cli_reports_a_failed_fetch(monkeypatch, tmp_path: Path) -> None:
+def test_urlcheck_cli_reports_a_failed_fetch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The urlcheck command reports a failed fetch and exits 0."""
     wordlist = tmp_path / "paths.txt"
     wordlist.write_text("/admin\n")
@@ -159,7 +162,7 @@ def test_urlcheck_cli_reports_a_failed_fetch(monkeypatch, tmp_path: Path) -> Non
     assert "hostile transport" in (fuzzed[0]["error"] or "")
 
 
-def test_cert_cli_reports_a_failed_lookup(monkeypatch) -> None:
+def test_cert_cli_reports_a_failed_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """The cert command reports a failed lookup and exits 0."""
     _hostile_transport(monkeypatch, "urllib.request.urlopen")
 
@@ -181,7 +184,7 @@ def test_cert_cli_reports_a_failed_lookup(monkeypatch) -> None:
     assert report["subdomains"] == []
 
 
-def test_geo_cli_reports_a_failed_lookup(monkeypatch) -> None:
+def test_geo_cli_reports_a_failed_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """The geo command reports a failed lookup and exits 0."""
     _hostile_transport(monkeypatch, "urllib.request.urlopen")
 
@@ -202,7 +205,7 @@ def test_geo_cli_reports_a_failed_lookup(monkeypatch) -> None:
     assert report["geolocation"]["error"] == "Failed to fetch geolocation data"
 
 
-def test_mac_cli_reports_a_failed_lookup(monkeypatch) -> None:
+def test_mac_cli_reports_a_failed_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """The mac command reports a failed lookup and exits 0."""
     _hostile_transport(monkeypatch, "urllib.request.urlopen")
 
@@ -222,7 +225,7 @@ def test_mac_cli_reports_a_failed_lookup(monkeypatch) -> None:
     assert report["mac_data"]["error"] == "Failed to fetch MAC vendor data"
 
 
-def test_s3_cli_reports_a_failed_probe(monkeypatch, tmp_path: Path) -> None:
+def test_s3_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The s3 command reports a failed probe per bucket and exits 0."""
     wordlist = tmp_path / "buckets.txt"
     wordlist.write_text("mybucket\n")
@@ -258,7 +261,7 @@ def test_s3_cli_reports_a_failed_probe(monkeypatch, tmp_path: Path) -> None:
     assert probed[0]["error"] == "hostile transport"
 
 
-def test_cve_cli_reports_a_failed_lookup(monkeypatch, tmp_path: Path) -> None:
+def test_cve_cli_reports_a_failed_lookup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The cve command reports a failed lookup and exits 0."""
     services = tmp_path / "services.json"
     services.write_text(json.dumps({"services": [{"port": 22, "banner": "OpenSSH_7.2"}]}))
@@ -284,7 +287,7 @@ def test_cve_cli_reports_a_failed_lookup(monkeypatch, tmp_path: Path) -> None:
     assert "Failed to fetch CVE data" in (report["error"] or "")
 
 
-def test_subtake_cli_reports_an_unresolvable_subdomain(monkeypatch, tmp_path: Path) -> None:
+def test_subtake_cli_reports_an_unresolvable_subdomain(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The subtake command reports an unresolved subdomain and exits 0."""
     wordlist = tmp_path / "subdomains.txt"
     wordlist.write_text("www\n")

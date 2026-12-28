@@ -6,6 +6,8 @@ import socket
 import threading
 from typing import Any, cast
 
+import pytest
+
 from ethscan.postgresql import (
     _AUTH_TYPE_NAMES,
     DEFAULT_PORT,
@@ -51,7 +53,11 @@ def _pg_error_message(severity: str, code: str, message: str) -> bytes:
     return _pg_msg(b"E", body)
 
 
-def _pg_greeting(server_version="16.2", auth_code=0, pid=12345) -> bytes:
+def _pg_greeting(
+    server_version: str = "16.2",
+    auth_code: int = 0,
+    pid: int = 12345,
+) -> bytes:
     msg = _pg_parameter_status("server_version", server_version)
     msg += _pg_parameter_status("client_encoding", "UTF8")
     msg += _pg_authentication(auth_code)
@@ -250,9 +256,11 @@ def test_run_postgresql_empty_probes() -> None:
 
 
 def test_run_postgresql_url_format() -> None:
-    captured = {}
+    captured: dict[str, object] = {}
 
-    def conn(host, port, request, timeout):
+    def conn(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes, None]:
         captured["host"] = host
         captured["port"] = port
         return _pg_greeting("14.1", 3, 99), None
@@ -266,9 +274,11 @@ def test_run_postgresql_url_format() -> None:
 
 
 def test_run_postgresql_port_override() -> None:
-    captured = {}
+    captured: dict[str, object] = {}
 
-    def conn(host, port, request, timeout):
+    def conn(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes, None]:
         captured["port"] = port
         return _pg_greeting(), None
 
@@ -287,7 +297,9 @@ def test_run_postgresql_invalid_target() -> None:
 def test_run_postgresql_case_insensitive_probes() -> None:
     called = {"n": 0}
 
-    def conn(host, port, request, timeout):
+    def conn(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes, None]:
         called["n"] += 1
         return _pg_greeting("13.2", 0, 111), None
 
@@ -468,7 +480,9 @@ def test_run_postgresql_with_probes_none_explicit() -> None:
 
 
 def test_run_postgresql_exception_handling() -> None:
-    def bad_conn(*a):
+    def bad_conn(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         raise RuntimeError("boom")
     results = run_postgresql("localhost", connector=bad_conn)
     assert results["accessible"] is False
@@ -500,7 +514,9 @@ def test_format_postgresql_report_markdown_no_parameters() -> None:
 def test_run_postgresql_auth_required() -> None:
     """Test run_postgresql when authentication is required (e.g., MD5 password)."""
     # Simulate server responding with MD5 password authentication request
-    def connector(host, port, request, timeout):
+    def connector(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes, None]:
         # Return greeting with MD5 authentication request (code 3)
         greeting = (
             _pg_parameter_status("server_version", "13.2")
@@ -527,7 +543,9 @@ def test_run_postgresql_unknown_probe() -> None:
     """Test run_postgresql with an unknown probe (should not perform startup probe)."""
     called = {"n": 0}
 
-    def connector(host, port, request, timeout):
+    def connector(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes, None]:
         called["n"] += 1
         # This should not be called for unknown probe
         return _pg_greeting("13.2"), None
@@ -599,7 +617,7 @@ def _free_port() -> int:
     return port
 
 
-def _start_tcp_server(response: bytes):
+def _start_tcp_server(response: bytes) -> int:
     """Start a local TCP server that reads the request, sends *response*, closes."""
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -749,10 +767,12 @@ def test_parse_startup_response_msg_type_empty_slice() -> None:
     result = _parse_startup_response(bytes(data))
     assert isinstance(result, dict)
 
-def test_run_postgresql_transport_failure_is_reported(monkeypatch) -> None:
+def test_run_postgresql_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.postgresql.socket.create_connection", boom)
@@ -762,10 +782,12 @@ def test_run_postgresql_transport_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in results["error"]
 
 
-def test_run_postgresql_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_postgresql_transport_failure_of_unnamed_type_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.postgresql.socket.create_connection", boom)
@@ -777,7 +799,7 @@ def test_run_postgresql_transport_failure_of_unnamed_type_is_reported(monkeypatc
 
 def test_parse_startup_response_force_empty_msg_type() -> None:
     class EmptyMsg(bytes):
-        def __getitem__(self, key):
+        def __getitem__(self, key: Any) -> Any:
             if isinstance(key, slice):
                 start = key.start if key.start is not None else 0
                 stop = key.stop if key.stop is not None else len(self)
@@ -797,10 +819,18 @@ def test_run_postgresql_no_probes_list() -> None:
     assert result["error"] is None
 
 
-def test_run_postgresql_startup_no_response(monkeypatch) -> None:
+def test_run_postgresql_startup_no_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from ethscan import postgresql
 
-    def fake_send_recv(host, port, data, timeout, connector=None):
+    def fake_send_recv(
+        host: str,
+        port: int,
+        data: bytes,
+        timeout: float,
+        connector: object | None = None,
+    ) -> tuple[bytes | None, str | None]:
         return None, None
 
     monkeypatch.setattr(postgresql, "_send_recv", fake_send_recv)

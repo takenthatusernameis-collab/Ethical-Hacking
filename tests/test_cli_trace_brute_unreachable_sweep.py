@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import socket
 import types
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +32,7 @@ UNREACHABLE_HOST = "127.0.0.1"
 
 
 @pytest.fixture(autouse=True)
-def _restore_default_socket_timeout():
+def _restore_default_socket_timeout() -> Iterator[None]:
     """Restore the process-wide default socket timeout after every check.
 
     The resolution helpers call ``socket.setdefaulttimeout()``, which changes
@@ -53,14 +54,14 @@ def _run_cli(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
-def _hostile_transport(monkeypatch, seam: str) -> None:
+def _hostile_transport(monkeypatch: pytest.MonkeyPatch, seam: str) -> None:
     """Make the transport at *seam* fail with an error type the module ignores.
 
     A failure the module does not know is the interesting one: it has to be
     reported through the module's own failure field, never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(seam, boom)
@@ -92,7 +93,7 @@ def _brute_args(user_file: Path, pass_file: Path, protocol: str = "ftp") -> list
     ]
 
 
-def test_trace_cli_reports_a_failed_name_lookup(monkeypatch) -> None:
+def test_trace_cli_reports_a_failed_name_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """The trace command reports a failed name lookup and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.trace.socket.getaddrinfo")
 
@@ -103,7 +104,7 @@ def test_trace_cli_reports_a_failed_name_lookup(monkeypatch) -> None:
     assert report["hops"] == []
 
 
-def test_trace_cli_reports_a_failed_socket(monkeypatch) -> None:
+def test_trace_cli_reports_a_failed_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     """The trace command reports a failed socket and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.trace.socket.socket")
 
@@ -114,16 +115,16 @@ def test_trace_cli_reports_a_failed_socket(monkeypatch) -> None:
     assert report["hops"][0]["error_code"] == "hostile transport"
 
 
-def test_brute_cli_reports_a_failed_login(monkeypatch, tmp_path: Path) -> None:
+def test_brute_cli_reports_a_failed_login(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The brute command reports a failed FTP login and exits 0."""
 
     class _FailingFTP:
         """An FTP client whose connection fails."""
 
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: object, **kwargs: object) -> None:
             pass
 
-        def connect(self, *args, **kwargs) -> None:
+        def connect(self, *args: object, **kwargs: object) -> None:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:
@@ -139,7 +140,7 @@ def test_brute_cli_reports_a_failed_login(monkeypatch, tmp_path: Path) -> None:
     assert report["results"][0]["error"] == "hostile transport"
 
 
-def test_brute_cli_reports_an_unbuildable_client(monkeypatch, tmp_path: Path) -> None:
+def test_brute_cli_reports_an_unbuildable_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The brute command reports a client that cannot even be built and exits 0.
 
     The client is built inside the guarded block of the module, so a failure
@@ -149,7 +150,7 @@ def test_brute_cli_reports_an_unbuildable_client(monkeypatch, tmp_path: Path) ->
     class _UnbuildableFTP:
         """An FTP client that cannot be constructed."""
 
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: object, **kwargs: object) -> None:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:
@@ -165,16 +166,16 @@ def test_brute_cli_reports_an_unbuildable_client(monkeypatch, tmp_path: Path) ->
     assert report["results"][0]["error"] == "hostile transport"
 
 
-def test_brute_cli_reports_a_failed_ssh_login(monkeypatch, tmp_path: Path) -> None:
+def test_brute_cli_reports_a_failed_ssh_login(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The brute command reports a failed SSH login and exits 0."""
 
     class _FailingSSHClient:
         """An SSH client whose connection fails."""
 
-        def set_missing_host_key_policy(self, policy) -> None:
+        def set_missing_host_key_policy(self, policy: object) -> None:
             pass
 
-        def connect(self, *args, **kwargs) -> None:
+        def connect(self, *args: object, **kwargs: object) -> None:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:
@@ -195,7 +196,7 @@ def test_brute_cli_reports_a_failed_ssh_login(monkeypatch, tmp_path: Path) -> No
     assert report["results"][0]["error"] == "hostile transport"
 
 
-def test_brute_cli_reports_an_unbuildable_ssh_client(monkeypatch, tmp_path: Path) -> None:
+def test_brute_cli_reports_an_unbuildable_ssh_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The brute command reports an SSH client that cannot be built and exits 0.
 
     The client is built inside the guarded block of the module, so a failure
@@ -205,7 +206,7 @@ def test_brute_cli_reports_an_unbuildable_ssh_client(monkeypatch, tmp_path: Path
     class _UnbuildableSSHClient:
         """An SSH client that cannot be constructed."""
 
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: object, **kwargs: object) -> None:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:

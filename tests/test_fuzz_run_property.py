@@ -14,8 +14,9 @@ replaced by a recorder that captures the ``max_workers`` actually passed).
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from concurrent.futures import Future
-from typing import Any, cast
+from typing import Any, Callable, Literal, cast
 from unittest import mock
 
 import pytest
@@ -40,29 +41,33 @@ class _RecorderExecutor:
 
     last_max_workers: object = None
 
-    def __init__(self, max_workers, **kwargs):
+    def __init__(self, max_workers: int, **kwargs: object) -> None:
         type(self).last_max_workers = max_workers
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(
+        self, fn: Callable[..., object], *args: object, **kwargs: object
+    ) -> Future[object]:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> _RecorderExecutor:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _fake_fuzz_path(base_url, path, timeout=5.0):
+def _fake_fuzz_path(
+    base_url: str, path: str, timeout: float = 5.0
+) -> dict[str, object]:
     return {"path": path, "status_code": 404, "error": None}
 
 
-def _run(workers: object):
+def _run(workers: object) -> dict[str, object]:
     # Patch the globals that `run_fuzz` actually reads (run_fuzz.__globals__),
     # not `ethscan.fuzz` module attributes. test_fuzz.py's
     # test_* reload ethscan.fuzz, creating a new module object,
@@ -185,31 +190,37 @@ class _ReverseCompletionExecutor:
 
     _submitted: list[Future] = []
 
-    def __init__(self, max_workers, **kwargs):
+    def __init__(self, max_workers: int, **kwargs: object) -> None:
         type(self)._submitted = []
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(
+        self, fn: Callable[..., object], *args: object, **kwargs: object
+    ) -> Future[object]:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         type(self)._submitted.append(fut)
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> _ReverseCompletionExecutor:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _reverse_as_completed(fs, *, timeout=None):
+def _reverse_as_completed(
+    fs: Iterable[Future], *, timeout: float | None = None
+) -> Iterator[Future]:
     """Yield futures in reverse submission order, not completion order."""
     return reversed(list(fs))
 
 
-def _ordering_fake_fuzz_path(base_url, path, timeout=5.0):
+def _ordering_fake_fuzz_path(
+    base_url: str, path: str, timeout: float = 5.0
+) -> dict[str, object]:
     """Deterministic, network-free probe: even-length paths are findings."""
     status = 200 if len(path) % 2 == 0 else 404
     return {"path": path, "status_code": status, "error": None}
@@ -240,7 +251,9 @@ def _duplicate_wordlists() -> list[list[str]]:
 
 @pytest.mark.parametrize("wordlist", _duplicate_wordlists())
 @pytest.mark.parametrize("workers", [1, 2, 4, 8])
-def test_run_fuzz_duplicate_wordlist_preserves_input_order(wordlist, workers) -> None:
+def test_run_fuzz_duplicate_wordlist_preserves_input_order(
+    wordlist: list[str], workers: int
+) -> None:
     """Duplicate entries keep input order in both ``all_results`` and ``findings``."""
     expected_findings = [
         path for path in wordlist if len(path) % 2 == 0  # _is_finding_status on 200/404
