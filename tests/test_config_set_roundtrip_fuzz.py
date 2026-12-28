@@ -12,10 +12,13 @@ from __future__ import annotations
 import copy
 import json
 import random
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TypedDict
 
 import pytest
 import yaml
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from ethscan import cli
 
@@ -47,7 +50,18 @@ STRINGS = (
 )
 
 
-def _scalar(rng: random.Random):
+class Case(TypedDict):
+    original_bytes: bytes
+    target: str
+    new_value: object
+    expected: dict[str, object]
+    success: bool
+    markers: list[str]
+    crlf: bool
+    bom: bool
+
+
+def _scalar(rng: random.Random) -> object:
     return rng.choice(
         (
             rng.randint(-100, 100),
@@ -59,13 +73,13 @@ def _scalar(rng: random.Random):
     )
 
 
-def _value(rng: random.Random):
+def _value(rng: random.Random) -> object:
     if rng.random() < 0.25:
         return [_scalar(rng) for _ in range(rng.randint(1, 3))]
     return _scalar(rng)
 
 
-def _section(rng: random.Random, keys):
+def _section(rng: random.Random, keys: Sequence[str]) -> dict[str, object]:
     data = {}
     chosen = rng.sample(keys, rng.randint(1, min(3, len(keys))))
     for key in chosen:
@@ -75,8 +89,8 @@ def _section(rng: random.Random, keys):
     return data
 
 
-def _commands(rng: random.Random):
-    result = {}
+def _commands(rng: random.Random) -> dict[str, object]:
+    result: dict[str, object] = {}
     for name in rng.sample(list(COMMAND_OPTIONS), rng.randint(1, 2)):
         options = COMMAND_OPTIONS[name]
         result[name] = {
@@ -86,8 +100,8 @@ def _commands(rng: random.Random):
     return result
 
 
-def _unknown(rng: random.Random):
-    data = {
+def _unknown(rng: random.Random) -> dict[str, object]:
+    data: dict[str, object] = {
         "custom_key": _scalar(rng),
         "nested_section": {
             "a": _scalar(rng),
@@ -99,7 +113,7 @@ def _unknown(rng: random.Random):
     return data
 
 
-def _leaves(data, prefix=""):
+def _leaves(data: dict[str, object], prefix: str = "") -> list[tuple[str, object]]:
     found = []
     for key, value in data.items():
         path = f"{prefix}{key}"
@@ -110,7 +124,7 @@ def _leaves(data, prefix=""):
     return found
 
 
-def _dump(data, flow):
+def _dump(data: dict[str, object], flow: bool) -> str:
     return yaml.dump(
         data,
         default_flow_style=flow,
@@ -120,7 +134,7 @@ def _dump(data, flow):
     )
 
 
-def _section_text(key, data, *, flow, quoted, comment, newline):
+def _section_text(key: str, data: dict[str, object], *, flow: bool, quoted: bool, comment: str | None, newline: str) -> str:
     key_text = f'"{key}"' if quoted else key
     if not data:
         return f"{key_text}: {{}}\n"
@@ -133,7 +147,7 @@ def _section_text(key, data, *, flow, quoted, comment, newline):
     return "".join(lines)
 
 
-def _apply_path(data, path, value):
+def _apply_path(data: dict[str, object], path: str, value: object) -> None:
     parts = path.split(".")
     target = data
     for part in parts[:-1]:
@@ -145,7 +159,7 @@ def _apply_path(data, path, value):
     target[parts[-1]] = value
 
 
-def _make_case(seed):
+def _make_case(seed: int) -> Case:
     rng = random.Random(seed)
     crlf = rng.random() < 0.5
     bom = rng.random() < 0.2
@@ -215,7 +229,7 @@ def _make_case(seed):
         text = text.replace("\n", "\r\n")
     original_bytes = text.encode("utf-8")
 
-    base = {}
+    base: dict[str, object] = {}
     if defaults is not None:
         base["defaults"] = copy.deepcopy(defaults)
     if commands is not None:
@@ -275,14 +289,14 @@ def _make_case(seed):
     }
 
 
-def _run_set(path, target, value):
+def _run_set(path: Path, target: str, value: object) -> Result:
     return CliRunner().invoke(
         cli.cli,
         ["config", "--config", str(path), "--set", f"{target}={json.dumps(value)}"],
     )
 
 
-def _assert_intact(path, original_bytes):
+def _assert_intact(path: Path, original_bytes: bytes) -> None:
     assert path.read_bytes() == original_bytes
     backups = list(path.parent.glob(path.name + ".ethscan.bak*"))
     assert backups, "expected a backup for a refused rewrite"
@@ -290,7 +304,7 @@ def _assert_intact(path, original_bytes):
 
 
 @pytest.mark.parametrize("seed", range(1000))
-def test_config_set_roundtrip_preserves_file(seed, monkeypatch, tmp_path):
+def test_config_set_roundtrip_preserves_file(seed: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", "")
@@ -330,7 +344,7 @@ def test_config_set_roundtrip_preserves_file(seed, monkeypatch, tmp_path):
     assert path.read_bytes() == raw
 
 
-def test_config_set_preserves_crlf_on_structural_rewrite(monkeypatch, tmp_path):
+def test_config_set_preserves_crlf_on_structural_rewrite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", "")
@@ -354,7 +368,7 @@ def test_config_set_preserves_crlf_on_structural_rewrite(monkeypatch, tmp_path):
     assert yaml.safe_load(raw.decode())["defaults"]["newkey"] == 1
 
 
-def test_config_set_preserves_crlf_when_appending_missing_section(monkeypatch, tmp_path):
+def test_config_set_preserves_crlf_when_appending_missing_section(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", "")
@@ -371,7 +385,7 @@ def test_config_set_preserves_crlf_when_appending_missing_section(monkeypatch, t
     assert yaml.safe_load(raw.decode())["commands"]["scan"]["ports"] == "common"
 
 @pytest.mark.parametrize("seed", range(40))
-def test_config_set_duplicate_key_refusal_tracks_formatting(seed, monkeypatch, tmp_path):
+def test_config_set_duplicate_key_refusal_tracks_formatting(seed: int, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Duplicates in the edited section refuse; duplicates elsewhere survive."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)

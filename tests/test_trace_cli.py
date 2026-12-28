@@ -1,6 +1,8 @@
 """CLI tests for trace command."""
+from typing import Any, Callable
+
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from ethscan import cli
 
@@ -16,7 +18,7 @@ UNUSABLE_TARGETS = (
 TARGET_ERROR_MESSAGE = "Could not parse host from target"
 
 
-def _assert_target_usage_error(result, command: str) -> None:
+def _assert_target_usage_error(result: Result, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for --target."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -49,10 +51,18 @@ def test_trace_help_lists_options() -> None:
     assert "--port" in result.output
 
 
-def test_trace_runs_json(monkeypatch) -> None:
+def test_trace_runs_json(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         return {
             "target": target,
             "dst_ip": "1.1.1.1",
@@ -70,10 +80,18 @@ def test_trace_runs_json(monkeypatch) -> None:
     assert '"target": "example.com"' in result.output
 
 
-def test_trace_runs_markdown(monkeypatch) -> None:
+def test_trace_runs_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         return {
             "target": target,
             "dst_ip": "1.1.1.1",
@@ -91,10 +109,18 @@ def test_trace_runs_markdown(monkeypatch) -> None:
     assert "TCP Traceroute Report" in result.output
 
 
-def test_trace_runs_csv(monkeypatch) -> None:
+def test_trace_runs_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         return {
             "target": target,
             "dst_ip": "1.1.1.1",
@@ -113,10 +139,18 @@ def test_trace_runs_csv(monkeypatch) -> None:
     assert "example.com,1,1.1.1.1" in result.output
 
 
-def test_trace_format_csv_alias(monkeypatch) -> None:
+def test_trace_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         return {
             "target": target,
             "dst_ip": "1.1.1.1",
@@ -134,10 +168,18 @@ def test_trace_format_csv_alias(monkeypatch) -> None:
     assert "target,hop,ip,host,response_type,rtt_ms,reached_destination" in result.output
 
 
-def test_trace_output_format_default_is_json(monkeypatch) -> None:
+def test_trace_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         return {
             "target": target,
             "dst_ip": "1.1.1.1",
@@ -162,7 +204,7 @@ def test_trace_output_format_default_is_json(monkeypatch) -> None:
 # escaped as a raw traceback. It is now reported as a usage error.
 
 @pytest.mark.parametrize("target", UNUSABLE_TARGETS)
-def test_trace_rejects_a_target_without_a_host(target) -> None:
+def test_trace_rejects_a_target_without_a_host(target: str) -> None:
     """An unusable target must be rejected cleanly."""
     runner = CliRunner()
     result = runner.invoke(cli.cli, ["trace", "--target", target])
@@ -183,14 +225,14 @@ def test_trace_usage_error_is_a_single_line() -> None:
     )
 
 
-def test_trace_usage_error_does_not_start_a_probe(monkeypatch) -> None:
+def test_trace_usage_error_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected target must abort before any network access happens."""
     import ethscan.trace
 
     calls = []
 
-    def make_tripwire(attribute):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(attribute: str) -> Callable[..., Any]:
+        def tripwire(*args: Any, **kwargs: Any) -> None:
             calls.append(attribute)
             raise AssertionError("a probe was started for an invalid target")
 
@@ -208,11 +250,19 @@ def test_trace_usage_error_does_not_start_a_probe(monkeypatch) -> None:
     assert calls == [], "no probe may start for an invalid --target value"
 
 
-def test_trace_still_accepts_a_usable_target(monkeypatch) -> None:
+def test_trace_still_accepts_a_usable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """A target with a usable host keeps reaching the traceroute."""
     calls = []
 
-    def fake_run(target, port=80, max_hops=30, timeout=2.0, probes_per_hop=3, recursive=False, max_depth=2):
+    def fake_run(
+    target: str,
+    port: int = 80,
+    max_hops: int = 30,
+    timeout: float = 2.0,
+    probes_per_hop: int = 3,
+    recursive: bool = False,
+    max_depth: int = 2,
+) -> dict[str, object]:
         calls.append(target)
         return {
             "target": target,

@@ -5,6 +5,8 @@ from pathlib import Path
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from ethscan.geo import (
     _fetch_geo_data,
     _get_cached_or_fetch,
@@ -103,7 +105,7 @@ def test_resolve_host_invalid() -> None:
     assert result is None
 
 
-def test_resolve_host_empty_getaddrinfo_result(monkeypatch) -> None:
+def test_resolve_host_empty_getaddrinfo_result(monkeypatch: pytest.MonkeyPatch) -> None:
     """A host that resolves to no addresses returns None.
 
     getaddrinfo can legitimately return an empty list (e.g. a name with no
@@ -125,7 +127,7 @@ def test_load_cache_missing() -> None:
         assert result == {}
 
 
-def test_load_cache_invalid_json(tmp_path) -> None:
+def test_load_cache_invalid_json(tmp_path: Path) -> None:
     cache_file = tmp_path / "cache.json"
     cache_file.write_text("not valid json")
     with patch("ethscan.geo.CACHE_FILE", cache_file):
@@ -133,7 +135,7 @@ def test_load_cache_invalid_json(tmp_path) -> None:
         assert result == {}
 
 
-def test_load_cache_valid(tmp_path) -> None:
+def test_load_cache_valid(tmp_path: Path) -> None:
     cache_file = tmp_path / "cache.json"
     cache_file.write_text('{"8.8.8.8": {"status": "success", "country": "US"}}')
     with patch("ethscan.geo.CACHE_FILE", cache_file):
@@ -142,7 +144,7 @@ def test_load_cache_valid(tmp_path) -> None:
         assert result["8.8.8.8"]["country"] == "US"
 
 
-def test_save_cache(tmp_path) -> None:
+def test_save_cache(tmp_path: Path) -> None:
     cache_file = tmp_path / "cache.json"
     with patch("ethscan.geo.CACHE_DIR", tmp_path), patch("ethscan.geo.CACHE_FILE", cache_file):
             _save_cache({"8.8.8.8": {"status": "success", "country": "US"}})
@@ -287,7 +289,7 @@ def test_fetch_geo_data_brackets_in_string_not_rejected() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_cached_or_fetch_cache_hit(tmp_path) -> None:
+def test_get_cached_or_fetch_cache_hit(tmp_path: Path) -> None:
     cached_data = {
         "status": "success",
         "query": "8.8.8.8",
@@ -322,7 +324,7 @@ def test_get_cached_or_fetch_cache_miss_fetches() -> None:
     assert result["country"] == "United States"
 
 
-def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path: Path) -> None:
     cache_file = tmp_path / "cache.json"
     cache_file.write_text("{}")
 
@@ -334,7 +336,7 @@ def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
     assert result["cached"] is False
 
 
-def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path: Path) -> None:
     cached_data = {
         "status": "success",
         "query": "8.8.8.8",
@@ -386,7 +388,7 @@ def test_run_geo_offline_target() -> None:
     assert any("Could not resolve" in note for note in cast("list[str]", result["notes"]))
 
 
-def test_run_geo_success(monkeypatch) -> None:
+def test_run_geo_success(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_response = {
         "status": "success",
         "query": "8.8.8.8",
@@ -424,7 +426,7 @@ def test_run_geo_success(monkeypatch) -> None:
     assert geo["cached"] is False
 
 
-def test_run_geo_url_target(monkeypatch) -> None:
+def test_run_geo_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_response = {
         "status": "success",
         "query": "93.184.216.34",
@@ -445,7 +447,7 @@ def test_run_geo_url_target(monkeypatch) -> None:
     assert result["ip"] == "93.184.216.34"
 
 
-def test_run_geo_cached_result(monkeypatch, tmp_path) -> None:
+def test_run_geo_cached_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     cached_data = {
         "status": "success",
         "query": "8.8.8.8",
@@ -466,7 +468,7 @@ def test_run_geo_cached_result(monkeypatch, tmp_path) -> None:
     assert any("cache" in note.lower() for note in notes)
 
 
-def test_run_geo_custom_api_url(monkeypatch) -> None:
+def test_run_geo_custom_api_url(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_response = {
         "status": "success",
         "query": "8.8.8.8",
@@ -479,7 +481,7 @@ def test_run_geo_custom_api_url(monkeypatch) -> None:
 
     called_url = []
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
         called_url.append(req.full_url)
         return mock_urlopen
 
@@ -1144,10 +1146,10 @@ def test_run_geo_recursive_no_trace_notes() -> None:
     assert not any("traceroute" in note for note in notes)
 
 
-def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolver that fails with an unknown error type is a failed lookup, not a raise."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile resolver")
 
     monkeypatch.setattr("ethscan.geo.socket.getaddrinfo", boom)
@@ -1161,14 +1163,14 @@ def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
     assert any("Could not resolve host" in note for note in notes)
 
 
-def test_resolver_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolver that fails with an unnamed error type is reported, not raised.
 
     A TypeError from getaddrinfo used to escape _resolve_host's narrow except
     tuple and crash run_geo; it is now reported as a failed lookup.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise TypeError("hostile resolver")
 
     monkeypatch.setattr("ethscan.geo.socket.getaddrinfo", boom)

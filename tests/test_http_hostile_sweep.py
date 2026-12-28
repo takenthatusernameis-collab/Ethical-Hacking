@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 
 import pytest
 
@@ -64,10 +64,10 @@ class _FakeResponse:
     def getcode(self) -> int:
         return self.status
 
-    def __enter__(self):
+    def __enter__(self) -> _FakeResponse:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: Any) -> Literal[False]:
         return False
 
 
@@ -80,38 +80,38 @@ def _responder(body: bytes) -> Callable[..., _FakeResponse]:
     return urlopen
 
 
-def _run_web(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_web(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return web.run_web_checks(TARGET, ["headers", "info_disclosure"], timeout=1.0)
 
 
-def _run_headers(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_headers(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return headers.run_headers(TARGET, timeout=1.0)
 
 
-def _run_fuzz(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_fuzz(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return fuzz.run_fuzz(TARGET, wordlist=["/admin", "/login"], timeout=1.0)
 
 
-def _run_urlcheck(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_urlcheck(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return urlcheck.run_urlcheck(
         TARGET, ["headers"], wordlist=["/admin"], fuzz_paths=True, timeout=1.0
     )
 
 
-def _run_cert(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_cert(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     # A numeric host is resolved without a DNS answer.
     return cert.run_cert("127.0.0.1", timeout=1.0, use_cache=False)
 
 
-def _run_geo(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_geo(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return geo.run_geo("8.8.8.8", timeout=1.0, use_cache=False)
 
 
-def _run_mac(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_mac(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     return mac.run_mac("00:1A:2B:3C:4D:5E", timeout=1.0, use_cache=False)
 
 
-def _run_cve(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_cve(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     services = tmp_path / "services.json"
     services.write_text(
         json.dumps({"services": [{"port": 22, "banner": "OpenSSH_7.2"}]})
@@ -121,12 +121,12 @@ def _run_cve(monkeypatch, tmp_path: Path) -> dict[str, Any]:
     )
 
 
-def _run_s3(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_s3(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setattr(s3, "_resolve_s3_endpoint", lambda *a, **kw: "127.0.0.1")
     return s3.run_s3("example.com", wordlist=["mybucket"], timeout=1.0)
 
 
-def _run_subtake(monkeypatch, tmp_path: Path) -> dict[str, Any]:
+def _run_subtake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setattr(
         subtake, "resolve_cname", lambda *a, **kw: "victim.azurewebsites.net"
     )
@@ -201,7 +201,12 @@ REPORTING_IDS = [name for name, _runner, _error_of in REPORTING_COMMANDS]
 @pytest.mark.parametrize("body", HOSTILE_BODIES, ids=BODY_IDS)
 @pytest.mark.parametrize("name,runner,error_of", COMMANDS, ids=MODULE_IDS)
 def test_hostile_body_is_answered_with_a_result(
-    name: str, runner, error_of, body: bytes, monkeypatch, tmp_path: Path
+    name: str,
+    runner: Callable[[Any, Path], dict[str, Any]],
+    error_of: Callable[[dict[str, Any]], str] | None,
+    body: bytes,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """A hostile body is answered with a result, never with a traceback."""
     monkeypatch.setattr(urllib.request, "urlopen", _responder(body))
@@ -213,11 +218,15 @@ def test_hostile_body_is_answered_with_a_result(
 
 @pytest.mark.parametrize("name,runner,error_of", COMMANDS, ids=MODULE_IDS)
 def test_failing_transport_does_not_take_the_command_down(
-    name: str, runner, error_of, monkeypatch, tmp_path: Path
+    name: str,
+    runner: Callable[[Any, Path], dict[str, Any]],
+    error_of: Callable[[dict[str, Any]], str] | None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """A transport failure of an unnamed type does not take the command down."""
 
-    def boom(*_args: Any, **_kwargs: Any):
+    def boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
@@ -229,15 +238,19 @@ def test_failing_transport_does_not_take_the_command_down(
 
 @pytest.mark.parametrize("name,runner,error_of", REPORTING_COMMANDS, ids=REPORTING_IDS)
 def test_failing_transport_is_reported_through_the_own_field(
-    name: str, runner, error_of, monkeypatch, tmp_path: Path
+    name: str,
+    runner: Callable[[Any, Path], dict[str, Any]],
+    error_of: Callable[[dict[str, Any]], str] | None,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     """A failing transport is reported through the command's own failure field."""
 
-    def boom(*_args: Any, **_kwargs: Any):
+    def boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
 
     results = runner(monkeypatch, tmp_path)
 
-    assert error_of(results)
+    assert error_of is not None and error_of(results)

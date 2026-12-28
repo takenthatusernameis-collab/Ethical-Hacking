@@ -5,8 +5,11 @@ from __future__ import annotations
 import subprocess
 import sys
 from importlib import metadata
+from typing import Any
 
 from unittest.mock import MagicMock
+
+import pytest
 
 from ethscan.version import (
     _collect_version_data,
@@ -144,7 +147,7 @@ def test_get_version_data_returns_collect_result() -> None:
     assert "version" in data
 
 
-def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch) -> None:
+def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Nonzero git return code omits the commit key."""
     mock_result = MagicMock()
     mock_result.returncode = 1
@@ -154,7 +157,7 @@ def test_get_git_info_nonzero_returncode_omits_commit(monkeypatch) -> None:
     assert "commit" not in info
 
 
-def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch) -> None:
+def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch: pytest.MonkeyPatch) -> None:
     """Nonzero git return code omits the commit_date key."""
     mock_result = MagicMock()
     mock_result.returncode = 2
@@ -164,9 +167,9 @@ def test_get_git_info_nonzero_returncode_omits_commit_date(monkeypatch) -> None:
     assert "commit_date" not in info
 
 
-def test_get_git_info_subprocess_error_omits_commit(monkeypatch) -> None:
+def test_get_git_info_subprocess_error_omits_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     """subprocess.SubprocessError is swallowed and commit is omitted."""
-    def _raise(*a, **k):
+    def _raise(*a: Any, **k: Any) -> None:
         raise subprocess.SubprocessError("boom")
     monkeypatch.setattr("ethscan.version.subprocess.run", _raise)
     info = _get_git_info()
@@ -174,9 +177,9 @@ def test_get_git_info_subprocess_error_omits_commit(monkeypatch) -> None:
     assert "commit_date" not in info
 
 
-def test_get_git_info_oserror_omits_commit(monkeypatch) -> None:
+def test_get_git_info_oserror_omits_commit(monkeypatch: pytest.MonkeyPatch) -> None:
     """OSError is swallowed and commit is omitted."""
-    def _raise(*a, **k):
+    def _raise(*a: Any, **k: Any) -> None:
         raise OSError("no git")
     monkeypatch.setattr("ethscan.version.subprocess.run", _raise)
     info = _get_git_info()
@@ -184,7 +187,7 @@ def test_get_git_info_oserror_omits_commit(monkeypatch) -> None:
     assert "commit_date" not in info
 
 
-def test_get_git_info_zero_returncode_includes_commit_and_date(monkeypatch) -> None:
+def test_get_git_info_zero_returncode_includes_commit_and_date(monkeypatch: pytest.MonkeyPatch) -> None:
     """Returncode 0 includes the stripped commit and commit_date.
 
     The nonzero/exception paths below were mocked, but the success
@@ -193,7 +196,7 @@ def test_get_git_info_zero_returncode_includes_commit_and_date(monkeypatch) -> N
     reproduced them as the sole coverage misses. Mocking returncode 0 makes
     the 100% gate independent of the environment.
     """
-    def _fake_run(*a, **k):
+    def _fake_run(*a: Any, **k: Any) -> MagicMock:
         result = MagicMock()
         result.returncode = 0
         command = a[0] if a else k.get("args", [])
@@ -205,14 +208,14 @@ def test_get_git_info_zero_returncode_includes_commit_and_date(monkeypatch) -> N
     assert info == {"commit": "a" * 40, "commit_date": "2024-01-01 00:00:00 +0000"}
 
 
-def test_collect_version_data_omits_git_key_when_empty(monkeypatch) -> None:
+def test_collect_version_data_omits_git_key_when_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty git info omits the git key from version data."""
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
     data = _collect_version_data()
     assert "git" not in data
 
 
-def test_collect_version_data_includes_git_when_present(monkeypatch) -> None:
+def test_collect_version_data_includes_git_when_present(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-empty git info includes the git key."""
     monkeypatch.setattr(
         "ethscan.version._get_git_info",
@@ -222,9 +225,9 @@ def test_collect_version_data_includes_git_when_present(monkeypatch) -> None:
     assert data["git"] == {"commit": "abc", "commit_date": "2024"}
 
 
-def test_collect_version_data_click_package_not_found(monkeypatch) -> None:
+def test_collect_version_data_click_package_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
     """click package metadata missing falls back to 'unknown'."""
-    def _raise(*a, **k):
+    def _raise(*a: Any, **k: Any) -> None:
         raise metadata.PackageNotFoundError("click")
     monkeypatch.setattr("ethscan.version.metadata.version", _raise)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
@@ -232,14 +235,14 @@ def test_collect_version_data_click_package_not_found(monkeypatch) -> None:
     assert data["dependencies"]["click"] == "unknown"
 
 
-def test_collect_version_data_click_version_matches_metadata(monkeypatch) -> None:
+def test_collect_version_data_click_version_matches_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
     """click version is read from package metadata, not the deprecated __version__."""
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
     data = _collect_version_data()
     assert data["dependencies"]["click"] == metadata.version("click")
 
 
-def test_collect_version_data_yaml_import_error(monkeypatch) -> None:
+def test_collect_version_data_yaml_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """yaml ImportError falls back to 'unknown'."""
     monkeypatch.setitem(sys.modules, "yaml", None)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
@@ -247,7 +250,7 @@ def test_collect_version_data_yaml_import_error(monkeypatch) -> None:
     assert data["dependencies"]["pyyaml"] == "unknown"
 
 
-def test_collect_version_data_dns_not_installed(monkeypatch) -> None:
+def test_collect_version_data_dns_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     """dns ImportError falls back to 'not installed'."""
     monkeypatch.setitem(sys.modules, "dns", None)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
@@ -255,7 +258,7 @@ def test_collect_version_data_dns_not_installed(monkeypatch) -> None:
     assert data["dependencies"]["dnspython"] == "not installed"
 
 
-def test_collect_version_data_dns_attribute_error(monkeypatch) -> None:
+def test_collect_version_data_dns_attribute_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """dns without __version__ falls back to 'not installed'."""
     module = MagicMock(spec=[])  # no __version__ attribute
     monkeypatch.setitem(sys.modules, "dns", module)
