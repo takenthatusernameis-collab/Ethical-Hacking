@@ -26,12 +26,19 @@ Defensive branch (excluded from branch coverage as unreachable by control flow):
 """
 from __future__ import annotations
 
+import pytest
+
 from ethscan.vuln import run_vuln
 
 
-def test_scan_host_skips_non_string_banner(monkeypatch) -> None:
+def test_scan_host_skips_non_string_banner(monkeypatch: pytest.MonkeyPatch) -> None:
     """Covers 950->955: a banner entry whose value is not a str is skipped."""
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(
+        host: str,
+        ports: list[int] | None = None,
+        timeout: float = 3.0,
+        max_workers: int = 50,
+    ) -> dict[str, object]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -54,10 +61,15 @@ def test_scan_host_skips_non_string_banner(monkeypatch) -> None:
     assert all(f.get("port") == 22 for f in results["findings"])
 
 
-def test_min_severity_unknown_filter_drops_all(monkeypatch) -> None:
+def test_min_severity_unknown_filter_drops_all(monkeypatch: pytest.MonkeyPatch) -> None:
     """Covers 977->984: an unknown min_severity label yields min_rank None, so the
     min_severity filter block is skipped entirely (findings untouched)."""
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(
+        host: str,
+        ports: list[int] | None = None,
+        timeout: float = 3.0,
+        max_workers: int = 50,
+    ) -> dict[str, object]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -72,13 +84,18 @@ def test_min_severity_unknown_filter_drops_all(monkeypatch) -> None:
     assert results["finding_count"] >= 1
 
 
-def test_recursive_scan_skips_already_scanned_host(monkeypatch) -> None:
+def test_recursive_scan_skips_already_scanned_host(monkeypatch: pytest.MonkeyPatch) -> None:
     """Covers 1031->1029: a discovered host that normalizes to a host already in
     scanned_hosts (the initial host itself) is skipped — no recursion, not
     re-added to recursive_hosts_scanned."""
     call_count = {"count": 0}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(
+        host: str,
+        ports: list[int] | None = None,
+        timeout: float = 3.0,
+        max_workers: int = 50,
+    ) -> dict[str, object]:
         call_count["count"] += 1
         if host == "example.com":
             return {
