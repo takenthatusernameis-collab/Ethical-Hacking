@@ -28,7 +28,7 @@ from ethscan.memcached import (
 )
 
 
-def _mock_socket(recv_data=b"", connect_side_effect=None, close_side_effect=None):
+def _mock_socket(recv_data: bytes = b"", connect_side_effect: Any = None, close_side_effect: Any = None) -> MagicMock:
     sock = MagicMock()
     sock.recv.return_value = recv_data
     if connect_side_effect is not None:
@@ -150,7 +150,7 @@ def test_parse_stats_response_tab_separator() -> None:
 
 def test_run_memcached_version_only() -> None:
     """Test run_memcached with only version probe using a fake connector."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request == b"version\r\n":
             return b"VERSION 1.6.14\r\n", None
         return None, "unexpected request"
@@ -163,7 +163,7 @@ def test_run_memcached_version_only() -> None:
 
 def test_run_memcached_stats_only() -> None:
     """Test run_memcached with only stats probe using a fake connector."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request == b"stats\r\n":
             return (
                 (
@@ -202,7 +202,7 @@ def test_run_memcached_both_probes() -> None:
         ),
     }
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request in responses:
             return responses[request], None
         return None, "unexpected request"
@@ -217,7 +217,7 @@ def test_run_memcached_both_probes() -> None:
 
 def test_run_memcached_version_timeout() -> None:
     """Test run_memcached handles timeout on version probe."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     results = run_memcached("localhost", probes=["version"], connector=connector)
@@ -227,7 +227,7 @@ def test_run_memcached_version_timeout() -> None:
 
 def test_run_memcached_version_connection_refused() -> None:
     """Test run_memcached handles connection refused."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "Connection refused"
 
     results = run_memcached("localhost", probes=["version"], connector=connector)
@@ -237,7 +237,7 @@ def test_run_memcached_version_connection_refused() -> None:
 
 def test_run_memcached_version_no_response() -> None:
     """Test run_memcached handles no response (empty data)."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"", None
 
     results = run_memcached("localhost", probes=["version"], connector=connector)
@@ -249,11 +249,12 @@ def test_run_memcached_stats_error_does_not_mask_version() -> None:
     """Test that stats probe error doesn't mask version success when version runs first."""
     # Actually our implementation runs probes sequentially and returns on first error
     # This test verifies the current behavior
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request == b"version\r\n":
             return b"VERSION 1.6.14\r\n", None
         if request == b"stats\r\n":
             return None, "timeout"
+        return None, "unexpected"
 
     results = run_memcached("localhost", probes=["version", "stats"], connector=connector)
     assert results["accessible"] is True
@@ -263,7 +264,7 @@ def test_run_memcached_stats_error_does_not_mask_version() -> None:
 
 def test_run_memcached_port_override() -> None:
     """Test that explicit port overrides parsed port."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         assert port == 11212
         return b"VERSION 1.6.14\r\n", None
 
@@ -275,7 +276,7 @@ def test_run_memcached_custom_timeout_passthrough() -> None:
     """Test that custom timeout is passed to connector."""
     received = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         received["timeout"] = timeout
         return b"VERSION 1.6.14\r\n", None
 
@@ -403,7 +404,7 @@ def test_format_memcached_report_csv_escapes_findings() -> None:
 
 def test_run_memcached_probe_list_case_insensitive() -> None:
     """Test that probe names are case-insensitive."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request == b"version\r\n":
             return b"VERSION 1.6.14\r\n", None
         if request == b"stats\r\n":
@@ -422,7 +423,7 @@ def test_run_memcached_empty_probes_list() -> None:
     assert results["error"] is None
 
 
-def test_send_recv_default_socket_success(monkeypatch) -> None:
+def test_send_recv_default_socket_success(monkeypatch: Any) -> None:
     """_send_recv uses a real TCP socket when no connector is supplied."""
     sock = _mock_socket(recv_data=b"VERSION 1.6.14\r\n")
     monkeypatch.setattr(
@@ -445,29 +446,29 @@ def test_send_recv_default_socket_success(monkeypatch) -> None:
     sock.sendall.assert_called_once_with(b"version\r\n")
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: Any) -> None:
     """An IPv6 literal resolves to an AF_INET6 TCP socket."""
-    captured = {}
+    captured: dict[str, Any] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> None:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: bytes) -> None:
             captured["sent"] = data
 
-        def recv(self, size):
+        def recv(self, size: int) -> bytes:
             return b"VERSION 1.6.14\r\n"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr(
@@ -492,27 +493,27 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sent"] == b"version\r\n"
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: Any) -> None:
     """An IPv4 literal resolves to an AF_INET TCP socket."""
-    captured = {}
+    captured: dict[str, Any] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> None:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: bytes) -> None:
             pass
 
-        def recv(self, size):
+        def recv(self, size: int) -> bytes:
             return b"VERSION 1.6.14\r\n"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr(
@@ -536,7 +537,7 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 11211)
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: Any) -> None:
     """A resolution failure is surfaced before any socket is created."""
     monkeypatch.setattr(
         "ethscan.memcached.socket.getaddrinfo",
@@ -548,7 +549,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: Any) -> None:
     """An empty resolution result is surfaced as an error."""
     monkeypatch.setattr("ethscan.memcached.socket.getaddrinfo", lambda *a, **kw: [])
     data, err = _send_recv("invalid-host", 11211, b"version\r\n", 1.0)
@@ -557,7 +558,7 @@ def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
     assert "no address found" in err
 
 
-def test_send_recv_default_socket_timeout(monkeypatch) -> None:
+def test_send_recv_default_socket_timeout(monkeypatch: Any) -> None:
     """A socket timeout on connect is reported as 'timeout'."""
     sock = _mock_socket()
     sock.connect.side_effect = socket.timeout("timed out")
@@ -567,7 +568,7 @@ def test_send_recv_default_socket_timeout(monkeypatch) -> None:
     assert err == "timeout"
 
 
-def test_send_recv_default_socket_oserror(monkeypatch) -> None:
+def test_send_recv_default_socket_oserror(monkeypatch: Any) -> None:
     """An OSError during connect is surfaced as the error string."""
     sock = _mock_socket()
     sock.connect.side_effect = ConnectionRefusedError(111, "Connection refused")
@@ -577,7 +578,7 @@ def test_send_recv_default_socket_oserror(monkeypatch) -> None:
     assert err is not None and "Connection refused" in err
 
 
-def test_send_recv_default_socket_close_swallowed(monkeypatch) -> None:
+def test_send_recv_default_socket_close_swallowed(monkeypatch: Any) -> None:
     """An exception while closing the socket is swallowed (defensive finally)."""
     sock = _mock_socket(recv_data=b"VERSION 1.6.14\r\n")
     sock.close.side_effect = OSError("close failed")
@@ -677,7 +678,7 @@ def test_build_banner_no_version_no_stats() -> None:
 
 def test_run_memcached_stats_no_response() -> None:
     """An empty stats response after a successful version probe sets an error."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request == b"version\r\n":
             return b"VERSION 1.6.14\r\n", None
         if request == b"stats\r\n":
@@ -820,7 +821,7 @@ HOSTILE_SCALARS = [1, 0, "stats", None, True, 3.14]
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_memcached_report_markdown_hostile_stats(value) -> None:
+def test_format_memcached_report_markdown_hostile_stats(value: Any) -> None:
     """A non-dict ``stats`` field is treated as empty (line 337)."""
     output = format_memcached_report_markdown({"stats": value})
     assert "No stats collected." in output
@@ -828,7 +829,7 @@ def test_format_memcached_report_markdown_hostile_stats(value) -> None:
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_memcached_report_csv_hostile_stats(value) -> None:
+def test_format_memcached_report_csv_hostile_stats(value: Any) -> None:
     """A non-dict ``stats`` field is treated as empty (line 413)."""
     output = format_memcached_report_csv({"stats": value})
     lines = output.splitlines()

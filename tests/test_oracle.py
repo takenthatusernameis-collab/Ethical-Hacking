@@ -7,6 +7,8 @@ import socket
 import struct
 from unittest.mock import MagicMock, patch
 
+from typing import Any
+
 from ethscan.oracle import (
     DEFAULT_PORT,
     _assess_version,
@@ -153,38 +155,38 @@ def test_assess_version_none() -> None:
     assert not any("Error:" in f for f in findings)
 
 
-def _mock_connector_success(host, port, request, timeout):
+def _mock_connector_success(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that returns a successful Accept response."""
     # We'll return an Accept packet with version 0x03EF (1007)
     return _build_accept_response(0x03EF), None
 
 
-def _mock_connector_refuse(host, port, request, timeout):
+def _mock_connector_refuse(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that returns a Refuse response."""
     return _build_refuse_response("(DESCRIPTION=(ERR=12514))"), None
 
 
-def _mock_connector_timeout(host, port, request, timeout):
+def _mock_connector_timeout(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that simulates a timeout."""
     return None, "Timeout"
 
 
-def _mock_connector_no_response(host, port, request, timeout):
+def _mock_connector_no_response(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that returns no data and no error."""
     return None, None
 
 
-def _mock_connector_short(host, port, request, timeout):
+def _mock_connector_short(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that returns a response too short to hold a TNS header."""
     return b"\x00\x01", None
 
 
-def _mock_connector_unexpected(host, port, request, timeout):
+def _mock_connector_unexpected(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that returns a packet with an unexpected type."""
     return _tns_header(0x03, 10) + struct.pack("!H", 0x03EF), None
 
 
-def _mock_connector_exception(host, port, request, timeout):
+def _mock_connector_exception(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Mock connector that raises an exception."""
     raise ValueError("connector blew up")
 
@@ -434,7 +436,7 @@ def test_build_connect_request_length_matches_data() -> None:
 
 
 def test_send_recv_with_connector() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _build_accept_response(0x03EF), None
 
     data, err = _send_recv("h", 1521, b"req", 5.0, connector=fake)
@@ -443,7 +445,7 @@ def test_send_recv_with_connector() -> None:
 
 
 def test_send_recv_connector_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise ValueError("connector broken")
 
     data, err = _send_recv("h", 1521, b"req", 5.0, connector=fake)
@@ -454,9 +456,9 @@ def test_send_recv_connector_error() -> None:
 
 
 def test_send_recv_connector_passes_all_args() -> None:
-    received = {}
+    received: dict[str, Any] = {}
 
-    def fake(host, port, req, timeout):
+    def fake(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         received["host"] = host
         received["port"] = port
         received["req"] = req
@@ -687,7 +689,7 @@ def test_run_oracle_empty_probes() -> None:
     """Empty probe list short-circuits without contacting the server."""
     called = []
 
-    def connector(host, port, req, timeout):
+    def connector(host: str, port: int, req: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         called.append(req)
         return b"resp", None
 
@@ -1012,7 +1014,7 @@ def test_run_oracle_bad_pkt_type() -> None:
     # Build response with packet type 0x03 (Redirect) instead of Accept/Refuse
     header = struct.pack("!HHBBH", 8 + 2, 0x0000, 0x03, 0x00, 0x0000)  # type 0x03
     resp = header + b"\x00\x00"
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return resp, None
     result = run_oracle("localhost", port=1521, timeout=1.0, connector=connector)
     assert "Unexpected packet type" in (result.get("error") or "")
@@ -1021,7 +1023,7 @@ def test_run_oracle_bad_pkt_type() -> None:
 def test_run_oracle_response_too_short_for_pkt_type() -> None:
     """Test run_oracle when response is >=8 bytes but parsing pkt_type fails?"""
     # Response is just 5 bytes total - so len(resp) >= 8 is False
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"short", None
     result = run_oracle("localhost", port=1521, timeout=1.0, connector=connector)
     assert result.get("error") == "Response too short to determine packet type"
@@ -1034,7 +1036,7 @@ def test_run_oracle_pkt_type_struct_error() -> None:
     # Not easy to trigger struct.error here; but let us create a case
     # Actually struct.unpack('!B', b'x') is fine. Maybe pass a memoryview? Unlikely.
     # Another case: if resp is shorter than 5 bytes? e.g. resp has 4 bytes total
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"\x00\x00\x00\x00", None  # 4 bytes, len>=8 is False, so handled above
     result = run_oracle("localhost", port=1521, timeout=1.0, connector=connector)
     assert result.get("error") == "Response too short to determine packet type"
@@ -1047,7 +1049,7 @@ def test_parse_accept_response_header_struct_error() -> None:
 
     from ethscan import oracle
     orig = s.unpack
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         if fmt == '!HHBBH':
             raise s.error('bad')
         return orig(fmt, buf)
@@ -1065,7 +1067,7 @@ def test_parse_accept_response_version_struct_error() -> None:
 
     from ethscan import oracle
     orig = s.unpack
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         if fmt == '!H' and len(buf) == 2:  # version unpack
             raise s.error('bad')
         return orig(fmt, buf)
@@ -1085,7 +1087,7 @@ def test_parse_refuse_response_header_struct_error() -> None:
 
     from ethscan import oracle
     orig = s.unpack
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         if fmt == '!HHBBH':
             raise s.error('bad')
         return orig(fmt, buf)
@@ -1103,7 +1105,7 @@ def test_parse_refuse_response_datalen_struct_error() -> None:
 
     from ethscan import oracle
     orig = s.unpack
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         if fmt == '!H' and buf == b'\x00\x64':  # data length bytes
             raise s.error('bad')
         return orig(fmt, buf)
@@ -1139,7 +1141,7 @@ def test_parse_refuse_response_invalid_code_valueerror() -> None:
     # Monkey patch re.search to return something that gives non-int
     orig_search = r.search
     class FakeMatch:
-        def group(self, n):
+        def group(self, n: int) -> str:
             return 'notanint'
     try:
         r.search = lambda pat, s: FakeMatch()  # type: ignore[assignment]
@@ -1157,7 +1159,7 @@ def test_run_oracle_pkt_type_struct_error_in_resp() -> None:
 
     from ethscan import oracle
     orig = s.unpack
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         if fmt == '!B' and buf == b'\x03':  # pkt_type byte at pos 4
             # But we need to match the exact case - in code it's resp[4:5]
             raise s.error('bad')
@@ -1166,7 +1168,7 @@ def test_run_oracle_pkt_type_struct_error_in_resp() -> None:
         s.unpack = bad_unpack
         # Build a response that has >=8 bytes so it tries to read pkt_type
         resp = b'\x00'*8 + b'\x00'*4
-        def connector(h, p, req, t):
+        def connector(h: str, p: int, req: bytes, t: float) -> tuple[bytes | None, str | None]:
             return resp, None
         res = oracle.run_oracle('localhost', port=1521, connector=connector)
         # When struct.error occurs, pkt_type becomes None, so it goes to else -> "Unexpected packet type"
@@ -1182,7 +1184,7 @@ def test_parse_refuse_response_decode_raises() -> None:
     header = s.pack('!HHBBH', 8+6, 0, 0x04, 0, 0)
     error_data = b'\xff\xfe\xfd\xfd\xfe\xff'
     class BadBytes(bytes):
-        def decode(self, *args, **kwargs):
+        def decode(self, *args: Any, **kwargs: Any) -> Any:
             raise _DecodeError('bad')
     bad = BadBytes(error_data)
     payload2 = s.pack('!HH', 0, len(bad)) + bad
@@ -1197,7 +1199,7 @@ def test_run_oracle_pkt_type_struct_error_precise() -> None:
     from ethscan import oracle
     orig = s.unpack
     calls = [0]
-    def bad_unpack(fmt, buf):
+    def bad_unpack(fmt: Any, buf: Any) -> Any:
         calls[0] += 1
         if fmt == '!B':
             raise s.error('bad')
@@ -1205,7 +1207,7 @@ def test_run_oracle_pkt_type_struct_error_precise() -> None:
     try:
         s.unpack = bad_unpack
         resp = b'\x00'*20  # >= 8 bytes
-        def connector(h, p, req, t):
+        def connector(h: str, p: int, req: bytes, t: float) -> tuple[bytes | None, str | None]:
             return resp, None
         res = oracle.run_oracle('localhost', port=1521, connector=connector)
         assert res['error'] is not None
@@ -1222,7 +1224,7 @@ def test_parse_refuse_response_decode_fallback2() -> None:
     s.pack('!HH', 0, len(error_data)) + error_data
     # Monkeypatch at the point of use - easier to just create a bad bytes subclass behavior
     class BadBytes(bytes):
-        def decode(self, *args, **kwargs):
+        def decode(self, *args: Any, **kwargs: Any) -> Any:
             raise _DecodeError('bad')
     bad = BadBytes(error_data)
     # reconstruct
@@ -1242,12 +1244,13 @@ def test_parse_refuse_response_decode_exception_direct() -> None:
 
     # Patch the decode method on the actual bytes instance by replacing in the result context
     class FakeBytes:
-        def __len__(self): return len(error_data)
-        def __getitem__(self, i):
+        def __len__(self) -> int:
+            return len(error_data)
+        def __getitem__(self, i: int | slice) -> Any:
             if isinstance(i, slice):
                 return self
             return error_data[i]
-        def decode(self, *a, **k):
+        def decode(self, *a: Any, **k: Any) -> Any:
             raise ValueError('nope')
 
     # Simpler: just test by calling and catching - but we need to make the actual slice fail
@@ -1256,10 +1259,10 @@ def test_parse_refuse_response_decode_exception_direct() -> None:
     # This won't hit it. Let us patch _parse_refuse_response's internal behavior by
     # creating a custom test that forces the except
 
-def test_run_oracle_transport_failure_is_reported(monkeypatch) -> None:
+def test_run_oracle_transport_failure_is_reported(monkeypatch: Any) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.oracle.socket.create_connection", boom)
@@ -1269,10 +1272,10 @@ def test_run_oracle_transport_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in results["error"]
 
 
-def test_run_oracle_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_oracle_transport_failure_of_unnamed_type_is_reported(monkeypatch: Any) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.oracle.socket.create_connection", boom)
@@ -1513,7 +1516,7 @@ def test_parse_redirect_packet() -> None:
 
 def test_run_oracle_redirect_packet() -> None:
     """run_oracle handles Redirect packet (type 0x03) gracefully."""
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _build_redirect(b""), None
 
     results = run_oracle("localhost", port=1521, connector=connector)

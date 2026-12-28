@@ -120,7 +120,7 @@ def test_normalize_target_url_with_colon_mac() -> None:
     assert _normalize_target("https://001A2B3C4D5E/") == "001a2b3c4d5e"
 
 
-def test_run_mac_url_with_colon_mac(monkeypatch) -> None:
+def test_run_mac_url_with_colon_mac(monkeypatch: Any) -> None:
     """run_mac normalizes a URL whose authority is a colon-separated MAC."""
     monkeypatch.setattr("ethscan.mac._resolve_host", lambda h: pytest.fail("hostname must not be resolved"))
     monkeypatch.setattr("ethscan.mac._get_cached_or_fetch",
@@ -149,7 +149,7 @@ def test_normalize_target_url_with_colon_mac_and_port() -> None:
     assert _normalize_target("00:1A:2B:3C:4D:5E:8080") == "00:1a:2b:3c:4d:5e"
 
 
-def test_run_mac_url_with_colon_mac_and_port(monkeypatch) -> None:
+def test_run_mac_url_with_colon_mac_and_port(monkeypatch: Any) -> None:
     """run_mac normalizes a URL whose authority is a colon-separated MAC + port."""
     monkeypatch.setattr("ethscan.mac._resolve_host", lambda h: pytest.fail("hostname must not be resolved"))
     monkeypatch.setattr("ethscan.mac._get_cached_or_fetch",
@@ -220,7 +220,7 @@ def test_load_cache_missing() -> None:
         assert result == {}
 
 
-def test_load_cache_invalid_json(tmp_path) -> None:
+def test_load_cache_invalid_json(tmp_path: Any) -> None:
     cache_file = tmp_path / "mac_cache.json"
     cache_file.write_text("not valid json")
     with patch("ethscan.mac.CACHE_FILE", cache_file):
@@ -228,7 +228,7 @@ def test_load_cache_invalid_json(tmp_path) -> None:
         assert result == {}
 
 
-def test_load_cache_valid(tmp_path) -> None:
+def test_load_cache_valid(tmp_path: Any) -> None:
     cache_file = tmp_path / "mac_cache.json"
     cache_file.write_text('{"00:1a:2b:3c:4d:5e": {"vendor": "Cisco"}}')
     with patch("ethscan.mac.CACHE_FILE", cache_file):
@@ -237,7 +237,7 @@ def test_load_cache_valid(tmp_path) -> None:
         assert result["00:1a:2b:3c:4d:5e"]["vendor"] == "Cisco"
 
 
-def test_load_cache_non_dict(tmp_path) -> None:
+def test_load_cache_non_dict(tmp_path: Any) -> None:
     cache_file = tmp_path / "mac_cache.json"
     cache_file.write_text('["not", "a", "dict"]')
     with patch("ethscan.mac.CACHE_FILE", cache_file):
@@ -245,7 +245,7 @@ def test_load_cache_non_dict(tmp_path) -> None:
         assert result == {}
 
 
-def test_load_cache_deep_entry_is_unusable(tmp_path) -> None:
+def test_load_cache_deep_entry_is_unusable(tmp_path: Any) -> None:
     """A cache entry nested ~995 deep is an empty cache, not a formatter crash.
 
     Such an entry parses under a bare JSON parser but recurses past the
@@ -266,7 +266,7 @@ def test_load_cache_deep_entry_is_unusable(tmp_path) -> None:
         assert result == {}
 
 
-def test_save_cache(tmp_path) -> None:
+def test_save_cache(tmp_path: Any) -> None:
     cache_file = tmp_path / "mac_cache.json"
     with patch("ethscan.mac.CACHE_DIR", tmp_path), patch("ethscan.mac.CACHE_FILE", cache_file):
             _save_cache({"00:1a:2b:3c:4d:5e": {"vendor": "Cisco"}})
@@ -382,7 +382,7 @@ def test_fetch_mac_data_custom_api_url() -> None:
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"Custom Vendor"
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
         called_urls.append(req.full_url)
         return mock_urlopen
 
@@ -410,7 +410,7 @@ def test_fetch_mac_data_strips_separators_for_api_url() -> None:
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"Vendor"
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
         called_urls.append(req.full_url)
         return mock_urlopen
 
@@ -437,7 +437,7 @@ def test_normalize_mac_for_api() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_cached_or_fetch_cache_hit(tmp_path) -> None:
+def test_get_cached_or_fetch_cache_hit(tmp_path: Any) -> None:
     cached_data = {
         "mac": "00:1a:2b:3c:4d:5e",
         "vendor": "Cisco",
@@ -468,7 +468,7 @@ def test_get_cached_or_fetch_cache_miss_fetches() -> None:
     assert result["vendor"] == "Cisco Systems"
 
 
-def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path: Any) -> None:
     cache_file = tmp_path / "mac_cache.json"
     cache_file.write_text("{}")
 
@@ -482,7 +482,7 @@ def test_get_cached_or_fetch_fetch_fails_no_cache(tmp_path) -> None:
     assert "error" in result
 
 
-def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path) -> None:
+def test_get_cached_or_fetch_fetch_fails_offline_fallback(tmp_path: Any) -> None:
     cached_data = {
         "mac": "00:1a:2b:3c:4d:5e",
         "vendor": "Cisco",
@@ -575,7 +575,7 @@ def test_is_mac_address_false_hostname() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_mac_offline_target(monkeypatch) -> None:
+def test_run_mac_offline_target(monkeypatch: Any) -> None:
     {
         "mac": "00:1a:2b:3c:4d:5e",
         "vendor": "Cisco Systems",
@@ -599,7 +599,7 @@ def test_run_mac_offline_target(monkeypatch) -> None:
     assert result["mac_data"]["vendor"] == "Cisco"
 
 
-def test_run_mac_hostname_unresolvable(monkeypatch) -> None:
+def test_run_mac_hostname_unresolvable(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.mac._resolve_host", lambda h: None)
 
     result = run_mac("nonexistent.invalid.domain.tld", timeout=1.0, use_cache=False)
@@ -611,7 +611,7 @@ def test_run_mac_hostname_unresolvable(monkeypatch) -> None:
     assert any("Could not resolve" in note for note in result["notes"])
 
 
-def test_run_mac_bare_host_suffix_resolves_host_part(monkeypatch) -> None:
+def test_run_mac_bare_host_suffix_resolves_host_part(monkeypatch: Any) -> None:
     """run_mac normalizes ``host:notaport`` to the host ``host`` before resolving.
 
     mac's target form carries no port, so the bare suffix is stripped and the
@@ -642,11 +642,11 @@ def test_run_mac_bare_host_suffix_resolves_host_part(monkeypatch) -> None:
     )
 
 
-def test_run_mac_ip_address_v4(monkeypatch) -> None:
+def test_run_mac_ip_address_v4(monkeypatch: Any) -> None:
     """A bare IPv4 target is not a MAC address and must not hit the vendor API."""
     called = []
 
-    def fake_resolve(host):
+    def fake_resolve(host: str) -> str | None:
         called.append(host)
         return "00:1a:2b:3c:4d:5e"
 
@@ -664,7 +664,7 @@ def test_run_mac_ip_address_v4(monkeypatch) -> None:
     assert any("IP address, not a MAC address" in note for note in result["notes"])
 
 
-def test_run_mac_ip_address_v6(monkeypatch) -> None:
+def test_run_mac_ip_address_v6(monkeypatch: Any) -> None:
     """A bare IPv6 target is reported the same way as an IPv4 target."""
     monkeypatch.setattr("ethscan.mac._resolve_host",
                         lambda h: pytest.fail("resolution must not be attempted for an IP target"))
@@ -680,7 +680,7 @@ def test_run_mac_ip_address_v6(monkeypatch) -> None:
     assert any("IP address, not a MAC address" in note for note in result["notes"])
 
 
-def test_run_mac_hostname_resolves_to_ip(monkeypatch) -> None:
+def test_run_mac_hostname_resolves_to_ip(monkeypatch: Any) -> None:
     """A hostname that resolves to an IP is not a MAC and must not hit the vendor API.
 
     ``_resolve_host`` uses ``socket.gethostbyname``, which returns an IPv4
@@ -690,7 +690,7 @@ def test_run_mac_hostname_resolves_to_ip(monkeypatch) -> None:
     """
     called = []
 
-    def fake_resolve(host):
+    def fake_resolve(host: str) -> str | None:
         called.append(host)
         return "93.184.216.34"
 
@@ -713,7 +713,7 @@ def test_run_mac_hostname_resolves_to_ip(monkeypatch) -> None:
     )
 
 
-def test_run_mac_hostname_resolves_to_ipv6(monkeypatch) -> None:
+def test_run_mac_hostname_resolves_to_ipv6(monkeypatch: Any) -> None:
     """A hostname that resolves to an IPv6 literal is reported the same way."""
     monkeypatch.setattr("ethscan.mac._resolve_host", lambda h: "2001:db8::1")
     monkeypatch.setattr(
@@ -730,7 +730,7 @@ def test_run_mac_hostname_resolves_to_ipv6(monkeypatch) -> None:
                for note in result["notes"])
 
 
-def test_run_mac_hostname_resolves_to_ip_restores_default_api_url(monkeypatch) -> None:
+def test_run_mac_hostname_resolves_to_ip_restores_default_api_url(monkeypatch: Any) -> None:
     """run_mac must restore DEFAULT_API_URL on the IP-after-resolution path."""
     import ethscan.mac as macmod
 
@@ -751,7 +751,7 @@ def test_run_mac_hostname_resolves_to_ip_restores_default_api_url(monkeypatch) -
     assert macmod.DEFAULT_API_URL == original
 
 
-def test_run_mac_ip_address_restores_default_api_url(monkeypatch) -> None:
+def test_run_mac_ip_address_restores_default_api_url(monkeypatch: Any) -> None:
     """run_mac must restore DEFAULT_API_URL even on the IP early-return path."""
     import ethscan.mac as macmod
 
@@ -769,7 +769,7 @@ def test_run_mac_ip_address_restores_default_api_url(monkeypatch) -> None:
     assert macmod.DEFAULT_API_URL == original
 
 
-def test_run_mac_unresolvable_restores_default_api_url(monkeypatch) -> None:
+def test_run_mac_unresolvable_restores_default_api_url(monkeypatch: Any) -> None:
     """run_mac must restore DEFAULT_API_URL even on the early-return path.
 
     A custom --api-url is stored into the module-level DEFAULT_API_URL at the
@@ -817,7 +817,7 @@ def test_is_ip_address_false() -> None:
     assert _is_ip_address("") is False
 
 
-def test_run_mac_success(monkeypatch) -> None:
+def test_run_mac_success(monkeypatch: Any) -> None:
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"Cisco Systems"
 
@@ -835,12 +835,12 @@ def test_run_mac_success(monkeypatch) -> None:
     assert result["use_cache"] is False
 
 
-def test_run_mac_url_target(monkeypatch) -> None:
+def test_run_mac_url_target(monkeypatch: Any) -> None:
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"Cisco Systems"
     called_url = []
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
         called_url.append(req.full_url)
         return mock_urlopen
 
@@ -861,7 +861,7 @@ def test_run_mac_url_target(monkeypatch) -> None:
     assert called_url[0].startswith("https://custom.example.com/")
 
 
-def test_run_mac_cached_result(monkeypatch, tmp_path) -> None:
+def test_run_mac_cached_result(monkeypatch: Any, tmp_path: Any) -> None:
     cached_data = {
         "mac": "00:1a:2b:3c:4d:5e",
         "vendor": "Cisco",
@@ -879,12 +879,12 @@ def test_run_mac_cached_result(monkeypatch, tmp_path) -> None:
     assert any("cache" in note.lower() for note in result["notes"])
 
 
-def test_run_mac_custom_api_url(monkeypatch) -> None:
+def test_run_mac_custom_api_url(monkeypatch: Any) -> None:
     called_urls = []
     mock_urlopen = MagicMock()
     mock_urlopen.__enter__.return_value.read.return_value = b"Cisco Systems"
 
-    def mock_urlopen_func(req, *args, **kwargs):
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
         called_urls.append(req.full_url)
         return mock_urlopen
 
@@ -898,7 +898,7 @@ def test_run_mac_custom_api_url(monkeypatch) -> None:
     assert called_urls[0].startswith("https://custom.example.com/")
 
 
-def test_run_mac_offline_fallback_note(monkeypatch, tmp_path) -> None:
+def test_run_mac_offline_fallback_note(monkeypatch: Any, tmp_path: Any) -> None:
     cached_data = {
         "mac": "00:1a:2b:3c:4d:5e",
         "vendor": "Cisco",
@@ -1157,10 +1157,10 @@ def test_format_mac_report_csv_non_dict() -> None:
         assert reader[1] == ["", "", "", "", "false", "false", ""]
 
 
-def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch: Any) -> None:
     """A resolver that fails with an unknown error type is a failed lookup, not a raise."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile resolver")
 
     monkeypatch.setattr("socket.gethostbyname", boom)
@@ -1173,10 +1173,10 @@ def test_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
     assert any("Could not resolve host" in note for note in result["notes"])
 
 
-def test_resolver_failure_of_an_unnamed_type_is_reported(monkeypatch) -> None:
+def test_resolver_failure_of_an_unnamed_type_is_reported(monkeypatch: Any) -> None:
     """A resolver that fails with an unnamed exception type is a failed lookup, not a raise."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise TypeError("hostile")
 
     monkeypatch.setattr("socket.gethostbyname", boom)
