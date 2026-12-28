@@ -24,7 +24,7 @@ as the port. :func:`strip_userinfo` drops it.
 """
 
 import importlib
-from typing import Any, Callable
+from typing import Any, Callable, Literal
 from urllib.parse import urlparse
 
 import pytest
@@ -627,24 +627,24 @@ def test_the_url_modules_use_the_host_without_the_userinfo() -> None:
     )
 
 
-def test_fetch_headers_drops_the_userinfo_of_the_target(monkeypatch) -> None:
+def test_fetch_headers_drops_the_userinfo_of_the_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The request must not carry the credentials of the target."""
     from ethscan import web
 
     captured = {}
 
     class FakeResponse:
-        def __init__(self):
+        def __init__(self) -> None:
             self.headers = {"Server": "test"}
             self.status = 200
 
-        def __enter__(self):
+        def __enter__(self) -> "FakeResponse":
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Literal[False]:
             return False
 
-    def fake_urlopen(request, timeout=None):
+    def fake_urlopen(request: Any, timeout: float | None = None) -> FakeResponse:
         captured["url"] = request.full_url
         return FakeResponse()
 
