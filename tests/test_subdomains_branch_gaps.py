@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from concurrent.futures import Future
 from typing import Any
 
@@ -13,14 +14,14 @@ from ethscan.subdomains import (
 )
 
 
-def test_enumerate_depth_future_exception_missing_label(monkeypatch) -> None:
+def test_enumerate_depth_future_exception_missing_label(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover 182->173: exception path where future not in future_to_label."""
 
-    def fake_as_completed(futures):  # noqa: ANN001
+    def fake_as_completed(futures: Any) -> Any:
         bad: Future[Any] = Future()
         bad.set_exception(RuntimeError("boom"))
         yield bad
-        yield from list(futures)
+        yield from list(futures)  # type: ignore[arg-type]
 
     monkeypatch.setattr(subdomains_mod, "as_completed", fake_as_completed)
     monkeypatch.setattr(
@@ -35,7 +36,7 @@ def test_enumerate_depth_future_exception_missing_label(monkeypatch) -> None:
     assert result["all_results"][0]["hostname"] == "www.example.com"
 
 
-def test_run_subdomains_recursive_multiple_resolved_bases(monkeypatch) -> None:
+def test_run_subdomains_recursive_multiple_resolved_bases(monkeypatch: pytest.MonkeyPatch) -> None:
     """Exercise recursive enumeration across multiple resolved base domains."""
 
     def fake_resolve(
@@ -43,7 +44,7 @@ def test_run_subdomains_recursive_multiple_resolved_bases(monkeypatch) -> None:
         domain: str,
         timeout: float = 2.0,
         resolver: str | None = None,
-    ):
+    ) -> tuple[str, str | None]:
         hostname = f"{subdomain}.{domain}"
         if hostname == "www.example.com":
             return subdomain, "1.2.3.4"
@@ -73,7 +74,7 @@ def test_run_subdomains_recursive_multiple_resolved_bases(monkeypatch) -> None:
     assert any(r["hostname"] == "api.www.example.com" for r in depth1["results"])
 
 
-def test_run_subdomains_recursive_duplicate_hostname_skipped(monkeypatch) -> None:
+def test_run_subdomains_recursive_duplicate_hostname_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover 240->239: a discovered hostname already in seen_hostnames is skipped.
 
     Two depth-0 labels resolve to the same hostname ("www.example.com"), so the
@@ -86,7 +87,7 @@ def test_run_subdomains_recursive_duplicate_hostname_skipped(monkeypatch) -> Non
         domain: str,
         timeout: float = 2.0,
         resolver: str | None = None,
-    ):
+    ) -> tuple[str, str | None]:
         # Both depth-0 labels resolve to the same hostname, producing a
         # duplicate entry in base_domains for depth 1.
         if domain == "example.com":

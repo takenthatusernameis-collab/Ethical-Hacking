@@ -7,6 +7,7 @@ import socket
 import pytest
 
 import ethscan.smtp as smtp_mod
+from ethscan.smtp import _SocketLike
 from ethscan.target import TargetSpecError
 
 
@@ -100,7 +101,7 @@ def test_relay_oserror_sets_error_when_none(monkeypatch: pytest.MonkeyPatch) -> 
 
     orig_send = smtp_mod._send_command
 
-    def fake_send(s, command: str, timeout: float):
+    def fake_send(s: _SocketLike, command: str, timeout: float) -> list[str]:
         if command.startswith("MAIL FROM"):
             raise OSError("relay down")
         return orig_send(s, command, timeout)
@@ -127,7 +128,7 @@ def test_relay_generic_exception_sets_error_when_none(monkeypatch: pytest.Monkey
 
     orig_send = smtp_mod._send_command
 
-    def fake_send(s, command: str, timeout: float):
+    def fake_send(s: _SocketLike, command: str, timeout: float) -> list[str]:
         if command.startswith("MAIL FROM"):
             raise RuntimeError("boom")
         return orig_send(s, command, timeout)
@@ -158,7 +159,7 @@ def test_run_smtp_outer_exception_closes_socket(monkeypatch: pytest.MonkeyPatch)
 
     orig_send = smtp_mod._send_command
 
-    def fake_send(s, command: str, timeout: float):
+    def fake_send(s: _SocketLike, command: str, timeout: float) -> list[str]:
         if command.startswith("EHLO"):
             # BaseException escapes inner `except Exception` handlers
             raise KeyboardInterrupt("boom")
