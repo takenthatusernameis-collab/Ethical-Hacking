@@ -1,6 +1,9 @@
 """Tests for the ethscan vuln module."""
 
+from collections.abc import Callable
 import json
+
+import pytest
 from typing import Any, cast
 
 from ethscan.vuln import (
@@ -354,8 +357,8 @@ def test_match_ssl_vulns_empty() -> None:
     assert match_ssl_vulns({}) == []
 
 
-def test_run_vuln_live_service_detection(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_live_service_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "target": host,
             "host": host,
@@ -377,8 +380,8 @@ def test_run_vuln_live_service_detection(monkeypatch) -> None:
     assert results["finding_count"] == 2
 
 
-def test_run_vuln_services_data_skips_live_detection(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_services_data_skips_live_detection(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         raise AssertionError("run_service must not be called with services data")
 
     monkeypatch.setattr("ethscan.vuln.run_service", mock_run_service)
@@ -449,8 +452,8 @@ def test_run_vuln_combined_findings() -> None:
     assert results["severity_counts"]["low"] == 0
 
 
-def test_run_vuln_severity_filter(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_severity_filter(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -469,8 +472,8 @@ def test_run_vuln_severity_filter(monkeypatch) -> None:
     assert results["severity_counts"]["medium"] == 0
 
 
-def test_run_vuln_no_services(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_no_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {"results": []}
 
     monkeypatch.setattr("ethscan.vuln.run_service", mock_run_service)
@@ -482,8 +485,8 @@ def test_run_vuln_no_services(monkeypatch) -> None:
     assert "No known vulnerabilities matched" in results["notes"]
 
 
-def test_run_vuln_unparseable_banner(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_unparseable_banner(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {"results": [{"port": 80, "banner": "HTTP/1.1 200 OK"}]}
 
     monkeypatch.setattr("ethscan.vuln.run_service", mock_run_service)
@@ -493,8 +496,8 @@ def test_run_vuln_unparseable_banner(monkeypatch) -> None:
     assert results["finding_count"] == 0
 
 
-def test_run_vuln_nonstr_banner_skipped(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_nonstr_banner_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {"results": [42, {"port": 80, "banner": 123}]}
 
     monkeypatch.setattr("ethscan.vuln.run_service", mock_run_service)
@@ -504,10 +507,10 @@ def test_run_vuln_nonstr_banner_skipped(monkeypatch) -> None:
     assert results["finding_count"] == 0
 
 
-def test_run_vuln_ports_passed_through(monkeypatch) -> None:
-    called_args = {}
+def test_run_vuln_ports_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
+    called_args: dict[str, Any] = {}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -752,8 +755,8 @@ def test_severity_rank_unknown() -> None:
     assert _severity_rank("") is None
 
 
-def test_run_vuln_min_severity_drops_lower(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_min_severity_drops_lower(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -773,8 +776,8 @@ def test_run_vuln_min_severity_drops_lower(monkeypatch) -> None:
     assert results["severity_counts"]["critical"] == 1
 
 
-def test_run_vuln_min_severity_none_keeps_all(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_min_severity_none_keeps_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -790,8 +793,8 @@ def test_run_vuln_min_severity_none_keeps_all(monkeypatch) -> None:
     assert results["severity_counts"]["medium"] >= 1
 
 
-def test_run_vuln_min_severity_low_keeps_all(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_min_severity_low_keeps_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -807,8 +810,8 @@ def test_run_vuln_min_severity_low_keeps_all(monkeypatch) -> None:
     assert results["severity_counts"]["medium"] >= 1
 
 
-def test_run_vuln_min_severity_critical_drops_all(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_min_severity_critical_drops_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"},
@@ -894,8 +897,8 @@ def test_extract_hosts_from_banner_dedup() -> None:
     assert hosts.count("example.com") == 1
 
 
-def test_run_vuln_recursive_disabled_by_default(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         return {
             "results": [
                 {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2", "service": "OpenSSH"},
@@ -911,10 +914,10 @@ def test_run_vuln_recursive_disabled_by_default(monkeypatch) -> None:
     assert results["recursive_findings"] == []
 
 
-def test_run_vuln_recursive_enabled(monkeypatch) -> None:
+def test_run_vuln_recursive_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     call_count = {"count": 0}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         call_count["count"] += 1
         if host == "example.com":
             return {
@@ -943,10 +946,10 @@ def test_run_vuln_recursive_enabled(monkeypatch) -> None:
     assert call_count["count"] == 2
 
 
-def test_run_vuln_recursive_respects_max_depth(monkeypatch) -> None:
+def test_run_vuln_recursive_respects_max_depth(monkeypatch: pytest.MonkeyPatch) -> None:
     call_count = {"count": 0}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         call_count["count"] += 1
         if host == "example.com":
             return {
@@ -977,8 +980,8 @@ def test_run_vuln_recursive_respects_max_depth(monkeypatch) -> None:
     assert call_count["count"] == 2
 
 
-def test_run_vuln_recursive_stops_when_no_new_hosts(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_vuln_recursive_stops_when_no_new_hosts(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: str, ports: list[int] | None = None, timeout: float = 3.0, max_workers: int = 50) -> dict[str, Any]:
         if host == "example.com":
             return {
                 "results": [
@@ -1110,8 +1113,13 @@ def test_format_vuln_report_json_includes_recursive() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _mock_service_with_banner(banner: str):
-    def _inner(host, ports=None, timeout=3.0, max_workers=50):
+def _mock_service_with_banner(banner: str) -> Callable[..., dict[str, Any]]:
+    def _inner(
+        host: str,
+        ports: list[int] | None = None,
+        timeout: float = 3.0,
+        max_workers: int = 50,
+    ) -> dict[str, Any]:
         return {"results": [{"port": 22, "banner": banner}]}
 
     return _inner
@@ -1161,7 +1169,7 @@ def test_transform_banner_empty_banner() -> None:
     assert _transform_banner("", "sha256", salt="salt") == ""
 
 
-def test_run_vuln_salt_flags_salt_field(monkeypatch) -> None:
+def test_run_vuln_salt_flags_salt_field(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.vuln.run_service", _mock_service_with_banner("SSH-2.0-OpenSSH_7.2p2"))
     results = run_vuln("example.com", salt="salt")
     assert results["salt"] is True
@@ -1169,20 +1177,20 @@ def test_run_vuln_salt_flags_salt_field(monkeypatch) -> None:
     assert results["algorithm"] == "sha256"
 
 
-def test_run_vuln_pepper_flags_pepper_field(monkeypatch) -> None:
+def test_run_vuln_pepper_flags_pepper_field(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.vuln.run_service", _mock_service_with_banner("SSH-2.0-OpenSSH_7.2p2"))
     results = run_vuln("example.com", pepper="pepper")
     assert results["salt"] is False
     assert results["pepper"] is True
 
 
-def test_run_vuln_algorithm_field_echoed(monkeypatch) -> None:
+def test_run_vuln_algorithm_field_echoed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.vuln.run_service", _mock_service_with_banner("SSH-2.0-OpenSSH_7.2p2"))
     results = run_vuln("example.com", algorithm="md5")
     assert results["algorithm"] == "md5"
 
 
-def test_run_vuln_salt_defaults_to_none(monkeypatch) -> None:
+def test_run_vuln_salt_defaults_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.vuln.run_service", _mock_service_with_banner("SSH-2.0-OpenSSH_7.2p2"))
     results = run_vuln("example.com")
     assert results["salt"] is False

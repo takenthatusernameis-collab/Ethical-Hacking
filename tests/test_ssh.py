@@ -419,8 +419,8 @@ def test_format_ssh_report_markdown_keeps_partial_data_when_error() -> None:
     assert "Connection error: connection reset by peer" in output
 
 
-def test_run_ssh_offline(monkeypatch) -> None:
-    def mock_create_connection(*args, **kwargs):
+def test_run_ssh_offline(monkeypatch: Any) -> None:
+    def mock_create_connection(*args: Any, **kwargs: Any) -> Any:
         raise ConnectionRefusedError("connection refused")
 
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", mock_create_connection)
@@ -433,8 +433,8 @@ def test_run_ssh_offline(monkeypatch) -> None:
     assert result["banner"] is None
 
 
-def test_run_ssh_timeout(monkeypatch) -> None:
-    def mock_create_connection(*args, **kwargs):
+def test_run_ssh_timeout(monkeypatch: Any) -> None:
+    def mock_create_connection(*args: Any, **kwargs: Any) -> Any:
         raise socket.timeout("timed out")
 
     import socket
@@ -799,7 +799,7 @@ def test_read_packet_oserror() -> None:
 
 def test_read_packet_struct_error() -> None:
     sock = MagicMock()
-    def bad_unpack(*args, **kwargs):
+    def bad_unpack(*args: Any, **kwargs: Any) -> Any:
         raise struct.error("bad length")
     sock.recv.return_value = b"\x00\x00\x00\x01"
     # patch struct.unpack to raise
@@ -864,7 +864,7 @@ def test_get_host_key_info_stdlib_returns_none() -> None:
     assert _get_host_key_info_stdlib(MagicMock()) is None
 
 
-def test_get_host_key_info_paramiko_success(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_success(monkeypatch: Any) -> None:
     fake_paramiko = types.ModuleType("paramiko")
     fake_host_key = MagicMock()
     fake_host_key.get_fingerprint.return_value = b"\xde\xad\xbe\xef"
@@ -888,7 +888,7 @@ def test_get_host_key_info_paramiko_success(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_get_host_key_info_paramiko_exception(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_exception(monkeypatch: Any) -> None:
     fake_paramiko = types.ModuleType("paramiko")
     fake_transport = MagicMock()
     fake_transport.start_client.side_effect = Exception("handshake failed")
@@ -902,11 +902,11 @@ def test_get_host_key_info_paramiko_exception(monkeypatch) -> None:
     assert _get_host_key_info_paramiko("example.com", 22, 1.0) is None
 
 
-def test_get_host_key_info_paramiko_oserror(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_oserror(monkeypatch: Any) -> None:
     fake_paramiko = types.ModuleType("paramiko")
     fake_paramiko.Transport = MagicMock()  # type: ignore[attr-defined]
 
-    def raise_oserror(*_args, **_kwargs):
+    def raise_oserror(*_args: Any, **_kwargs: Any) -> None:
         raise OSError("connection refused")
 
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", raise_oserror)
@@ -921,7 +921,7 @@ def test_get_host_key_info_paramiko_oserror(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_ssh_success(monkeypatch) -> None:
+def test_run_ssh_success(monkeypatch: Any) -> None:
     response = _kexinit_response(
         kex=["curve25519-sha256", "diffie-hellman-group1-sha1"],
         host_keys=["ssh-ed25519", "ssh-rsa"],
@@ -951,7 +951,7 @@ def test_run_ssh_success(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_no_banner(monkeypatch) -> None:
+def test_run_ssh_no_banner(monkeypatch: Any) -> None:
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: None)
@@ -963,7 +963,7 @@ def test_run_ssh_no_banner(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_no_kexinit_response(monkeypatch) -> None:
+def test_run_ssh_no_kexinit_response(monkeypatch: Any) -> None:
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: "SSH-2.0-OpenSSH_8.9")
@@ -978,7 +978,7 @@ def test_run_ssh_no_kexinit_response(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_non_kexinit_response(monkeypatch) -> None:
+def test_run_ssh_non_kexinit_response(monkeypatch: Any) -> None:
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: "SSH-2.0-OpenSSH_8.9")
@@ -993,8 +993,8 @@ def test_run_ssh_non_kexinit_response(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_oserror(monkeypatch) -> None:
-    def mock_create_connection(*args, **kwargs):
+def test_run_ssh_oserror(monkeypatch: Any) -> None:
+    def mock_create_connection(*args: Any, **kwargs: Any) -> Any:
         raise OSError("network is unreachable")
 
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", mock_create_connection)
@@ -1004,7 +1004,7 @@ def test_run_ssh_oserror(monkeypatch) -> None:
     assert result["banner"] is None
 
 
-def test_run_ssh_send_kexinit_oserror(monkeypatch) -> None:
+def test_run_ssh_send_kexinit_oserror(monkeypatch: Any) -> None:
     fake_sock = MagicMock()
     fake_sock.sendall.side_effect = OSError("send failed")
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
@@ -1015,7 +1015,7 @@ def test_run_ssh_send_kexinit_oserror(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_close_swallows_exception(monkeypatch) -> None:
+def test_run_ssh_close_swallows_exception(monkeypatch: Any) -> None:
     fake_sock = MagicMock()
     fake_sock.close.side_effect = RuntimeError("close failed")
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
@@ -1027,7 +1027,7 @@ def test_run_ssh_close_swallows_exception(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_paramiko_weak_host_key(monkeypatch) -> None:
+def test_run_ssh_paramiko_weak_host_key(monkeypatch: Any) -> None:
     response = _kexinit_response(kex=["curve25519-sha256"], host_keys=["ssh-ed25519"])
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
@@ -1055,7 +1055,7 @@ def test_run_ssh_paramiko_weak_host_key(monkeypatch) -> None:
     fake_sock.close.assert_called_once()
 
 
-def test_run_ssh_paramiko_strong_host_key(monkeypatch) -> None:
+def test_run_ssh_paramiko_strong_host_key(monkeypatch: Any) -> None:
     response = _kexinit_response(kex=["curve25519-sha256"], host_keys=["ssh-ed25519"])
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
@@ -1079,7 +1079,7 @@ def test_run_ssh_paramiko_strong_host_key(monkeypatch) -> None:
     assert not any(f["type"] == "weak_host_key" for f in result["findings"])
 
 
-def test_run_ssh_paramiko_no_host_key(monkeypatch) -> None:
+def test_run_ssh_paramiko_no_host_key(monkeypatch: Any) -> None:
     response = _kexinit_response(kex=["curve25519-sha256"], host_keys=["ssh-ed25519"])
     fake_sock = MagicMock()
     monkeypatch.setattr("ethscan.ssh.socket.create_connection", lambda *a, **k: fake_sock)
@@ -1112,7 +1112,7 @@ def test_format_ssh_report_markdown_no_findings() -> None:
     data = _ssh_result(banner="SSH-2.0-test", findings=[])
     output = format_ssh_report_markdown(data)
     assert "No weak algorithms detected" in output
-def test_paramiko_import_success(monkeypatch) -> None:
+def test_paramiko_import_success(monkeypatch: Any) -> None:
     """Test paramiko import when available."""
     import sys
     from importlib import reload
@@ -1160,7 +1160,7 @@ def test_paramiko_reload_does_not_pollute_module() -> None:
         assert "paramiko" not in ssh_mod.__dict__
 
 
-def test_get_host_key_info_paramiko_ssh_exception(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_ssh_exception(monkeypatch: Any) -> None:
     """paramiko.SSHException is swallowed by the guard (ssh.py:332-333)."""
     import ethscan.ssh as ssh_mod
 
@@ -1181,7 +1181,7 @@ def test_get_host_key_info_paramiko_ssh_exception(monkeypatch) -> None:
     assert ssh_mod._get_host_key_info_paramiko("example.com", 22, 1.0) is None
 
 
-def test_get_host_key_info_paramiko_authentication_exception(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_authentication_exception(monkeypatch: Any) -> None:
     """paramiko.AuthenticationException (an SSHException subclass) is swallowed (ssh.py:332-333)."""
     import ethscan.ssh as ssh_mod
 
@@ -1206,7 +1206,7 @@ def test_get_host_key_info_paramiko_authentication_exception(monkeypatch) -> Non
     assert ssh_mod._get_host_key_info_paramiko("example.com", 22, 1.0) is None
 
 
-def test_get_host_key_info_paramiko_eof_error(monkeypatch) -> None:
+def test_get_host_key_info_paramiko_eof_error(monkeypatch: Any) -> None:
     """EOFError from paramiko is swallowed by the guard (ssh.py:332-333)."""
     import ethscan.ssh as ssh_mod
 
@@ -1226,10 +1226,10 @@ def test_get_host_key_info_paramiko_eof_error(monkeypatch) -> None:
 from ethscan import ssh
 
 
-def test_run_ssh_transport_failure_unnamed_type_on_connect_reported(monkeypatch) -> None:
+def test_run_ssh_transport_failure_unnamed_type_on_connect_reported(monkeypatch: Any) -> None:
     """Transport failures of unnamed types on connect must not crash run_ssh."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise TypeError("hostile")
 
     monkeypatch.setattr("socket.create_connection", boom)
@@ -1238,17 +1238,17 @@ def test_run_ssh_transport_failure_unnamed_type_on_connect_reported(monkeypatch)
     assert "hostile" in result["error"]
 
 
-def test_run_ssh_transport_failure_unnamed_type_in_recv_reported(monkeypatch) -> None:
+def test_run_ssh_transport_failure_unnamed_type_in_recv_reported(monkeypatch: Any) -> None:
     """Transport failures of unnamed types from recv must not crash run_ssh."""
 
     class DummySock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def recv(self, bufsize):
+        def recv(self, bufsize: int) -> None:
             raise TypeError("hostile")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("socket.create_connection", lambda *a, **k: DummySock())
@@ -1342,26 +1342,26 @@ def test_assess_ssh_banner_no_version() -> None:
     assert _assess_ssh_banner("SSH-2.0-") == []
 
 
-def test_run_ssh_flags_old_banner(monkeypatch) -> None:
+def test_run_ssh_flags_old_banner(monkeypatch: Any) -> None:
     """run_ssh should surface old-version findings in the result dict."""
 
     class DummySock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._banner = b"SSH-2.0-OpenSSH_7.4p1\r\n"
 
-        def settimeout(self, _):
+        def settimeout(self, _: Any) -> None:
             pass
 
-        def recv(self, bufsize):
+        def recv(self, bufsize: int) -> bytes:
             if self._banner:
                 data, self._banner = self._banner, b""
                 return data
             return b""
 
-        def sendall(self, _):
+        def sendall(self, _: Any) -> None:
             pass
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("socket.create_connection", lambda *a, **k: DummySock())
@@ -1380,9 +1380,9 @@ def test_ssh_connect_uses_connector() -> None:
     """Cover line 483: _ssh_connect uses provided connector."""
     from ethscan.ssh import _ssh_connect
 
-    def fake_connector(host, port, timeout):
+    def fake_connector(host: str, port: int, timeout: float) -> Any:
         class FakeSock:
-            def close(self):
+            def close(self) -> None:
                 pass
 
         return FakeSock()

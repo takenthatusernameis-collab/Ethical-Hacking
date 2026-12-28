@@ -1,6 +1,7 @@
 """Tests for the ethscan brute module."""
 
 import types
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -54,28 +55,28 @@ def test_normalize_host_rejects_empty_target() -> None:
             raise AssertionError(f"Expected TargetSpecError for {bad!r}")
 
 
-def test_load_wordlist(tmp_path) -> None:
+def test_load_wordlist(tmp_path: Path) -> None:
     wordlist = tmp_path / "users.txt"
     wordlist.write_text("# comment\nadmin\n\nroot\n")
     assert load_wordlist(str(wordlist)) == ["admin", "root"]
 
 
-def test_attempt_ftp_success(monkeypatch) -> None:
+def test_attempt_ftp_success(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeFTP:
-        def __init__(self):
+        def __init__(self) -> None:
             self.logged_in = False
 
-        def connect(self, host, port, timeout=None):
+        def connect(self, host: str, port: int, timeout: float | None = None) -> None:
             self.host = host
             self.port = port
 
-        def login(self, username, password):
+        def login(self, username: str, password: str) -> str:
             if username == "admin" and password == "secret":
                 self.logged_in = True
                 return "230 Login successful"
             raise _LoginFailed("530 Login incorrect")
 
-        def close(self):
+        def close(self) -> None:
             self.logged_in = False
 
     monkeypatch.setattr("ethscan.brute.FTP", _FakeFTP)
@@ -87,15 +88,15 @@ def test_attempt_ftp_success(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_attempt_ftp_failure(monkeypatch) -> None:
+def test_attempt_ftp_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeFTP:
-        def connect(self, host, port, timeout=None):
+        def connect(self, host: str, port: int, timeout: float | None = None) -> None:
             pass
 
-        def login(self, username, password):
+        def login(self, username: str, password: str) -> str:
             raise _LoginFailed("530 Login incorrect")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.brute.FTP", _FakeFTP)
@@ -105,16 +106,13 @@ def test_attempt_ftp_failure(monkeypatch) -> None:
     assert "530 Login incorrect" in cast("str", result["error"])
 
 
-def test_attempt_ftp_connect_failure(monkeypatch) -> None:
+def test_attempt_ftp_connect_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeFTP:
-        def connect(self, host, port, timeout=None):
+        def connect(self, host: str, port: int, timeout: float | None = None) -> None:
             raise ConnectionRefusedError("connection refused")
 
-        def login(self, username, password):
-            pass
-
-        def close(self):
-            pass
+        def login(self, username: str, password: str) -> str:
+            raise _LoginFailed("530 Login incorrect")
 
     monkeypatch.setattr("ethscan.brute.FTP", _FakeFTP)
 
@@ -123,7 +121,7 @@ def test_attempt_ftp_connect_failure(monkeypatch) -> None:
     assert "connection refused" in cast("str", result["error"])
 
 
-def test_attempt_ssh_without_paramiko(monkeypatch) -> None:
+def test_attempt_ssh_without_paramiko(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.brute.PARAMIKO_AVAILABLE", False)
 
     result = _attempt_ssh("localhost", 22, "root", "secret", 1.0)
@@ -131,19 +129,26 @@ def test_attempt_ssh_without_paramiko(monkeypatch) -> None:
     assert "paramiko is required" in cast("str", result["error"])
 
 
-def test_attempt_ssh_with_paramiko(monkeypatch) -> None:
+def test_attempt_ssh_with_paramiko(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeSSHClient:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
 
-        def set_missing_host_key_policy(self, policy):
+        def set_missing_host_key_policy(self, policy: Any) -> None:
             pass
 
-        def connect(self, host, port=None, username=None, password=None, **kwargs):
+        def connect(
+            self,
+            host: str,
+            port: int | None = None,
+            username: str | None = None,
+            password: str | None = None,
+            **kwargs: Any,
+        ) -> None:
             if password != "secret":
                 raise _LoginFailed("Authentication failed")
 
-        def close(self):
+        def close(self) -> None:
             self.closed = True
 
     fake_paramiko = types.ModuleType("paramiko")
@@ -158,15 +163,22 @@ def test_attempt_ssh_with_paramiko(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_attempt_ssh_with_paramiko_failure(monkeypatch) -> None:
+def test_attempt_ssh_with_paramiko_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeSSHClient:
-        def set_missing_host_key_policy(self, policy):
+        def set_missing_host_key_policy(self, policy: Any) -> None:
             pass
 
-        def connect(self, host, port=None, username=None, password=None, **kwargs):
+        def connect(
+            self,
+            host: str,
+            port: int | None = None,
+            username: str | None = None,
+            password: str | None = None,
+            **kwargs: Any,
+        ) -> None:
             raise _LoginFailed("Authentication failed")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     fake_paramiko = types.ModuleType("paramiko")
@@ -181,8 +193,8 @@ def test_attempt_ssh_with_paramiko_failure(monkeypatch) -> None:
     assert "Authentication failed" in cast("str", result["error"])
 
 
-def test_run_brute_offline(monkeypatch) -> None:
-    def mock_attempt(host, port, username, password, timeout):
+def test_run_brute_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_attempt(host: str, port: int, username: str, password: str, timeout: float) -> dict[str, Any]:
         success = username == "admin" and password == "password"
         return {
             "username": username,
@@ -215,8 +227,8 @@ def test_run_brute_offline(monkeypatch) -> None:
     assert len(cast("list[dict[str, object]]", result["results"])) == 2
 
 
-def test_run_brute_ssh_default_port(monkeypatch) -> None:
-    def mock_attempt(host, port, username, password, timeout):
+def test_run_brute_ssh_default_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_attempt(host: str, port: int, username: str, password: str, timeout: float) -> dict[str, Any]:
         return {
             "username": username,
             "password": password,
@@ -240,8 +252,8 @@ def test_run_brute_ssh_default_port(monkeypatch) -> None:
     assert result["successful_count"] == 0
 
 
-def test_run_brute_custom_port(monkeypatch) -> None:
-    def mock_attempt(host, port, username, password, timeout):
+def test_run_brute_custom_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_attempt(host: str, port: int, username: str, password: str, timeout: float) -> dict[str, Any]:
         return {
             "username": username,
             "password": password,
@@ -263,8 +275,8 @@ def test_run_brute_custom_port(monkeypatch) -> None:
     assert result["port"] == 2121
 
 
-def test_run_brute_invalid_max_workers_fallbacks(monkeypatch) -> None:
-    def mock_attempt(host, port, username, password, timeout):
+def test_run_brute_invalid_max_workers_fallbacks(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_attempt(host: str, port: int, username: str, password: str, timeout: float) -> dict[str, Any]:
         return {
             "username": username,
             "password": password,
@@ -314,8 +326,8 @@ def test_run_brute_unknown_protocol() -> None:
         run_brute("example.com", protocol="smtp")
 
 
-def test_run_brute_target_normalization(monkeypatch) -> None:
-    def mock_attempt(host, port, username, password, timeout):
+def test_run_brute_target_normalization(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_attempt(host: str, port: int, username: str, password: str, timeout: float) -> dict[str, Any]:
         return {
             "username": username,
             "password": password,
@@ -554,7 +566,7 @@ def test_format_brute_report_csv_pipe_escaping() -> None:
     # CSV writer quotes fields containing commas and double-quotes
     assert lines[1] == 'ad|min,"pass,word",false,"530 ""Login incorrect"""'
 
-def test_paramiko_import_error(monkeypatch) -> None:
+def test_paramiko_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that PARAMIKO_AVAILABLE is False when paramiko cannot be imported."""
     import sys
     from importlib import reload
@@ -578,7 +590,7 @@ def test_paramiko_import_error(monkeypatch) -> None:
         import ethscan.brute  # noqa: F401 - restore module cache
 
 
-def test_paramiko_import_success(monkeypatch) -> None:
+def test_paramiko_import_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that PARAMIKO_AVAILABLE is True when paramiko is importable."""
     import sys
     from importlib import reload

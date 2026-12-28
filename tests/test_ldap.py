@@ -6,6 +6,7 @@ import io
 import json
 import socket
 import threading
+from typing import Any
 
 import pytest
 
@@ -77,7 +78,7 @@ def _build_bind_response(
 
 def _build_search_result_entry(
     dn: bytes = b"",
-    attributes=None,
+    attributes: Any = None,
     message_id: int = 2,
 ) -> bytes:
     """Build a raw LDAPMessage wrapping a SearchResultEntry.
@@ -519,7 +520,7 @@ def test_parse_raw_preview_capped() -> None:
 
 
 def test_send_recv_with_connector() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         assert host == "192.168.1.100"
         assert port == 389
         return b"data", None
@@ -530,7 +531,7 @@ def test_send_recv_with_connector() -> None:
 
 
 def test_send_recv_with_connector_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     data, err = _send_recv("192.168.1.100", 389, b"req", 1.0, connector=connector)
@@ -614,7 +615,7 @@ def test_assess_ldap_version_single_component_not_flagged(value: str) -> None:
     "value",
     [None, "", "unknown", True, 1.4, ["OpenLDAP 2.4"], {"v": "OpenLDAP 2.4"}],
 )
-def test_assess_ldap_version_hostile_shapes_never_raise(value) -> None:
+def test_assess_ldap_version_hostile_shapes_never_raise(value: Any) -> None:
     findings = _assess_ldap_version([value])
     assert isinstance(findings, list)
     assert all(isinstance(item, str) for item in findings)
@@ -625,7 +626,7 @@ def test_assess_ldap_version_hostile_shapes_never_raise(value) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _success_connector(host, port, request, timeout):
+def _success_connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
     """Fake connector: anonymous bind success + full RootDSE."""
     if request[5] == LDAP_TAG_BIND_REQUEST:
         return _build_bind_response(result_code=0), None
@@ -650,7 +651,7 @@ def test_run_ldap_success_with_root_dse() -> None:
 
 
 def test_run_ldap_anonymous_bind_denied() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(
                 result_code=49, diagnostic=b"invalid credentials",
@@ -668,7 +669,7 @@ def test_run_ldap_anonymous_bind_denied() -> None:
 
 
 def test_run_ldap_protocol_error_note_for_v3() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=2), None
         return _root_dse_response(), None
@@ -679,7 +680,7 @@ def test_run_ldap_protocol_error_note_for_v3() -> None:
 
 
 def test_run_ldap_no_protocol_error_note_for_v2() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=2), None
         return _root_dse_response(), None
@@ -690,7 +691,7 @@ def test_run_ldap_no_protocol_error_note_for_v2() -> None:
 
 
 def test_run_ldap_timeout() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     results = run_ldap("192.168.1.100", connector=connector)
@@ -700,7 +701,7 @@ def test_run_ldap_timeout() -> None:
 
 
 def test_run_ldap_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "Connection refused"
 
     results = run_ldap("192.168.1.100", connector=connector)
@@ -709,7 +710,7 @@ def test_run_ldap_refused() -> None:
 
 
 def test_run_ldap_no_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, None
 
     results = run_ldap("192.168.1.100", connector=connector)
@@ -720,7 +721,7 @@ def test_run_ldap_no_response() -> None:
 def test_run_ldap_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["port"] = port
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
@@ -734,7 +735,7 @@ def test_run_ldap_port_override() -> None:
 def test_run_ldap_ldap_version_passthrough() -> None:
     requests = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         requests.append(bytes(request))
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
@@ -750,7 +751,7 @@ def test_run_ldap_ldap_version_passthrough() -> None:
 def test_run_ldap_sends_bind_then_search() -> None:
     requests = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         requests.append(bytes(request))
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
@@ -764,7 +765,7 @@ def test_run_ldap_sends_bind_then_search() -> None:
 
 
 def test_run_ldap_bind_malformed_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return b"\x30\x01\x00", None  # malformed: content has no TLV
         return _root_dse_response(), None
@@ -776,7 +777,7 @@ def test_run_ldap_bind_malformed_response() -> None:
 
 
 def test_run_ldap_root_dse_search_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
         return None, "timeout"
@@ -791,7 +792,7 @@ def test_run_ldap_root_dse_search_error() -> None:
 
 
 def test_run_ldap_root_dse_no_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
         return None, None
@@ -802,7 +803,7 @@ def test_run_ldap_root_dse_no_response() -> None:
 
 
 def test_run_ldap_root_dse_access_denied() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
         return _build_search_result_done(result_code=50), None
@@ -814,7 +815,7 @@ def test_run_ldap_root_dse_access_denied() -> None:
 
 
 def test_run_ldap_root_dse_malformed() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
         return b"not-ldap", None
@@ -835,7 +836,7 @@ def test_run_ldap_old_openldap_version_noted() -> None:
     )
     response = entry + _build_search_result_done(result_code=0)
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         if request[5] == LDAP_TAG_BIND_REQUEST:
             return _build_bind_response(result_code=0), None
         return response, None
@@ -871,7 +872,7 @@ def test_run_ldap_send_recv_tls_against_plain_listener() -> None:
     listener.listen(1)
     port = listener.getsockname()[1]
 
-    def acceptor():
+    def acceptor() -> None:
         try:
             conn, _ = listener.accept()
             conn.recv(4096)
@@ -1140,7 +1141,7 @@ def test_send_recv_timeout() -> None:
     s.listen(1)
     port = s.getsockname()[1]
 
-    def hold():
+    def hold() -> None:
         try:
             c, _ = s.accept()
             import time
@@ -1167,7 +1168,7 @@ def test_send_recv_oserror() -> None:
     assert err is not None
 
 
-def test_send_recv_close_exception(monkeypatch) -> None:
+def test_send_recv_close_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.ldap as ldap_mod
 
     monkeypatch.setattr(
@@ -1178,19 +1179,19 @@ def test_send_recv_close_exception(monkeypatch) -> None:
     )
 
     class BadSock:
-        def settimeout(self, t):
+        def settimeout(self, t: float) -> None:
             pass
 
-        def connect(self, a):
+        def connect(self, a: Any) -> None:
             pass
 
-        def sendall(self, b):
+        def sendall(self, b: bytes) -> None:
             pass
 
-        def recv(self, n):
+        def recv(self, n: int) -> bytes:
             return b"abc"
 
-        def close(self):
+        def close(self) -> None:
             raise RuntimeError("fail")
 
     orig = ldap_mod.socket.socket
@@ -1208,29 +1209,29 @@ def test_send_recv_close_exception(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 literal resolves to an AF_INET6 TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> None:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: bytes) -> None:
             captured["sent"] = data
 
-        def recv(self, size):
+        def recv(self, size: int) -> bytes:
             return b"\x30\x0c\x02\x01\x01\x61\x07\x0a\x01\x00\x04\x00\x04\x00"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr(
@@ -1253,27 +1254,27 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 389, 0, 0)
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 literal resolves to an AF_INET TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: int, socktype: int, proto: int) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> None:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: bytes) -> None:
             pass
 
-        def recv(self, size):
+        def recv(self, size: int) -> bytes:
             return b"data"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr(
@@ -1296,7 +1297,7 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 389)
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolution failure is surfaced before any socket is created."""
     monkeypatch.setattr(
         "ethscan.ldap.socket.getaddrinfo",
@@ -1308,7 +1309,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty resolution result is surfaced as an error."""
     monkeypatch.setattr("ethscan.ldap.socket.getaddrinfo", lambda *a, **kw: [])
     data, err = _send_recv("invalid-host", 389, b"req", 1.0)

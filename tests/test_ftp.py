@@ -234,16 +234,16 @@ def test_normalize_target_host_nondigit_port_suffix() -> None:
 
 
 def test_connect_uses_connector() -> None:
-    captured = {}
+    captured: dict[str, Any] = {}
 
     class Recorder:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             captured["host"] = host
             captured["port"] = port
             captured["timeout"] = timeout
             return "ok"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     client = _connect("127.0.0.1", 21, 2.0, connector=Recorder)
@@ -338,7 +338,7 @@ def test_assess_ftp_version_bare_major_no_boundary() -> None:
 
 
 def test_run_ftp_full_interaction() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 fake.ftp.example FTP server ready", "anonymous_allowed": True}
         return c
@@ -355,7 +355,7 @@ def test_run_ftp_full_interaction() -> None:
 
 
 def test_run_ftp_anonymous_disallowed() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {
             "banner": "220 fake.ftp.example FTP server ready",
@@ -372,7 +372,7 @@ def test_run_ftp_anonymous_disallowed() -> None:
 
 
 def test_run_ftp_no_anonymous_check() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 fake.ftp.example FTP server ready"}
         return c
@@ -385,7 +385,7 @@ def test_run_ftp_no_anonymous_check() -> None:
 
 
 def test_run_ftp_connection_refused() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"refuse": True}
         return c
@@ -408,7 +408,7 @@ def test_run_ftp_connector_failure_leaves_client_unset() -> None:
 
 
 def test_run_ftp_connection_timeout() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"timeout": True}
         return c
@@ -420,7 +420,7 @@ def test_run_ftp_connection_timeout() -> None:
 
 
 def test_run_ftp_banner_read_failed() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 fake.ftp.example", "no_welcome": True}
         return c
@@ -434,7 +434,7 @@ def test_run_ftp_banner_read_failed() -> None:
 def test_run_ftp_transport_failure_is_reported() -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def factory():
+    def factory() -> Any:
         raise RuntimeError("hostile transport")
 
     result = run_ftp("ftp.example.com", timeout=2.0, connector=factory)
@@ -448,16 +448,16 @@ def test_run_ftp_banner_read_transport_failure_is_reported() -> None:
     """A banner that cannot be read is reported, not raised."""
 
     class _BoomBanner:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             return "220 ready"
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             raise RuntimeError("hostile transport")
 
-        def login(self, user="anonymous", passwd="", account=""):
+        def login(self, user: str = "anonymous", passwd: str = "", account: str = "") -> str:
             raise ftplib.Error("530 Login incorrect")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = run_ftp("ftp.example.com", timeout=2.0, connector=_BoomBanner)
@@ -468,7 +468,7 @@ def test_run_ftp_banner_read_transport_failure_is_reported() -> None:
 
 
 def test_run_ftp_close_raises_swallowed() -> None:
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 fake.ftp.example FTP server ready", "close_raises": True}
         return c
@@ -479,21 +479,21 @@ def test_run_ftp_close_raises_swallowed() -> None:
 
 
 def test_run_ftp_port_override() -> None:
-    captured = {}
+    captured: dict[str, Any] = {}
 
     class Recorder:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             captured["port"] = port
             captured["host"] = host
             return "220 ready"
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             return "220 ready"
 
-        def login(self, user="anonymous", passwd="", account=""):
+        def login(self, user: str = "anonymous", passwd: str = "", account: str = "") -> str:
             return "230 ok"
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = run_ftp("ftp.example.com", port=2121, timeout=2.0, check_anonymous=False, connector=Recorder)
@@ -504,7 +504,7 @@ def test_run_ftp_port_override() -> None:
 
 def test_run_ftp_flags_old_version() -> None:
     # An old vsFTPd banner produces an out-of-support version finding.
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 (vsFTPd 2.3.4)", "anonymous_allowed": True}
         return c
@@ -518,7 +518,7 @@ def test_run_ftp_flags_old_version() -> None:
 
 def test_run_ftp_modern_version_no_old_finding() -> None:
     # A modern vsFTPd banner reports the version without an old-version flag.
-    def factory():
+    def factory() -> Any:
         c = _FakeFTP()
         c.config = {"banner": "220 (vsFTPd 3.0.3)", "anonymous_allowed": True}
         return c
@@ -542,7 +542,7 @@ def test_run_ftp_real_connection_refused() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_ftp_anonymous_login_over_socket(fake_ftp) -> None:
+def test_run_ftp_anonymous_login_over_socket(fake_ftp: Any) -> None:
     # Control: an ordinary server is still probed over a real socket.
     host, port, server = fake_ftp
     server.ftp_config = {"mode": "normal"}
@@ -553,7 +553,7 @@ def test_run_ftp_anonymous_login_over_socket(fake_ftp) -> None:
     assert result["error"] is None
 
 
-def test_run_ftp_login_denied_over_socket(fake_ftp) -> None:
+def test_run_ftp_login_denied_over_socket(fake_ftp: Any) -> None:
     # Control: a server that refuses the login is reported as "not allowed".
     host, port, server = fake_ftp
     server.ftp_config = {"mode": "normal", "anonymous_allowed": False}
@@ -563,7 +563,7 @@ def test_run_ftp_login_denied_over_socket(fake_ftp) -> None:
     assert result["error"] is None
 
 
-def test_run_ftp_server_closes_without_greeting(fake_ftp) -> None:
+def test_run_ftp_server_closes_without_greeting(fake_ftp: Any) -> None:
     # A server that closes the connection without a greeting makes ftplib
     # raise EOFError, which the module's guard did not catch.
     host, port, server = fake_ftp
@@ -576,7 +576,7 @@ def test_run_ftp_server_closes_without_greeting(fake_ftp) -> None:
     assert "closed the connection" in result["error"]
 
 
-def test_run_ftp_server_closes_during_login(fake_ftp) -> None:
+def test_run_ftp_server_closes_during_login(fake_ftp: Any) -> None:
     # A server that drops the connection instead of answering USER makes
     # ftplib raise EOFError.
     host, port, server = fake_ftp
@@ -589,7 +589,7 @@ def test_run_ftp_server_closes_during_login(fake_ftp) -> None:
     assert "closed the connection" in result["error"]
 
 
-def test_run_ftp_server_resets_connection_during_login(fake_ftp) -> None:
+def test_run_ftp_server_resets_connection_during_login(fake_ftp: Any) -> None:
     # A server that resets the connection instead of answering USER makes
     # ftplib raise ConnectionResetError, an OSError.
     host, port, server = fake_ftp
@@ -601,7 +601,7 @@ def test_run_ftp_server_resets_connection_during_login(fake_ftp) -> None:
     assert "login failed" in result["error"]
 
 
-def test_run_ftp_non_utf8_reply_during_login(fake_ftp) -> None:
+def test_run_ftp_non_utf8_reply_during_login(fake_ftp: Any) -> None:
     # A server that answers USER with a byte that is not UTF-8 makes ftplib
     # raise a UnicodeDecodeError, which is a ValueError.
     host, port, server = fake_ftp
@@ -793,16 +793,16 @@ def test_run_ftp_login_failure_csv_keeps_banner() -> None:
     """End-to-end: a successful banner survives a login failure in CSV output."""
 
     class _LoginFailsAfterBanner:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             return "220 ready"
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             return "220 ready"
 
-        def login(self, user="anonymous", passwd="", account=""):
+        def login(self, user: str = "anonymous", passwd: str = "", account: str = "") -> str:
             raise RuntimeError("hostile login transport")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = run_ftp("ftp.example.com", timeout=2.0, connector=_LoginFailsAfterBanner)
@@ -833,20 +833,20 @@ def test_format_ftp_report_csv_sanitizes_formula_banner() -> None:
 from ethscan import ftp
 
 
-def test_run_ftp_transport_failure_unnamed_type_on_connect_reported(monkeypatch) -> None:
+def test_run_ftp_transport_failure_unnamed_type_on_connect_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Transport failures of unnamed types on connect must not crash run_ftp."""
 
     class BadFTP:
-        def connect(self, *args, **kwargs):
+        def connect(self, *args: Any, **kwargs: Any) -> Any:
             raise TypeError("hostile")
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             return ""
 
-        def login(self, *args, **kwargs):
+        def login(self, *args: Any, **kwargs: Any) -> Any:
             pass
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = ftp.run_ftp("127.0.0.1", connector=BadFTP)
@@ -857,16 +857,16 @@ def test_run_ftp_transport_failure_unnamed_type_on_connect_reported(monkeypatch)
 def test_run_ftp_banner_eof_error_reported() -> None:
     """Cover lines 135-137: getwelcome raising EOFError reports 'server closed'."""
     class _EofBanner:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             return "220 ready"
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             raise EOFError("server closed the connection")
 
-        def login(self, user="anonymous", passwd="", account=""):
+        def login(self, user: str = "anonymous", passwd: str = "", account: str = "") -> str:
             raise ftplib.Error("530 Login incorrect")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = run_ftp("ftp.example.com", timeout=2.0, connector=_EofBanner)
@@ -878,16 +878,16 @@ def test_run_ftp_banner_eof_error_reported() -> None:
 def test_run_ftp_anonymous_login_unnamed_exception_reported() -> None:
     """Cover lines 177-180: an unnamed exception during login is reported."""
     class _BoomLogin:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: str, port: int, timeout: float = 30) -> str:
             return "220 ready"
 
-        def getwelcome(self):
+        def getwelcome(self) -> str:
             return "220 ready"
 
-        def login(self, user="anonymous", passwd="", account=""):
+        def login(self, user: str = "anonymous", passwd: str = "", account: str = "") -> str:
             raise RuntimeError("hostile login transport")
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     result = run_ftp("ftp.example.com", timeout=2.0, connector=_BoomLogin)
