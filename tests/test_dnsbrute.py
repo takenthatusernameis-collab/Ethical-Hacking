@@ -52,7 +52,7 @@ def _build_dns_response(
 class _FakeDNSServer:
     """Single-shot TCP DNS server that replies with a canned response."""
 
-    def __init__(self, response: bytes):
+    def __init__(self, response: bytes) -> None:
         self.response = response
         self.received = b""
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -299,11 +299,11 @@ def test_query_axfr_raw_invalid_response() -> None:
     assert result["error"] == "invalid response"
 
 
-def test_query_axfr_raw_transport_failure_is_reported(monkeypatch) -> None:
+def test_query_axfr_raw_transport_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
     from ethscan import dnsbrute as dnsbrute_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.dnsbrute.socket.create_connection", boom)
@@ -316,11 +316,11 @@ def test_query_axfr_raw_transport_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in result["error"]
 
 
-def test_query_axfr_raw_transport_failure_unnamed_type_on_connect_reported(monkeypatch) -> None:
+def test_query_axfr_raw_transport_failure_unnamed_type_on_connect_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of an unnamed exception type on connect is reported, not raised."""
     from ethscan import dnsbrute as dnsbrute_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise TypeError("hostile")
 
     monkeypatch.setattr("ethscan.dnsbrute.socket.create_connection", boom)
@@ -338,7 +338,7 @@ def test_query_axfr_raw_transport_failure_unnamed_type_on_connect_reported(monke
 # ---------------------------------------------------------------------------
 
 
-def test_attempt_axfr_uses_raw_path_without_dnspython(monkeypatch) -> None:
+def test_attempt_axfr_uses_raw_path_without_dnspython(monkeypatch: pytest.MonkeyPatch) -> None:
     response = _build_dns_response(0x2B00, 0, [("www.example.com", 1)])
     server = _FakeDNSServer(response)
 
@@ -349,10 +349,10 @@ def test_attempt_axfr_uses_raw_path_without_dnspython(monkeypatch) -> None:
     assert result["records"] == ["www.example.com"]
 
 
-def test_attempt_axfr_uses_dnspython_when_available(monkeypatch) -> None:
+def test_attempt_axfr_uses_dnspython_when_available(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = {}
 
-    def fake_dnspython(nameserver, zone, timeout=2.0):
+    def fake_dnspython(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         calls["nameserver"] = nameserver
         calls["zone"] = zone
         calls["timeout"] = timeout
@@ -368,14 +368,14 @@ def test_attempt_axfr_uses_dnspython_when_available(monkeypatch) -> None:
     assert result["records"] == ["example.com 300 IN SOA ns1"]
 
 
-def test_attempt_axfr_dnspython_not_installed(monkeypatch) -> None:
+def test_attempt_axfr_dnspython_not_installed(monkeypatch: pytest.MonkeyPatch) -> None:
     import builtins
 
     from ethscan import dnsbrute
 
     real_import = builtins.__import__
 
-    def fake_import(name, *args, **kwargs):
+    def fake_import(name: Any, *args: Any, **kwargs: Any) -> Any:
         if name.startswith("dns."):
             raise ImportError(name)
         return real_import(name, *args, **kwargs)
@@ -387,7 +387,7 @@ def test_attempt_axfr_dnspython_not_installed(monkeypatch) -> None:
     assert result["error"] == "dnspython not installed"
 
 
-def test_axfr_dnspython_empty_message_falls_back_to_class_name(monkeypatch) -> None:
+def test_axfr_dnspython_empty_message_falls_back_to_class_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """A zone-transfer failure whose message is empty is reported, not dropped.
 
     dnspython raises ``ValueError()`` with no message when a zone-transfer
@@ -402,7 +402,7 @@ def test_axfr_dnspython_empty_message_falls_back_to_class_name(monkeypatch) -> N
     except ImportError:
         pytest.skip("dnspython not installed")
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError()
 
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", True)
@@ -421,13 +421,13 @@ def test_axfr_dnspython_empty_message_falls_back_to_class_name(monkeypatch) -> N
 # ---------------------------------------------------------------------------
 
 
-def test_discover_nameservers_unavailable_without_dnspython(monkeypatch) -> None:
+def test_discover_nameservers_unavailable_without_dnspython(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", False)
     assert discover_nameservers("example.com") == []
 
 
-def test_discover_nameservers_lookup(monkeypatch) -> None:
-    def fake_resolve(domain, record_type, timeout=2.0):
+def test_discover_nameservers_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_resolve(domain: Any, record_type: Any, timeout: Any=2.0) -> Any:
         assert domain == "example.com"
         assert record_type == "NS"
         return ["ns1.example.com.", "ns2.example.com.", "ns1.example.com."]
@@ -440,7 +440,7 @@ def test_discover_nameservers_lookup(monkeypatch) -> None:
     assert nameservers == ["ns1.example.com", "ns2.example.com"]
 
 
-def test_discover_nameservers_empty_lookup(monkeypatch) -> None:
+def test_discover_nameservers_empty_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnsbrute.resolve_with_dnspython", lambda *a, **k: []
@@ -546,7 +546,7 @@ def test_run_dnsbrute_offline_target() -> None:
     assert results["axfr_success"] is False
 
 
-def test_run_dnsbrute_uses_default_wordlist(monkeypatch) -> None:
+def test_run_dnsbrute_uses_default_wordlist(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda ns, zone, timeout=2.0: _axfr_result(ns, False, [], "refused"),
@@ -555,7 +555,7 @@ def test_run_dnsbrute_uses_default_wordlist(monkeypatch) -> None:
     assert results["subdomains_tested"] == len(DEFAULT_SUBDOMAINS)
 
 
-def test_run_dnsbrute_url_target(monkeypatch) -> None:
+def test_run_dnsbrute_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda ns, zone, timeout=2.0: _axfr_result(ns, False, [], "refused"),
@@ -565,10 +565,10 @@ def test_run_dnsbrute_url_target(monkeypatch) -> None:
     assert results["all_results"][0]["hostname"] == "www.example.com"
 
 
-def test_run_dnsbrute_ns_option(monkeypatch) -> None:
+def test_run_dnsbrute_ns_option(monkeypatch: pytest.MonkeyPatch) -> None:
     axfr_calls = []
 
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         axfr_calls.append((nameserver, zone))
         return _axfr_result(nameserver, False, [], "refused")
 
@@ -591,7 +591,7 @@ def test_run_dnsbrute_ns_option(monkeypatch) -> None:
     assert all(entry["error"] == "refused" for entry in results["axfr"])
 
 
-def test_run_dnsbrute_ns_lookup_source(monkeypatch) -> None:
+def test_run_dnsbrute_ns_lookup_source(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", True)
     monkeypatch.setattr(
         "ethscan.dnsbrute.resolve_with_dnspython",
@@ -608,7 +608,7 @@ def test_run_dnsbrute_ns_lookup_source(monkeypatch) -> None:
     assert results["nameservers"] == ["ns1.example.com"]
 
 
-def test_run_dnsbrute_no_nameservers_available(monkeypatch) -> None:
+def test_run_dnsbrute_no_nameservers_available(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", False)
     results = run_dnsbrute("example.com", subdomains=["www"], timeout=1.0)
     assert results["nameserver_source"] == "none"
@@ -618,11 +618,11 @@ def test_run_dnsbrute_no_nameservers_available(monkeypatch) -> None:
     assert results["axfr_total_records"] == 0
 
 
-def test_run_dnsbrute_resolves_a_and_aaaa(monkeypatch) -> None:
-    def fake_a(hostname, timeout=2.0):
+def test_run_dnsbrute_resolves_a_and_aaaa(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_a(hostname: Any, timeout: Any=2.0) -> Any:
         return ["1.2.3.4"] if hostname.startswith("www.") else []
 
-    def fake_aaaa(hostname, timeout=2.0):
+    def fake_aaaa(hostname: Any, timeout: Any=2.0) -> Any:
         return ["::1"] if hostname.startswith("www.") else []
 
     monkeypatch.setattr("ethscan.dnsbrute.resolve_a_records", fake_a)
@@ -647,8 +647,8 @@ def test_run_dnsbrute_resolves_a_and_aaaa(monkeypatch) -> None:
     assert resolved["aaaa"] == ["::1"]
 
 
-def test_run_dnsbrute_axfr_success_aggregation(monkeypatch) -> None:
-    def fake_axfr(nameserver, zone, timeout=2.0):
+def test_run_dnsbrute_axfr_success_aggregation(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         if nameserver == "ns1.example.com":
             return _axfr_result(nameserver, True, ["www.example.com", "mail.example.com"], None)
         return _axfr_result(nameserver, False, [], "refused")
@@ -666,7 +666,7 @@ def test_run_dnsbrute_axfr_success_aggregation(monkeypatch) -> None:
     assert results["axfr_total_records"] == 2
 
 
-def test_run_dnsbrute_axfr_failure_aggregation(monkeypatch) -> None:
+def test_run_dnsbrute_axfr_failure_aggregation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda ns, zone, timeout=2.0: _axfr_result(ns, False, [], "refused"),
@@ -685,7 +685,7 @@ def test_run_dnsbrute_reports_dnspython_flag() -> None:
     assert results["dnspython_available"] == DNS_AVAILABLE
 
 
-def test_run_dnsbrute_empty_nameservers_option(monkeypatch) -> None:
+def test_run_dnsbrute_empty_nameservers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda ns, zone, timeout=2.0: _axfr_result(ns, False, [], "refused"),
@@ -852,7 +852,7 @@ def test_axfr_result_helper() -> None:
     }
 
 
-def test_run_dnsbrute_with_resolver(monkeypatch) -> None:
+def test_run_dnsbrute_with_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dnsbrute.DNS_AVAILABLE", False)
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
@@ -875,14 +875,14 @@ def test_run_dnsbrute_with_resolver(monkeypatch) -> None:
     assert results["dnspython_available"] is False
 
 
-def test_run_dnsbrute_resolver_used_for_resolution(monkeypatch) -> None:
+def test_run_dnsbrute_resolver_used_for_resolution(monkeypatch: pytest.MonkeyPatch) -> None:
     try:
         import dns.resolver
     except ImportError:
         pytest.skip("dnspython not installed")
 
 
-    def mock_resolve(self, hostname, rdtype):
+    def mock_resolve(self: Any, hostname: Any, rdtype: Any) -> Any:
         if self.nameservers == ["8.8.8.8"]:
             if rdtype == "A" and hostname.startswith("www."):
                 from dns.rdata import from_text
@@ -1032,7 +1032,7 @@ def test_format_dnsbrute_report_markdown_with_resolver() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_dnsbrute_recursive_disabled_by_default(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.dnsbrute.attempt_axfr",
         lambda ns, zone, timeout=2.0: _axfr_result(ns, False, [], "refused"),
@@ -1046,11 +1046,11 @@ def test_run_dnsbrute_recursive_disabled_by_default(monkeypatch) -> None:
     assert results["recursive_axfr"] == []
 
 
-def test_run_dnsbrute_recursive_enabled(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test recursive AXFR when enabled with successful zone transfer."""
     axfr_calls = []
 
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         axfr_calls.append((nameserver, zone))
         if zone == "example.com" and nameserver == "ns1.example.com":
             # Return NS records for subdomain nameservers
@@ -1096,11 +1096,11 @@ def test_run_dnsbrute_recursive_enabled(monkeypatch) -> None:
     assert any(entry["depth"] == 2 for entry in recursive_axfr)
 
 
-def test_run_dnsbrute_recursive_respects_max_depth(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_respects_max_depth(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that recursive AXFR respects max_depth limit."""
     axfr_calls = []
 
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         axfr_calls.append((nameserver, zone))
         if zone == "example.com" and nameserver == "ns1.example.com":
             return _axfr_result(
@@ -1152,11 +1152,11 @@ def test_run_dnsbrute_recursive_respects_max_depth(monkeypatch) -> None:
     assert max(depths) <= 2
 
 
-def test_run_dnsbrute_recursive_filters_non_subdomain_ns(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_filters_non_subdomain_ns(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that recursive AXFR only follows NS records that are subdomains of the target."""
     axfr_calls = []
 
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         axfr_calls.append((nameserver, zone))
         if zone == "example.com" and nameserver == "ns1.example.com":
             # Return NS records including one that's NOT a subdomain
@@ -1757,7 +1757,7 @@ _FAKE_DNS_KEYS = (
 )
 
 
-def _install_fake_dns(monkeypatch):
+def _install_fake_dns(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Inject a fake dns package so dnsbrute's dnspython import path is exercised."""
     import sys
     import types
@@ -1782,12 +1782,12 @@ def _install_fake_dns(monkeypatch):
     dns_exception.FormError = FormError
 
     class _Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             return []
 
     dns_resolver.Resolver = _Resolver
@@ -1806,7 +1806,7 @@ def _install_fake_dns(monkeypatch):
     return dns_pkg, dns_resolver, dns_exception, dns_query, dns_zone
 
 
-def _reload_dnsbrute(monkeypatch):
+def _reload_dnsbrute(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Reload ethscan.dnsbrute with the fake dns package bound."""
     from importlib import reload
 
@@ -1817,7 +1817,7 @@ def _reload_dnsbrute(monkeypatch):
     return dnsbrute_mod
 
 
-def _restore_dnsbrute(monkeypatch):
+def _restore_dnsbrute(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Remove the fake dns package and restore ethscan.dnsbrute to stdlib-only state."""
     import sys
     from importlib import reload
@@ -1833,7 +1833,7 @@ def _restore_dnsbrute(monkeypatch):
     reload(dnsbrute_mod)
 
 
-def test_dnsbrute_dns_available_module_imports(monkeypatch) -> None:
+def test_dnsbrute_dns_available_module_imports(monkeypatch: pytest.MonkeyPatch) -> None:
     """Module-level dnspython imports succeed and DNS_AVAILABLE is True (lines 16-17)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -1843,7 +1843,7 @@ def test_dnsbrute_dns_available_module_imports(monkeypatch) -> None:
         _restore_dnsbrute(monkeypatch)
 
 
-def test_axfr_dnspython_success_path(monkeypatch) -> None:
+def test_axfr_dnspython_success_path(monkeypatch: pytest.MonkeyPatch) -> None:
     """_axfr_dnspython builds records from a dnspython zone transfer (lines 303, 307-323)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -1861,7 +1861,7 @@ def test_axfr_dnspython_success_path(monkeypatch) -> None:
                 self.rdtype_name = rdtype_name
                 self._rdatas = rdatas
 
-            def __iter__(self):
+            def __iter__(self) -> Any:
                 return iter(self._rdatas)
 
         class _Node:
@@ -1876,10 +1876,10 @@ def test_axfr_dnspython_success_path(monkeypatch) -> None:
                     )
                 }
 
-        def fake_xfr(nameserver, zone, timeout=None, lifetime=None):
+        def fake_xfr(nameserver: Any, zone: Any, timeout: Any=None, lifetime: Any=None) -> Any:
             return object()
 
-        def fake_from_xfr(source):
+        def fake_from_xfr(source: Any) -> Any:
             return _Zone()
 
         dnsbrute_mod.dns.query.xfr = fake_xfr
@@ -1893,13 +1893,13 @@ def test_axfr_dnspython_success_path(monkeypatch) -> None:
         _restore_dnsbrute(monkeypatch)
 
 
-def test_axfr_dnspython_form_error_and_oserror(monkeypatch) -> None:
+def test_axfr_dnspython_form_error_and_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     """_axfr_dnspython handles FormError and generic DNS/OS errors (lines 310-313)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
         form_error = dnsbrute_mod.dns.exception.FormError("boom")
 
-        def raising_xfr(nameserver, zone, timeout=None, lifetime=None):
+        def raising_xfr(nameserver: Any, zone: Any, timeout: Any=None, lifetime: Any=None) -> Any:
             raise form_error
 
         dnsbrute_mod.dns.query.xfr = raising_xfr
@@ -1907,7 +1907,7 @@ def test_axfr_dnspython_form_error_and_oserror(monkeypatch) -> None:
         assert result["success"] is False
         assert result["error"] == "transfer refused (boom)"
 
-        def raising_oserror(nameserver, zone, timeout=None, lifetime=None):
+        def raising_oserror(nameserver: Any, zone: Any, timeout: Any=None, lifetime: Any=None) -> Any:
             raise OSError("network down")
 
         dnsbrute_mod.dns.query.xfr = raising_oserror
@@ -1918,7 +1918,7 @@ def test_axfr_dnspython_form_error_and_oserror(monkeypatch) -> None:
         _restore_dnsbrute(monkeypatch)
 
 
-def test_resolve_label_uses_custom_resolver(monkeypatch) -> None:
+def test_resolve_label_uses_custom_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
     """_resolve_label uses dnspython with a custom resolver when available (lines 374-391)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -1930,7 +1930,7 @@ def test_resolve_label_uses_custom_resolver(monkeypatch) -> None:
             def __str__(self) -> str:
                 return self.text
 
-        def fake_resolve(self, hostname, rdtype):
+        def fake_resolve(self: Any, hostname: Any, rdtype: Any) -> Any:
             if rdtype == "A":
                 return [_Rdata("93.184.216.34")]
             if rdtype == "AAAA":
@@ -1939,7 +1939,7 @@ def test_resolve_label_uses_custom_resolver(monkeypatch) -> None:
 
         dnsbrute_mod.dns.resolver.Resolver.resolve = fake_resolve
 
-        def fake_axfr(nameserver, zone, timeout=2.0):
+        def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
             return _axfr_result(nameserver, False, [], "refused")
 
         monkeypatch.setattr(dnsbrute_mod, "attempt_axfr", fake_axfr)
@@ -1960,18 +1960,18 @@ def test_resolve_label_uses_custom_resolver(monkeypatch) -> None:
         _restore_dnsbrute(monkeypatch)
 
 
-def test_resolve_label_custom_resolver_swallows_dns_errors(monkeypatch) -> None:
+def test_resolve_label_custom_resolver_swallows_dns_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     """_resolve_label swallows DNSException from A and AAAA lookups (lines 381-382, 390-391)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
         dns_exception = dnsbrute_mod.dns.exception
 
-        def fake_resolve(self, hostname, rdtype):
+        def fake_resolve(self: Any, hostname: Any, rdtype: Any) -> Any:
             raise dns_exception.DNSException("no such name")
 
         dnsbrute_mod.dns.resolver.Resolver.resolve = fake_resolve
 
-        def fake_axfr(nameserver, zone, timeout=2.0):
+        def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
             return _axfr_result(nameserver, False, [], "refused")
 
         monkeypatch.setattr(dnsbrute_mod, "attempt_axfr", fake_axfr)
@@ -1995,11 +1995,11 @@ def test_resolve_label_custom_resolver_swallows_dns_errors(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_dnsbrute_recursive_max_depth_zero_hits_guard(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_max_depth_zero_hits_guard(monkeypatch: pytest.MonkeyPatch) -> None:
     """max_depth=0 stops recursion at the depth guard immediately (line 448)."""
     calls = []
 
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         calls.append((nameserver, zone))
         return _axfr_result(
             nameserver, True, ["example.com 300 IN NS ns1.example.com"], None
@@ -2023,9 +2023,9 @@ def test_run_dnsbrute_recursive_max_depth_zero_hits_guard(monkeypatch) -> None:
     assert calls == []
 
 
-def test_run_dnsbrute_recursive_depth_two_failure(monkeypatch) -> None:
+def test_run_dnsbrute_recursive_depth_two_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed depth-2 AXFR still records an entry with error and no records."""
-    def fake_axfr(nameserver, zone, timeout=2.0):
+    def fake_axfr(nameserver: Any, zone: Any, timeout: Any=2.0) -> Any:
         if nameserver == "ns1.example.com":
             return _axfr_result(
                 nameserver,
@@ -2141,22 +2141,22 @@ ESCAPE_TYPES = [
 ]
 
 
-def _make_raising_resolve(exc):
-    def fake_resolve(self, hostname, rdtype):
+def _make_raising_resolve(exc: Any) -> Any:
+    def fake_resolve(self: Any, hostname: Any, rdtype: Any) -> Any:
         raise exc("boom")
 
     return fake_resolve
 
 
-def _make_raising_xfr(exc):
-    def fake_xfr(nameserver, zone, timeout=None, lifetime=None):
+def _make_raising_xfr(exc: Any) -> Any:
+    def fake_xfr(nameserver: Any, zone: Any, timeout: Any=None, lifetime: Any=None) -> Any:
         raise exc("boom")
 
     return fake_xfr
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_label_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_label_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """_resolve_label returns empty a/aaaa instead of raising unlisted exceptions (lines 381, 390)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -2171,7 +2171,7 @@ def test_resolve_label_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """_axfr_dnspython returns a failure result instead of raising unlisted exceptions (line 312)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -2185,7 +2185,7 @@ def test_axfr_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_attempt_axfr_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_attempt_axfr_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """attempt_axfr returns a failure result instead of raising unlisted exceptions (line 312)."""
     dnsbrute_mod = _reload_dnsbrute(monkeypatch)
     try:
@@ -2197,7 +2197,7 @@ def test_attempt_axfr_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
         _restore_dnsbrute(monkeypatch)
 
 
-def test_dnsbrute_dns_availability_flag_false(monkeypatch) -> None:
+def test_dnsbrute_dns_availability_flag_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """DNS_AVAILABLE is False when dns is not importable (the except branch)."""
     import sys
     from importlib import reload
@@ -2217,7 +2217,7 @@ def test_dnsbrute_dns_availability_flag_false(monkeypatch) -> None:
         reload(dnsbrute_mod)
 
 
-def test_dnsbrute_inner_dns_import_failure(monkeypatch) -> None:
+def test_dnsbrute_inner_dns_import_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """Inner try/except when dns.enum or dns.message fail to import."""
     import sys
     from importlib import reload
@@ -2259,7 +2259,7 @@ def test_dnsbrute_inner_dns_import_failure(monkeypatch) -> None:
         reload(dnsbrute_mod)
 
 
-def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch) -> None:
+def test_dnsbrute_inner_dns_import_failure_exact(monkeypatch: pytest.MonkeyPatch) -> None:
     """Inner try/except when dns.message fails to import after dns.enum."""
     import sys
     from importlib import reload

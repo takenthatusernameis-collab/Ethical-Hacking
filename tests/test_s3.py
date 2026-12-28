@@ -6,6 +6,7 @@ import json
 import socket
 import urllib.error
 from typing import Any, cast
+import pytest
 
 from ethscan.s3 import (
     DEFAULT_BUCKET_NAMES,
@@ -32,7 +33,7 @@ from ethscan.s3 import (
 
 
 class _FakeResponse:
-    def __init__(self, status: int, body: bytes = b"<?xml>contents</xml>"):
+    def __init__(self, status: int, body: bytes = b"<?xml>contents</xml>") -> None:
         self._status = status
         self._body = body
 
@@ -44,14 +45,14 @@ class _FakeResponse:
             return self._body
         return self._body[:n]
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: Any) -> Any:
         return False
 
 
-def _mock_dns(resolved: str | None = "1.2.3.4"):
+def _mock_dns(resolved: str | None = "1.2.3.4") -> Any:
     return lambda bucket_name, region, timeout=5.0: resolved
 
 
@@ -171,8 +172,8 @@ def test_build_candidates_default_names_present() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_resolve_s3_endpoint_success(monkeypatch) -> None:
-    def fake_getaddrinfo(*args, **kwargs):
+def test_resolve_s3_endpoint_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_getaddrinfo(*args: Any, **kwargs: Any) -> Any:
         return [
             (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("9.9.9.9", 0))
         ]
@@ -182,8 +183,8 @@ def test_resolve_s3_endpoint_success(monkeypatch) -> None:
     assert result == "9.9.9.9"
 
 
-def test_resolve_s3_endpoint_failure(monkeypatch) -> None:
-    def _raise(*args, **kwargs):
+def test_resolve_s3_endpoint_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _raise(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("resolution failed")
 
     monkeypatch.setattr("ethscan.s3.socket.getaddrinfo", _raise)
@@ -191,7 +192,7 @@ def test_resolve_s3_endpoint_failure(monkeypatch) -> None:
     assert result is None
 
 
-def test_resolve_s3_endpoint_empty_infos_returns_none(monkeypatch) -> None:
+def test_resolve_s3_endpoint_empty_infos_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty getaddrinfo result (no addresses) is a failed lookup, not a crash."""
     monkeypatch.setattr("ethscan.s3.socket.getaddrinfo", lambda *args, **kwargs: [])
     assert _resolve_s3_endpoint("mybucket", "us-east-1", timeout=1.0) is None
@@ -228,7 +229,7 @@ def test_bucket_name_problem_rejects_invalid_names() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_check_bucket_public_200(monkeypatch) -> None:
+def test_check_bucket_public_200(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
     monkeypatch.setattr(
         "ethscan.s3.urllib.request.urlopen",
@@ -244,10 +245,10 @@ def test_check_bucket_public_200(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_check_bucket_public_403(monkeypatch) -> None:
+def test_check_bucket_public_403(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError("https://x", 403, "Forbidden", cast(Any, {}), None)
         err.close()
         raise err
@@ -259,10 +260,10 @@ def test_check_bucket_public_403(monkeypatch) -> None:
     assert result["public"] is False
 
 
-def test_check_bucket_public_404(monkeypatch) -> None:
+def test_check_bucket_public_404(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError("https://x", 404, "Not Found", cast(Any, {}), None)
         err.close()
         raise err
@@ -274,10 +275,10 @@ def test_check_bucket_public_404(monkeypatch) -> None:
     assert result["public"] is False
 
 
-def test_check_bucket_public_400(monkeypatch) -> None:
+def test_check_bucket_public_400(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError("https://x", 400, "Bad Request", cast(Any, {}), None)
         err.close()
         raise err
@@ -289,10 +290,10 @@ def test_check_bucket_public_400(monkeypatch) -> None:
     assert result["error"] == "Invalid bucket name or request"
 
 
-def test_check_bucket_public_url_error(monkeypatch) -> None:
+def test_check_bucket_public_url_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns(None))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         raise urllib.error.URLError("connection refused")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
@@ -302,7 +303,7 @@ def test_check_bucket_public_url_error(monkeypatch) -> None:
     assert result["error"] is not None
 
 
-def test_check_bucket_public_urlopen_unexpected_status(monkeypatch) -> None:
+def test_check_bucket_public_urlopen_unexpected_status(monkeypatch: pytest.MonkeyPatch) -> None:
     """urlopen succeeding with a non-2xx, non-403 status is a failed probe."""
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
     monkeypatch.setattr(
@@ -316,10 +317,10 @@ def test_check_bucket_public_urlopen_unexpected_status(monkeypatch) -> None:
     assert result["error"] == "Unexpected HTTP status 301"
 
 
-def test_check_bucket_public_httperror_server_error(monkeypatch) -> None:
+def test_check_bucket_public_httperror_server_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError(
             "https://x", 500, "Internal Server Error", cast(Any, {}), None
         )
@@ -334,10 +335,10 @@ def test_check_bucket_public_httperror_server_error(monkeypatch) -> None:
     assert result["error"] == "Server error: HTTP 500"
 
 
-def test_check_bucket_public_httperror_unexpected_status(monkeypatch) -> None:
+def test_check_bucket_public_httperror_unexpected_status(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError(
             "https://x", 401, "Unauthorized", cast(Any, {}), None
         )
@@ -352,10 +353,10 @@ def test_check_bucket_public_httperror_unexpected_status(monkeypatch) -> None:
     assert result["error"] == "Unexpected HTTP status 401"
 
 
-def test_check_bucket_public_timeout(monkeypatch) -> None:
+def test_check_bucket_public_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         raise socket.timeout("timed out")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
@@ -365,12 +366,12 @@ def test_check_bucket_public_timeout(monkeypatch) -> None:
     assert result["error"] is not None
 
 
-def test_check_bucket_public_transport_failure(monkeypatch) -> None:
+def test_check_bucket_public_transport_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     # A transport failure of a type the guard does not name is a failed
     # probe, not a crash.
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
@@ -380,7 +381,7 @@ def test_check_bucket_public_transport_failure(monkeypatch) -> None:
     assert "hostile transport" in cast(str, result["error"])
 
 
-def test_check_bucket_public_url_and_region_fields(monkeypatch) -> None:
+def test_check_bucket_public_url_and_region_fields(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns(None))
     monkeypatch.setattr(
         "ethscan.s3.urllib.request.urlopen",
@@ -391,13 +392,13 @@ def test_check_bucket_public_url_and_region_fields(monkeypatch) -> None:
     assert result["region"] == "eu-west-1"
 
 
-def test_check_bucket_public_invalid_bucket_name_is_not_requested(monkeypatch) -> None:
+def test_check_bucket_public_invalid_bucket_name_is_not_requested(monkeypatch: pytest.MonkeyPatch) -> None:
     """A name that cannot be an S3 bucket name is reported, not requested."""
 
-    def _no_request(*args, **kwargs):
+    def _no_request(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("no request may be sent for an invalid name")
 
-    def _no_dns(*args, **kwargs):
+    def _no_dns(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("no DNS lookup may be sent for an invalid name")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _no_request)
@@ -415,11 +416,11 @@ def test_check_bucket_public_invalid_bucket_name_is_not_requested(monkeypatch) -
     assert result["url"] == "https://::1.s3.amazonaws.com/"
 
 
-def test_check_bucket_public_invalid_url_is_reported(monkeypatch) -> None:
+def test_check_bucket_public_invalid_url_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """``http.client.InvalidURL`` is a probe failure, not a crash."""
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns(None))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         raise http.client.InvalidURL("nonnumeric port: '1.s3.amazonaws.com'")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
@@ -435,7 +436,7 @@ def test_check_bucket_public_invalid_url_is_reported(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _make_check_result(bucket, region, exists=False, public=False, status=404, error=None):
+def _make_check_result(bucket: Any, region: Any, exists: Any=False, public: Any=False, status: Any=404, error: Any=None) -> Any:
     return {
         "bucket": bucket,
         "region": region,
@@ -448,10 +449,10 @@ def _make_check_result(bucket, region, exists=False, public=False, status=404, e
     }
 
 
-def test_run_s3_default_region(monkeypatch) -> None:
+def test_run_s3_default_region(monkeypatch: pytest.MonkeyPatch) -> None:
     probed_regions = set()
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         probed_regions.add(region)
         return _make_check_result(bucket_name, region, exists=False, status=404)
 
@@ -468,8 +469,8 @@ def test_run_s3_default_region(monkeypatch) -> None:
     assert results["wordlist_used"] is False
 
 
-def test_run_s3_detects_public_bucket(monkeypatch) -> None:
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+def test_run_s3_detects_public_bucket(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         if bucket_name == "example-com":
             return _make_check_result(bucket_name, region, exists=True, public=True, status=200)
         return _make_check_result(bucket_name, region, exists=False, status=404)
@@ -485,8 +486,8 @@ def test_run_s3_detects_public_bucket(monkeypatch) -> None:
     assert len(existing_buckets) == 1
 
 
-def test_run_s3_detects_private_bucket(monkeypatch) -> None:
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+def test_run_s3_detects_private_bucket(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         if bucket_name == "example-com":
             return _make_check_result(bucket_name, region, exists=True, public=False, status=403)
         return _make_check_result(bucket_name, region, exists=False, status=404)
@@ -502,10 +503,10 @@ def test_run_s3_detects_private_bucket(monkeypatch) -> None:
     assert len(public_buckets) == 0
 
 
-def test_run_s3_with_wordlist(monkeypatch) -> None:
+def test_run_s3_with_wordlist(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         captured[bucket_name] = region
         return _make_check_result(bucket_name, region, exists=False, status=404)
 
@@ -520,10 +521,10 @@ def test_run_s3_with_wordlist(monkeypatch) -> None:
     assert "example-com-mybucket" in captured
 
 
-def test_run_s3_region_all(monkeypatch) -> None:
+def test_run_s3_region_all(monkeypatch: pytest.MonkeyPatch) -> None:
     probed = []
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         probed.append(region)
         return _make_check_result(bucket_name, region, exists=False, status=404)
 
@@ -547,8 +548,8 @@ def test_run_s3_empty_target() -> None:
         run_s3("", timeout=1.0, max_workers=5)
 
 
-def test_run_s3_results_sorted(monkeypatch) -> None:
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+def test_run_s3_results_sorted(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         return _make_check_result(bucket_name, region, exists=True, public=True, status=200)
 
     monkeypatch.setattr("ethscan.s3.check_bucket_public", mock_check)
@@ -558,10 +559,10 @@ def test_run_s3_results_sorted(monkeypatch) -> None:
     assert buckets == sorted(buckets)
 
 
-def test_run_s3_passes_timeout_and_workers(monkeypatch) -> None:
+def test_run_s3_passes_timeout_and_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         captured["timeout"] = timeout
         captured["workers"] = None
         return _make_check_result(bucket_name, region, exists=False, status=404)
@@ -574,10 +575,10 @@ def test_run_s3_passes_timeout_and_workers(monkeypatch) -> None:
     assert results["workers"] == 7
 
 
-def test_run_s3_region_normalization(monkeypatch) -> None:
+def test_run_s3_region_normalization(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = set()
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         captured.add(region)
         return _make_check_result(bucket_name, region, exists=False, status=404)
 
@@ -587,10 +588,10 @@ def test_run_s3_region_normalization(monkeypatch) -> None:
     assert "us-west-2" in captured
 
 
-def test_run_s3_ipv6_target_reports_invalid_bucket_names(monkeypatch) -> None:
+def test_run_s3_ipv6_target_reports_invalid_bucket_names(monkeypatch: pytest.MonkeyPatch) -> None:
     """A bracketed IPv6 target must not crash the command."""
 
-    def _no_request(*args, **kwargs):
+    def _no_request(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("no request may be sent for an invalid name")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _no_request)
@@ -612,10 +613,10 @@ def test_run_s3_ipv6_target_reports_invalid_bucket_names(monkeypatch) -> None:
     )
 
 
-def test_run_s3_probe_exception_is_reported(monkeypatch) -> None:
+def test_run_s3_probe_exception_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failing probe must not abort the report of the other probes."""
 
-    def mock_check(bucket_name, region=DEFAULT_REGION, timeout=5.0):
+    def mock_check(bucket_name: Any, region: Any=DEFAULT_REGION, timeout: Any=5.0) -> Any:
         raise RuntimeError("probe exploded")
 
     monkeypatch.setattr("ethscan.s3.check_bucket_public", mock_check)
@@ -629,11 +630,11 @@ def test_run_s3_probe_exception_is_reported(monkeypatch) -> None:
     assert results["public_buckets"] == []
 
 
-def test_run_s3_invalid_url_is_reported(monkeypatch) -> None:
+def test_run_s3_invalid_url_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A malformed endpoint URL is reported per probe, not raised."""
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns(None))
 
-    def _raise(req, timeout=None):
+    def _raise(req: Any, timeout: Any=None) -> Any:
         raise http.client.InvalidURL("URL can't contain control characters.")
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", _raise)
@@ -1020,17 +1021,17 @@ def test_format_s3_report_csv_preserves_url_and_dns_resolved() -> None:
     assert "False" in lines[2]  # public
     assert "Connection reset" in lines[2]
 
-def test_check_bucket_public_403_direct_response(monkeypatch) -> None:
+def test_check_bucket_public_403_direct_response(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
     class DummyResp:
-        def __init__(self):
+        def __init__(self) -> None:
             self.code = 403
-        def getcode(self):
+        def getcode(self) -> Any:
             return self.code
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return False
 
     monkeypatch.setattr("ethscan.s3.urllib.request.urlopen", lambda req, timeout=None: DummyResp())
@@ -1040,12 +1041,12 @@ def test_check_bucket_public_403_direct_response(monkeypatch) -> None:
     assert result["public"] is False
 
 
-def test_resolve_s3_endpoint_hostname_falsy_returns_none(monkeypatch) -> None:
+def test_resolve_s3_endpoint_hostname_falsy_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.s3._build_s3_url", lambda *args, **kwargs: "https:///")
     assert _resolve_s3_endpoint("any-bucket", "us-east-1") is None
 
 
-def test_resolve_s3_endpoint_setdefaulttimeout_none_oserror(monkeypatch) -> None:
+def test_resolve_s3_endpoint_setdefaulttimeout_none_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeSocket:
         AF_INET = socket.AF_INET
         SOCK_STREAM = socket.SOCK_STREAM
@@ -1060,7 +1061,7 @@ def test_resolve_s3_endpoint_setdefaulttimeout_none_oserror(monkeypatch) -> None
         def getdefaulttimeout(self) -> float | None:
             return None
 
-        def getaddrinfo(self, *args, **kwargs):
+        def getaddrinfo(self, *args: Any, **kwargs: Any) -> Any:
             return [
                 (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("1.2.3.4", 0))
             ]
@@ -1069,7 +1070,7 @@ def test_resolve_s3_endpoint_setdefaulttimeout_none_oserror(monkeypatch) -> None
     assert _resolve_s3_endpoint("bucket", "us-east-1") == "1.2.3.4"
 
 
-def test_resolve_s3_endpoint_restores_default_socket_timeout(monkeypatch) -> None:
+def test_resolve_s3_endpoint_restores_default_socket_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     """_resolve_s3_endpoint restores the default socket timeout it temporarily set.
 
     The helper switches the process-wide default timeout for its own lookup and
@@ -1093,7 +1094,7 @@ def test_resolve_s3_endpoint_restores_default_socket_timeout(monkeypatch) -> Non
         def getdefaulttimeout(self) -> float | None:
             return 42.0
 
-        def getaddrinfo(self, *args, **kwargs):
+        def getaddrinfo(self, *args: Any, **kwargs: Any) -> Any:
             return [
                 (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("1.2.3.4", 0))
             ]
@@ -1307,14 +1308,14 @@ def test_normalize_target_rejects_hostless_authority() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_build_bucket_candidates_empty_domain(monkeypatch) -> None:
+def test_build_bucket_candidates_empty_domain(monkeypatch: pytest.MonkeyPatch) -> None:
     """_build_bucket_candidates returns [] when _normalize_target returns empty string (line 211)."""
     monkeypatch.setattr("ethscan.s3._normalize_target", lambda target: "")
     result = _build_bucket_candidates("example.com")
     assert result == []
 
 
-def test_run_s3_no_candidates_reports_effective_workers(monkeypatch) -> None:
+def test_run_s3_no_candidates_reports_effective_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty-candidates early return must report the coerced pool size, not raw input."""
     monkeypatch.setattr("ethscan.s3._normalize_target", lambda target: "")
     cases: list[tuple[object, int]] = [
@@ -1334,14 +1335,14 @@ def test_run_s3_no_candidates_reports_effective_workers(monkeypatch) -> None:
         assert result["workers"] == effective, raw
 
 
-def test_check_bucket_public_httperror_close_raises(monkeypatch) -> None:
+def test_check_bucket_public_httperror_close_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """HTTPError.close() raising is caught and ignored (lines 312-313)."""
     monkeypatch.setattr("ethscan.s3._resolve_s3_endpoint", _mock_dns("1.2.3.4"))
 
-    def _raise_httperror(req, timeout=None):
+    def _raise_httperror(req: Any, timeout: Any=None) -> Any:
         err = urllib.error.HTTPError("https://x", 403, "Forbidden", cast(Any, {}), None)
 
-        def _bad_close():
+        def _bad_close() -> Any:
             raise RuntimeError("close failed")
 
         err.close = _bad_close  # type: ignore[method-assign]
@@ -1355,7 +1356,7 @@ def test_check_bucket_public_httperror_close_raises(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_run_s3_no_candidates(monkeypatch) -> None:
+def test_run_s3_no_candidates(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_s3 returns early with note when _build_bucket_candidates returns [] (lines 367-368)."""
     monkeypatch.setattr("ethscan.s3._build_bucket_candidates", lambda target, wordlist=None: [])
 

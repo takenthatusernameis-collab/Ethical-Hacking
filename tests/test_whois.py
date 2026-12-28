@@ -194,8 +194,8 @@ def test_format_whois_report_markdown_empty_fields() -> None:
     assert "## Status Codes" not in output
 
 
-def test_run_whois_offline(monkeypatch) -> None:
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+def test_run_whois_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         return "Registrar: Test Registrar\nCreation Date: 2020-01-01\n"
 
     monkeypatch.setattr("ethscan.whois.query_whois", mock_query)
@@ -209,20 +209,20 @@ def test_run_whois_offline(monkeypatch) -> None:
     assert results["parsed"]["creation_date"] == "2020-01-01"
 
 
-def test_run_whois_transport_failure_reported(monkeypatch) -> None:
+def test_run_whois_transport_failure_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_whois reports a transport failure of an unnamed type instead of raising."""
 
     class BoomSocket:
-        def __init__(self, *a, **k):
+        def __init__(self, *a: Any, **k: Any) -> None:
             pass
 
-        def settimeout(self, *a, **k):
+        def settimeout(self, *a: Any, **k: Any) -> Any:
             pass
 
-        def connect(self, *a, **k):
+        def connect(self, *a: Any, **k: Any) -> Any:
             raise RuntimeError("hostile transport")
 
-        def close(self, *a, **k):
+        def close(self, *a: Any, **k: Any) -> Any:
             pass
 
     monkeypatch.setattr("ethscan.whois.socket.socket", BoomSocket)
@@ -233,7 +233,7 @@ def test_run_whois_transport_failure_reported(monkeypatch) -> None:
     assert "hostile transport" in result["error"]
 
 
-def test_run_whois_transport_failure_unnamed_type_reported(monkeypatch) -> None:
+def test_run_whois_transport_failure_unnamed_type_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_whois reports a transport failure of an unnamed type instead of raising.
 
     The socket creation itself is the seam here: when it fails with a type the
@@ -241,7 +241,7 @@ def test_run_whois_transport_failure_unnamed_type_reported(monkeypatch) -> None:
     failure through its own error field and never crash.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("socket creation failed")
 
     monkeypatch.setattr("ethscan.whois.socket.socket", boom)
@@ -259,28 +259,28 @@ def test_query_whois_invalid_target() -> None:
         query_whois("invalid.tld", server="127.0.0.1", port=43, timeout=0.1)
 
 
-def test_query_whois_success(monkeypatch) -> None:
+def test_query_whois_success(monkeypatch: pytest.MonkeyPatch) -> None:
     class MockSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, address):
+        def connect(self, address: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             # Return some data on first call, then empty to break the loop
             if not hasattr(self, 'data_returned'):
                 self.data_returned = True
                 return b"Registrar: Test Registrar\n"
             return b""
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr("socket.socket", MockSocket)
@@ -294,25 +294,25 @@ def test_query_whois_success(monkeypatch) -> None:
     assert "Registrar: Test Registrar" in result
 
 
-def test_query_whois_timeout(monkeypatch) -> None:
+def test_query_whois_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     class MockSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, address):
+        def connect(self, address: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             # Simulate timeout by raising socket.timeout
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr("socket.socket", MockSocket)
@@ -326,25 +326,25 @@ def test_query_whois_timeout(monkeypatch) -> None:
         query_whois("example.com", timeout=0.1)
 
 
-def test_query_whois_connection_refused(monkeypatch) -> None:
+def test_query_whois_connection_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     class MockSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, address):
+        def connect(self, address: Any) -> Any:
             # Simulate connection refused
             raise ConnectionRefusedError()
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             return b""
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr("socket.socket", MockSocket)
@@ -358,29 +358,29 @@ def test_query_whois_connection_refused(monkeypatch) -> None:
         query_whois("example.com")
 
 
-def test_query_whois_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_query_whois_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 WHOIS server resolves to an AF_INET6 TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             return b""
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -404,27 +404,27 @@ def test_query_whois_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 43, 0, 0)
 
 
-def test_query_whois_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_query_whois_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 WHOIS server resolves to an AF_INET TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             return b""
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -446,10 +446,10 @@ def test_query_whois_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 43)
 
 
-def test_query_whois_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_query_whois_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolution failure propagates before any socket is created."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise OSError("name resolution failed")
 
     monkeypatch.setattr("ethscan.whois.socket.getaddrinfo", boom)
@@ -458,7 +458,7 @@ def test_query_whois_getaddrinfo_failure_is_reported(monkeypatch) -> None:
         query_whois("invalid-host")
 
 
-def test_query_whois_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_query_whois_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty resolution result is reported instead of dereferencing it."""
     monkeypatch.setattr("ethscan.whois.socket.getaddrinfo", lambda *a, **kw: [])
 
@@ -568,8 +568,8 @@ def test_parse_whois_empty_value_does_not_cross_lines() -> None:
     assert parsed4["status_codes"] == []
 
 
-def test_run_whois_non_recursive(monkeypatch) -> None:
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+def test_run_whois_non_recursive(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         return "Registrar: Test Registrar\nCreation Date: 2020-01-01\n"
 
     monkeypatch.setattr("ethscan.whois.query_whois", mock_query)
@@ -583,8 +583,8 @@ def test_run_whois_non_recursive(monkeypatch) -> None:
     assert results["parsed"]["registrar"] == "Test Registrar"
 
 
-def test_run_whois_recursive_no_referral(monkeypatch) -> None:
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+def test_run_whois_recursive_no_referral(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         return "Registrar: Test Registrar\nCreation Date: 2020-01-01\n"
 
     monkeypatch.setattr("ethscan.whois.query_whois", mock_query)
@@ -597,10 +597,10 @@ def test_run_whois_recursive_no_referral(monkeypatch) -> None:
     assert results["parsed"]["registrar"] == "Test Registrar"
 
 
-def test_run_whois_recursive_with_referral(monkeypatch) -> None:
+def test_run_whois_recursive_with_referral(monkeypatch: pytest.MonkeyPatch) -> None:
     call_count = 0
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         nonlocal call_count
         call_count += 1
         if call_count == 1:
@@ -628,10 +628,10 @@ def test_run_whois_recursive_with_referral(monkeypatch) -> None:
     assert results["parsed"]["registrar"] == "Test Registrar"
 
 
-def test_run_whois_recursive_max_depth(monkeypatch) -> None:
+def test_run_whois_recursive_max_depth(monkeypatch: pytest.MonkeyPatch) -> None:
     call_count = 0
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         nonlocal call_count
         call_count += 1
         # Always return a referral to create a chain
@@ -651,8 +651,8 @@ def test_run_whois_recursive_max_depth(monkeypatch) -> None:
     assert results["recursive_hops"][1]["server"] == "whois.server2.net"
 
 
-def test_run_whois_recursive_loop_protection(monkeypatch) -> None:
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+def test_run_whois_recursive_loop_protection(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         # Always return the same response with a referral to self
         return "Registrar: Test Registrar\nReferral Server: whois.iana.org\n"
 
@@ -665,10 +665,10 @@ def test_run_whois_recursive_loop_protection(monkeypatch) -> None:
     assert len(results["recursive_hops"]) == 0
 
 
-def test_run_whois_recursive_connection_failure(monkeypatch) -> None:
+def test_run_whois_recursive_connection_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     call_count = 0
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         nonlocal call_count
         call_count += 1
         if call_count == 1:
@@ -691,8 +691,8 @@ def test_run_whois_recursive_connection_failure(monkeypatch) -> None:
     assert hop["parsed"]["registrar"] is None  # parse_whois("") returns None for registrar
 
 
-def test_run_whois_recursive_empty_response(monkeypatch) -> None:
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+def test_run_whois_recursive_empty_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         # First response with referral, second response empty
         if not hasattr(mock_query, 'called'):
             mock_query.called = True  # type: ignore[attr-defined]
@@ -713,12 +713,12 @@ def test_run_whois_recursive_empty_response(monkeypatch) -> None:
     assert hop["referral_server"] is None  # extract_referral_server("") returns None
 
 
-def test_run_whois_default_parameters(monkeypatch) -> None:
+def test_run_whois_default_parameters(monkeypatch: pytest.MonkeyPatch) -> None:
     # Test that default parameters are used when not specified
     # We'll mock query_whois to capture what parameters are passed to it
     captured_params = {}
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         captured_params.update({
             'server': server,
             'port': port,
@@ -1115,10 +1115,10 @@ def test_format_whois_report_csv_with_error() -> None:
     assert "error,Connection timeout" in lines
 
 
-def test_run_whois_recursive_referral_equals_current_server(monkeypatch) -> None:
+def test_run_whois_recursive_referral_equals_current_server(monkeypatch: pytest.MonkeyPatch) -> None:
     """referral == current_server must break the recursion (line 209)."""
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         return "Registrar: Test Registrar\nReferral Server: whois.registrar.net\n"
 
     monkeypatch.setattr("ethscan.whois.query_whois", mock_query)
@@ -1129,10 +1129,10 @@ def test_run_whois_recursive_referral_equals_current_server(monkeypatch) -> None
     assert results["recursive_hops"] == []
 
 
-def test_run_whois_recursive_response_repeat_loop_protection(monkeypatch) -> None:
+def test_run_whois_recursive_response_repeat_loop_protection(monkeypatch: pytest.MonkeyPatch) -> None:
     """A repeated hop response must break the recursion (line 242)."""
 
-    def mock_query(target, server="whois.iana.org", port=43, timeout=5.0):
+    def mock_query(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0) -> Any:
         return "Registrar: Test Registrar\nReferral Server: whois.registrar.net\n"
 
     monkeypatch.setattr("ethscan.whois.query_whois", mock_query)

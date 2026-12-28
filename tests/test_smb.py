@@ -271,7 +271,7 @@ def test_parse_smb_response_truncated_parameters() -> None:
 
 
 def test_send_recv_with_connector_returns_data() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"response", None
 
     data, err = _send_recv("h", DEFAULT_PORT, b"req", 1.0, connector=connector)
@@ -280,7 +280,7 @@ def test_send_recv_with_connector_returns_data() -> None:
 
 
 def test_send_recv_with_connector_returns_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     data, err = _send_recv("h", DEFAULT_PORT, b"req", 1.0, connector=connector)
@@ -291,7 +291,7 @@ def test_send_recv_with_connector_returns_error() -> None:
 def test_send_recv_connector_receives_arguments() -> None:
     captured: dict[str, Any] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured.update(host=host, port=port, request=request, timeout=timeout)
         return None, "timeout"
 
@@ -308,22 +308,22 @@ def test_send_recv_real_socket_success() -> None:
     """The non-connector path: socket.socket, settimeout, connect, sendall, recv."""
 
     class FakeSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             self.args = args
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             self.timeout = timeout
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             self.addr = addr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             self.sent = data
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"pong"
 
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     with patch("ethscan.smb.socket.socket", FakeSocket):
@@ -334,22 +334,22 @@ def test_send_recv_real_socket_success() -> None:
 
 def test_send_recv_real_socket_timeout() -> None:
     class FakeSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     with patch("ethscan.smb.socket.socket", FakeSocket):
@@ -360,22 +360,22 @@ def test_send_recv_real_socket_timeout() -> None:
 
 def test_send_recv_real_socket_oserror() -> None:
     class FakeSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             raise ConnectionRefusedError("[Errno 111] Connection refused")
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b""
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     with patch("ethscan.smb.socket.socket", FakeSocket):
@@ -387,22 +387,22 @@ def test_send_recv_real_socket_oserror() -> None:
 
 def test_send_recv_real_socket_close_error_swallowed() -> None:
     class FakeSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, addr):
+        def connect(self, addr: Any) -> Any:
             pass
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"data"
 
-        def close(self):
+        def close(self) -> Any:
             raise OSError("close failed")
 
     with patch("ethscan.smb.socket.socket", FakeSocket):
@@ -416,29 +416,29 @@ def test_send_recv_real_socket_close_error_swallowed() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 literal resolves to an AF_INET6 TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             captured["sent"] = data
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             return b"\xffSMB\x72\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x11\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -461,27 +461,27 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 445, 0, 0)
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 literal resolves to an AF_INET TCP socket."""
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect(self, sockaddr):
+        def connect(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             return b"data"
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -504,7 +504,7 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 445)
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolution failure is surfaced before any socket is created."""
     monkeypatch.setattr(
         "ethscan.smb.socket.getaddrinfo",
@@ -516,7 +516,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """An empty resolution result is surfaced as an error."""
     monkeypatch.setattr("ethscan.smb.socket.getaddrinfo", lambda *a, **kw: [])
     data, err = _send_recv("invalid-host", DEFAULT_PORT, b"req", 1.0)
@@ -557,7 +557,7 @@ def test_build_banner_signing_enabled() -> None:
 
 
 def test_run_smb_accessible_via_connector() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         assert request[4] == SMB_COM_NEGOTIATE
         assert request[:4] == SMB1_MAGIC
         # 0x09 = user(0x01) + signing-required(0x08) -> hardened host.
@@ -581,7 +581,7 @@ def test_run_smb_accessible_via_connector() -> None:
 
 
 def test_run_smb_no_common_dialect_is_accessible() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_smb1_response(0xFFFF, 0x01, b"\x00" * 8), None
 
     results = run_smb("192.168.1.100", connector=connector)
@@ -592,7 +592,7 @@ def test_run_smb_no_common_dialect_is_accessible() -> None:
 
 
 def test_run_smb_timeout_sets_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     results = run_smb("192.168.1.100", timeout=1.0, connector=connector)
@@ -601,7 +601,7 @@ def test_run_smb_timeout_sets_error() -> None:
 
 
 def test_run_smb_connection_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "[Errno 111] Connection refused"
 
     results = run_smb("192.168.1.100", connector=connector)
@@ -610,7 +610,7 @@ def test_run_smb_connection_refused() -> None:
 
 
 def test_run_smb_no_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"", None
 
     results = run_smb("192.168.1.100", connector=connector)
@@ -619,7 +619,7 @@ def test_run_smb_no_response() -> None:
 
 
 def test_run_smb_non_smb_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"HTTP/1.1 200 OK\r\n" + b"x" * 40, None
 
     results = run_smb("192.168.1.100", connector=connector)
@@ -630,7 +630,7 @@ def test_run_smb_non_smb_response() -> None:
 def test_run_smb_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["port"] = port
         captured["host"] = host
         return _build_smb1_response(0, 0x01, b"\x00" * 8), None
@@ -643,7 +643,7 @@ def test_run_smb_port_override() -> None:
 def test_run_smb_passes_timeout_to_connector() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["timeout"] = timeout
         return _build_smb1_response(0, 0x01, b"\x00" * 8), None
 
@@ -654,7 +654,7 @@ def test_run_smb_passes_timeout_to_connector() -> None:
 def test_run_smb_default_dialects_used() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["request"] = request
         return _build_smb1_response(0, 0x01, b"\x00" * 8), None
 
@@ -669,7 +669,7 @@ def test_run_smb_default_dialects_used() -> None:
 def test_run_smb_custom_dialects() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["request"] = request
         return _build_smb1_response(0, 0x01, b"\x00" * 8), None
 
@@ -1227,7 +1227,7 @@ def test_build_smb2_banner_signing_disabled() -> None:
 
 
 def test_run_smb2_accessible_via_connector() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         assert request[:4] == SMB2_MAGIC
         return _build_smb2_negotiate_response(), None
 
@@ -1247,7 +1247,7 @@ def test_run_smb2_accessible_via_connector() -> None:
 
 
 def test_run_smb2_signing_required_note() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_smb2_negotiate_response(
             security_mode=SMB2_SIGNING_ENABLED | SMB2_SIGNING_REQUIRED,
         ), None
@@ -1258,7 +1258,7 @@ def test_run_smb2_signing_required_note() -> None:
 
 
 def test_run_smb2_smb202_note() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_smb2_negotiate_response(dialect_revision=SMB2_DIALECT_002), None
 
     results = run_smb2("192.168.1.100", connector=connector)
@@ -1267,7 +1267,7 @@ def test_run_smb2_smb202_note() -> None:
 
 
 def test_run_smb2_timeout_sets_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     results = run_smb2("192.168.1.100", timeout=1.0, connector=connector)
@@ -1276,7 +1276,7 @@ def test_run_smb2_timeout_sets_error() -> None:
 
 
 def test_run_smb2_connection_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "[Errno 111] Connection refused"
 
     results = run_smb2("192.168.1.100", connector=connector)
@@ -1285,7 +1285,7 @@ def test_run_smb2_connection_refused() -> None:
 
 
 def test_run_smb2_no_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"", None
 
     results = run_smb2("192.168.1.100", connector=connector)
@@ -1294,7 +1294,7 @@ def test_run_smb2_no_response() -> None:
 
 
 def test_run_smb2_malformed_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"HTTP/1.1 200 OK\r\n" + b"x" * 200, None
 
     results = run_smb2("192.168.1.100", connector=connector)
@@ -1305,7 +1305,7 @@ def test_run_smb2_malformed_response() -> None:
 def test_run_smb2_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["host"] = host
         captured["port"] = port
         return _build_smb2_negotiate_response(), None
@@ -1319,7 +1319,7 @@ def test_run_smb2_port_override() -> None:
 def test_run_smb2_passes_timeout_to_connector() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["timeout"] = timeout
         return _build_smb2_negotiate_response(), None
 
@@ -1330,7 +1330,7 @@ def test_run_smb2_passes_timeout_to_connector() -> None:
 def test_run_smb2_custom_dialects() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["request"] = request
         return _build_smb2_negotiate_response(dialect_revision=SMB2_DIALECT_21), None
 
@@ -1345,11 +1345,11 @@ def test_run_smb2_custom_dialects() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _smb1_then_smb2_connector(smb1_response, smb2_response):
+def _smb1_then_smb2_connector(smb1_response: Any, smb2_response: Any) -> Any:
     """Build a connector that answers SMB1 and SMB2 probes separately."""
     requests = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         requests.append(request)
         if request[:4] == SMB1_MAGIC:
             return smb1_response, None
@@ -1384,7 +1384,7 @@ def test_run_smb_smb2_disabled_by_default() -> None:
 
 
 def test_run_smb_smb2_failure_does_not_mask_smb1_success() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         if request[:4] == SMB1_MAGIC:
             return _build_smb1_response(0, 0x01, b"\x00" * 8), None
         return None, "timeout"
@@ -1398,7 +1398,7 @@ def test_run_smb_smb2_failure_does_not_mask_smb1_success() -> None:
 
 def test_run_smb_smb2_reports_modern_dialect_when_smb1_disabled() -> None:
     # Modern host: SMB1 negotiate is refused, SMB2 negotiate succeeds.
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         if request[:4] == SMB1_MAGIC:
             return None, "[Errno 111] Connection refused"
         return _build_smb2_negotiate_response(dialect_revision=SMB2_DIALECT_302), None
@@ -1413,7 +1413,7 @@ def test_run_smb_smb2_reports_modern_dialect_when_smb1_disabled() -> None:
 def test_run_smb_smb2_custom_dialects_passthrough() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         if request[:4] == SMB1_MAGIC:
             return _build_smb1_response(0, 0x01, b"\x00" * 8), None
         captured["smb2_request"] = request
@@ -1588,7 +1588,7 @@ def test_format_smb_report_csv_non_dict_input() -> None:
 
 def test_run_smb_exception_handler() -> None:
     """Cover the broad exception handler in run_smb (line 805-806)."""
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         raise RuntimeError("simulated connector failure")
 
     results = run_smb("192.168.1.100", connector=connector)
@@ -1598,7 +1598,7 @@ def test_run_smb_exception_handler() -> None:
 
 def test_run_smb2_exception_handler() -> None:
     """Cover the broad exception handler in run_smb2 (line 728-729)."""
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         raise RuntimeError("simulated smb2 connector failure")
 
     results = run_smb2("192.168.1.100", connector=connector)

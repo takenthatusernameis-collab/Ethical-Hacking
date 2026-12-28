@@ -130,7 +130,7 @@ class _GarbledServer(socketserver.TCPServer):
     allow_reuse_address = True
 
 
-def _start_garbled_http_server():
+def _start_garbled_http_server() -> Any:
     """Start a server that answers with a malformed status line.
 
     Returns the server and its port; the caller closes the server.
@@ -173,7 +173,7 @@ class _DeepJsonServer(socketserver.TCPServer):
     allow_reuse_address = True
 
 
-def _start_deep_json_http_server():
+def _start_deep_json_http_server() -> Any:
     """Start a server that answers with a body that nests too deeply.
 
     Returns the server and its port; the caller closes the server.
@@ -197,16 +197,16 @@ def test_fetch_cve_data_body_that_nests_too_deeply() -> None:
     assert data is None
 
 
-def test_fetch_cve_data_recursion_error_in_json_loads(monkeypatch) -> None:
+def test_fetch_cve_data_recursion_error_in_json_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     # Directly test the RecursionError branch (lines 112-113) by mocking json.loads
     class FakeResponse:
         def read(self) -> bytes:
             return b'{"vulnerabilities": []}'
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -220,12 +220,12 @@ def test_fetch_cve_data_recursion_error_in_json_loads(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") is None
 
 
-def test_cache_load_missing(tmp_path, monkeypatch) -> None:
+def test_cache_load_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", tmp_path / "missing.json")
     assert _load_cache() == {}
 
 
-def test_cache_save_and_load(tmp_path, monkeypatch) -> None:
+def test_cache_save_and_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     _save_cache({"CVE-2016-6210": {"id": "CVE-2016-6210"}})
@@ -233,7 +233,7 @@ def test_cache_save_and_load(tmp_path, monkeypatch) -> None:
     assert "CVE-2016-6210" in loaded
 
 
-def test_cache_valid_with_timestamp(tmp_path, monkeypatch) -> None:
+def test_cache_valid_with_timestamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("ethscan.cve.time.time", lambda: 1000.0)
     assert _is_cache_valid({"timestamp": 999.0}) is True
@@ -295,8 +295,8 @@ def test_extract_cve_summary_fallback_description() -> None:
     assert summary["description"] == "fallback"
 
 
-def test_run_cve_offline_target(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_run_cve_offline_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -316,7 +316,7 @@ def test_run_cve_offline_target(monkeypatch) -> None:
     assert any("No CVEs matched" in n for n in cast(list[str], result["notes"]))
 
 
-def test_run_cve_with_services_file(tmp_path, monkeypatch) -> None:
+def test_run_cve_with_services_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -344,7 +344,7 @@ def test_run_cve_with_services_file(tmp_path, monkeypatch) -> None:
     )
 
 
-def test_run_cve_with_services_file_offline_fallback(tmp_path, monkeypatch) -> None:
+def test_run_cve_with_services_file_offline_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -372,7 +372,7 @@ def test_run_cve_with_services_file_offline_fallback(tmp_path, monkeypatch) -> N
     assert result["offline_fallback"] is False
 
 
-def test_run_cve_url_target(tmp_path, monkeypatch) -> None:
+def test_run_cve_url_target(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -396,7 +396,7 @@ def test_run_cve_url_target(tmp_path, monkeypatch) -> None:
     assert result["host"] == "example.com"
 
 
-def test_run_cve_severity_filter(tmp_path, monkeypatch) -> None:
+def test_run_cve_severity_filter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -429,7 +429,7 @@ def test_run_cve_severity_filter(tmp_path, monkeypatch) -> None:
         assert level is None or str(level).lower() == "medium"
 
 
-def test_run_cve_custom_api_url(tmp_path, monkeypatch) -> None:
+def test_run_cve_custom_api_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -1002,10 +1002,10 @@ def test_format_cve_report_markdown_nvd_entry_no_description() -> None:
     assert "Description:" not in output  # no description line
 
 
-def test_run_cve_with_ports_parameter(monkeypatch) -> None:
+def test_run_cve_with_ports_parameter(monkeypatch: pytest.MonkeyPatch) -> None:
     called_ports = {}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_ports["ports"] = ports
         return {
             "target": host,
@@ -1026,10 +1026,10 @@ def test_run_cve_with_ports_parameter(monkeypatch) -> None:
     assert called_ports["ports"] == [22, 80, 443]
 
 
-def test_run_cve_without_ports_parameter(monkeypatch) -> None:
+def test_run_cve_without_ports_parameter(monkeypatch: pytest.MonkeyPatch) -> None:
     called_ports = {}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_ports["ports"] = ports
         return {
             "target": host,
@@ -1048,10 +1048,10 @@ def test_run_cve_without_ports_parameter(monkeypatch) -> None:
     assert called_ports["ports"] is None
 
 
-def test_run_cve_workers_coerced_to_effective_pool(monkeypatch) -> None:
+def test_run_cve_workers_coerced_to_effective_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     called: dict[str, object] = {}
 
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called["max_workers"] = max_workers
         return {
             "target": host,
@@ -1152,7 +1152,7 @@ def test_format_cve_report_json_includes_ports() -> None:
     assert parsed["ports"] == [22, 80]
 
 
-def test_run_cve_min_severity_drops_lower(tmp_path, monkeypatch) -> None:
+def test_run_cve_min_severity_drops_lower(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -1182,7 +1182,7 @@ def test_run_cve_min_severity_drops_lower(tmp_path, monkeypatch) -> None:
     assert result["cve_count"] == 0
 
 
-def test_run_cve_min_severity_none_keeps_all(tmp_path, monkeypatch) -> None:
+def test_run_cve_min_severity_none_keeps_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -1210,7 +1210,7 @@ def test_run_cve_min_severity_none_keeps_all(tmp_path, monkeypatch) -> None:
     assert cast(int, result["cve_count"]) >= 1
 
 
-def test_run_cve_min_severity_low_keeps_all(tmp_path, monkeypatch) -> None:
+def test_run_cve_min_severity_low_keeps_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -1239,7 +1239,7 @@ def test_run_cve_min_severity_low_keeps_all(tmp_path, monkeypatch) -> None:
     assert cast(int, result["cve_count"]) >= 1
 
 
-def test_run_cve_min_severity_critical_drops_all(tmp_path, monkeypatch) -> None:
+def test_run_cve_min_severity_critical_drops_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -1483,21 +1483,21 @@ def test_format_cve_report_csv_escaping() -> None:
     assert row[11] == ""
 
 
-def test_load_cache_invalid_json(tmp_path, monkeypatch) -> None:
+def test_load_cache_invalid_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     cache_file.write_text("{not valid json", encoding="utf-8")
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     assert _load_cache() == {}
 
 
-def test_load_cache_valid_json_but_not_dict(tmp_path, monkeypatch) -> None:
+def test_load_cache_valid_json_but_not_dict(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     cache_file.write_text("[1, 2, 3]", encoding="utf-8")
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     assert _load_cache() == {}
 
 
-def test_save_cache_os_error(tmp_path, monkeypatch) -> None:
+def test_save_cache_os_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A cache write failure is swallowed: _save_cache never propagates OSError.
 
     The implementation uses the atomic ``fileio.write_json`` helper (temp file
@@ -1520,15 +1520,15 @@ def test_is_cache_valid_type_error() -> None:
     assert _is_cache_valid({"timestamp": float("inf")}) is False
 
 
-def test_fetch_cve_data_non_dict(monkeypatch) -> None:
+def test_fetch_cve_data_non_dict(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeResponse:
         def read(self) -> bytes:
             return b"[1, 2, 3]"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -1538,7 +1538,7 @@ def test_fetch_cve_data_non_dict(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") is None
 
 
-def test_fetch_cve_data_network_error(monkeypatch) -> None:
+def test_fetch_cve_data_network_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.cve.urllib.request.urlopen",
         lambda req, timeout=None: (_ for _ in ()).throw(
@@ -1552,7 +1552,7 @@ def _deep_list_json(n: int) -> bytes:
     return (b"[" * n + b"]" * n)
 
 
-def test_fetch_cve_data_deep_body_returns_none(monkeypatch) -> None:
+def test_fetch_cve_data_deep_body_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 2000-deep CVE body is unreadable: fetcher returns None, not a crash.
 
     The body must be a JSON object wrapping the deep nesting: a bare list
@@ -1563,10 +1563,10 @@ def test_fetch_cve_data_deep_body_returns_none(monkeypatch) -> None:
         def read(self) -> bytes:
             return b'{"deep": ' + _deep_list_json(2000) + b"}"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -1576,7 +1576,7 @@ def test_fetch_cve_data_deep_body_returns_none(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") is None
 
 
-def test_fetch_cve_data_499_deep_body_accepted(monkeypatch) -> None:
+def test_fetch_cve_data_499_deep_body_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     """A 499-deep CVE body is under the limit: fetcher accepts it."""
 
     class FakeResponse:
@@ -1585,10 +1585,10 @@ def test_fetch_cve_data_499_deep_body_accepted(monkeypatch) -> None:
             # is depth 500, exactly at the limit.
             return b'{"deep": ' + _deep_list_json(499) + b"}"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -1599,7 +1599,7 @@ def test_fetch_cve_data_499_deep_body_accepted(monkeypatch) -> None:
     assert result is not None
 
 
-def test_fetch_cve_data_brackets_in_string_not_rejected(monkeypatch) -> None:
+def test_fetch_cve_data_brackets_in_string_not_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """Brackets inside a string value do not count toward nesting depth."""
     note = "a[" * 500 + "b" + "]*" * 500
     body = json.dumps({"vulnerabilities": [{"cve": {"id": "CVE-X", "note": note}}]})
@@ -1608,10 +1608,10 @@ def test_fetch_cve_data_brackets_in_string_not_rejected(monkeypatch) -> None:
         def read(self) -> bytes:
             return body.encode("utf-8")
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -1622,7 +1622,7 @@ def test_fetch_cve_data_brackets_in_string_not_rejected(monkeypatch) -> None:
     assert result is not None
 
 
-def test_fetch_cve_data_transport_failure(monkeypatch) -> None:
+def test_fetch_cve_data_transport_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     # A transport failure of a type the guard does not name is a failed
     # lookup, not a crash.
     monkeypatch.setattr(
@@ -1634,7 +1634,7 @@ def test_fetch_cve_data_transport_failure(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") is None
 
 
-def test_run_cve_reports_a_transport_failure(tmp_path, monkeypatch) -> None:
+def test_run_cve_reports_a_transport_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # The lookup of a banner that matches a known product reaches the API;
     # a transport that fails must not take the command down.
     monkeypatch.setattr(
@@ -1654,7 +1654,7 @@ def test_run_cve_reports_a_transport_failure(tmp_path, monkeypatch) -> None:
     assert results["cve_count"] == 2
 
 
-def test_run_cve_records_failed_nvd_lookup(tmp_path, monkeypatch) -> None:
+def test_run_cve_records_failed_nvd_lookup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed NVD lookup is recorded as its own error, not as 'no match'."""
     monkeypatch.setattr(
         "ethscan.cve.urllib.request.urlopen",
@@ -1673,7 +1673,7 @@ def test_run_cve_records_failed_nvd_lookup(tmp_path, monkeypatch) -> None:
     assert any("NVD lookup failed" in note for note in cast(list[str], results["notes"]))
 
 
-def test_run_cve_reports_failed_nvd_lookup_as_error(tmp_path, monkeypatch) -> None:
+def test_run_cve_reports_failed_nvd_lookup_as_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed NVD lookup is reported as the command's own top-level error.
 
     A user must be able to tell an unreachable NVD API from a product with no
@@ -1698,15 +1698,15 @@ def test_run_cve_reports_failed_nvd_lookup_as_error(tmp_path, monkeypatch) -> No
     assert "NVD lookup failed" in cast(str, results["error"])
 
 
-def test_fetch_cve_data_success(monkeypatch) -> None:
+def test_fetch_cve_data_success(monkeypatch: pytest.MonkeyPatch) -> None:
     class FakeResponse:
         def read(self) -> bytes:
             return b'{"vulnerabilities": []}'
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args) -> None:
+        def __exit__(self, *args: Any) -> None:
             return None
 
     monkeypatch.setattr(
@@ -1716,7 +1716,7 @@ def test_fetch_cve_data_success(monkeypatch) -> None:
     assert _fetch_cve_data("CVE-X") == {"vulnerabilities": []}
 
 
-def test_get_cached_or_fetch_cache_hit(tmp_path, monkeypatch) -> None:
+def test_get_cached_or_fetch_cache_hit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     monkeypatch.setattr("ethscan.cve.time.time", lambda: 1000.0)
@@ -1729,7 +1729,7 @@ def test_get_cached_or_fetch_cache_hit(tmp_path, monkeypatch) -> None:
     assert result["id"] == "CVE-X"
 
 
-def test_get_cached_or_fetch_offline_fallback(tmp_path, monkeypatch) -> None:
+def test_get_cached_or_fetch_offline_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     monkeypatch.setattr("ethscan.cve._fetch_cve_data", lambda *a, **k: None)
@@ -1742,7 +1742,7 @@ def test_get_cached_or_fetch_offline_fallback(tmp_path, monkeypatch) -> None:
     assert result["offline_fallback"] is True
 
 
-def test_get_cached_or_fetch_saves_cache(tmp_path, monkeypatch) -> None:
+def test_get_cached_or_fetch_saves_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cache_file = tmp_path / "cve_cache.json"
     monkeypatch.setattr("ethscan.cve.CACHE_FILE", cache_file)
     monkeypatch.setattr(
@@ -1769,7 +1769,7 @@ def test_severity_rank_empty_string() -> None:
     assert _severity_rank("") is None
 
 
-def test_run_cve_services_file_read_error(tmp_path, monkeypatch) -> None:
+def test_run_cve_services_file_read_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text("{not valid json", encoding="utf-8")
     monkeypatch.setattr("ethscan.cve._fetch_cve_data", lambda *a, **k: None)
@@ -1783,7 +1783,7 @@ def test_run_cve_services_file_read_error(tmp_path, monkeypatch) -> None:
     assert any("Failed to read services file" in n for n in cast(list[str], result["notes"]))
 
 
-def test_run_cve_services_file_not_utf8(tmp_path, monkeypatch) -> None:
+def test_run_cve_services_file_not_utf8(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_bytes(
         b'{"services": [{"port": 80, "banner": "Apache/2.4 \xff bad"}]}'
@@ -1801,7 +1801,7 @@ def test_run_cve_services_file_not_utf8(tmp_path, monkeypatch) -> None:
     assert result is not None
 
 
-def test_run_cve_nvd_summary_appended(tmp_path, monkeypatch) -> None:
+def test_run_cve_nvd_summary_appended(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -2050,11 +2050,11 @@ def test_cve_scan_services_file_services_list_entries_bad(
     assert cast(int, res["services_checked"]) >= 1
 
 
-def test_cve_scan_items_dict_with_inner_services(monkeypatch) -> None:
+def test_cve_scan_items_dict_with_inner_services(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
 
     # Simulate run_service returning structure that leads to items being a dict
-    def fake_run_service(target, ports=None, timeout=None, max_workers=None):
+    def fake_run_service(target: Any, ports: Any=None, timeout: Any=None, max_workers: Any=None) -> Any:
         # Return something that makes the code take a path where items becomes dict
         return {"services": "bad"}  # services is not a list, results not a list -> service_list stays []
 
@@ -2066,12 +2066,12 @@ def test_cve_scan_items_dict_with_inner_services(monkeypatch) -> None:
     assert res is not None
 
 
-def test_cve_scan_items_dict_with_inner_services_alt(monkeypatch) -> None:
+def test_cve_scan_items_dict_with_inner_services_alt(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
 
     # Try to force items to be a dict by manipulating the flow
     # Patch run_service to return something that results in unusual structure
-    def fake_run_service(target, ports=None, timeout=None, max_workers=None):
+    def fake_run_service(target: Any, ports: Any=None, timeout: Any=None, max_workers: Any=None) -> Any:
         # services_file not used; in live path, we construct services dict
         # After construction, if both services and results become dicts in our structure
         # and service_list extraction doesn't take lists, we get empty list
@@ -2086,10 +2086,10 @@ def test_cve_scan_items_dict_with_inner_services_alt(monkeypatch) -> None:
 
 
 
-def test_cve_scan_service_notes_list_appended(monkeypatch) -> None:
+def test_cve_scan_service_notes_list_appended(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
 
-    def fake_run_service(target, ports=None, timeout=None, max_workers=None):
+    def fake_run_service(target: Any, ports: Any=None, timeout: Any=None, max_workers: Any=None) -> Any:
         return {"target": target, "services": [], "notes": ["n1", 123, "n2"]}
 
     import ethscan.service as svc_mod
@@ -2104,14 +2104,14 @@ def test_cve_scan_service_notes_list_appended(monkeypatch) -> None:
     assert any("service: 123" in str(n) for n in cast(list[object], res["notes"]))
 
 
-def test_cve_scan_import_fallback_to_ethscan_service(monkeypatch) -> None:
+def test_cve_scan_import_fallback_to_ethscan_service(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
     import sys
 
     # Make "from ethscan.service import run_service" fail
     orig_import = __import__
 
-    def fake_import(name, *args, **kwargs):
+    def fake_import(name: Any, *args: Any, **kwargs: Any) -> Any:
         if name == "ethscan.service" and args and args[0] == ():
             # direct module import path? Try to force ImportError for 'from X import Y'
             pass
@@ -2130,7 +2130,7 @@ def test_cve_scan_import_fallback_to_ethscan_service(monkeypatch) -> None:
 
     real_import = builtins.__import__
 
-    def custom_import(name, globals=None, locals=None, fromlist=(), level=0):
+    def custom_import(name: Any, globals: Any=None, locals: Any=None, fromlist: Any=(), level: Any=0) -> Any:
         if name == "ethscan.service" and fromlist:
             raise ImportError("forced")
         return real_import(name, globals, locals, fromlist, level)
@@ -2142,7 +2142,7 @@ def test_cve_scan_import_fallback_to_ethscan_service(monkeypatch) -> None:
 
     orig = svc_mod.run_service
 
-    def wrapped(*a, **kw):
+    def wrapped(*a: Any, **kw: Any) -> Any:
         called.append(True)
         return orig(*a, **kw)
 
@@ -2177,7 +2177,7 @@ def test_cve_scan_parse_banner_raises_caught(monkeypatch: Any, tmp_path: Path) -
     sf = d / "s.json"
     sf.write_text(json.dumps({"target": "example.com", "results": [{"banner": "bad", "port": 80}]}))
 
-    def bad_parse(b):
+    def bad_parse(b: Any) -> Any:
         raise TypeError("bad")
 
     monkeypatch.setattr(cve, "parse_banner", bad_parse)
@@ -2210,11 +2210,11 @@ def test_cve_scan_nvd_lookup_exception_caught(
     assert cast(int, res["services_checked"]) == 1
 
 
-def test_cve_scan_service_detection_raises_caught(monkeypatch) -> None:
+def test_cve_scan_service_detection_raises_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
     import ethscan.service as svc_mod
 
-    def fake_run_service(*args, **kwargs):
+    def fake_run_service(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("boom")
 
     monkeypatch.setattr(svc_mod, "run_service", fake_run_service)
@@ -2224,11 +2224,11 @@ def test_cve_scan_service_detection_raises_caught(monkeypatch) -> None:
     assert cast(int, res["services_checked"]) == 0
 
 
-def test_cve_scan_skips_non_dict_entry_in_service_list(monkeypatch) -> None:
+def test_cve_scan_skips_non_dict_entry_in_service_list(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import cve
     import ethscan.service as svc_mod
 
-    def fake_run_service(target, ports=None, timeout=None, max_workers=None):
+    def fake_run_service(target: Any, ports: Any=None, timeout: Any=None, max_workers: Any=None) -> Any:
         return {"services": [42, {"banner": "Apache/2.4.49", "port": 80}]}
 
     monkeypatch.setattr(svc_mod, "run_service", fake_run_service)
@@ -2266,7 +2266,7 @@ def _write_services(path: Path, payload: object) -> str:
     return str(path)
 
 
-def test_run_cve_fetched_data_without_cache_marks_uncached(tmp_path, monkeypatch) -> None:
+def test_run_cve_fetched_data_without_cache_marks_uncached(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = _write_services(
         tmp_path / "services.json",
         {"results": [{"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"}]},
@@ -2298,7 +2298,7 @@ def test_run_cve_fetched_data_without_cache_marks_uncached(tmp_path, monkeypatch
     assert nvd_entries[0]["cve"]["severity"] is None
 
 
-def test_run_cve_non_object_services_document(tmp_path, monkeypatch) -> None:
+def test_run_cve_non_object_services_document(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = _write_services(
         tmp_path / "services.json", [{"banner": "SSH-2.0-OpenSSH_7.2p2"}]
     )
@@ -2311,7 +2311,7 @@ def test_run_cve_non_object_services_document(tmp_path, monkeypatch) -> None:
     assert result["cve_count"] == 0
 
 
-def test_run_cve_services_document_without_results_or_services(tmp_path, monkeypatch) -> None:
+def test_run_cve_services_document_without_results_or_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = _write_services(tmp_path / "services.json", {})
     monkeypatch.setattr("ethscan.cve._fetch_cve_data", lambda *a, **k: None)
 
@@ -2325,7 +2325,7 @@ def test_run_cve_services_document_without_results_or_services(tmp_path, monkeyp
     )
 
 
-def test_run_cve_severity_filter_drops_nonmatching(tmp_path, monkeypatch) -> None:
+def test_run_cve_severity_filter_drops_nonmatching(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = _write_services(
         tmp_path / "services.json",
         {"results": [{"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"}]},
@@ -2343,7 +2343,7 @@ def test_run_cve_severity_filter_drops_nonmatching(tmp_path, monkeypatch) -> Non
     assert result["cve_count"] == 0
 
 
-def test_run_cve_invalid_min_severity_skips_threshold(tmp_path, monkeypatch) -> None:
+def test_run_cve_invalid_min_severity_skips_threshold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = _write_services(
         tmp_path / "services.json",
         {"results": [{"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p2"}]},
