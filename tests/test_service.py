@@ -1,6 +1,6 @@
 """Tests for the ethscan service module."""
 import pytest
-from typing import cast
+from typing import Any, cast
 
 from ethscan.service import (
     COMMON_SERVICE_PORTS,
@@ -56,8 +56,8 @@ def test_grab_banner_timeout() -> None:
     assert service is None
 
 
-def test_run_service_offline(monkeypatch) -> None:
-    def mock_grab_banner(host, port, timeout):
+def test_run_service_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         if port == 21:
             return port, "220 ProFTPD 1.3.5 Server ready.", "ProFTPD"
         if port == 22:
@@ -88,8 +88,8 @@ def test_run_service_offline(monkeypatch) -> None:
     assert "nginx" in (banners[80] or "")
 
 
-def test_run_service_target_normalization(monkeypatch) -> None:
-    def mock_grab_banner(host, port, timeout):
+def test_run_service_target_normalization(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         return port, "test banner", "TestService"
 
     monkeypatch.setattr("ethscan.service.grab_banner", mock_grab_banner)
@@ -99,10 +99,10 @@ def test_run_service_target_normalization(monkeypatch) -> None:
     assert result["host"] == "example.com"
 
 
-def test_run_service_custom_ports(monkeypatch) -> None:
+def test_run_service_custom_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     called_ports = []
 
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         called_ports.append(port)
         return port, None, None
 
@@ -113,10 +113,10 @@ def test_run_service_custom_ports(monkeypatch) -> None:
     assert called_ports == [8080, 8443]
 
 
-def test_run_service_transport_failure_reported(monkeypatch) -> None:
+def test_run_service_transport_failure_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_service reports a transport failure of an unnamed type instead of raising."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.service.socket.create_connection", boom)
@@ -127,26 +127,26 @@ def test_run_service_transport_failure_reported(monkeypatch) -> None:
     assert result["results"] == []
 
 
-def test_run_service_transport_failure_unnamed_type_in_recv_reported(monkeypatch) -> None:
+def test_run_service_transport_failure_unnamed_type_in_recv_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unnamed exception type raised by recv is reported, not propagated."""
 
     class FakeSock:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             return False
 
-        def settimeout(self, value):
+        def settimeout(self, value: Any) -> Any:
             pass
 
-        def recv(self, size):
+        def recv(self, size: Any) -> Any:
             raise ValueError("hostile recv")
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr("ethscan.service.socket.create_connection", lambda *a, **k: FakeSock())
@@ -157,10 +157,10 @@ def test_run_service_transport_failure_unnamed_type_in_recv_reported(monkeypatch
     assert result["results"] == []
 
 
-def test_run_service_transport_failure_unnamed_type_on_connect_reported(monkeypatch) -> None:
+def test_run_service_transport_failure_unnamed_type_on_connect_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unnamed exception type raised by create_connection is caught, not propagated."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise TypeError("hostile connect")
 
     monkeypatch.setattr("ethscan.service.socket.create_connection", boom)
@@ -238,10 +238,10 @@ def test_format_service_report_markdown_non_list_results() -> None:
     assert "*No services detected.*" in output
 
 
-def test_banner_truncation_in_markdown(monkeypatch) -> None:
+def test_banner_truncation_in_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     long_banner = "A" * 100
 
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         return port, long_banner, "TestService"
 
     monkeypatch.setattr("ethscan.service.grab_banner", mock_grab_banner)
@@ -356,37 +356,37 @@ def test_format_service_report_csv_strips_newlines_in_banners() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_grab_banner_success_with_signature(monkeypatch) -> None:
+def test_grab_banner_success_with_signature(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 125-129: connect, recv banner, decode, match signature."""
 
     class FakeSock:
-        def __init__(self, data):
+        def __init__(self, data: Any) -> None:
             self._data = data
             self._sent = b""
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._data:
                 chunk = self._data[:n]
                 self._data = self._data[n:]
                 return chunk
             return b""
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             self._sent += data
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     banner_bytes = b"220 ProFTPD 1.3.5 Server ready.\r\n"
     fake = FakeSock(banner_bytes)
 
-    def fake_create_connection(addr, timeout=None):
+    def fake_create_connection(addr: Any, timeout: Any=None) -> Any:
         return fake
 
     monkeypatch.setattr("ethscan.service.socket.create_connection", fake_create_connection)
@@ -398,19 +398,19 @@ def test_grab_banner_success_with_signature(monkeypatch) -> None:
     assert service == "FTP"
 
 
-def test_grab_banner_no_signature_falls_back_to_upper(monkeypatch) -> None:
+def test_grab_banner_no_signature_falls_back_to_upper(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 147-154: banner present, service_name known, no signature match."""
     class FakeSock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"220 something unknown\r\n"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -421,30 +421,30 @@ def test_grab_banner_no_signature_falls_back_to_upper(monkeypatch) -> None:
     assert service == "FTP"  # COMMON_SERVICE_PORTS[21] == 'ftp' -> upper()
 
 
-def test_grab_banner_http_fallback(monkeypatch) -> None:
+def test_grab_banner_http_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 133-141: http/https banner empty triggers HTTP HEAD request."""
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._initial = True
             self._sent = b""
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._initial:
                 self._initial = False
                 return b""  # initial banner empty
             # Respond to HTTP HEAD request
             return b"HTTP/1.1 200 OK\r\nServer: nginx\r\n\r\n"
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             self._sent += data
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -456,29 +456,29 @@ def test_grab_banner_http_fallback(monkeypatch) -> None:
     assert service == "HTTP"  # first http signature matches 200 OK
 
 
-def test_grab_banner_http_fallback_uses_real_crlf(monkeypatch) -> None:
+def test_grab_banner_http_fallback_uses_real_crlf(monkeypatch: pytest.MonkeyPatch) -> None:
     """Regression: the HTTP HEAD request must carry real CRLF, not literal backslashes."""
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._initial = True
             self._sent = b""
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._initial:
                 self._initial = False
                 return b""  # initial banner empty
             return b"HTTP/1.1 200 OK\r\nServer: nginx\r\n\r\n"
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             self._sent += data
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -491,7 +491,7 @@ def test_grab_banner_http_fallback_uses_real_crlf(monkeypatch) -> None:
     assert fake._sent.startswith(b"HEAD / HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n")
 
 
-def test_grab_banner_http_fallback_ipv6_host_is_bracketed(monkeypatch) -> None:
+def test_grab_banner_http_fallback_ipv6_host_is_bracketed(monkeypatch: pytest.MonkeyPatch) -> None:
     """Regression: an IPv6 host in the HEAD request's ``Host`` header is bracketed.
 
     A bare IPv6 literal (``Host: ::1``) is invalid per RFC 7230 5.4 and is
@@ -499,26 +499,26 @@ def test_grab_banner_http_fallback_ipv6_host_is_bracketed(monkeypatch) -> None:
     send the bracketed form (``Host: [::1]``).
     """
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._initial = True
             self._sent = b""
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._initial:
                 self._initial = False
                 return b""  # initial banner empty
             return b"HTTP/1.1 200 OK\r\nServer: nginx\r\n\r\n"
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             self._sent += data
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -528,30 +528,30 @@ def test_grab_banner_http_fallback_ipv6_host_is_bracketed(monkeypatch) -> None:
     assert b"Host: ::1\r\n" not in fake._sent
 
 
-def test_grab_banner_http_fallback_oserror_caught(monkeypatch) -> None:
+def test_grab_banner_http_fallback_oserror_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 140-141: OSError during HTTP fallback recv is swallowed."""
     import socket as _socket
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._initial = True
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._initial:
                 self._initial = False
                 return b""  # initial banner empty
             raise _socket.timeout("recv timeout")
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -562,23 +562,23 @@ def test_grab_banner_http_fallback_oserror_caught(monkeypatch) -> None:
     assert service is None
 
 
-def test_grab_banner_signature_with_capture_group(monkeypatch) -> None:
+def test_grab_banner_signature_with_capture_group(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover line 151: pattern with capture group sets detected_service to group(1).
 
     Use a banner that skips the first http signature (no 200 OK line) so the
     second pattern (Server: header with capture group) is reached.
     """
     class FakeSock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"Server: Apache/2.4.1\r\n\r\n"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -589,30 +589,30 @@ def test_grab_banner_signature_with_capture_group(monkeypatch) -> None:
     assert service == "Apache/2.4.1"
 
 
-def test_grab_banner_initial_recv_oserror_caught(monkeypatch) -> None:
+def test_grab_banner_initial_recv_oserror_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 130-131: OSError during initial banner recv is swallowed."""
     import socket as _socket
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._initial = True
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._initial:
                 self._initial = False
                 raise _socket.timeout("initial banner timeout")
             return b""
 
-        def sendall(self, data):
+        def sendall(self, data: Any) -> Any:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -623,19 +623,19 @@ def test_grab_banner_initial_recv_oserror_caught(monkeypatch) -> None:
     assert service is None
 
 
-def test_grab_banner_service_without_signatures(monkeypatch) -> None:
+def test_grab_banner_service_without_signatures(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover line 162: a known service with no signature patterns falls back to upper()."""
     class FakeSock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b"some dns banner\r\n"
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             pass
 
     fake = FakeSock()
@@ -646,9 +646,9 @@ def test_grab_banner_service_without_signatures(monkeypatch) -> None:
     assert service == "DNS"  # COMMON_SERVICE_PORTS[53] == 'dns' -> upper(), no signatures
 
 
-def test_run_service_sort_key_fallback_for_non_int_port(monkeypatch) -> None:
+def test_run_service_sort_key_fallback_for_non_int_port(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover lines 211-213: a non-int port value falls through to the sort-key fallback."""
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         # Return a port that is not an int so _port_key's int() conversion raises.
         return "not-a-port", "banner", "TestService"
 
@@ -672,9 +672,9 @@ def test_run_service_rejects_empty_target() -> None:
             run_service(bad, ports=[80], timeout=1.0)
 
 
-def test_run_service_service_without_banner(monkeypatch) -> None:
+def test_run_service_service_without_banner(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover branch 197->199: entry with truthy service but falsy banner omits banner key."""
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         return port, "", "TestService"  # empty banner, truthy service
 
     monkeypatch.setattr("ethscan.service.grab_banner", mock_grab_banner)
@@ -689,9 +689,9 @@ def test_run_service_service_without_banner(monkeypatch) -> None:
     assert entry["service"] == "TestService"
 
 
-def test_run_service_banner_without_service(monkeypatch) -> None:
+def test_run_service_banner_without_service(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover branch 199->201: entry with truthy banner but falsy service omits service key."""
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         return port, "some banner data", None  # truthy banner, no service
 
     monkeypatch.setattr("ethscan.service.grab_banner", mock_grab_banner)
@@ -706,9 +706,9 @@ def test_run_service_banner_without_service(monkeypatch) -> None:
     assert "service" not in entry
 
 
-def test_run_service_port_key_fallback_for_non_dict(monkeypatch) -> None:
+def test_run_service_port_key_fallback_for_non_dict(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover branch 205->210: _port_key returns 0 for non-dict or invalid port."""
-    def mock_grab_banner(host, port, timeout):
+    def mock_grab_banner(host: Any, port: Any, timeout: Any) -> Any:
         # Return a non-dict to trigger the fallback in _port_key
         return "not-a-dict", "banner", "TestService"
 

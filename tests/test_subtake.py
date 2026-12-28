@@ -36,7 +36,7 @@ class _GarbledServer(socketserver.TCPServer):
     allow_reuse_address = True
 
 
-def _start_garbled_http_server():
+def _start_garbled_http_server() -> Any:
     """Start a server that answers with a malformed status line.
 
     Returns the server and its port; the caller closes the server.
@@ -166,7 +166,7 @@ def test_run_subtake_offline_target() -> None:
         assert entry["takeover"] is None
 
 
-def test_run_subtake_with_resolver(monkeypatch) -> None:
+def test_run_subtake_with_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.subtake.DNS_AVAILABLE", False)
     results = run_subtake(
         "nonexistent.invalid.domain.tld",
@@ -197,19 +197,19 @@ def test_run_subtake_url_target() -> None:
     assert cast("str", entry["hostname"]) == "www.example.com"
 
 
-def test_run_subtake_vulnerable_s3(monkeypatch) -> None:
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+def test_run_subtake_vulnerable_s3(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "www.example.com":
             return "mybucket.s3.amazonaws.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return "NoSuchBucket"
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -233,19 +233,19 @@ def test_run_subtake_vulnerable_s3(monkeypatch) -> None:
     assert "NoSuchBucket" in cast("str", takeover["evidence"])
 
 
-def test_run_subtake_vulnerable_github_pages(monkeypatch) -> None:
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+def test_run_subtake_vulnerable_github_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "blog.example.com":
             return "user.github.io"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return "There isn't a GitHub Pages site here"
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -266,19 +266,19 @@ def test_run_subtake_vulnerable_github_pages(monkeypatch) -> None:
     assert takeover["http_confirmed"] is True
 
 
-def test_run_subtake_vulnerable_heroku(monkeypatch) -> None:
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+def test_run_subtake_vulnerable_heroku(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "app.example.com":
             return "myapp.herokuapp.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return "No such app"
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -299,19 +299,19 @@ def test_run_subtake_vulnerable_heroku(monkeypatch) -> None:
     assert takeover["http_confirmed"] is True
 
 
-def test_run_subtake_no_http_confirmation(monkeypatch) -> None:
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+def test_run_subtake_no_http_confirmation(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "www.example.com":
             return "mybucket.s3.amazonaws.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return "Some other content"
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -331,21 +331,21 @@ def test_run_subtake_no_http_confirmation(monkeypatch) -> None:
     assert "CNAME points to vulnerable service" in cast("str", takeover["evidence"])
 
 
-def test_run_subtake_no_http_fingerprint(monkeypatch) -> None:
+def test_run_subtake_no_http_fingerprint(monkeypatch: pytest.MonkeyPatch) -> None:
     """CNAME matches vulnerable service but check_http_fingerprint returns None -> else branch (523-525)."""
 
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "www.example.com":
             return "mybucket.s3.amazonaws.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return None
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -365,12 +365,12 @@ def test_run_subtake_no_http_fingerprint(monkeypatch) -> None:
     assert "CNAME points to vulnerable service" in cast("str", takeover["evidence"])
 
 
-def test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+def test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order(monkeypatch: pytest.MonkeyPatch) -> None:
     """``vulnerable`` is reported in hostname order, not thread-completion order."""
     fast_done = threading.Event()
     release_slow = threading.Event()
 
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "zzz.example.com":
             fast_done.set()
             return "mybucket.s3.amazonaws.com"
@@ -379,13 +379,13 @@ def test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order(monkey
             return "mybucket.s3.amazonaws.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_check_takeover(cname):
+    def mock_check_takeover(cname: Any) -> Any:
         return {
             "service": "AWS S3",
             "cname": cname,
@@ -393,7 +393,7 @@ def test_run_subtake_vulnerable_sorted_when_threads_complete_out_of_order(monkey
             "description": "test",
         }
 
-    def mock_check_http(hostname, timeout=5.0):
+    def mock_check_http(hostname: Any, timeout: Any=5.0) -> Any:
         return None
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -998,10 +998,10 @@ def test_format_subtake_report_markdown_non_list_aaaa_records() -> None:
     assert "| www | www.example.com | N/A | N/A | N/A | No |" in output
 
 
-def test_resolve_cname_socket_canonname(monkeypatch) -> None:
+def test_resolve_cname_socket_canonname(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_cname returns the socket canonname when dnspython is unavailable."""
 
-    def mock_getaddrinfo(host, port, *args, **kwargs):
+    def mock_getaddrinfo(host: Any, port: Any, *args: Any, **kwargs: Any) -> Any:
         return [
             (
                 socket.AF_INET,
@@ -1016,10 +1016,10 @@ def test_resolve_cname_socket_canonname(monkeypatch) -> None:
     assert resolve_cname("example.com", timeout=1.0) == "alias.example.com"
 
 
-def test_resolve_cname_socket_no_canonname(monkeypatch) -> None:
+def test_resolve_cname_socket_no_canonname(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_cname returns None when socket yields no distinct canonname."""
 
-    def mock_getaddrinfo(host, port, *args, **kwargs):
+    def mock_getaddrinfo(host: Any, port: Any, *args: Any, **kwargs: Any) -> Any:
         return [
             (
                 socket.AF_INET,
@@ -1034,7 +1034,7 @@ def test_resolve_cname_socket_no_canonname(monkeypatch) -> None:
     assert resolve_cname("example.com", timeout=1.0) is None
 
 
-def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
+def test_resolve_a_records_restores_default_socket_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_a_records restores the default socket timeout it temporarily set.
 
     The helper switches the process-wide default timeout for its own lookup and
@@ -1042,7 +1042,7 @@ def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
     other) default timeout from this call.
     """
 
-    def blocked(*args, **kwargs):
+    def blocked(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("blocked")
 
     from ethscan.subtake import resolve_a_records
@@ -1057,20 +1057,20 @@ def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
         socket.setdefaulttimeout(previous)
 
 
-def test_check_http_fingerprint_success(monkeypatch) -> None:
+def test_check_http_fingerprint_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """check_http_fingerprint returns the body snippet on a successful HTTP fetch."""
 
     class MockResponse:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             return False
 
-        def read(self):
+        def read(self) -> Any:
             return b"<html>NoSuchBucket</html>"
 
-    def mock_urlopen(req, timeout=5.0):
+    def mock_urlopen(req: Any, timeout: Any=5.0) -> Any:
         return MockResponse()
 
     monkeypatch.setattr("urllib.request.urlopen", mock_urlopen)
@@ -1078,30 +1078,30 @@ def test_check_http_fingerprint_success(monkeypatch) -> None:
     assert body == "<html>NoSuchBucket</html>"
 
 
-def test_check_http_fingerprint_all_schemes_fail(monkeypatch) -> None:
+def test_check_http_fingerprint_all_schemes_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     """check_http_fingerprint returns None when both http and https fail."""
 
-    def mock_urlopen(req, timeout=5.0):
+    def mock_urlopen(req: Any, timeout: Any=5.0) -> Any:
         raise OSError("connection refused")
 
     monkeypatch.setattr("urllib.request.urlopen", mock_urlopen)
     assert check_http_fingerprint("example.com", timeout=1.0) is None
 
 
-def test_check_http_fingerprint_transport_failure(monkeypatch) -> None:
+def test_check_http_fingerprint_transport_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of a type the guard does not name is a failed probe."""
 
-    def mock_urlopen(req, timeout=5.0):
+    def mock_urlopen(req: Any, timeout: Any=5.0) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("urllib.request.urlopen", mock_urlopen)
     assert check_http_fingerprint("example.com", timeout=1.0) is None
 
 
-def test_run_subtake_reports_a_failed_probe(monkeypatch) -> None:
+def test_run_subtake_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A label whose probe fails is reported; the command is not aborted."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(
@@ -1120,18 +1120,18 @@ def test_run_subtake_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in cast("str", entry["error"])
 
 
-def test_run_subtake_unknown_cname_takeover_branch(monkeypatch) -> None:
+def test_run_subtake_unknown_cname_takeover_branch(monkeypatch: pytest.MonkeyPatch) -> None:
     """A CNAME matching no known service takes the 'Unknown' takeover branch."""
 
-    def mock_resolve_cname(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_cname(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         if hostname == "www.example.com":
             return "random.unmatched.example.com"
         return None
 
-    def mock_resolve_a(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_a(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
-    def mock_resolve_aaaa(hostname, timeout=2.0, resolver=None):
+    def mock_resolve_aaaa(hostname: Any, timeout: Any=2.0, resolver: Any=None) -> Any:
         return []
 
     monkeypatch.setattr("ethscan.subtake.resolve_cname", mock_resolve_cname)
@@ -1154,7 +1154,7 @@ _SAVED_DNS_MODULES: dict[str, Any] = {}
 _FAKE_DNS_KEYS = ("dns", "dns.resolver", "dns.exception", "dns.message", "dns.enum")
 
 
-def _install_fake_dns(monkeypatch):
+def _install_fake_dns(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Inject a fake dns package so ethscan.subtake's dnspython import path is exercised."""
     import sys
     import types
@@ -1173,12 +1173,12 @@ def _install_fake_dns(monkeypatch):
     dns_exception.DNSException = DNSException  # type: ignore[attr-defined]
 
     class _Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             return []
 
     dns_resolver.Resolver = _Resolver  # type: ignore[attr-defined]
@@ -1191,7 +1191,7 @@ def _install_fake_dns(monkeypatch):
     return dns_pkg, dns_resolver, dns_exception
 
 
-def _reload_subtake(monkeypatch):
+def _reload_subtake(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Reload ethscan.subtake with the fake dns package bound, returning the reloaded module."""
     from importlib import reload
 
@@ -1201,7 +1201,7 @@ def _reload_subtake(monkeypatch):
     return subtake_mod
 
 
-def _restore_subtake(monkeypatch):
+def _restore_subtake(monkeypatch: pytest.MonkeyPatch) -> Any:
     """Remove the fake dns package and restore ethscan.subtake to its stdlib-only state."""
     import sys
     from importlib import reload
@@ -1216,27 +1216,27 @@ def _restore_subtake(monkeypatch):
     reload(subtake_mod)
 
 
-def _make_resolver_answers(values):
+def _make_resolver_answers(values: Any) -> Any:
     class _Rdata:
-        def __init__(self, text):
+        def __init__(self, text: Any) -> None:
             self.text = text
 
-        def __str__(self):
+        def __str__(self) -> Any:
             return self.text
 
     class _Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
             self.nameservers = None
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             return [_Rdata(v) for v in values]
 
     return _Resolver
 
 
-def test_dns_available_module_imports(monkeypatch) -> None:
+def test_dns_available_module_imports(monkeypatch: pytest.MonkeyPatch) -> None:
     """Module-level dnspython imports succeed and DNS_AVAILABLE is True (lines 17-18)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1245,7 +1245,7 @@ def test_dns_available_module_imports(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_dns_unavailable_import_error(monkeypatch) -> None:
+def test_dns_unavailable_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """The except ImportError branch runs when dns is not importable (lines 19-20)."""
     import sys
     from importlib import reload
@@ -1277,7 +1277,7 @@ def test_dns_reload_tests_do_not_pollute_module() -> None:
     assert subtake_mod.dns is sys.modules["dns"]
 
 
-def test_resolve_cname_dnspython_success(monkeypatch) -> None:
+def test_resolve_cname_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_cname returns the CNAME target via dnspython when resolver given (lines 292-298)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1289,12 +1289,12 @@ def test_resolve_cname_dnspython_success(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_cname_dnspython_exception_returns_none(monkeypatch) -> None:
+def test_resolve_cname_dnspython_exception_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_cname returns None when dnspython resolution raises (lines 292-300)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
         class _Resolver:
-            def resolve(self, hostname, rdtype):
+            def resolve(self, hostname: Any, rdtype: Any) -> Any:
                 raise subtake_mod.dns.exception.DNSException("no answer")
 
         monkeypatch.setattr(subtake_mod.dns.resolver, "Resolver", _Resolver)
@@ -1303,7 +1303,7 @@ def test_resolve_cname_dnspython_exception_returns_none(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_cname_dnspython_empty_answer_set(monkeypatch) -> None:
+def test_resolve_cname_dnspython_empty_answer_set(monkeypatch: pytest.MonkeyPatch) -> None:
     """A CNAME query that returns no answer is a failed lookup, not a crash.
 
     ``str(answers[0])`` on an empty list raises ``IndexError``, which is not a
@@ -1314,12 +1314,12 @@ def test_resolve_cname_dnspython_empty_answer_set(monkeypatch) -> None:
     subtake_mod = _reload_subtake(monkeypatch)
     try:
         class _Resolver:
-            def __init__(self):
+            def __init__(self) -> None:
                 self.timeout = None
                 self.lifetime = None
                 self.nameservers = None
 
-            def resolve(self, hostname, rdtype):
+            def resolve(self, hostname: Any, rdtype: Any) -> Any:
                 return []
 
         monkeypatch.setattr(subtake_mod.dns.resolver, "Resolver", _Resolver)
@@ -1328,7 +1328,7 @@ def test_resolve_cname_dnspython_empty_answer_set(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_a_records_dnspython_success(monkeypatch) -> None:
+def test_resolve_a_records_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_a_records returns sorted unique IPs via dnspython when resolver given (lines 318-325)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1340,12 +1340,12 @@ def test_resolve_a_records_dnspython_success(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_a_records_dnspython_exception_falls_back(monkeypatch) -> None:
+def test_resolve_a_records_dnspython_exception_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_a_records falls back to socket when dnspython raises, returning [] on socket failure (lines 318-327)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
         class _Resolver:
-            def resolve(self, hostname, rdtype):
+            def resolve(self, hostname: Any, rdtype: Any) -> Any:
                 raise subtake_mod.dns.exception.DNSException("no answer")
 
         monkeypatch.setattr(subtake_mod.dns.resolver, "Resolver", _Resolver)
@@ -1359,7 +1359,7 @@ def test_resolve_a_records_dnspython_exception_falls_back(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_aaaa_records_dnspython_success(monkeypatch) -> None:
+def test_resolve_aaaa_records_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_aaaa_records returns sorted unique IPv6 addresses via dnspython when resolver given (lines 342-349)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1371,12 +1371,12 @@ def test_resolve_aaaa_records_dnspython_success(monkeypatch) -> None:
         _restore_subtake(monkeypatch)
 
 
-def test_resolve_aaaa_records_dnspython_exception_falls_back(monkeypatch) -> None:
+def test_resolve_aaaa_records_dnspython_exception_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_aaaa_records falls back to socket when dnspython raises, returning [] on socket failure (lines 342-351)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
         class _Resolver:
-            def resolve(self, hostname, rdtype):
+            def resolve(self, hostname: Any, rdtype: Any) -> Any:
                 raise subtake_mod.dns.exception.DNSException("no answer")
 
         monkeypatch.setattr(subtake_mod.dns.resolver, "Resolver", _Resolver)
@@ -1397,20 +1397,20 @@ ESCAPE_TYPES = [
 ]
 
 
-def _make_raising_resolver(exc):
+def _make_raising_resolver(exc: Any) -> Any:
     class _Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             raise exc("boom")
 
     return _Resolver
 
 
-def _socket_always_fails(monkeypatch, mod):
+def _socket_always_fails(monkeypatch: pytest.MonkeyPatch, mod: Any) -> Any:
     monkeypatch.setattr(
         mod.socket,
         "getaddrinfo",
@@ -1419,7 +1419,7 @@ def _socket_always_fails(monkeypatch, mod):
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_cname returns None instead of raising unlisted exceptions (line 302)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1432,7 +1432,7 @@ def test_resolve_cname_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_a_records returns [] instead of raising unlisted exceptions (line 329)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1446,7 +1446,7 @@ def test_resolve_a_records_swallows_unlisted_exceptions(monkeypatch, exc) -> Non
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_aaaa_records_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_aaaa_records_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_aaaa_records returns [] instead of raising unlisted exceptions (line 353)."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1471,7 +1471,7 @@ class Hostile(Exception):
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_cname_swallows_hostile_exception(monkeypatch, exc) -> None:
+def test_resolve_cname_swallows_hostile_exception(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_cname returns None when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1484,7 +1484,7 @@ def test_resolve_cname_swallows_hostile_exception(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_a_records_swallows_hostile_exception(monkeypatch, exc) -> None:
+def test_resolve_a_records_swallows_hostile_exception(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_a_records returns [] when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:
@@ -1498,7 +1498,7 @@ def test_resolve_a_records_swallows_hostile_exception(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", [Hostile])
-def test_resolve_aaaa_records_swallows_hostile_exception(monkeypatch, exc) -> None:
+def test_resolve_aaaa_records_swallows_hostile_exception(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_aaaa_records returns [] when the resolver raises an unlisted type."""
     subtake_mod = _reload_subtake(monkeypatch)
     try:

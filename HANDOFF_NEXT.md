@@ -1,40 +1,28 @@
-# Handoff — 5-file annotation batch complete (2026-12-28)
+# Handoff — disallow_untyped_defs batch progress (2026-12-28)
 
-- HEAD `9b48a44` on `main`; 5 modified test files left uncommitted for controller:
-  tests/test_dns.py, tests/test_snmp.py, tests/test_completion.py,
-  tests/test_cli_unreachable_sweep.py, tests/test_protocol_hostile_sweep.py.
-- Completed incremental `--disallow-untyped-defs` batch, annotations only, no behavior changes:
-  - tests/test_snmp.py (54 errors) — mypy Success
-  - tests/test_completion.py (59 errors) — mypy Success
-  - tests/test_cli_unreachable_sweep.py (60 errors) — mypy Success
-  - tests/test_protocol_hostile_sweep.py (67 errors) — mypy Success
-  - tests/test_dns.py (10 errors) — mypy Success (9 `self` param annotations via annotate_tests.py + 1 hand-added `self.nameservers: list[Any] = []` var annotation)
-- Per-file mypy, ruff check, and focused pytest green for all 5 files (662 tests passed).
-- Independently re-verified (Python 3.14.4, mypy 2.4.1, ruff 0.17.5):
-  - `python -m mypy --no-incremental --disallow-untyped-defs tests/test_dns.py` → Success
-  - `python -m ruff check tests/test_dns.py tests/test_snmp.py tests/test_completion.py tests/test_cli_unreachable_sweep.py tests/test_protocol_hostile_sweep.py` → All checks passed
-  - `python -m pytest tests/test_dns.py tests/test_snmp.py tests/test_completion.py tests/test_cli_unreachable_sweep.py tests/test_protocol_hostile_sweep.py -q` → 662 passed
-  - `python -m mypy --no-incremental --disallow-untyped-defs ethscan/ tests/` → 2744 errors in 32 files (down from 3049 in 37 files; 305 removed across our 5 files)
-  - `python -m ruff check` → All checks passed
-  - `python3 check_readme.py` → 54 commands, no drift, exit 0
-- Full coverage pytest running in background (was timing out at 300s on full suite; likely pre-existing slow/network tests).
-- Annotation script: /home/runner/work/_temp/kilo-tmp/annotate_tests.py (fixed to track class context so `self`/`cls` skipped only inside ClassDef; nested funcs still get `self` annotated).
-- Strict-gate progress: 32 files remain with ~2744 errors. Next smallest: test_whois.py (67), test_smb.py (70), test_dnsbrute.py (71), test_s3.py (71), test_cve.py (74).
-- No functional gap; known limitations unchanged (oracle/postgresql empty-target, cli.py:4318 unreachable guard). Do not modify .github/workflows/*. Do not commit manually (controller commits).
+- HEAD `8a05d4d` on `main`; working tree has `tests/test_service.py` + `tests/test_subtake.py` modified (uncommitted; controller commits).
+- Assigned task (next 5 files: test_dns_run_property.py, test_mongodb_branch_gaps.py, test_osdetect_branch_gaps.py, test_cli_cov_gaps.py, test_urlcheck.py) — reproduced each with `python -m mypy --disallow-untyped-defs <file>` first: **all 5 clean, 0 errors each; no changes needed** (their quoted error counts were stale).
+- Additional progress this session:
+  - `tests/test_service.py` (85 `no-untyped-def` errors -> 0) fixed via annotate_tests.py + `Any` import. Annotations only, no behavior change.
+  - `tests/test_subtake.py` (88 errors -> 0) fixed via annotate_tests.py (211 insertions) + 2 `self.nameservers: list[Any] = []` var annotations (lines 1179, 1405 post-edit). Annotations only, no behavior change.
+- Verification (this session, per-file):
+  - test_service.py: mypy Success; ruff All checks passed; pytest 70 passed.
+  - test_subtake.py: mypy Success; ruff All checks passed; pytest 78 passed.
+- Full gate (with test_service.py + test_subtake.py):
+  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed
+  - `python3 check_readme.py` -> 54 commands, no drift, exit 0
+  - `python -m pytest -q` (full) -> 75321 passed, 147 skipped, 0 failed (baseline unchanged)
+- Global `mypy --disallow-untyped-defs tests/`: 2218 errors in 25 files remaining (was 2306/26; -88 from test_subtake.py).
+- Annotation script: /home/runner/work/_temp/kilo-tmp/annotate_tests.py (handles test_* defs -> `-> None` + named params; other defs -> `-> Any`/`Any` params). Does NOT fix variable annotations inside bodies — hand-add those when mypy reports `var-annotated`.
+- Known limitations unchanged: oracle/postgresql empty-target handling (exit 0, in-band per contract), ethscan/cli.py:4318 unreachable defensive guard. Do not modify .github/workflows/*. Do not commit manually (controller commits).
 
 ## Approaches already tried / ruled out
 
-- All prior closed angles stand. No source/behavior change this session, annotations only.
-- Completed one bounded disallow_untyped_defs batch (5 files / ~305 errors removed, annotations only) and re-ran focused gate.
-- Re-probing closed paths unchanged: rejected.
+- Verifying the assigned 5 files first: all already clean; no speculative edits. Re-probing closed paths unchanged: rejected.
 
 ## One precise next task
 
-- Continue the same incremental batch with the next five smallest regular test files, one file per edit:
-  - tests/test_whois.py (67)
-  - tests/test_smb.py (70)
-  - tests/test_dnsbrute.py (71)
-  - tests/test_s3.py (71)
-  - tests/test_cve.py (74)
-- For each: reproduce with `python -m mypy --no-incremental --disallow-untyped-defs <file>` first, fix only missing annotations (no behavior changes; use `Any` for fixtures/mocks), then `python -m ruff check <file>` and focused pytest. After the five, rerun the full gate (coverage pytest, global mypy, ruff, check_readme).
-- Optional after the batch: add per-module mypy overrides; do not enable `disallow_untyped_defs` globally in one step.
+- Continue the incremental `--disallow-untyped-defs` batch on the next smallest regular test file: `tests/test_web.py` (90 errors). Reproduce with `python -m mypy --disallow-untyped-defs tests/test_web.py` first, fix only missing annotations (no behavior changes; use `Any` for fixtures/mocks; run annotate_tests.py then hand-add any var annotations mypy reports), then `python -m ruff check <file>` and focused pytest.
+- After test_web.py: test_resolve.py (108), test_config.py (110), test_smtp.py (136). test_cli.py (1276) is too large for one session.
+- Do not enable `disallow_untyped_defs` globally in one step (2218 errors / 25 files remain). Oracle scripts carry small residual counts (1-7 each) but are lower priority.
