@@ -5,7 +5,7 @@ import io
 import json
 import socket
 import struct
-from typing import Any, cast
+from typing import Any, Callable, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -224,7 +224,9 @@ def test_assess_prelogin_version_none() -> None:
 def test_run_mssql() -> None:
     """Test the run_mssql function with a mock connector."""
     # Mock connector that returns a predefined response
-    def mock_connector(host, port, request, timeout):
+    def mock_connector(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         # Build a response similar to test_parse_prelogin_response
         version_val = struct.pack("!I", 0x0A000000)
         encryption_val = b"\x01"  # ON
@@ -259,7 +261,9 @@ def test_run_mssql() -> None:
     assert result["error"] is None
 
     # Test with connection refused
-    def mock_connector_refused(host, port, request, timeout):
+    def mock_connector_refused(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         return None, "Connection refused"
 
     result2 = run_mssql(
@@ -270,7 +274,9 @@ def test_run_mssql() -> None:
     assert result2["error"] == "Connection refused"
 
     # Test with timeout
-    def mock_connector_timeout(host, port, request, timeout):
+    def mock_connector_timeout(
+        host: str, port: int, request: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         return None, "Timeout"
 
     result3 = run_mssql(
@@ -352,7 +358,9 @@ def test_formatters() -> None:
 
 
 def test_send_recv_with_connector() -> None:
-    def fake(host, port, req, timeout):
+    def fake(
+        host: str, port: int, req: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         return b"response", None
 
     data, err = _send_recv("h", 1433, b"req", 5.0, connector=fake)
@@ -361,7 +369,9 @@ def test_send_recv_with_connector() -> None:
 
 
 def test_send_recv_connector_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(
+        host: str, port: int, req: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         raise ValueError("connector broken")
 
     data, err = _send_recv("h", 1433, b"req", 5.0, connector=fake)
@@ -372,9 +382,11 @@ def test_send_recv_connector_error() -> None:
 
 
 def test_send_recv_connector_passes_all_args() -> None:
-    received = {}
+    received: dict[str, Any] = {}
 
-    def fake(host, port, req, timeout):
+    def fake(
+        host: str, port: int, req: bytes, timeout: float
+    ) -> tuple[bytes | None, str | None]:
         received["host"] = host
         received["port"] = port
         received["req"] = req
@@ -817,9 +829,13 @@ def test_assess_prelogin_thread_id_zero() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _make_connector(version_val=0x0A000000, enc_val=b"\x02", instance=b"INSTANCE1",
-                    threadid=99):
-    def connector(host, port, request, timeout):
+def _make_connector(
+    version_val: int = 0x0A000000,
+    enc_val: bytes = b"\x02",
+    instance: bytes = b"INSTANCE1",
+    threadid: int = 99,
+) -> Callable[[str, int, bytes, float], tuple[bytes | None, str | None]]:
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         payload = (
             _add_option(_OPTION_VERSION, struct.pack("!I", version_val))
             + _add_option(_OPTION_ENCRYPTION, enc_val)
@@ -850,7 +866,7 @@ def test_run_mssql_invalid_target() -> None:
 
 
 def test_run_mssql_no_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, None
 
     result = run_mssql(target="example.com:1433", connector=connector)
@@ -859,7 +875,7 @@ def test_run_mssql_no_response() -> None:
 
 
 def test_run_mssql_response_too_short() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"\x12", None
 
     result = run_mssql(target="example.com:1433", connector=connector)
@@ -869,7 +885,7 @@ def test_run_mssql_response_too_short() -> None:
 
 
 def test_run_mssql_non_prelogin_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         header = struct.pack(
             "!BBHHBH", 0x10, 0x01, 9, 0x0000, 0x01, 0x0000
         )
@@ -913,7 +929,7 @@ def test_run_mssql_unknown_probes() -> None:
 
 
 def test_run_mssql_connector_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise ValueError("Connector broken")
 
     result = run_mssql(target="example.com:1433", connector=connector)
@@ -932,7 +948,7 @@ def test_run_mssql_strips_whitespace_probes() -> None:
 
 
 def test_run_mssql_error_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "Connection refused"
 
     result = run_mssql(target="example.com:1433", connector=connector)
@@ -1183,10 +1199,12 @@ def test_format_mssql_report_json_accessible() -> None:
     assert parsed["prelogin"]["encryption"] == "REQUIRED"
     assert parsed["prelogin"]["thread_id"] == 42
 
-def test_run_mssql_transport_failure_is_reported(monkeypatch) -> None:
+def test_run_mssql_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.mssql.socket.create_connection", boom)
@@ -1227,7 +1245,7 @@ def test_assess_prelogin_version_attribute_error_branch() -> None:
 def test_run_mssql_connector_raises_unhandled_exception() -> None:
     """An unexpected exception from the probe path is captured as error."""
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise RuntimeError("unexpected probe failure")
 
     result = run_mssql(target="example.com:1433", connector=connector)
@@ -1238,7 +1256,7 @@ def test_run_mssql_connector_raises_unhandled_exception() -> None:
 def test_run_mssql_invalid_target_re_raises_target_spec_error() -> None:
     """TargetSpecError from _normalize_target is re-raised (covers line 530)."""
 
-    def connector(*args, **kwargs):
+    def connector(*args: Any, **kwargs: Any) -> tuple[bytes, None]:
         return b"", None
 
     try:
@@ -1268,16 +1286,18 @@ def test_format_mssql_report_csv_non_dict_input() -> None:
     assert rows[1][3] == "false"
 
 
-def test_run_mssql_normalize_target_value_error_branch(monkeypatch) -> None:
+def test_run_mssql_normalize_target_value_error_branch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A plain ValueError from _normalize_target returns error dict (covers line 530 False branch)."""
     import ethscan.mssql as mssql_module
 
-    def fake_normalize(target):
+    def fake_normalize(target: str) -> str:
         raise ValueError("plain value error")
 
     monkeypatch.setattr(mssql_module, "_normalize_target", fake_normalize)
 
-    def connector(*args, **kwargs):
+    def connector(*args: Any, **kwargs: Any) -> tuple[bytes, None]:
         return b"", None
 
     result = run_mssql(target="example.com", connector=connector)

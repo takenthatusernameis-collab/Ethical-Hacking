@@ -25,7 +25,7 @@ Patching goes through ``fn.__globals__`` (the reload-immune pattern from
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Any, cast
+from typing import Any, Literal, cast
 from unittest import mock
 
 import pytest
@@ -57,33 +57,33 @@ class _RecorderExecutor:
 
     last_max_workers: object = None
 
-    def __init__(self, max_workers=None, **kwargs):
+    def __init__(self, max_workers: object = None, **kwargs: Any) -> None:
         type(self).last_max_workers = max_workers
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(self, fn: Any, *args: Any, **kwargs: Any) -> Future[Any]:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> _RecorderExecutor:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _scan_port(host, port, timeout):
+def _scan_port(host: str, port: int, timeout: float) -> tuple[int, bool]:
     return (port, False)
 
 
-def _grab_banner(host, port, timeout):
+def _grab_banner(host: str, port: int, timeout: float) -> tuple[int, str, str]:
     return (port, "banner", "http")
 
 
-def _resolve_domain_all(domain, timeout):
+def _resolve_domain_all(domain: str, timeout: float) -> dict[str, Any]:
     return {
         "domain": domain,
         "A": ["192.0.2.1"],
@@ -94,23 +94,31 @@ def _resolve_domain_all(domain, timeout):
     }
 
 
-def _check_bucket(bucket_name, region=None, timeout=None):
+def _check_bucket(
+    bucket_name: str, region: str | None = None, timeout: float | None = None
+) -> dict[str, Any]:
     return {"bucket": bucket_name, "region": region, "exists": False, "public": False}
 
 
-def _resolve_label(label, domain, timeout, resolver=None):
+def _resolve_label(
+    label: str, domain: str, timeout: float, resolver: Any = None
+) -> dict[str, Any]:
     return {"subdomain": label, "a": [], "aaaa": []}
 
 
-def _resolve_subdomain(label, base_domain, timeout=2.0, resolver=None):
+def _resolve_subdomain(
+    label: str, base_domain: str, timeout: float = 2.0, resolver: Any = None
+) -> tuple[str, None]:
     return (label, None)
 
 
-def _probe_version(host, port, version, timeout):
+def _probe_version(
+    host: str, port: int, version: Any, timeout: float
+) -> dict[str, Any]:
     return {"version": version, "supported": False}
 
 
-def _probe_cipher(host, port, cipher, timeout):
+def _probe_cipher(host: str, port: int, cipher: Any, timeout: float) -> dict[str, Any]:
     return {"cipher": cipher, "supported": False}
 
 
@@ -227,17 +235,17 @@ _ENTRIES: list[tuple[str, Any, int, dict[str, Any], Any]] = [
 ]
 
 
-def _assert_eq(result, expected):
+def _assert_eq(result: Any, expected: Any) -> Any:
     assert result == expected
     return result
 
 
-def _assert_key(result, key, expected):
+def _assert_key(result: Any, key: str, expected: Any) -> Any:
     assert result[key] == expected
     return result
 
 
-def _run_s3(fn, w):
+def _run_s3(fn: Any, w: Any) -> dict[str, Any]:
     result = fn(
         "example.com", wordlist=["bucket"], timeout=0.1, max_workers=cast(Any, w)
     )
@@ -256,7 +264,9 @@ _ENTRIES.append(
 )
 
 
-def _run(entry, workers):
+def _run(
+    entry: tuple[str, Any, int, dict[str, Any], Any], workers: Any
+) -> Any:
     _name, fn, _fallback, patches, runner = entry
     _RecorderExecutor.last_max_workers = None
     with mock.patch.dict(
@@ -288,7 +298,9 @@ _HOSTILE: list[object] = [
     "entry", _ENTRIES, ids=[e[0] for e in _ENTRIES]
 )
 @pytest.mark.parametrize("workers", _HOSTILE)
-def test_hostile_workers_never_crashes(entry, workers: object) -> None:
+def test_hostile_workers_never_crashes(
+    entry: tuple[str, Any, int, dict[str, Any], Any], workers: object
+) -> None:
     """Every hostile workers value returns the usual result structure."""
     result = _run(entry, workers)
     assert result is not None
@@ -297,7 +309,9 @@ def test_hostile_workers_never_crashes(entry, workers: object) -> None:
 
 
 @pytest.mark.parametrize("entry", _ENTRIES, ids=[e[0] for e in _ENTRIES])
-def test_clamp_matches_oracle(entry) -> None:
+def test_clamp_matches_oracle(
+    entry: tuple[str, Any, int, dict[str, Any], Any],
+) -> None:
     """The executor receives exactly the oracle-clamped workers."""
     _name, _fn, fallback, _patches, _runner = entry
     cases: list[tuple[object, int]] = [

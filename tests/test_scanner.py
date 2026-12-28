@@ -103,11 +103,13 @@ def test_scan_ports_localhost() -> None:
         assert isinstance(is_open, bool)
 
 
-def test_scan_port_transport_failure_is_reported(monkeypatch) -> None:
+def test_scan_port_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of an unnamed type is reported as a closed port."""
     from ethscan import scanner as scanner_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.scanner.socket.create_connection", boom)
@@ -115,11 +117,13 @@ def test_scan_port_transport_failure_is_reported(monkeypatch) -> None:
     assert scanner_mod.scan_port("127.0.0.1", 80) == (80, False)
 
 
-def test_scan_ports_transport_failure_is_reported(monkeypatch) -> None:
+def test_scan_ports_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A failing transport does not escape the concurrent scan either."""
     from ethscan import scanner as scanner_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.scanner.socket.create_connection", boom)
@@ -446,11 +450,13 @@ def test_scan_udp_ports_localhost() -> None:
         assert isinstance(is_open, bool)
 
 
-def test_scan_udp_port_transport_failure_is_reported(monkeypatch) -> None:
+def test_scan_udp_port_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of an unnamed type is reported as a closed port."""
     from ethscan import scanner as scanner_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.scanner.socket.socket", boom)
@@ -458,11 +464,13 @@ def test_scan_udp_port_transport_failure_is_reported(monkeypatch) -> None:
     assert scanner_mod.scan_udp_port("127.0.0.1", 53) == (53, False)
 
 
-def test_scan_udp_ports_transport_failure_is_reported(monkeypatch) -> None:
+def test_scan_udp_ports_transport_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A failing transport does not escape the concurrent scan either."""
     from ethscan import scanner as scanner_mod
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.scanner.socket.socket", boom)
@@ -470,27 +478,29 @@ def test_scan_udp_ports_transport_failure_is_reported(monkeypatch) -> None:
     assert scanner_mod.scan_udp_ports("127.0.0.1", [53, 123]) == [(53, False), (123, False)]
 
 
-def test_scan_udp_port_receives_data(monkeypatch) -> None:
+def test_scan_udp_port_receives_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """When a UDP response is received, the port is reported as open."""
     from ethscan import scanner as scanner_mod
 
     class MockSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> "MockSocket":
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: float) -> None:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: bytes, addr: Any) -> None:
             pass
 
-        def recvfrom(self, bufsize):
+        def recvfrom(self, bufsize: int) -> tuple[bytes, tuple[str, int]]:
             return b"response", ("127.0.0.1", 53)
 
     monkeypatch.setattr("ethscan.scanner.socket.socket", MockSocket)
@@ -547,7 +557,9 @@ def test_format_scan_report_csv_with_protocol() -> None:
     assert "123,udp,false" in lines
 
 
-def test_scan_udp_port_ipv6_uses_matching_family(monkeypatch) -> None:
+def test_scan_udp_port_ipv6_uses_matching_family(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An IPv6 target is probed with an AF_INET6 socket and its resolved sockaddr."""
     from ethscan import scanner as scanner_mod
 
@@ -585,7 +597,9 @@ def test_scan_udp_port_ipv6_uses_matching_family(monkeypatch) -> None:
     assert captured["addr"] == ("::1", 53, 0, 0)
 
 
-def test_scan_udp_port_ipv4_uses_matching_family(monkeypatch) -> None:
+def test_scan_udp_port_ipv4_uses_matching_family(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An IPv4 target is probed with an AF_INET socket and its resolved sockaddr."""
     from ethscan import scanner as scanner_mod
 
@@ -695,7 +709,9 @@ class _RecordingHTTPMock:
         pass
 
 
-def test_grab_banner_http_ipv6_host_header_is_bracketed(monkeypatch) -> None:
+def test_grab_banner_http_ipv6_host_header_is_bracketed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An IPv6 host is bracketed in the HEAD request's ``Host`` header (regression).
 
     A bare IPv6 literal in a ``Host`` header (``Host: ::1``) is invalid per
@@ -717,7 +733,9 @@ def test_grab_banner_http_ipv6_host_header_is_bracketed(monkeypatch) -> None:
     assert b"Host: ::1\r\n" not in fake.sent
 
 
-def test_grab_banner_http_ipv4_host_header_is_not_bracketed(monkeypatch) -> None:
+def test_grab_banner_http_ipv4_host_header_is_not_bracketed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An IPv4 host is sent unbracketed in the ``Host`` header (regression)."""
     from ethscan import scanner as scanner_mod
 

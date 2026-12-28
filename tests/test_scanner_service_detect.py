@@ -15,6 +15,8 @@ Covers the ``--service-detect`` code path added to ``ethscan/scanner.py`` and
 from __future__ import annotations
 
 import json
+import pytest
+from typing import Any
 
 from click.testing import CliRunner
 
@@ -53,14 +55,18 @@ class _FakeSock:
         pass
 
 
-def _patch_connection(monkeypatch, sock: _FakeSock) -> None:
+def _patch_connection(
+    monkeypatch: pytest.MonkeyPatch, sock: _FakeSock
+) -> None:
     monkeypatch.setattr(
         "ethscan.scanner.socket.create_connection",
         lambda addr, timeout=None: sock,
     )
 
 
-def test_grab_banner_returns_first_chunk(monkeypatch) -> None:
+def test_grab_banner_returns_first_chunk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A port that sends a banner immediately returns it."""
     sock = _FakeSock([b"SSH-2.0-OpenSSH_8.9\r\n"])
     _patch_connection(monkeypatch, sock)
@@ -68,7 +74,9 @@ def test_grab_banner_returns_first_chunk(monkeypatch) -> None:
     assert grab_banner("127.0.0.1", 22, 1.0) == "SSH-2.0-OpenSSH_8.9"
 
 
-def test_grab_banner_http_head_fallback(monkeypatch) -> None:
+def test_grab_banner_http_head_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A silent HTTP port is elicited with a HEAD request."""
     sock = _FakeSock([b"", b"HTTP/1.1 200 OK\r\nServer: nginx\r\n\r\n"])
     _patch_connection(monkeypatch, sock)
@@ -79,7 +87,9 @@ def test_grab_banner_http_head_fallback(monkeypatch) -> None:
     assert b"HEAD / HTTP/1.0" in sock.sent
 
 
-def test_grab_banner_http_head_empty_data_returns_none(monkeypatch) -> None:
+def test_grab_banner_http_head_empty_data_returns_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """An HTTP port that answers the HEAD probe with empty data yields None."""
     sock = _FakeSock([b"", b""])
     _patch_connection(monkeypatch, sock)
@@ -88,7 +98,9 @@ def test_grab_banner_http_head_empty_data_returns_none(monkeypatch) -> None:
     assert b"HEAD / HTTP/1.0" in sock.sent
 
 
-def test_grab_banner_non_http_port_no_data_returns_none(monkeypatch) -> None:
+def test_grab_banner_non_http_port_no_data_returns_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A non-HTTP port that sends nothing yields None."""
     sock = _FakeSock([b""])
     _patch_connection(monkeypatch, sock)
@@ -96,10 +108,12 @@ def test_grab_banner_non_http_port_no_data_returns_none(monkeypatch) -> None:
     assert grab_banner("127.0.0.1", 12345, 1.0) is None
 
 
-def test_grab_banner_connection_error_returns_none(monkeypatch) -> None:
+def test_grab_banner_connection_error_returns_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport error during connect is swallowed and yields None."""
 
-    def boom(addr, timeout=None):
+    def boom(addr: str, timeout: float | None = None) -> None:
         raise OSError("refused")
 
     monkeypatch.setattr("ethscan.scanner.socket.create_connection", boom)
@@ -107,7 +121,9 @@ def test_grab_banner_connection_error_returns_none(monkeypatch) -> None:
     assert grab_banner("127.0.0.1", 80, 1.0) is None
 
 
-def test_grab_banner_recv_error_falls_through(monkeypatch) -> None:
+def test_grab_banner_recv_error_falls_through(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A recv error on a non-HTTP port is swallowed and yields None."""
 
     class _BoomSock(_FakeSock):
@@ -119,7 +135,9 @@ def test_grab_banner_recv_error_falls_through(monkeypatch) -> None:
     assert grab_banner("127.0.0.1", 12345, 1.0) is None
 
 
-def test_grab_banner_http_send_error_returns_none(monkeypatch) -> None:
+def test_grab_banner_http_send_error_returns_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A send error on the HTTP HEAD fallback is swallowed and yields None."""
 
     class _SendBoomSock(_FakeSock):
@@ -134,14 +152,16 @@ def test_grab_banner_http_send_error_returns_none(monkeypatch) -> None:
     assert grab_banner("127.0.0.1", 80, 1.0) is None
 
 
-def test_scan_ports_with_service_disabled_skips_banner(monkeypatch) -> None:
+def test_scan_ports_with_service_disabled_skips_banner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With service_detect False, banners are never grabbed."""
     monkeypatch.setattr(
         "ethscan.scanner.scan_port",
         lambda host, port, timeout=1.0: (port, port == 80),
     )
 
-    def _fail(*args, **kwargs):
+    def _fail(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("grab_banner must not be called")
 
     monkeypatch.setattr("ethscan.scanner.grab_banner", _fail)
@@ -152,7 +172,9 @@ def test_scan_ports_with_service_disabled_skips_banner(monkeypatch) -> None:
     assert results == [(80, True, None), (81, False, None)]
 
 
-def test_scan_ports_with_service_enabled_grabs_banner(monkeypatch) -> None:
+def test_scan_ports_with_service_enabled_grabs_banner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With service_detect True, open ports get a banner grabbed."""
     monkeypatch.setattr(
         "ethscan.scanner.scan_port",
@@ -217,11 +239,19 @@ def test_scan_report_csv_service_detect_banner_column() -> None:
     assert lines[2] == "81,tcp,false,"
 
 
-def test_cli_scan_service_detect_json(monkeypatch) -> None:
+def test_cli_scan_service_detect_json(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`scan --service-detect` routes through scan_ports_with_service (JSON)."""
     called: dict[str, object] = {}
 
-    def mock_scan_with_service(host, ports, timeout=1.0, max_workers=100, service_detect=False):
+    def mock_scan_with_service(
+        host: str,
+        ports: list[int],
+        timeout: float = 1.0,
+        max_workers: int = 100,
+        service_detect: bool = False,
+    ) -> list[tuple[int, bool, str | None]]:
         called["host"] = host
         called["ports"] = ports
         called["service_detect"] = service_detect
@@ -246,10 +276,18 @@ def test_cli_scan_service_detect_json(monkeypatch) -> None:
     assert payload["details"][0]["banner"] == "nginx"
 
 
-def test_cli_scan_service_detect_markdown(monkeypatch) -> None:
+def test_cli_scan_service_detect_markdown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """`scan --service-detect --output-format markdown` renders the banner column."""
 
-    def mock_scan_with_service(host, ports, timeout=1.0, max_workers=100, service_detect=False):
+    def mock_scan_with_service(
+        host: str,
+        ports: list[int],
+        timeout: float = 1.0,
+        max_workers: int = 100,
+        service_detect: bool = False,
+    ) -> list[tuple[int, bool, str | None]]:
         return [(80, True, "nginx")]
 
     monkeypatch.setattr(cli_module, "scan_ports_with_service", mock_scan_with_service)
@@ -273,13 +311,20 @@ def test_cli_scan_service_detect_markdown(monkeypatch) -> None:
     assert "nginx" in result.output
 
 
-def test_cli_scan_no_service_detect_uses_plain_scan(monkeypatch) -> None:
+def test_cli_scan_no_service_detect_uses_plain_scan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Without --service-detect the plain scan_ports path is used."""
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(
+        host: str,
+        ports: list[int],
+        timeout: float = 1.0,
+        max_workers: int = 100,
+    ) -> list[tuple[int, bool]]:
         return [(p, False) for p in ports]
 
-    def _fail(*args, **kwargs):
+    def _fail(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("scan_ports_with_service must not be called")
 
     monkeypatch.setattr(cli_module, "scan_ports", mock_scan_ports)

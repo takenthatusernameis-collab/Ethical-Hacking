@@ -3,10 +3,12 @@
 import csv
 import io
 import threading
+from pathlib import Path
+
 import pytest
 from unittest.mock import patch
 
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from ethscan.fuzz import (
     DEFAULT_WORDLIST,
@@ -56,14 +58,14 @@ def test_join_url_base_trailing_slash() -> None:
     assert url == "https://example.com/admin"
 
 
-def test_load_wordlist(tmp_path) -> None:
+def test_load_wordlist(tmp_path: Path) -> None:
     wordlist_file = tmp_path / "wordlist.txt"
     wordlist_file.write_text("/admin\n/login\n\n# comment\n/test\n")
     paths = load_wordlist(str(wordlist_file))
     assert paths == ["/admin", "/login", "/test"]
 
 
-def test_load_wordlist_skips_empty_and_comments(tmp_path) -> None:
+def test_load_wordlist_skips_empty_and_comments(tmp_path: Path) -> None:
     wordlist_file = tmp_path / "wordlist.txt"
     wordlist_file.write_text("\n\n# comment\n# another\n")
     paths = load_wordlist(str(wordlist_file))
@@ -88,10 +90,12 @@ def test_fuzz_path_reports_a_path_with_a_null_byte_as_a_failed_probe() -> None:
     assert result["error"]
 
 
-def test_fuzz_path_reports_a_transport_failure(monkeypatch) -> None:
+def test_fuzz_path_reports_a_transport_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A transport failure of a type the guard does not name is reported."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("urllib.request.urlopen", boom)
@@ -299,7 +303,9 @@ def test_run_fuzz_workers_maintains_order() -> None:
     assert result_paths == paths  # Order preserved
 
 
-def test_run_fuzz_duplicate_paths_preserve_input_order(monkeypatch) -> None:
+def test_run_fuzz_duplicate_paths_preserve_input_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Duplicate paths must not be reordered by the result ordering.
 
     Regression: results were sorted with a path -> last-index map, so a repeated
@@ -310,7 +316,9 @@ def test_run_fuzz_duplicate_paths_preserve_input_order(monkeypatch) -> None:
     """
     wordlist = ["/a", "/b", "/a", "/c"]
 
-    def fake_fuzz_path(base_url, path, timeout=5.0):
+    def fake_fuzz_path(
+        base_url: str, path: str, timeout: float = 5.0
+    ) -> dict[str, Any]:
         return {"path": path, "status_code": 200 if path == "/b" else 404, "error": None}
 
     monkeypatch.setitem(run_fuzz.__globals__, "fuzz_path", fake_fuzz_path)
@@ -321,12 +329,14 @@ def test_run_fuzz_duplicate_paths_preserve_input_order(monkeypatch) -> None:
     assert [r["path"] for r in findings] == ["/b"]
 
 
-def test_run_fuzz_workers_zero_defaults_to_one(monkeypatch) -> None:
+def test_run_fuzz_workers_zero_defaults_to_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that workers=0 is treated as 1 (no concurrency)."""
     # Mock fuzz_path to track calls
     call_count = {"count": 0}
 
-    def mock_fuzz_path(base_url, path, timeout):
+    def mock_fuzz_path(base_url: str, path: str, timeout: float) -> dict[str, Any]:
         call_count["count"] += 1
         return {"path": path, "status_code": 404, "error": None}
 
@@ -337,11 +347,13 @@ def test_run_fuzz_workers_zero_defaults_to_one(monkeypatch) -> None:
     assert call_count["count"] == 2
 
 
-def test_run_fuzz_workers_negative_defaults_to_one(monkeypatch) -> None:
+def test_run_fuzz_workers_negative_defaults_to_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that negative workers is treated as 1."""
     call_count = {"count": 0}
 
-    def mock_fuzz_path(base_url, path, timeout):
+    def mock_fuzz_path(base_url: str, path: str, timeout: float) -> dict[str, Any]:
         call_count["count"] += 1
         return {"path": path, "status_code": 404, "error": None}
 
@@ -355,7 +367,7 @@ def test_run_fuzz_workers_actually_concurrent() -> None:
     """Test that workers>1 dispatches fuzz_path calls to multiple threads."""
     seen_threads = []
 
-    def mock_fuzz_path(base_url, path, timeout):
+    def mock_fuzz_path(base_url: str, path: str, timeout: float) -> dict[str, Any]:
         seen_threads.append(threading.get_ident())
         return {"path": path, "status_code": 404, "error": None}
 
@@ -366,11 +378,13 @@ def test_run_fuzz_workers_actually_concurrent() -> None:
     assert len(set(seen_threads)) >= 2
 
 
-def test_run_fuzz_workers_single_is_sequential(monkeypatch) -> None:
+def test_run_fuzz_workers_single_is_sequential(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test that workers<=1 executes fuzz_path on a single thread (no pool)."""
     seen_threads = []
 
-    def mock_fuzz_path(base_url, path, timeout):
+    def mock_fuzz_path(base_url: str, path: str, timeout: float) -> dict[str, Any]:
         seen_threads.append(threading.get_ident())
         return {"path": path, "status_code": 404, "error": None}
 
@@ -381,14 +395,16 @@ def test_run_fuzz_workers_single_is_sequential(monkeypatch) -> None:
     assert len(set(seen_threads)) == 1
 
 
-def test_fuzz_path_success(monkeypatch) -> None:
+def test_fuzz_path_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class _FakeResp:
         status = 200
 
-        def __enter__(self):
+        def __enter__(self) -> "_FakeResp":
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Literal[False]:
             return False
 
     monkeypatch.setattr(
@@ -400,7 +416,7 @@ def test_fuzz_path_success(monkeypatch) -> None:
 
 
 def test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """5xx responses and 429 are not findings; 401/403 still indicate presence."""
     import urllib.error
@@ -422,13 +438,15 @@ def test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings(
         def __init__(self, code: int) -> None:
             self.status = code
 
-        def __enter__(self):
+        def __enter__(self) -> "_FakeResp":
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Literal[False]:
             return False
 
-    def fake_urlopen(req, timeout=None):
+    def fake_urlopen(
+        req: Any, timeout: float | None = None
+    ) -> _FakeResp:
         path = req.full_url.replace("https://example.com", "")
         r = responses[path]
         if isinstance(r, Exception):
