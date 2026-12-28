@@ -86,10 +86,10 @@ def test_run_urlcheck_ssl_not_requested() -> None:
     assert results["summary"]["ssl_checked"] is False
 
 
-def test_run_urlcheck_reports_a_transport_failure(monkeypatch) -> None:
+def test_run_urlcheck_reports_a_transport_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of a type the guard does not name is reported."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("urllib.request.urlopen", boom)
@@ -455,7 +455,7 @@ def test_format_urlcheck_report_csv_empty() -> None:
     assert ["summary", "total_findings", "0"] in reader
 
 
-def test_run_urlcheck_with_weak_ssl(monkeypatch) -> None:
+def test_run_urlcheck_with_weak_ssl(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_urlcheck counts weak-SSL cert findings in the summary.
 
     The dependency names are imported at module level in urlcheck.py, so the
@@ -464,7 +464,7 @@ def test_run_urlcheck_with_weak_ssl(monkeypatch) -> None:
     """
     import ethscan.urlcheck as urlcheck_module
 
-    def mock_run_web_checks(target, checks, timeout=5.0):
+    def mock_run_web_checks(target: str, checks: list[str], timeout: float = 5.0) -> dict[str, object]:
         return {
             "target": target,
             "host": "example.com",
@@ -478,7 +478,7 @@ def test_run_urlcheck_with_weak_ssl(monkeypatch) -> None:
             "information_disclosure": ["Server: Apache/2.2.3"],
         }
 
-    def mock_run_ssl(host, port=443, timeout=5.0):
+    def mock_run_ssl(host: str, port: int = 443, timeout: float = 5.0) -> dict[str, object]:
         return {
             "host": host,
             "port": port,
@@ -519,7 +519,7 @@ def test_urlcheck_normalize_url_trims() -> None:
     assert _normalize_url("  example.com  ") == "https://example.com"
 
 
-def test_run_urlcheck_fuzz_findings_counted(monkeypatch) -> None:
+def test_run_urlcheck_fuzz_findings_counted(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fuzz findings are folded into the summary total_findings count."""
     import ethscan.urlcheck as urlcheck_module
 
@@ -568,7 +568,7 @@ def test_run_urlcheck_fuzz_findings_counted(monkeypatch) -> None:
     assert results["fuzz"]["findings"][0]["path"] == "/admin"
 
 
-def test_run_urlcheck_forwards_workers_to_fuzz(monkeypatch) -> None:
+def test_run_urlcheck_forwards_workers_to_fuzz(monkeypatch: pytest.MonkeyPatch) -> None:
     """The requested worker count must reach ``run_fuzz``.
 
     ``run_fuzz`` was called without ``workers``, so fuzzing always ran
@@ -578,7 +578,7 @@ def test_run_urlcheck_forwards_workers_to_fuzz(monkeypatch) -> None:
 
     captured: dict[str, object] = {}
 
-    def mock_run_fuzz(target, wordlist=None, timeout=5.0, workers=1):
+    def mock_run_fuzz(target: str, wordlist: list[str] | None = None, timeout: float = 5.0, workers: int = 1) -> dict[str, object]:
         captured["workers"] = workers
         return {
             "target": target,
@@ -829,7 +829,7 @@ def test_format_urlcheck_report_csv_cert_not_dict() -> None:
     assert ["ssl", "valid", "true"] in reader
 
 
-def _urlcheck_stubs(monkeypatch) -> None:
+def _urlcheck_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stub out the network-dependent sub-calls so run_urlcheck stays offline."""
     fake_web = {
         "host": "example.com",
@@ -870,7 +870,7 @@ def _urlcheck_stubs(monkeypatch) -> None:
     ],
 )
 def test_run_urlcheck_reported_workers_is_clamped_and_fallback_safe(
-    monkeypatch, workers: object, expected: int
+    monkeypatch: pytest.MonkeyPatch, workers: object, expected: int
 ) -> None:
     """results["workers"] mirrors the coerced/clamped pool size run_fuzz uses."""
     _urlcheck_stubs(monkeypatch)

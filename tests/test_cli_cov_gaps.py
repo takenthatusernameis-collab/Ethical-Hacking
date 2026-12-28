@@ -6,6 +6,7 @@ import runpy
 import sys
 import types
 from importlib import metadata
+from pathlib import Path
 from typing import Any
 
 import click
@@ -65,7 +66,7 @@ def test_validate_whois_server_accepts_ip_and_rejects_empty_label() -> None:
         _validate_whois_server("bad..name", "--server")
 
 
-def test_check_config_path_unreadable_file(tmp_path) -> None:
+def test_check_config_path_unreadable_file(tmp_path: Path) -> None:
     unreadable = tmp_path / "unreadable.yaml"
     unreadable.write_text("defaults: {}\n")
     unreadable.chmod(0o000)
@@ -76,7 +77,7 @@ def test_check_config_path_unreadable_file(tmp_path) -> None:
         unreadable.chmod(0o600)
 
 
-def test_radix_cidr_file_oserror_is_bad_parameter(monkeypatch, tmp_path) -> None:
+def test_radix_cidr_file_oserror_is_bad_parameter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     cidr_file = tmp_path / "cidrs.txt"
     cidr_file.write_text("10.0.0.0/24\n")
 
@@ -91,7 +92,7 @@ def test_radix_cidr_file_oserror_is_bad_parameter(monkeypatch, tmp_path) -> None
     assert "cannot be read" in result.output
 
 
-def _probe_fallback_case(monkeypatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str) -> None:
+def _probe_fallback_case(monkeypatch: pytest.MonkeyPatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str) -> None:
     captured: dict[str, Any] = {}
 
     def fake_run(target: str, **kwargs: Any) -> dict[str, object]:
@@ -116,12 +117,12 @@ def _probe_fallback_case(monkeypatch, command: str, probes_opt: str, run_attr: s
     ],
 )
 def test_empty_probe_tokens_fall_back_to_defaults(
-    monkeypatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str
+    monkeypatch: pytest.MonkeyPatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str
 ) -> None:
     _probe_fallback_case(monkeypatch, command, probes_opt, run_attr, fmt_attr)
 
 
-def test_nmap_oserror_is_bad_parameter(monkeypatch, tmp_path) -> None:
+def test_nmap_oserror_is_bad_parameter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     infile = tmp_path / "scan.xml"
     infile.write_text("<nmaprun></nmaprun>")
 
@@ -136,7 +137,7 @@ def test_nmap_oserror_is_bad_parameter(monkeypatch, tmp_path) -> None:
     assert "cannot be read" in result.output
 
 
-def test_stale_target_file_oserror_is_bad_parameter(monkeypatch, tmp_path) -> None:
+def test_stale_target_file_oserror_is_bad_parameter(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     infile = tmp_path / "targets.txt"
     infile.write_text("example.com\n")
 
@@ -151,7 +152,7 @@ def test_stale_target_file_oserror_is_bad_parameter(monkeypatch, tmp_path) -> No
     assert "cannot be read" in result.output
 
 
-def test_version_command_json_and_out(tmp_path) -> None:
+def test_version_command_json_and_out(tmp_path: Path) -> None:
     """Cover version JSON rendering and --out path (including json import branch)."""
     out = tmp_path / "version.json"
     runner = CliRunner()
@@ -164,14 +165,14 @@ def test_version_command_json_and_out(tmp_path) -> None:
     assert "Report written to" in result.output
 
 
-def test_version_dependency_attribute_errors(monkeypatch) -> None:
+def test_version_dependency_attribute_errors(monkeypatch: pytest.MonkeyPatch) -> None:
     """Cover dependency version fallbacks when versions cannot be read."""
     bad_yaml = types.ModuleType("yaml")
     bad_dns = types.ModuleType("dns")
     monkeypatch.setitem(sys.modules, "yaml", bad_yaml)
     monkeypatch.setitem(sys.modules, "dns", bad_dns)
 
-    def _raise(*a, **k):
+    def _raise(*a: object, **k: object) -> None:
         raise metadata.PackageNotFoundError("click")
     monkeypatch.setattr("ethscan.version.metadata.version", _raise)
 
@@ -224,6 +225,6 @@ def test_ethscan___main___guard_executes() -> None:
     ],
 )
 def test_empty_probe_tokens_fall_back_to_defaults_db(
-    monkeypatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str
+    monkeypatch: pytest.MonkeyPatch, command: str, probes_opt: str, run_attr: str, fmt_attr: str
 ) -> None:
     _probe_fallback_case(monkeypatch, command, probes_opt, run_attr, fmt_attr)
