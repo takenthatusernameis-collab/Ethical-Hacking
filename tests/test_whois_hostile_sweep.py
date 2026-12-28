@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Callable
 
 import pytest
+from pathlib import Path
 
 from ethscan import whois
 
@@ -42,7 +43,7 @@ def _mock_query(raw: str) -> Callable[..., str]:
 
 
 @pytest.mark.parametrize("raw", HOSTILE_RAW, ids=[f"raw{i}" for i in range(len(HOSTILE_RAW))])
-def test_hostile_raw_is_reported_not_raised(monkeypatch, raw: str) -> None:
+def test_hostile_raw_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
     monkeypatch.setattr(whois, "query_whois", _mock_query(raw))
 
     result = whois.run_whois(TARGET)
@@ -55,7 +56,7 @@ def test_hostile_raw_is_reported_not_raised(monkeypatch, raw: str) -> None:
 
 
 @pytest.mark.parametrize("raw", HOSTILE_RAW, ids=[f"raw{i}" for i in range(len(HOSTILE_RAW))])
-def test_hostile_raw_recursive_is_reported_not_raised(monkeypatch, raw: str) -> None:
+def test_hostile_raw_recursive_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch, raw: str) -> None:
     monkeypatch.setattr(whois, "query_whois", _mock_query(raw))
 
     result = whois.run_whois(TARGET, recursive=True, max_depth=2)
@@ -65,7 +66,7 @@ def test_hostile_raw_recursive_is_reported_not_raised(monkeypatch, raw: str) -> 
     assert isinstance(result.get("recursive_hops"), list)
 
 
-def test_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     def query(target: str, server: str = "", port: int = 43, timeout: float = 5.0) -> str:
         raise OSError("connection refused")
 
@@ -77,7 +78,7 @@ def test_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert result.get("error")
 
 
-def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     def query(target: str, server: str = "", port: int = 43, timeout: float = 5.0) -> str:
         raise RuntimeError("hostile transport")
 
@@ -89,7 +90,7 @@ def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert "hostile transport" in (result.get("error") or "")
 
 
-def test_recursive_hop_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_recursive_hop_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = {"n": 0}
 
     def query(target: str, server: str = "", port: int = 43, timeout: float = 5.0) -> str:

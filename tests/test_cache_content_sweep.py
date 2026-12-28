@@ -31,6 +31,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from pathlib import Path
 from click.testing import CliRunner
 
 from ethscan import cert, cli, cve, geo, mac
@@ -186,7 +187,7 @@ def test_a_hostile_cache_file_never_leaks_a_traceback(user: _CacheUser, tmp_path
     "user", [u for u in CACHE_USERS if u.cli_args], ids=lambda u: u.name
 )
 def test_a_hostile_cache_file_never_leaks_a_traceback_on_the_command_line(
-    user: _CacheUser, tmp_path
+    user: _CacheUser, tmp_path: Path
 ) -> None:
     """The command line reads a hostile cache file without leaking a traceback."""
     signal.signal(signal.SIGALRM, _alarm)

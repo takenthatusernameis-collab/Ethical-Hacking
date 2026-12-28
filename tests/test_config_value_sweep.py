@@ -28,6 +28,7 @@ them.
 from __future__ import annotations
 
 import signal
+from pathlib import Path
 from typing import Any
 
 import click
@@ -123,7 +124,7 @@ def _required_args(cmd: Any, tmp_path: Any, skip: str | None) -> list[str]:
 
 
 @pytest.mark.parametrize("name", sorted(cli.cli.commands))
-def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) -> None:
+def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path: Path) -> None:
     """Every config value of the wrong type is refused as a usage error.
 
     Sole exception: the ``config`` command's own ``fmt``/``output_fmt``
@@ -202,7 +203,7 @@ def test_every_config_value_of_the_wrong_type_is_refused(name: str, tmp_path) ->
         signal.setitimer(signal.ITIMER_REAL, 0)
 
 
-def test_a_valid_config_value_is_applied_and_not_refused(tmp_path) -> None:
+def test_a_valid_config_value_is_applied_and_not_refused(tmp_path: Path) -> None:
     """A config value of the right type is used, not refused."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text(yaml.safe_dump({"commands": {"cidr": {"output_fmt": "csv"}}}))
@@ -215,7 +216,7 @@ def test_a_valid_config_value_is_applied_and_not_refused(tmp_path) -> None:
     assert "network_address" in result.output
 
 
-def test_a_valid_global_config_value_is_applied_and_not_refused(tmp_path) -> None:
+def test_a_valid_global_config_value_is_applied_and_not_refused(tmp_path: Path) -> None:
     """A global config value of the right type is used, not refused."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text(yaml.safe_dump({"defaults": {"output_fmt": "csv"}}))
@@ -228,7 +229,7 @@ def test_a_valid_global_config_value_is_applied_and_not_refused(tmp_path) -> Non
     assert "network_address" in result.output
 
 
-def test_a_config_value_of_a_command_that_is_not_run_is_not_refused(tmp_path) -> None:
+def test_a_config_value_of_a_command_that_is_not_run_is_not_refused(tmp_path: Path) -> None:
     """A broken value of another command does not stop this command.
 
     The config file is read by every command, but a value that only another
@@ -244,7 +245,7 @@ def test_a_config_value_of_a_command_that_is_not_run_is_not_refused(tmp_path) ->
     assert result.exit_code == 0, result.output
 
 
-def test_a_command_line_value_overrides_a_broken_config_value(tmp_path) -> None:
+def test_a_command_line_value_overrides_a_broken_config_value(tmp_path: Path) -> None:
     """A command line argument still wins over a broken config value.
 
     Click looks a config value up only for the options that the command line

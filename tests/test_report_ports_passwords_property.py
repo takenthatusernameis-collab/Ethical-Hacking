@@ -9,6 +9,7 @@ documented contracts that are only exercised indirectly through ``run_report``.
 from __future__ import annotations
 
 import pytest
+from pathlib import Path
 
 from ethscan.report import _parse_ports, _load_passwords
 from ethscan.scanner import PortSpecError
@@ -75,25 +76,25 @@ def test_parse_ports_raises_on_empty_token() -> None:
 # _load_passwords
 # ---------------------------------------------------------------------------
 
-def test_load_passwords_empty_file(tmp_path) -> None:
+def test_load_passwords_empty_file(tmp_path: Path) -> None:
     f = tmp_path / "empty.txt"
     f.write_text("")
     assert _load_passwords(str(f)) == []
 
 
-def test_load_passwords_single_line(tmp_path) -> None:
+def test_load_passwords_single_line(tmp_path: Path) -> None:
     f = tmp_path / "single.txt"
     f.write_text("password123")
     assert _load_passwords(str(f)) == ["password123"]
 
 
-def test_load_passwords_multiple_lines(tmp_path) -> None:
+def test_load_passwords_multiple_lines(tmp_path: Path) -> None:
     f = tmp_path / "multi.txt"
     f.write_text("password1\npassword2\npassword3")
     assert _load_passwords(str(f)) == ["password1", "password2", "password3"]
 
 
-def test_load_passwords_strips_whitespace(tmp_path) -> None:
+def test_load_passwords_strips_whitespace(tmp_path: Path) -> None:
     f = tmp_path / "ws.txt"
     f.write_text("  password  \n\tanother\t")
     # read_lines strips whitespace by default
@@ -114,7 +115,7 @@ def test_load_passwords_nonexistent_file() -> None:
         _load_passwords("/nonexistent/path/that/does/not/exist.txt")
 
 
-def test_load_passwords_deterministic(tmp_path) -> None:
+def test_load_passwords_deterministic(tmp_path: Path) -> None:
     f = tmp_path / "det.txt"
     f.write_text("a\nb\nc")
     assert _load_passwords(str(f)) == _load_passwords(str(f))

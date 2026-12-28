@@ -6,6 +6,7 @@ import importlib
 import inspect
 import json
 import os
+from pathlib import Path
 import runpy
 import subprocess
 import sys
@@ -92,7 +93,7 @@ def test_python_m_ethscan_main_help_runs() -> None:
         called = {"n": 0}
         orig_cli = cli_mod.cli
 
-        def counting_cli(*args, **kwargs):
+        def counting_cli(*args: Any, **kwargs: Any) -> None:
             called["n"] += 1
             raise SystemExit(0)
 
@@ -137,7 +138,7 @@ def test_python_m_ethscan_dunder_main_help_runs() -> None:
     try:
         called = {"n": 0}
 
-        def counting_cli(*args, **kwargs):
+        def counting_cli(*args: Any, **kwargs: Any) -> None:
             called["n"] += 1
             raise SystemExit(0)
 
@@ -178,7 +179,7 @@ def test_main_guard_is_the_last_statement_of_the_module(module_name: str) -> Non
     assert [cast(ast.Constant, comparator).value for comparator in test.comparators] == ["__main__"]
 
 
-def test_cli_module_as_main_runs_the_brute_command(monkeypatch, tmp_path, capsys) -> None:
+def test_cli_module_as_main_runs_the_brute_command(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Execute ethscan.cli with __name__ == "__main__" and run a command.
 
     The guard of ethscan/cli.py runs the CLI while the module body is
@@ -188,10 +189,10 @@ def test_cli_module_as_main_runs_the_brute_command(monkeypatch, tmp_path, capsys
     """
 
     class _FakeFTP:
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def connect(self, *args, **kwargs) -> None:
+        def connect(self, *args: Any, **kwargs: Any) -> None:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:

@@ -43,7 +43,7 @@ BODY_IDS = [f"body{index}" for index in range(len(HOSTILE_BODIES))]
 def _connector_for(body: bytes) -> Callable[..., tuple[bytes | None, str | None]]:
     """Return a connector that answers every request with *body*."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return body, None
 
     return connector
@@ -84,7 +84,7 @@ def test_hostile_answer_is_reported_not_raised_all_probes() -> None:
 def test_transport_failure_is_reported_not_raised_ping() -> None:
     """A transport failure on PING is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise OSError("connection refused")
 
     results = redis.run_redis(TARGET, connector=connector, probes=["ping"])
@@ -96,7 +96,7 @@ def test_transport_failure_is_reported_not_raised_ping() -> None:
 def test_transport_failure_is_reported_not_raised_info() -> None:
     """A transport failure on INFO is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise OSError("network unreachable")
 
     results = redis.run_redis(TARGET, connector=connector, probes=["info"])
@@ -108,7 +108,7 @@ def test_transport_failure_is_reported_not_raised_info() -> None:
 def test_transport_failure_is_reported_not_raised_config() -> None:
     """A transport failure on CONFIG is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise ConnectionError("host unreachable")
 
     results = redis.run_redis(TARGET, connector=connector, probes=["config"])
@@ -120,7 +120,7 @@ def test_transport_failure_is_reported_not_raised_config() -> None:
 def test_transport_failure_is_reported_not_raised_all_probes() -> None:
     """A transport failure during probes is reported through the module's error field."""
 
-    def connector(host: str, port: int, request: bytes, timeout: float):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise RuntimeError("hostile transport")
 
     results = redis.run_redis(TARGET, connector=connector)
