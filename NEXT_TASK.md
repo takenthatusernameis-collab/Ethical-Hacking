@@ -7,11 +7,11 @@
 - Verified this session: `mypy --disallow-untyped-defs tests/test_smtp_hostile_sweep.py` → Success; ruff → passed; pytest test_smtp_hostile_sweep.py → 3 passed; full gate (mypy ethscan/ tests/, ruff, check_readme.py, full pytest 75321 passed/147 skipped/0 failed) all green.
 
 ## Task
-- Continue the incremental `disallow_untyped_defs` migration for `tests/` one file at a time, starting with the next-smallest file: `tests/test_ftp_hostile_sweep.py` (7 errors per prior scan — reproduce first).
+- Continue the incremental `disallow_untyped_defs` migration for `tests/` one file at a time, starting with the next-smallest file: `tests/test_brute_run_property.py` (7 errors per prior scan — reproduce first).
 - Reproduce each target first: `python -m mypy --disallow-untyped-defs tests/<file>`. Fix minimally (annotations only), then re-run focused + full gate.
 
 ## Reproduction evidence (next target)
-- `python -m mypy --disallow-untyped-defs tests/test_ftp_hostile_sweep.py` → reproduce; expected ~7 `[no-untyped-def]` errors (confirm before fixing).
+- `python -m mypy --disallow-untyped-defs tests/test_brute_run_property.py` → reproduce; expected ~7 `[no-untyped-def]` errors (confirm before fixing).
 
 ## Constraints / known limitations
 - `oracle`/`postgresql` empty-target in-band exit 0 is intentional/out of scope; `ethscan/cli.py:4318` unreachable guard documented.

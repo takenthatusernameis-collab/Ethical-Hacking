@@ -25,21 +25,21 @@ HOSTILE_BODIES: tuple[object, ...] = (
 
 def _factory_for(body: object) -> Callable[[], object]:
     class _Client:
-        def connect(self, host, port, timeout=30):
+        def connect(self, host: Any, port: Any, timeout: Any = 30) -> None:
             return None
 
-        def getwelcome(self):
+        def getwelcome(self) -> Any:
             if isinstance(body, BaseException):
                 raise body
             return body
 
-        def login(self, user=None, passwd=None):
+        def login(self, user: Any = None, passwd: Any = None) -> None:
             return None
 
-        def close(self):
+        def close(self) -> None:
             return None
 
-    def factory():
+    def factory() -> Any:
         return _Client()
 
     return factory
@@ -53,7 +53,7 @@ def test_hostile_answer_is_reported_not_raised() -> None:
 
 
 def test_transport_failure_is_reported_not_raised() -> None:
-    def factory():
+    def factory() -> None:
         raise OSError("connection refused")
 
     results = ftp.run_ftp(TARGET, connector=factory)
@@ -62,7 +62,7 @@ def test_transport_failure_is_reported_not_raised() -> None:
 
 
 def test_unnamed_transport_failure_is_reported_not_raised() -> None:
-    def factory():
+    def factory() -> None:
         raise RuntimeError("boom")
 
     results = ftp.run_ftp(TARGET, connector=factory)
