@@ -12,7 +12,9 @@ Covers the remaining partial branches:
 from __future__ import annotations
 
 import socket
-from typing import Any
+from typing import Any, Literal
+
+import pytest
 
 from ethscan.subtake import (
     format_subtake_report_markdown,
@@ -22,20 +24,20 @@ from ethscan.subtake import (
 )
 
 
-def _empty_getaddrinfo(host, port, *args, **kwargs):
+def _empty_getaddrinfo(host: object, port: object, *args: Any, **kwargs: Any) -> list[Any]:
     return []
 
 
-def test_resolve_a_records_empty_results_covers_356_354(monkeypatch) -> None:
+def test_resolve_a_records_empty_results_covers_356_354(monkeypatch: pytest.MonkeyPatch) -> None:
     # An empty resolver answer set means the for-body never runs: 356->354.
     monkeypatch.setattr("ethscan.subtake.socket.getaddrinfo", _empty_getaddrinfo)
     assert resolve_a_records("example.invalid", timeout=0.1) == []
 
 
-def test_resolve_aaaa_records_empty_results_covers_393_391(monkeypatch) -> None:
+def test_resolve_aaaa_records_empty_results_covers_393_391(monkeypatch: pytest.MonkeyPatch) -> None:
     # A non-string address in a non-empty result set fails the isinstance guard
     # and the loop continues: the 393->391 arc.
-    def weird(host, port, *args, **kwargs):
+    def weird(host: object, port: object, *args: Any, **kwargs: Any) -> list[Any]:
         return [
             (
                 socket.AF_INET6,
@@ -50,10 +52,10 @@ def test_resolve_aaaa_records_empty_results_covers_393_391(monkeypatch) -> None:
     assert resolve_aaaa_records("example.invalid", timeout=0.1) == []
 
 
-def test_resolve_a_records_non_string_addr_skipped(monkeypatch) -> None:
+def test_resolve_a_records_non_string_addr_skipped(monkeypatch: pytest.MonkeyPatch) -> None:
     # A non-string address is filtered out by the isinstance guard, so the
     # result list is empty even though the loop body ran.
-    def weird(host, port, *args, **kwargs):
+    def weird(host: object, port: object, *args: Any, **kwargs: Any) -> list[Any]:
         return [
             (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (123, 0)),
         ]
@@ -62,7 +64,7 @@ def test_resolve_a_records_non_string_addr_skipped(monkeypatch) -> None:
     assert resolve_a_records("example.invalid", timeout=0.1) == []
 
 
-def test_run_subtake_non_string_hostname_skipped_covers_556_540(monkeypatch) -> None:
+def test_run_subtake_non_string_hostname_skipped_covers_556_540(monkeypatch: pytest.MonkeyPatch) -> None:
     # The probe returns a non-string hostname, so the isinstance guard fails and
     # the as_completed loop continues without appending (556->540).
     monkeypatch.setattr(
@@ -78,20 +80,20 @@ def test_run_subtake_non_string_hostname_skipped_covers_556_540(monkeypatch) -> 
             return default
 
     class _Future:
-        def result(self):
+        def result(self) -> _NonStringResult:
             return _NonStringResult()
 
     class _Executor:
-        def __init__(self, max_workers):
+        def __init__(self, max_workers: int) -> None:
             pass
 
-        def __enter__(self):
+        def __enter__(self) -> _Executor:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Literal[False]:
             return False
 
-        def submit(self, fn, label):
+        def submit(self, fn: Any, label: Any) -> _Future:
             return _Future()
 
     monkeypatch.setattr("ethscan.subtake.ThreadPoolExecutor", _Executor)

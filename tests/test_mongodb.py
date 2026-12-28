@@ -2,7 +2,7 @@
 
 import pytest
 import socket
-from typing import Any, cast
+from typing import Any, cast, Literal
 from unittest.mock import patch
 
 from ethscan.target import TargetSpecError
@@ -212,16 +212,16 @@ def test_send_recv_real_socket_path() -> None:
     """The non-connector path: create_connection, sendall, recv."""
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Literal[False]:
             return False
 
-        def sendall(self, data):
+        def sendall(self, data: bytes) -> None:
             self.sent = data
 
-        def recv(self, n):
+        def recv(self, n: int) -> bytes:
             return b"pong"
 
     with patch("ethscan.mongodb.socket.create_connection") as mock_create:
@@ -232,7 +232,7 @@ def test_send_recv_real_socket_path() -> None:
 
 
 def test_send_recv_connector_error() -> None:
-    def failing_connector(host, port, request, timeout):
+    def failing_connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise ValueError("connector boom")
 
     data, err = _send_recv(
@@ -318,10 +318,10 @@ def test_run_mongodb_connector_error() -> None:
     assert result["accessible"] is False
     assert result["error"] == "Connection refused"
 
-def test_run_mongodb_transport_failure_is_reported(monkeypatch) -> None:
+def test_run_mongodb_transport_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.mongodb.socket.create_connection", boom)
@@ -331,10 +331,10 @@ def test_run_mongodb_transport_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in results["error"]
 
 
-def test_run_mongodb_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_mongodb_transport_failure_of_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.mongodb.socket.create_connection", boom)
@@ -382,7 +382,7 @@ def test_run_mongodb_modern_version_no_old_finding() -> None:
 def test_run_mongodb_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["port"] = port
         return (_buildinfo_payload(version="5.0.0"), None)
 
@@ -494,18 +494,18 @@ def test_parse_buildinfo_handles_decode_edge_case() -> None:
     _parse_buildinfo_response(b'\x00\x00\x00\x00' * 5)
 
 
-def test_run_mongodb_parse_failure_reported(monkeypatch) -> None:
+def test_run_mongodb_parse_failure_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.mongodb._parse_buildinfo_response", lambda r: (_ for _ in ()).throw(ValueError("parse boom")))
     result = run_mongodb("localhost", connector=lambda *a: (b"\x00", None))
     assert result["accessible"] is False
     assert "parse boom" in result["error"]
 
 
-def test_run_mongodb_plain_valueerror_reported_in_band(monkeypatch) -> None:
+def test_run_mongodb_plain_valueerror_reported_in_band(monkeypatch: pytest.MonkeyPatch) -> None:
     """A plain ValueError (not TargetSpecError) from _normalize_target is
     reported in-band, not raised (ethscan/mongodb.py:260)."""
 
-    def boom(target):
+    def boom(target: object) -> None:
         raise ValueError("plain value error")
 
     monkeypatch.setattr("ethscan.mongodb._normalize_target", boom)

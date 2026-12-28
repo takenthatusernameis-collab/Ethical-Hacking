@@ -3,8 +3,11 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from ethscan.wifi import (
     _is_linux,
@@ -32,12 +35,12 @@ def test_is_linux() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_parse_proc_net_wireless_missing_file(tmp_path) -> None:
+def test_parse_proc_net_wireless_missing_file(tmp_path: Path) -> None:
     result = _parse_proc_net_wireless("/nonexistent/path")
     assert result == []
 
 
-def test_parse_proc_net_wireless_empty(tmp_path) -> None:
+def test_parse_proc_net_wireless_empty(tmp_path: Path) -> None:
     content = "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n"
     f = tmp_path / "wireless"
     f.write_text(content)
@@ -45,7 +48,7 @@ def test_parse_proc_net_wireless_empty(tmp_path) -> None:
     assert result == []
 
 
-def test_parse_proc_net_wireless_valid(tmp_path) -> None:
+def test_parse_proc_net_wireless_valid(tmp_path: Path) -> None:
     content = """Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
  face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
  wlan0: 0000  45.  -45.  -256    0      0   0   0   0        0
@@ -63,7 +66,7 @@ def test_parse_proc_net_wireless_valid(tmp_path) -> None:
     assert result[1]["interface"] == "wlan1"
 
 
-def test_parse_proc_net_wireless_malformed_lines(tmp_path) -> None:
+def test_parse_proc_net_wireless_malformed_lines(tmp_path: Path) -> None:
     content = """Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
  face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
  wlan0: 0000  45.  -45.  -256    0      0   0   0   0        0
@@ -77,7 +80,7 @@ def test_parse_proc_net_wireless_malformed_lines(tmp_path) -> None:
     assert result[0]["interface"] == "wlan0"
 
 
-def test_parse_proc_net_wireless_with_empty_lines(tmp_path) -> None:
+def test_parse_proc_net_wireless_with_empty_lines(tmp_path: Path) -> None:
     content = """Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
  face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
  wlan0: 0000  45.  -45.  -256    0      0   0   0   0        0
@@ -92,7 +95,7 @@ def test_parse_proc_net_wireless_with_empty_lines(tmp_path) -> None:
     assert result[1]["interface"] == "wlan1"
 
 
-def test_parse_proc_net_wireless_unparseable_numbers(tmp_path) -> None:
+def test_parse_proc_net_wireless_unparseable_numbers(tmp_path: Path) -> None:
     content = """Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
  face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
  wlan0: not_a_number  45.  -45.  -256    0      0   0   0   0        0
@@ -105,7 +108,7 @@ def test_parse_proc_net_wireless_unparseable_numbers(tmp_path) -> None:
     assert result[0]["interface"] == "wlan1"
 
 
-def test_parse_proc_net_wireless_not_utf8(tmp_path) -> None:
+def test_parse_proc_net_wireless_not_utf8(tmp_path: Path) -> None:
     """A file with a byte that is not valid UTF-8 is read leniently."""
     content = (
         b"Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
@@ -119,7 +122,7 @@ def test_parse_proc_net_wireless_not_utf8(tmp_path) -> None:
     assert result[0]["interface"] == "wlan0"
 
 
-def test_parse_proc_net_wireless_null_byte(tmp_path) -> None:
+def test_parse_proc_net_wireless_null_byte(tmp_path: Path) -> None:
     """A file with a null byte is read leniently."""
     content = (
         b"Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
@@ -542,7 +545,10 @@ IWLIST_OUTPUT_WITH_INVALID_UTF8 = (
 
 
 def _run_tool_with_invalid_utf8(
-    monkeypatch, tmp_path, name: str, payload: bytes
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+    payload: bytes,
 ) -> None:
     """Make the Wi-Fi tool of *name* print *payload*.
 
@@ -557,7 +563,7 @@ def _run_tool_with_invalid_utf8(
     )
     real_run = subprocess.run
 
-    def fake_run(cmd, *args, **kwargs):
+    def fake_run(cmd: Any, *args: Any, **kwargs: Any) -> Any:
         if isinstance(cmd, (list, tuple)) and cmd and cmd[0] in ("iw", "iwlist"):
             cmd = [sys.executable, str(script)]
             kwargs["encoding"] = "utf-8"
@@ -566,7 +572,9 @@ def _run_tool_with_invalid_utf8(
     monkeypatch.setattr("ethscan.wifi.subprocess.run", fake_run)
 
 
-def test_run_iw_scan_reads_output_that_is_not_utf8(monkeypatch, tmp_path) -> None:
+def test_run_iw_scan_reads_output_that_is_not_utf8(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The iw output that is not valid UTF-8 is read leniently."""
     _run_tool_with_invalid_utf8(
         monkeypatch, tmp_path, "iw", IW_OUTPUT_WITH_INVALID_UTF8
@@ -579,7 +587,9 @@ def test_run_iw_scan_reads_output_that_is_not_utf8(monkeypatch, tmp_path) -> Non
     assert result[0]["ssid"].startswith("caf")
 
 
-def test_run_iwlist_scan_reads_output_that_is_not_utf8(monkeypatch, tmp_path) -> None:
+def test_run_iwlist_scan_reads_output_that_is_not_utf8(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The iwlist output that is not valid UTF-8 is read leniently."""
     _run_tool_with_invalid_utf8(
         monkeypatch, tmp_path, "iwlist", IWLIST_OUTPUT_WITH_INVALID_UTF8

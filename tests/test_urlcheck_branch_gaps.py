@@ -5,13 +5,14 @@ run_web_checks, run_fuzz, and run_ssl. These tests are reversible (test-only).
 """
 
 import pytest
+from typing import Any
 from unittest.mock import patch
 
 from ethscan.target import TargetSpecError
 from ethscan.urlcheck import run_urlcheck
 
 
-def _mock_web_results_dict_sec_headers_not_dict(*args, **kwargs):
+def _mock_web_results_dict_sec_headers_not_dict(*args: Any, **kwargs: Any) -> dict[str, object]:
     """web_results is dict, but security_headers is not dict -> covers 89->93."""
     return {
         "host": "example.com",
@@ -20,7 +21,7 @@ def _mock_web_results_dict_sec_headers_not_dict(*args, **kwargs):
     }
 
 
-def _mock_web_results_dict_sec_headers_missing_count_not_int(*args, **kwargs):
+def _mock_web_results_dict_sec_headers_missing_count_not_int(*args: Any, **kwargs: Any) -> dict[str, object]:
     """web_results dict, security_headers dict, missing_count not int -> covers 89->93."""
     return {
         "host": "example.com",
@@ -29,7 +30,7 @@ def _mock_web_results_dict_sec_headers_missing_count_not_int(*args, **kwargs):
     }
 
 
-def _mock_web_results_dict_sec_headers_missing_count_zero(*args, **kwargs):
+def _mock_web_results_dict_sec_headers_missing_count_zero(*args: Any, **kwargs: Any) -> dict[str, object]:
     """web_results dict, security_headers dict, missing_count == 0 -> covers 89->93."""
     return {
         "host": "example.com",
@@ -38,7 +39,7 @@ def _mock_web_results_dict_sec_headers_missing_count_zero(*args, **kwargs):
     }
 
 
-def _mock_web_results_dict_sec_headers_missing_count_negative(*args, **kwargs):
+def _mock_web_results_dict_sec_headers_missing_count_negative(*args: Any, **kwargs: Any) -> dict[str, object]:
     """web_results dict, security_headers dict, missing_count < 0 -> covers 89->93."""
     return {
         "host": "example.com",
@@ -47,12 +48,12 @@ def _mock_web_results_dict_sec_headers_missing_count_negative(*args, **kwargs):
     }
 
 
-def _mock_fuzz_none(*args, **kwargs):
+def _mock_fuzz_none(*args: Any, **kwargs: Any) -> None:
     """Return None for fuzz to skip fuzz findings path."""
     return None
 
 
-def _mock_ssl_dict_cert_not_dict(*args, **kwargs):
+def _mock_ssl_dict_cert_not_dict(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data is dict, but cert is not dict -> covers 105->112."""
     return {
         "host": "example.com",
@@ -61,7 +62,7 @@ def _mock_ssl_dict_cert_not_dict(*args, **kwargs):
     }
 
 
-def _mock_ssl_dict_cert_dict_key_size_not_int(*args, **kwargs):
+def _mock_ssl_dict_cert_dict_key_size_not_int(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data dict, cert dict, key_size not int -> covers 107->109."""
     return {
         "host": "example.com",
@@ -70,7 +71,7 @@ def _mock_ssl_dict_cert_dict_key_size_not_int(*args, **kwargs):
     }
 
 
-def _mock_ssl_dict_cert_dict_key_size_large(*args, **kwargs):
+def _mock_ssl_dict_cert_dict_key_size_large(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data dict, cert dict, key_size >= 2048 -> covers 107->109."""
     return {
         "host": "example.com",
@@ -79,7 +80,7 @@ def _mock_ssl_dict_cert_dict_key_size_large(*args, **kwargs):
     }
 
 
-def _mock_ssl_dict_cert_dict_sig_alg_not_str(*args, **kwargs):
+def _mock_ssl_dict_cert_dict_sig_alg_not_str(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data dict, cert dict, signature_algorithm not str -> covers 110->112."""
     return {
         "host": "example.com",
@@ -88,7 +89,7 @@ def _mock_ssl_dict_cert_dict_sig_alg_not_str(*args, **kwargs):
     }
 
 
-def _mock_ssl_dict_cert_dict_sig_alg_no_sha1(*args, **kwargs):
+def _mock_ssl_dict_cert_dict_sig_alg_no_sha1(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data dict, cert dict, signature_algorithm lacks sha1 -> covers 110->112."""
     return {
         "host": "example.com",
@@ -97,7 +98,7 @@ def _mock_ssl_dict_cert_dict_sig_alg_no_sha1(*args, **kwargs):
     }
 
 
-def _mock_ssl_dict_valid_true(*args, **kwargs):
+def _mock_ssl_dict_valid_true(*args: Any, **kwargs: Any) -> dict[str, object]:
     """ssl_data dict, valid True -> covers 113->116."""
     return {
         "host": "example.com",
@@ -107,11 +108,11 @@ def _mock_ssl_dict_valid_true(*args, **kwargs):
 
 
 # Test for 77->79 and 87->96: web_results not a dict
-def _mock_web_results_not_dict(*args, **kwargs):
+def _mock_web_results_not_dict(*args: Any, **kwargs: Any) -> Any:
     """web_results is not a dict (e.g., list) -> covers 77->79 and 87->96."""
     # Return a list-like object that has .get but isn't a dict
     class FakeList:
-        def get(self, key, default=None):
+        def get(self, key: Any, default: Any = None) -> Any:
             return "example.com" if key == "host" else default
 
     return FakeList()

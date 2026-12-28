@@ -6,7 +6,9 @@ a connector that blows up is reported the same way.
 """
 from __future__ import annotations
 
-from typing import cast
+from typing import Callable, cast
+
+import pytest
 
 from ethscan import dnssec
 
@@ -23,21 +25,21 @@ HOSTILE_BODIES: tuple[bytes | None, ...] = (
 )
 
 
-def _hostile_udp(body: bytes | None):
-    def udp_query(nameserver: str, query: bytes, timeout: float):
+def _hostile_udp(body: bytes | None) -> Callable[..., bytes | None]:
+    def udp_query(nameserver: str, query: bytes, timeout: float) -> bytes | None:
         return body
 
     return udp_query
 
 
-def _hostile_tcp(body: bytes | None):
-    def tcp_query(nameserver: str, query: bytes, timeout: float):
+def _hostile_tcp(body: bytes | None) -> Callable[..., bytes | None]:
+    def tcp_query(nameserver: str, query: bytes, timeout: float) -> bytes | None:
         return body
 
     return tcp_query
 
 
-def test_hostile_answer_is_reported_not_raised(monkeypatch) -> None:
+def test_hostile_answer_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dnssec, "DNS_AVAILABLE", False)
     for body in HOSTILE_BODIES:
         results = dnssec.run_dnssec(
@@ -50,10 +52,10 @@ def test_hostile_answer_is_reported_not_raised(monkeypatch) -> None:
         assert "validated" in results
 
 
-def test_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dnssec, "DNS_AVAILABLE", False)
 
-    def udp_query(nameserver: str, query: bytes, timeout: float):
+    def udp_query(nameserver: str, query: bytes, timeout: float) -> bytes | None:
         raise OSError("connection refused")
 
     results = dnssec.run_dnssec(
@@ -66,10 +68,10 @@ def test_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert "error" in (dnskey or {})
 
 
-def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dnssec, "DNS_AVAILABLE", False)
 
-    def udp_query(nameserver: str, query: bytes, timeout: float):
+    def udp_query(nameserver: str, query: bytes, timeout: float) -> bytes | None:
         raise RuntimeError("hostile transport")
 
     results = dnssec.run_dnssec(
@@ -82,10 +84,10 @@ def test_unnamed_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert "error" in (dnskey or {})
 
 
-def test_resolver_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_resolver_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(dnssec, "DNS_AVAILABLE", False)
 
-    def resolver(domain: str, timeout: float):
+    def resolver(domain: str, timeout: float) -> list[str]:
         raise RuntimeError("hostile resolver")
 
     results = dnssec.run_dnssec(TARGET, nameserver_resolver=resolver)
