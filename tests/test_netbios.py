@@ -12,6 +12,8 @@ import struct
 
 import pytest
 
+from typing import Any
+
 from ethscan.netbios import (
     DEFAULT_NAME,
     DEFAULT_PORT,
@@ -54,7 +56,7 @@ def _entry(name: str, suffix: int, flags: int) -> bytes:
 def _build_nbstat_response(
     transaction_id: int = 0x1234,
     qdname: bytes | None = None,
-    entries=None,
+    entries: bytes | None = None,
     rcode: int = 0,
     is_response: bool = True,
     qdcount: int = 1,
@@ -916,7 +918,7 @@ def test_parse_nbns_response_hostile_bytes_never_crash() -> None:
 
 
 def test_send_recv_with_connector_returns_data() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"response", None
 
     data, err = _send_recv("h", DEFAULT_PORT, b"req", 1.0, connector=connector)
@@ -925,7 +927,7 @@ def test_send_recv_with_connector_returns_data() -> None:
 
 
 def test_send_recv_with_connector_returns_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     data, err = _send_recv("h", DEFAULT_PORT, b"req", 1.0, connector=connector)
@@ -936,7 +938,7 @@ def test_send_recv_with_connector_returns_error() -> None:
 def test_send_recv_connector_receives_arguments() -> None:
     captured: dict[str, object] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured.update(host=host, port=port, request=request, timeout=timeout)
         return None, "timeout"
 
@@ -952,7 +954,7 @@ def test_send_recv_connector_receives_arguments() -> None:
 def test_send_recv_connector_failure_is_reported() -> None:
     """A connector that fails is reported, never raised."""
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise RuntimeError("hostile transport")
 
     data, err = _send_recv("h", DEFAULT_PORT, b"req", 1.0, connector=connector)
@@ -961,10 +963,10 @@ def test_send_recv_connector_failure_is_reported() -> None:
     assert "hostile transport" in err
 
 
-def test_send_recv_socket_creation_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_socket_creation_failure_is_reported(monkeypatch: Any) -> None:
     """A socket that cannot even be created is reported, never raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -978,10 +980,10 @@ def test_send_recv_socket_creation_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in err
 
 
-def test_send_recv_socket_creation_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_send_recv_socket_creation_failure_of_unnamed_type_is_reported(monkeypatch: Any) -> None:
     """A socket that cannot be created (ValueError) is reported, never raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -995,20 +997,20 @@ def test_send_recv_socket_creation_failure_of_unnamed_type_is_reported(monkeypat
     assert "hostile transport" in err
 
 
-def test_send_recv_socket_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_socket_failure_is_reported(monkeypatch: Any) -> None:
     """A transport failure of an unnamed type is reported, never raised."""
 
     class _BoomSocket:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             pass
 
-        def sendto(self, data, address):
+        def sendto(self, data: Any, address: Any) -> None:
             raise RuntimeError("hostile transport")
 
-        def recvfrom(self, size):
+        def recvfrom(self, size: Any) -> tuple[bytes, Any]:
             return b"", None
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -1027,26 +1029,26 @@ def test_send_recv_socket_failure_is_reported(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: Any) -> None:
     """Non-connector path: ::1 resolves to AF_INET6 socket."""
     captured = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             pass
 
-        def sendto(self, data, sockaddr):
+        def sendto(self, data: Any, sockaddr: Any) -> None:
             captured["sendto_sockaddr"] = sockaddr
 
-        def recvfrom(self, size):
+        def recvfrom(self, size: Any) -> tuple[bytes, Any]:
             return (_full_response(mac=b"\xaa\xbb\xcc\xdd\xee\xff"), ("::1", 137))
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -1061,26 +1063,26 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sendto_sockaddr"][0] == "::1"
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: Any) -> None:
     """Non-connector path: 127.0.0.1 resolves to AF_INET socket."""
     captured = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             pass
 
-        def sendto(self, data, sockaddr):
+        def sendto(self, data: Any, sockaddr: Any) -> None:
             captured["sendto_sockaddr"] = sockaddr
 
-        def recvfrom(self, size):
+        def recvfrom(self, size: Any) -> tuple[bytes, Any]:
             return (_full_response(mac=b"\xaa\xbb\xcc\xdd\xee\xff"), ("127.0.0.1", 137))
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda host, port, type, proto: [
@@ -1095,7 +1097,7 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sendto_sockaddr"][0] == "127.0.0.1"
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: Any) -> None:
     """Non-connector path: getaddrinfo failure is reported as error."""
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda *a, **kw: (_ for _ in ()).throw(OSError("name resolution failed")))
 
@@ -1105,7 +1107,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: Any) -> None:
     """Non-connector path: empty getaddrinfo result is reported as error."""
     monkeypatch.setattr("ethscan.netbios.socket.getaddrinfo", lambda *a, **kw: [])
 
@@ -1121,7 +1123,7 @@ def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
 
 
 def test_run_netbios_full_interaction() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _full_response(mac=b"\xaa\xbb\xcc\xdd\xee\xff"), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1138,7 +1140,7 @@ def test_run_netbios_full_interaction() -> None:
 
 
 def test_run_netbios_timeout_sets_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "timeout"
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1148,7 +1150,7 @@ def test_run_netbios_timeout_sets_error() -> None:
 
 
 def test_run_netbios_connection_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, "[Errno 111] Connection refused"
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1157,7 +1159,7 @@ def test_run_netbios_connection_refused() -> None:
 
 
 def test_run_netbios_parse_failure() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"\x30\x02\x00", None  # too short / malformed
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1167,7 +1169,7 @@ def test_run_netbios_parse_failure() -> None:
 def test_run_netbios_connector_failure_is_reported() -> None:
     """A failing transport is reported through the error field, not raised."""
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise RuntimeError("hostile transport")
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1179,7 +1181,7 @@ def test_run_netbios_connector_failure_is_reported() -> None:
 def test_run_netbios_empty_answer_is_reported() -> None:
     """A transport that answers with nothing is reported, not raised."""
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return None, None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1188,7 +1190,7 @@ def test_run_netbios_empty_answer_is_reported() -> None:
 
 
 def test_run_netbios_rcode_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _build_nbstat_response(rcode=3, ancount=0), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1197,7 +1199,7 @@ def test_run_netbios_rcode_error() -> None:
 
 
 def test_run_netbios_not_a_response() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _build_nbstat_response(is_response=False), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1207,7 +1209,7 @@ def test_run_netbios_not_a_response() -> None:
 def test_run_netbios_no_server_when_no_file_service_name() -> None:
     # Only a workstation <00> name, no <20> file server name.
     entries = bytes([1]) + _entry("MYHOST", 0x00, 0x0400) + b"\xaa" * 6 + b"\x00" * 10
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _build_nbstat_response(entries=entries), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1217,7 +1219,7 @@ def test_run_netbios_no_server_when_no_file_service_name() -> None:
 def test_run_netbios_custom_name() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["request"] = request
         return _full_response(), None
 
@@ -1230,7 +1232,7 @@ def test_run_netbios_custom_name() -> None:
 def test_run_netbios_custom_suffix() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["request"] = request
         return _full_response(), None
 
@@ -1242,7 +1244,7 @@ def test_run_netbios_custom_suffix() -> None:
 def test_run_netbios_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured["port"] = port
         return None, "timeout"
 
@@ -1254,7 +1256,7 @@ def test_run_netbios_port_override() -> None:
 def test_run_netbios_url_target() -> None:
     captured: dict[str, object] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         captured.update(host=host, port=port)
         return None, "timeout"
 
@@ -1266,7 +1268,7 @@ def test_run_netbios_url_target() -> None:
 
 
 def test_run_netbios_name_table_returned_in_results() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _full_response(mac=b"\xaa\xbb\xcc\xdd\xee\xff"), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)
@@ -1581,11 +1583,11 @@ def test_send_recv_real_and_errors() -> None:
     from ethscan.netbios import _send_recv
     # success
     class FakeSock:
-        def __init__(self): pass
-        def settimeout(self, t): pass
-        def sendto(self, req, addr): pass
-        def recvfrom(self, n): return (b"data", ("h", 1))
-        def close(self): pass
+        def __init__(self) -> None: pass
+        def settimeout(self, t: Any) -> None: pass
+        def sendto(self, req: Any, addr: Any) -> None: pass
+        def recvfrom(self, n: Any) -> tuple[bytes, Any]: return (b"data", ("h", 1))
+        def close(self) -> None: pass
     with patch("ethscan.netbios.socket.getaddrinfo", return_value=[
         (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP, "", ("127.0.0.1", 137))
     ]):
@@ -1594,7 +1596,7 @@ def test_send_recv_real_and_errors() -> None:
             assert data == b"data" and err is None
     # timeout
     class TimeoutSock(FakeSock):
-        def recvfrom(self, n): raise _s.timeout()
+        def recvfrom(self, n: Any) -> Any: raise _s.timeout()
     with patch("ethscan.netbios.socket.getaddrinfo", return_value=[
         (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP, "", ("127.0.0.1", 137))
     ]):
@@ -1603,7 +1605,7 @@ def test_send_recv_real_and_errors() -> None:
             assert data is None and err == "timeout"
     # oserror
     class ErrSock(FakeSock):
-        def recvfrom(self, n): raise OSError("boom")
+        def recvfrom(self, n: Any) -> Any: raise OSError("boom")
     with patch("ethscan.netbios.socket.getaddrinfo", return_value=[
         (socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP, "", ("127.0.0.1", 137))
     ]):
@@ -1646,7 +1648,7 @@ def test_parse_nbns_response_short_question_name_does_not_raise() -> None:
 def test_run_netbios_hostile_short_name_does_not_leak_a_traceback() -> None:
     """A hostile answer is answered with a result, not with a traceback."""
 
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return _short_name_response(), None
 
     results = run_netbios("192.168.1.100", timeout=1.0, connector=connector)

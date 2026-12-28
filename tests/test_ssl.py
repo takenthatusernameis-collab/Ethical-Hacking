@@ -3,7 +3,7 @@
 
 import ssl
 from datetime import datetime, timedelta, timezone
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from ethscan.ssl import (
     _estimate_key_size,
@@ -18,8 +18,8 @@ from ethscan.ssl import (
 )
 
 
-def test_inspect_certificate_transport_failure_unnamed_type_reported(monkeypatch) -> None:
-    def bad_conn(*args, **kwargs):
+def test_inspect_certificate_transport_failure_unnamed_type_reported(monkeypatch: Any) -> None:
+    def bad_conn(*args: Any, **kwargs: Any) -> None:
         raise TypeError("hostile transport")
 
     monkeypatch.setattr("socket.create_connection", bad_conn)
@@ -30,8 +30,8 @@ def test_inspect_certificate_transport_failure_unnamed_type_reported(monkeypatch
     assert result["error"] == "hostile transport"
 
 
-def test_run_ssl_transport_failure_unnamed_type_reported(monkeypatch) -> None:
-    def bad_conn(*args, **kwargs):
+def test_run_ssl_transport_failure_unnamed_type_reported(monkeypatch: Any) -> None:
+    def bad_conn(*args: Any, **kwargs: Any) -> None:
         raise TypeError("hostile transport")
 
     monkeypatch.setattr("socket.create_connection", bad_conn)
@@ -228,10 +228,10 @@ def test_format_ssl_report_markdown_verification_error_with_cert() -> None:
     assert "sha256WithRSAEncryption" in output
 
 
-def test_inspect_certificate_offline(monkeypatch) -> None:
+def test_inspect_certificate_offline(monkeypatch: Any) -> None:
     """inspect_certificate returns an error dict on connection failure."""
 
-    def mock_create_connection(*args, **kwargs):
+    def mock_create_connection(*args: Any, **kwargs: Any) -> None:
         raise ConnectionRefusedError("connection refused")
 
     monkeypatch.setattr("ethscan.ssl.socket.create_connection", mock_create_connection)
@@ -244,8 +244,8 @@ def test_inspect_certificate_offline(monkeypatch) -> None:
     assert result["chain_length"] == 0
 
 
-def test_run_ssl_offline(monkeypatch) -> None:
-    def mock_inspect_certificate(host, port=443, timeout=5.0):
+def test_run_ssl_offline(monkeypatch: Any) -> None:
+    def mock_inspect_certificate(host: Any, port: Any = 443, timeout: Any = 5.0) -> Any:
         return {
             "target": host,
             "port": port,
@@ -266,10 +266,10 @@ def test_run_ssl_offline(monkeypatch) -> None:
     assert result["error"] == "connection refused"
 
 
-def test_run_ssl_transport_failure_reported(monkeypatch) -> None:
+def test_run_ssl_transport_failure_reported(monkeypatch: Any) -> None:
     """run_ssl reports a transport failure of an unnamed type instead of raising."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.ssl.socket.create_connection", boom)
@@ -464,14 +464,14 @@ def test_build_context_verify_false() -> None:
     assert ctx.check_hostname is False
     assert ctx.verify_mode == _ssl.CERT_NONE
 
-def test_inspect_certificate_verification_failure_with_retry(monkeypatch) -> None:
+def test_inspect_certificate_verification_failure_with_retry(monkeypatch: Any) -> None:
     import ssl
 
     from ethscan import ssl as _sslmod
 
     calls = [0]
 
-    def mock_wrap_socket(ctx, host, port, timeout):
+    def mock_wrap_socket(ctx: Any, host: Any, port: Any, timeout: Any) -> Any:
         calls[0] += 1
         if calls[0] == 1:
             # first call fails with SSL error
@@ -490,7 +490,7 @@ def test_inspect_certificate_verification_failure_with_retry(monkeypatch) -> Non
     assert res['days_remaining'] is not None and res['days_remaining'] > 0
 
 
-def test_inspect_certificate_success_no_retry(monkeypatch) -> None:
+def test_inspect_certificate_success_no_retry(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'Jan  1 00:00:00 2099 GMT'}, 1))
     res = _sslmod.inspect_certificate('x.com')
@@ -498,7 +498,7 @@ def test_inspect_certificate_success_no_retry(monkeypatch) -> None:
     assert res['cert'] is not None
 
 
-def test_inspect_certificate_expired_cert(monkeypatch) -> None:
+def test_inspect_certificate_expired_cert(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'Jan  1 00:00:00 2000 GMT'}, 1))
     res = _sslmod.inspect_certificate('x.com')
@@ -506,7 +506,7 @@ def test_inspect_certificate_expired_cert(monkeypatch) -> None:
     assert res['days_remaining'] is not None and res['days_remaining'] <= 0
 
 
-def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch) -> None:
+def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
 
     not_after = (datetime.now(timezone.utc) + timedelta(hours=12)).strftime(
@@ -522,7 +522,7 @@ def test_inspect_certificate_expiring_within_one_day_is_valid(monkeypatch) -> No
     assert res["valid"] is True
 
 
-def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch) -> None:
+def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
 
     not_before = (datetime.now(timezone.utc) + timedelta(days=2)).strftime(
@@ -545,7 +545,7 @@ def test_inspect_certificate_not_before_in_future_is_invalid(monkeypatch) -> Non
     assert res["valid"] is False
 
 
-def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch) -> None:
+def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
 
     not_before = "not-a-date"
@@ -565,21 +565,21 @@ def test_inspect_certificate_not_before_unparseable_is_invalid(monkeypatch) -> N
     assert res["valid"] is False
 
 
-def test_inspect_certificate_bad_date(monkeypatch) -> None:
+def test_inspect_certificate_bad_date(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, {'subject':((('commonName','x.com'),)),'notAfter':'invalid date'}, 1))
     res = _sslmod.inspect_certificate('x.com')
     assert res['valid'] is False
 
 
-def test_inspect_certificate_no_cert(monkeypatch) -> None:
+def test_inspect_certificate_no_cert(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     monkeypatch.setattr(_sslmod, '_wrap_socket', lambda ctx,h,p,t: (None, None, 0))
     res = _sslmod.inspect_certificate('x.com')
     assert res['cert'] is None
 
 
-def test_inspect_certificate_missing_not_after(monkeypatch) -> None:
+def test_inspect_certificate_missing_not_after(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     # cert is present but carries no notAfter: skips the expiry block
     # (arc 247->263), leaving days_remaining None and valid False.
@@ -595,18 +595,18 @@ def test_inspect_certificate_missing_not_after(monkeypatch) -> None:
     assert res['valid'] is False
 
 
-def test_inspect_certificate_generic_error(monkeypatch) -> None:
+def test_inspect_certificate_generic_error(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
-    def boom(*a, **k):
+    def boom(*a: Any, **k: Any) -> None:
         raise ValueError('bad')
     monkeypatch.setattr('ethscan.ssl.socket.create_connection', boom)
     res = _sslmod.inspect_certificate('x.com')
     assert res['error'] == 'bad'
 
-def test_get_chain_prefers_verified(monkeypatch) -> None:
+def test_get_chain_prefers_verified(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
-        def get_verified_chain(self):
+        def get_verified_chain(self: Any) -> list[Any]:
             return ['chain']
     dummy = Dummy()
     # monkeypatch method
@@ -614,12 +614,12 @@ def test_get_chain_prefers_verified(monkeypatch) -> None:
     assert res == ['chain']
 
 
-def test_get_chain_fallback_unverified(monkeypatch) -> None:
+def test_get_chain_fallback_unverified(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
-        def get_verified_chain(self):
+        def get_verified_chain(self: Any) -> list[Any]:
             raise RuntimeError('no')
-        def get_unverified_chain(self):
+        def get_unverified_chain(self: Any) -> list[Any]:
             return ['c2']
     assert _sslmod._get_chain(cast(Any, Dummy())) == ['c2']
 
@@ -631,22 +631,22 @@ def test_get_chain_empty() -> None:
     assert _sslmod._get_chain(cast(Any, Dummy())) == []
 
 
-def test_get_chain_methods_return_empty(monkeypatch) -> None:
+def test_get_chain_methods_return_empty(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     class Dummy:
-        def get_verified_chain(self):
+        def get_verified_chain(self: Any) -> list[Any]:
             return []
-        def get_unverified_chain(self):
+        def get_unverified_chain(self: Any) -> list[Any]:
             return []
     assert _sslmod._get_chain(cast(Any, Dummy())) == []
 
-def test_decode_cert_binary_fallback(monkeypatch) -> None:
+def test_decode_cert_binary_fallback(monkeypatch: Any) -> None:
     import ssl as _ssl
 
     from ethscan import ssl as _sslmod
 
     class DummySock:
-        def getpeercert(self, binary=False, *a, **k):
+        def getpeercert(self: Any, binary: bool=False, *a: Any, **k: Any) -> Any:
             if binary:
                 return b'fake'
             return {'subject': ((('commonName', 'fb.com'),),)}
@@ -658,13 +658,13 @@ def test_decode_cert_binary_fallback(monkeypatch) -> None:
     assert 'subject' in res or res == {}
 
 
-def test_decode_cert_binary_success(monkeypatch) -> None:
+def test_decode_cert_binary_success(monkeypatch: Any) -> None:
     import ssl as _ssl
 
     from ethscan import ssl as _sslmod
 
     class DummySock:
-        def getpeercert(self, binary=False, *a, **k):
+        def getpeercert(self: Any, binary: bool=False, *a: Any, **k: Any) -> Any:
             if binary:
                 return b'fake'
             return {}
@@ -675,10 +675,10 @@ def test_decode_cert_binary_success(monkeypatch) -> None:
     assert res.get('subject') is not None
 
 
-def test_decode_cert_no_binary(monkeypatch) -> None:
+def test_decode_cert_no_binary(monkeypatch: Any) -> None:
     from ethscan import ssl as _sslmod
     class DummySock:
-        def getpeercert(self, binary=False, *a, **k):
+        def getpeercert(self: Any, binary: bool=False, *a: Any, **k: Any) -> Any:
             if binary:
                 return None
             return {'subject': ((('commonName', 'nb.com'),),)}
@@ -727,18 +727,18 @@ def test_wrap_socket() -> None:
     from ethscan import ssl as sslmod
 
     class DummySock:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def getpeercert(self, binary=False): return {'subject': ((('commonName','t'),),)} if not binary else None
-        def getpeercertchain(self): return []
+        def __enter__(self: Any) -> Any: return self
+        def __exit__(self: Any, *a: Any) -> Literal[False]: return False
+        def getpeercert(self: Any, binary: bool=False) -> Any: return {'subject': ((('commonName','t'),),)} if not binary else None
+        def getpeercertchain(self: Any) -> list[Any]: return []
 
     class DummyCtx:
-        def wrap_socket(self, sock, server_hostname=None):
+        def wrap_socket(self: Any, sock: Any, server_hostname: Any=None) -> Any:
             class S:
-                def __enter__(self): return self
-                def __exit__(self, *a): return False
-                def getpeercert(self, binary=False): return {'subject': ((('CN','t'),),)} if not binary else None
-                def getpeercertchain(self): return []
+                def __enter__(self: Any) -> Any: return self
+                def __exit__(self: Any, *a: Any) -> Literal[False]: return False
+                def getpeercert(self: Any, binary: bool=False) -> Any: return {'subject': ((('CN','t'),),)} if not binary else None
+                def getpeercertchain(self: Any) -> list[Any]: return []
             return S()
 
     orig = socket.create_connection
@@ -749,10 +749,10 @@ def test_wrap_socket() -> None:
         socket.create_connection = orig
 
 
-def test_inspect_certificate_retry_ssl_error(monkeypatch) -> None:
+def test_inspect_certificate_retry_ssl_error(monkeypatch: Any) -> None:
     calls = {"n": 0}
 
-    def fake_wrap(context, host, port, timeout):
+    def fake_wrap(context: Any, host: Any, port: Any, timeout: Any) -> Any:
         calls["n"] += 1
         if calls["n"] == 1:
             raise ssl.SSLError("first")
@@ -764,10 +764,10 @@ def test_inspect_certificate_retry_ssl_error(monkeypatch) -> None:
     assert result["cert"] is None
 
 
-def test_inspect_certificate_retry_oserror(monkeypatch) -> None:
+def test_inspect_certificate_retry_oserror(monkeypatch: Any) -> None:
     calls = {"n": 0}
 
-    def fake_wrap(context, host, port, timeout):
+    def fake_wrap(context: Any, host: Any, port: Any, timeout: Any) -> Any:
         calls["n"] += 1
         if calls["n"] == 1:
             raise ssl.SSLError("first")
@@ -778,10 +778,10 @@ def test_inspect_certificate_retry_oserror(monkeypatch) -> None:
     assert result["error"] == "osboom"
 
 
-def test_inspect_certificate_retry_generic_exception(monkeypatch) -> None:
+def test_inspect_certificate_retry_generic_exception(monkeypatch: Any) -> None:
     calls = {"n": 0}
 
-    def fake_wrap(context, host, port, timeout):
+    def fake_wrap(context: Any, host: Any, port: Any, timeout: Any) -> Any:
         calls["n"] += 1
         if calls["n"] == 1:
             raise ssl.SSLError("first")
@@ -792,11 +792,11 @@ def test_inspect_certificate_retry_generic_exception(monkeypatch) -> None:
     assert result["error"] == "'boom'"
 
 
-def test_decode_cert_fallback_private_api(monkeypatch, tmp_path) -> None:
+def test_decode_cert_fallback_private_api(monkeypatch: Any, tmp_path: Any) -> None:
     import ssl as _ssl
 
     class FakeSock:
-        def getpeercert(self, binary=False):
+        def getpeercert(self: Any, binary: bool=False) -> Any:
             if binary:
                 return b"certbytes"
             return {"subject": ()}

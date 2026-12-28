@@ -17,6 +17,7 @@ from ethscan.tls import (
     ERROR_MAX_LENGTH,
     OBSOLETE_VERSIONS,
     TLS_VERSIONS,
+    VersionSpec,
     _build_context,
     _cipher_sort_key,
     _normalize_host,
@@ -137,8 +138,8 @@ def test_test_cipher_invalid_name() -> None:
     assert result["error"] is not None
 
 
-def test_run_tls_offline(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_run_tls_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         name = version.name if isinstance(version, ssl.TLSVersion) else str(version)
         if name in ("TLSv1_2", "TLSv1_3"):
             return {
@@ -156,7 +157,7 @@ def test_run_tls_offline(monkeypatch) -> None:
             "negotiated_protocol": None,
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         supported = cipher.startswith("ECDHE")
         return {
             "cipher": cipher,
@@ -194,8 +195,8 @@ def test_run_tls_offline(monkeypatch) -> None:
     assert ciphers["AES128-SHA"]["supported"] is False
 
 
-def test_run_tls_target_normalization(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_run_tls_target_normalization(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "version": version.name,
             "supported": False,
@@ -204,7 +205,7 @@ def test_run_tls_target_normalization(monkeypatch) -> None:
             "negotiated_protocol": None,
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "cipher": cipher,
             "supported": False,
@@ -222,11 +223,11 @@ def test_run_tls_target_normalization(monkeypatch) -> None:
     assert result["port"] == 8443
 
 
-def test_run_tls_default_versions_and_ciphers(monkeypatch) -> None:
+def test_run_tls_default_versions_and_ciphers(monkeypatch: pytest.MonkeyPatch) -> None:
     called_versions = []
     called_ciphers = []
 
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         called_versions.append(version)
         return {
             "version": version.name,
@@ -236,7 +237,7 @@ def test_run_tls_default_versions_and_ciphers(monkeypatch) -> None:
             "negotiated_protocol": None,
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         called_ciphers.append(cipher)
         return {
             "cipher": cipher,
@@ -254,11 +255,11 @@ def test_run_tls_default_versions_and_ciphers(monkeypatch) -> None:
     assert sorted(called_ciphers, key=COMMON_CIPHERS.index) == COMMON_CIPHERS
 
 
-def test_run_tls_custom_versions_and_ciphers(monkeypatch) -> None:
+def test_run_tls_custom_versions_and_ciphers(monkeypatch: pytest.MonkeyPatch) -> None:
     called_versions = []
     called_ciphers = []
 
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         called_versions.append(version)
         return {
             "version": version.name,
@@ -268,7 +269,7 @@ def test_run_tls_custom_versions_and_ciphers(monkeypatch) -> None:
             "negotiated_protocol": "TLSv1.2",
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         called_ciphers.append(cipher)
         return {
             "cipher": cipher,
@@ -307,11 +308,11 @@ def test_run_tls_invalid_version_raises() -> None:
     assert "BOGUS" in str(excinfo.value)
 
 
-def test_run_tls_empty_versions_and_ciphers(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_run_tls_empty_versions_and_ciphers(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         raise AssertionError("should not be called")
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         raise AssertionError("should not be called")
 
     monkeypatch.setattr("ethscan.tls.probe_version", mock_probe_version)
@@ -326,8 +327,8 @@ def test_run_tls_empty_versions_and_ciphers(monkeypatch) -> None:
     assert result["notes"] == []
 
 
-def test_run_tls_notes_flag_obsolete_versions(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_run_tls_notes_flag_obsolete_versions(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "version": version.name,
             "supported": True,
@@ -336,7 +337,7 @@ def test_run_tls_notes_flag_obsolete_versions(monkeypatch) -> None:
             "negotiated_protocol": "TLSv1",
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "cipher": cipher,
             "supported": True,
@@ -372,10 +373,10 @@ def test_run_tls_offline_connection_refused() -> None:
         assert entry["error"] is not None
 
 
-def test_run_tls_transport_failure_reported(monkeypatch) -> None:
+def test_run_tls_transport_failure_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_tls reports a transport failure of an unnamed type per probe instead of raising."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.tls.socket.create_connection", boom)
@@ -587,8 +588,8 @@ def test_format_tls_report_markdown_error_truncation_and_escaping() -> None:
     assert "..." in error_line
 
 
-def test_enumerate_tls_result_ordering(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_enumerate_tls_result_ordering(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "version": version.name,
             "supported": True,
@@ -597,7 +598,7 @@ def test_enumerate_tls_result_ordering(monkeypatch) -> None:
             "negotiated_protocol": "TLSv1.2",
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "cipher": cipher,
             "supported": True,
@@ -941,10 +942,10 @@ def test_build_context_with_version() -> None:
     assert ctx.maximum_version == ssl.TLSVersion.TLSv1_2
 
 
-def test_build_context_with_cipher(monkeypatch) -> None:
+def test_build_context_with_cipher(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = []
 
-    def recorder(self, ciphers):
+    def recorder(self: Any, ciphers: str) -> None:
         calls.append(ciphers)
 
     monkeypatch.setattr(ssl.SSLContext, "set_ciphers", recorder)
@@ -959,10 +960,10 @@ def test_build_context_with_cipher(monkeypatch) -> None:
 
 
 @patch("ethscan.tls.socket.create_connection")
-def test_probe_returns_cipher(mock_create_connection) -> None:
+def test_probe_returns_cipher(mock_create_connection: Any) -> None:
     mock_sock = MagicMock()
     mock_create_connection.return_value.__enter__.return_value = mock_sock
-    mock_ctx = MagicMock()
+    mock_ctx: Any = MagicMock()
     mock_ssock = MagicMock()
     mock_ctx.wrap_socket.return_value.__enter__.return_value = mock_ssock
     mock_ssock.cipher.return_value = ("AES128-GCM-SHA256", "TLSv1.2")
@@ -975,10 +976,10 @@ def test_probe_returns_cipher(mock_create_connection) -> None:
 
 
 @patch("ethscan.tls.socket.create_connection")
-def test_probe_no_cipher_returns_none(mock_create_connection) -> None:
+def test_probe_no_cipher_returns_none(mock_create_connection: Any) -> None:
     mock_sock = MagicMock()
     mock_create_connection.return_value.__enter__.return_value = mock_sock
-    mock_ctx = MagicMock()
+    mock_ctx: Any = MagicMock()
     mock_ssock = MagicMock()
     mock_ctx.wrap_socket.return_value.__enter__.return_value = mock_ssock
     mock_ssock.cipher.return_value = None
@@ -989,9 +990,9 @@ def test_probe_no_cipher_returns_none(mock_create_connection) -> None:
 
 
 @patch("ethscan.tls.socket.create_connection")
-def test_probe_propagates_oserror(mock_create_connection) -> None:
+def test_probe_propagates_oserror(mock_create_connection: Any) -> None:
     mock_create_connection.side_effect = OSError("connection refused")
-    mock_ctx = MagicMock()
+    mock_ctx: Any = MagicMock()
     with pytest.raises(OSError):
         _probe("example.com", 443, mock_ctx, timeout=1.0)
 
@@ -1001,7 +1002,7 @@ def test_probe_propagates_oserror(mock_create_connection) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_probe_version_success(monkeypatch) -> None:
+def test_probe_version_success(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.tls._probe",
         lambda *a, **kw: ("AES128-GCM-SHA256", "TLSv1.2"),
@@ -1014,8 +1015,8 @@ def test_probe_version_success(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_probe_version_ssl_error(monkeypatch) -> None:
-    def raise_ssl(*args, **kwargs):
+def test_probe_version_ssl_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_ssl(*args: Any, **kwargs: Any) -> None:
         raise ssl.SSLError("SSLV3_ALERT_HANDSHAKE_FAILURE")
 
     monkeypatch.setattr("ethscan.tls._probe", raise_ssl)
@@ -1027,8 +1028,8 @@ def test_probe_version_ssl_error(monkeypatch) -> None:
     assert "SSLV3_ALERT_HANDSHAKE_FAILURE" in error
 
 
-def test_probe_version_oserror(monkeypatch) -> None:
-    def raise_os(*args, **kwargs):
+def test_probe_version_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_os(*args: Any, **kwargs: Any) -> None:
         raise OSError("connection refused")
 
     monkeypatch.setattr("ethscan.tls._probe", raise_os)
@@ -1042,7 +1043,7 @@ def test_probe_version_oserror(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_probe_cipher_success(monkeypatch) -> None:
+def test_probe_cipher_success(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "ethscan.tls._probe",
         lambda *a, **kw: ("AES128-GCM-SHA256", "TLSv1.2"),
@@ -1054,8 +1055,8 @@ def test_probe_cipher_success(monkeypatch) -> None:
     assert result["error"] is None
 
 
-def test_probe_cipher_ssl_error(monkeypatch) -> None:
-    def raise_ssl(*args, **kwargs):
+def test_probe_cipher_ssl_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_ssl(*args: Any, **kwargs: Any) -> None:
         raise ssl.SSLError("bad decrypt")
 
     monkeypatch.setattr("ethscan.tls._probe", raise_ssl)
@@ -1129,8 +1130,8 @@ def test_cipher_sort_key_unknown() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_enumerate_tls_note_versions_without_ciphers(monkeypatch) -> None:
-    def mock_probe_version(host, port, version, timeout=DEFAULT_TIMEOUT):
+def test_enumerate_tls_note_versions_without_ciphers(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "version": version.name,
             "supported": True,
@@ -1139,7 +1140,7 @@ def test_enumerate_tls_note_versions_without_ciphers(monkeypatch) -> None:
             "negotiated_protocol": "TLSv1",
         }
 
-    def mock_probe_cipher(host, port, cipher, timeout=DEFAULT_TIMEOUT):
+    def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, object]:
         return {
             "cipher": cipher,
             "supported": False,
@@ -1163,7 +1164,7 @@ def test_enumerate_tls_note_versions_without_ciphers(monkeypatch) -> None:
     assert any("no tested cipher succeeded" in note for note in notes)
 
 
-def test_build_context_default_version_unchanged(monkeypatch) -> None:
+def test_build_context_default_version_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
     ctx = _build_context()
     default = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     assert ctx.minimum_version == default.minimum_version
@@ -1241,7 +1242,7 @@ def test_format_tls_report_csv_non_dict_entries() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_enumerate_tls_aggregation_invariants(monkeypatch) -> None:
+def test_enumerate_tls_aggregation_invariants(monkeypatch: pytest.MonkeyPatch) -> None:
     """Lock the enumeration invariants against a hand-computed oracle.
 
     For every randomized combination of requested versions/ciphers and
@@ -1258,7 +1259,7 @@ def test_enumerate_tls_aggregation_invariants(monkeypatch) -> None:
     - ciphers list is sorted by _cipher_sort_key
     """
     import random
-    from typing import cast
+from typing import Any, Callable, cast
     from ethscan.tls import (
         TLS_VERSIONS,
         COMMON_CIPHERS,
@@ -1270,8 +1271,10 @@ def test_enumerate_tls_aggregation_invariants(monkeypatch) -> None:
 
     random.seed(20261127)
 
-    def _make_mocks(version_supported: dict[str, bool], cipher_supported: dict[str, bool]):
-        def mock_probe_version(host, port, version, timeout=5.0):
+    def _make_mocks(
+    version_supported: dict[str, bool], cipher_supported: dict[str, bool]
+) -> tuple[Callable[..., dict[str, object]], Callable[..., dict[str, object]]]:
+        def mock_probe_version(host: str, port: int, version: VersionSpec, timeout: float = 5.0) -> dict[str, object]:
             name = version.name if isinstance(version, ssl.TLSVersion) else str(version)
             supported = version_supported.get(name, False)
             return {
@@ -1282,7 +1285,7 @@ def test_enumerate_tls_aggregation_invariants(monkeypatch) -> None:
                 "negotiated_protocol": "TLSv1.2" if supported else None,
             }
 
-        def mock_probe_cipher(host, port, cipher, timeout=5.0):
+        def mock_probe_cipher(host: str, port: int, cipher: str, timeout: float = 5.0) -> dict[str, object]:
             supported = cipher_supported.get(cipher, False)
             return {
                 "cipher": cipher,

@@ -4,7 +4,7 @@ import socket
 import sys
 import threading
 import types
-from typing import Any, cast
+from typing import Any, cast, Literal
 
 import pytest
 
@@ -53,14 +53,14 @@ def test_default_subdomains_not_empty() -> None:
     assert "admin" in DEFAULT_SUBDOMAINS
 
 
-def test_load_subdomain_wordlist(tmp_path) -> None:
+def test_load_subdomain_wordlist(tmp_path: Any) -> None:
     wordlist_file = tmp_path / "subs.txt"
     wordlist_file.write_text("www\nmail\n\n# comment\napi\n")
     subs = load_subdomain_wordlist(str(wordlist_file))
     assert subs == ["www", "mail", "api"]
 
 
-def test_load_subdomain_wordlist_skips_empty_and_comments(tmp_path) -> None:
+def test_load_subdomain_wordlist_skips_empty_and_comments(tmp_path: Any) -> None:
     wordlist_file = tmp_path / "subs.txt"
     wordlist_file.write_text("\n\n# comment\n# another\n")
     subs = load_subdomain_wordlist(str(wordlist_file))
@@ -73,7 +73,7 @@ def test_resolve_subdomain_invalid() -> None:
     assert ip is None
 
 
-def test_resolve_subdomain_with_resolver_unavailable(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_unavailable(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.subdomains.DNS_AVAILABLE", False)
     subdomain, ip = resolve_subdomain(
         "nonexistent", "invalid.domain.tld", timeout=1.0, resolver="8.8.8.8"
@@ -93,7 +93,7 @@ def test_resolve_subdomain_with_a_label_that_holds_a_null_byte() -> None:
     assert ip is None
 
 
-def test_resolve_subdomain_restores_default_socket_timeout(monkeypatch) -> None:
+def test_resolve_subdomain_restores_default_socket_timeout(monkeypatch: Any) -> None:
     """resolve_subdomain restores the default socket timeout it temporarily set.
 
     The helper switches the process-wide default timeout for its own lookup and
@@ -101,7 +101,7 @@ def test_resolve_subdomain_restores_default_socket_timeout(monkeypatch) -> None:
     other) default timeout from this call.
     """
 
-    def blocked(*args, **kwargs):
+    def blocked(*args: Any, **kwargs: Any) -> None:
         raise socket.gaierror("blocked")
 
     monkeypatch.setattr("ethscan.subdomains.socket.gethostbyname", blocked)
@@ -133,7 +133,7 @@ def test_run_subdomains_offline_target() -> None:
         assert entry["ip"] is None
 
 
-def test_run_subdomains_with_resolver(monkeypatch) -> None:
+def test_run_subdomains_with_resolver(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.subdomains.DNS_AVAILABLE", False)
     results = run_subdomains(
         "nonexistent.invalid.domain.tld",
@@ -170,11 +170,13 @@ def test_run_subdomains_recursive_disabled_by_default() -> None:
     assert len(results["per_depth"]) == 1  # Only depth 0
 
 
-def test_run_subdomains_recursive_enabled(monkeypatch) -> None:
+def test_run_subdomains_recursive_enabled(monkeypatch: Any) -> None:
     # Mock resolve_subdomain to return IPs for specific subdomains
     call_count = {"count": 0}
 
-    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+    def mock_resolve_subdomain(
+        subdomain: str, domain: str, timeout: float = 2.0, resolver: Any = None
+    ) -> tuple[str, str | None]:
         call_count["count"] += 1
         # Return IP for www.example.com and dev.www.example.com
         hostname = f"{subdomain}.{domain}"
@@ -205,8 +207,10 @@ def test_run_subdomains_recursive_enabled(monkeypatch) -> None:
     assert results["resolved_count"] >= 1
 
 
-def test_run_subdomains_recursive_respects_max_depth(monkeypatch) -> None:
-    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+def test_run_subdomains_recursive_respects_max_depth(monkeypatch: Any) -> None:
+    def mock_resolve_subdomain(
+        subdomain: str, domain: str, timeout: float = 2.0, resolver: Any = None
+    ) -> tuple[str, str | None]:
         # Always return an IP so recursion continues
         return subdomain, "1.2.3.4"
 
@@ -223,8 +227,10 @@ def test_run_subdomains_recursive_respects_max_depth(monkeypatch) -> None:
     assert len(results["per_depth"]) == 2  # depths 0, 1
 
 
-def test_run_subdomains_recursive_stops_early_when_no_resolved(monkeypatch) -> None:
-    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+def test_run_subdomains_recursive_stops_early_when_no_resolved(monkeypatch: Any) -> None:
+    def mock_resolve_subdomain(
+        subdomain: str, domain: str, timeout: float = 2.0, resolver: Any = None
+    ) -> tuple[str, str | None]:
         # No IPs returned
         return subdomain, None
 
@@ -244,12 +250,14 @@ def test_run_subdomains_recursive_stops_early_when_no_resolved(monkeypatch) -> N
     assert results["per_depth"][3]["subdomains_tested"] == 0
 
 
-def test_run_subdomains_results_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+def test_run_subdomains_results_sorted_when_threads_complete_out_of_order(monkeypatch: Any) -> None:
     """``resolved``/``per_depth``/``all_results`` are hostname-ordered, not completion-ordered."""
     fast_done = threading.Event()
     release_slow = threading.Event()
 
-    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+    def mock_resolve_subdomain(
+        subdomain: str, domain: str, timeout: float = 2.0, resolver: Any = None
+    ) -> tuple[str, str | None]:
         if domain == "example.com" and subdomain == "zzz":
             fast_done.set()
             return "zzz", "1.1.1.1"
@@ -284,12 +292,14 @@ def test_run_subdomains_results_sorted_when_threads_complete_out_of_order(monkey
     assert section.index("aaa.example.com") < section.index("zzz.example.com")
 
 
-def test_run_subdomains_recursive_results_sorted_when_threads_complete_out_of_order(monkeypatch) -> None:
+def test_run_subdomains_recursive_results_sorted_when_threads_complete_out_of_order(monkeypatch: Any) -> None:
     """Recursive per-depth results and base-domain order are hostname-stable."""
     fast_done = threading.Event()
     release_slow = threading.Event()
 
-    def mock_resolve_subdomain(subdomain, domain, timeout=2.0, resolver=None):
+    def mock_resolve_subdomain(
+        subdomain: str, domain: str, timeout: float = 2.0, resolver: Any = None
+    ) -> tuple[str, str | None]:
         if domain == "example.com" and subdomain == "zzz":
             fast_done.set()
             return "zzz", "1.1.1.1"
@@ -580,7 +590,7 @@ def test_format_subdomains_report_csv_escaping() -> None:
 # dnspython availability branches (lines 12-13 and 100-108)
 # ---------------------------------------------------------------------------
 
-def test_dns_availability_flag_true(monkeypatch) -> None:
+def test_dns_availability_flag_true(monkeypatch: Any) -> None:
     """DNS_AVAILABLE is True when the dns package imports cleanly (lines 12-13)."""
     import types
     from importlib import reload
@@ -596,12 +606,12 @@ def test_dns_availability_flag_true(monkeypatch) -> None:
     dns_exception.DNSException = DNSException  # type: ignore[attr-defined]
 
     class Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             return []
 
     dns_resolver.Resolver = Resolver  # type: ignore[attr-defined]
@@ -628,7 +638,7 @@ def test_dns_availability_flag_true(monkeypatch) -> None:
         reload(sub)
 
 
-def test_dns_availability_flag_false(monkeypatch) -> None:
+def test_dns_availability_flag_false(monkeypatch: Any) -> None:
     """DNS_AVAILABLE is False when dns is not importable (the except branch)."""
     from importlib import reload
 
@@ -658,22 +668,22 @@ def test_dns_reload_tests_do_not_pollute_module() -> None:
     assert sub.dns is sys.modules["dns"]
 
 
-def test_resolve_subdomain_with_resolver_success(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_success(monkeypatch: Any) -> None:
     """resolve_subdomain uses the dnspython resolver path on success (lines 100-106)."""
 
     import ethscan.subdomains as sub
 
     class FakeRdata:
-        def __str__(self):
+        def __str__(self) -> str:
             return "1.2.3.4"
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> list[FakeRdata]:
             assert hostname == "www.example.com"
             assert rdtype == "A"
             assert self.nameservers == ["8.8.8.8"]
@@ -700,18 +710,18 @@ def test_resolve_subdomain_with_resolver_success(monkeypatch) -> None:
     assert ip == "1.2.3.4"
 
 
-def test_resolve_subdomain_with_resolver_dns_exception(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_dns_exception(monkeypatch: Any) -> None:
     """resolve_subdomain swallows dns.exception.DNSException (line 107-108)."""
 
     import ethscan.subdomains as sub
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             raise cast(Any, sub.dns).exception.DNSException("boom")
 
     fake_dns = types.ModuleType("dns")
@@ -735,18 +745,18 @@ def test_resolve_subdomain_with_resolver_dns_exception(monkeypatch) -> None:
     assert ip is None
 
 
-def test_resolve_subdomain_with_resolver_oserror(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_oserror(monkeypatch: Any) -> None:
     """resolve_subdomain swallows OSError from the dnspython path (line 107-108)."""
 
     import ethscan.subdomains as sub
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             raise OSError("network down")
 
     fake_dns = types.ModuleType("dns")
@@ -769,18 +779,18 @@ def test_resolve_subdomain_with_resolver_oserror(monkeypatch) -> None:
     assert ip is None
 
 
-def test_resolve_subdomain_with_resolver_valueerror(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_valueerror(monkeypatch: Any) -> None:
     """resolve_subdomain swallows ValueError from the dnspython path (line 107-108)."""
 
     import ethscan.subdomains as sub
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             raise ValueError("bad input")
 
     fake_dns = types.ModuleType("dns")
@@ -803,7 +813,7 @@ def test_resolve_subdomain_with_resolver_valueerror(monkeypatch) -> None:
     assert ip is None
 
 
-def test_resolve_subdomain_with_resolver_empty_answer_set(monkeypatch) -> None:
+def test_resolve_subdomain_with_resolver_empty_answer_set(monkeypatch: Any) -> None:
     """A dnspython answer set that is empty is a failed lookup, not a crash.
 
     ``str(answers[0])`` on an empty list raises ``IndexError``, which is not a
@@ -816,12 +826,12 @@ def test_resolve_subdomain_with_resolver_empty_answer_set(monkeypatch) -> None:
     import ethscan.subdomains as sub
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             return []
 
     fake_dns = types.ModuleType("dns")
@@ -851,21 +861,21 @@ ESCAPE_TYPES = [
 ]
 
 
-def _make_raising_resolver(exc):
+def _make_raising_resolver(exc: Any) -> Any:
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, hostname, rdtype):
+        def resolve(self, hostname: Any, rdtype: Any) -> Any:
             raise exc("boom")
 
     return FakeResolver
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch: Any, exc: Any) -> None:
     """resolve_subdomain returns (subdomain, None) instead of raising unlisted exceptions (line 106)."""
 
     import ethscan.subdomains as sub
@@ -890,11 +900,11 @@ def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch, exc) -> Non
     assert ip is None
 
 
-def test_subdomains_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_subdomains_transport_failure_is_reported_not_raised(monkeypatch: Any) -> None:
     """A failing name lookup is reported as unresolved, not raised."""
     import ethscan.subdomains
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.subdomains.socket.gethostbyname", boom)
@@ -911,11 +921,13 @@ def test_subdomains_transport_failure_is_reported_not_raised(monkeypatch) -> Non
 # ---------------------------------------------------------------------------
 
 
-def test_enumerate_depth_inner_future_failure_falls_back_to_label(monkeypatch) -> None:
+def test_enumerate_depth_inner_future_failure_falls_back_to_label(monkeypatch: Any) -> None:
     """When a future's result raises, the inner except records the label with no IP (lines 180-186)."""
     import ethscan.subdomains
 
-    def raising_resolve(subdomain, domain, timeout=2.0, resolver=None):
+    def raising_resolve(
+        subdomain: Any, domain: Any, timeout: Any = 2.0, resolver: Any = None
+    ) -> None:
         raise RuntimeError("worker exploded")
 
     monkeypatch.setattr("ethscan.subdomains.resolve_subdomain", raising_resolve)
@@ -931,20 +943,20 @@ def test_enumerate_depth_inner_future_failure_falls_back_to_label(monkeypatch) -
 class _FailingExecutor:
     """A ThreadPoolExecutor stand-in whose submit always raises."""
 
-    def __init__(self, max_workers=None, thread_name_prefix=""):
+    def __init__(self, max_workers: Any = None, thread_name_prefix: str = "") -> None:
         self.max_workers = max_workers
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         return self
 
-    def __exit__(self, exc_type, exc, tb):
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Literal[False]:
         return False
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(self, fn: Any, *args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("executor broken")
 
 
-def test_enumerate_depth_outer_executor_failure_falls_back_to_labels(monkeypatch) -> None:
+def test_enumerate_depth_outer_executor_failure_falls_back_to_labels(monkeypatch: Any) -> None:
     """When the executor itself fails, the outer except records every label with no IP (lines 187-192)."""
     import ethscan.subdomains
 
