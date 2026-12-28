@@ -15,7 +15,7 @@ replaced by a recorder that captures the ``max_workers`` actually passed).
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Any, cast
+from typing import Any, Literal, cast
 from unittest import mock
 
 import pytest
@@ -39,25 +39,31 @@ class _RecorderExecutor:
 
     last_max_workers: object = None
 
-    def __init__(self, max_workers, **kwargs):
+    def __init__(self, max_workers: object, **kwargs: object) -> None:
         type(self).last_max_workers = max_workers
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(self, fn: Any, *args: Any, **kwargs: Any) -> Future:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> _RecorderExecutor:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _mock_attempt(host, port, username, password, timeout):
+def _mock_attempt(
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    timeout: float,
+) -> dict[str, object]:
     return {
         "username": username,
         "password": password,
@@ -66,7 +72,7 @@ def _mock_attempt(host, port, username, password, timeout):
     }
 
 
-def _run(max_workers: object):
+def _run(max_workers: object) -> dict[str, object]:
     # Patch the globals that `run_brute` actually reads (run_brute.__globals__),
     # not `ethscan.brute` module attributes. test_brute.py's
     # test_paramiko_import_* reload ethscan.brute, creating a new module object,
