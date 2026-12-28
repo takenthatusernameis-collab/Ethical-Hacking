@@ -13,13 +13,15 @@ from __future__ import annotations
 
 import socket
 
+import pytest
+
 from ethscan.osdetect import probe_ack, probe_fin, probe_rst, run_osdetect
 
 
-def test_probe_rst_socket_creation_failure_covers_213_215(monkeypatch) -> None:
+def test_probe_rst_socket_creation_failure_covers_213_215(monkeypatch: pytest.MonkeyPatch) -> None:
     # socket.socket() raises before sock is assigned; sock stays None so the
     # finally guard `if sock is not None` is False and close is skipped (213->215).
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise OSError("no socket")
 
     monkeypatch.setattr(
@@ -35,9 +37,9 @@ def test_probe_rst_socket_creation_failure_covers_213_215(monkeypatch) -> None:
     assert "no socket" in str(res["error"])
 
 
-def test_probe_fin_socket_creation_failure_covers_253_255(monkeypatch) -> None:
+def test_probe_fin_socket_creation_failure_covers_253_255(monkeypatch: pytest.MonkeyPatch) -> None:
     # Same invariant as probe_rst for the FIN probe (253->255).
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise OSError("no socket")
 
     monkeypatch.setattr(
@@ -53,9 +55,9 @@ def test_probe_fin_socket_creation_failure_covers_253_255(monkeypatch) -> None:
     assert "no socket" in str(res["error"])
 
 
-def test_probe_ack_socket_creation_failure_covers_292_294(monkeypatch) -> None:
+def test_probe_ack_socket_creation_failure_covers_292_294(monkeypatch: pytest.MonkeyPatch) -> None:
     # Same invariant as probe_rst for the ACK probe (292->294).
-    def boom(*args, **kwargs):
+    def boom(*args: object, **kwargs: object) -> None:
         raise OSError("no socket")
 
     monkeypatch.setattr(
@@ -71,10 +73,10 @@ def test_probe_ack_socket_creation_failure_covers_292_294(monkeypatch) -> None:
     assert "no socket" in str(res["error"])
 
 
-def test_run_osdetect_future_failure_reported_covers_428_430(monkeypatch) -> None:
+def test_run_osdetect_future_failure_reported_covers_428_430(monkeypatch: pytest.MonkeyPatch) -> None:
     # A probe that raises is caught by the per-future except handler, which
     # looks up the port and appends a NO-RESPONSE probe (428-430).
-    def raising_probe(*args, **kwargs):
+    def raising_probe(*args: object, **kwargs: object) -> None:
         raise RuntimeError("probe boom")
 
     monkeypatch.setattr("ethscan.osdetect.probe_syn", raising_probe)

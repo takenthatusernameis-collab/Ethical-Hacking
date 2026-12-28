@@ -29,6 +29,7 @@ import struct
 from unittest.mock import patch
 
 import pytest
+from typing import Literal
 
 from ethscan.target import TargetSpecError
 
@@ -67,16 +68,16 @@ def test_send_recv_empty_request_skips_sendall() -> None:
     # 95->97: an empty request skips sock.sendall and goes straight to recv.
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> "FakeConn":
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: object) -> Literal[False]:
             return False
 
-        def sendall(self, data):  # pragma: no cover - must NOT be called
+        def sendall(self, data: bytes) -> None:  # pragma: no cover - must NOT be called
             raise AssertionError("sendall should not be called for empty request")
 
-        def recv(self, n):
+        def recv(self, n: int) -> bytes:
             return b"pong"
 
     with patch("ethscan.mongodb.socket.create_connection") as mock_create:
@@ -159,7 +160,7 @@ def test_parse_buildinfo_response_generic_field_truncated_string_content() -> No
 
 def test_run_mongodb_version_true_branch() -> None:
     # 313->315: buildinfo_data.get('version') is truthy
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         doc = b"\x02version\x00\x06\x00\x00\x005.0.0\x00"
         return _build_op_reply(doc), None
 
@@ -170,7 +171,7 @@ def test_run_mongodb_version_true_branch() -> None:
 
 def test_run_mongodb_version_false_branch() -> None:
     # 313->316: buildinfo_data.get('version') is falsy (empty dict)
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         # Valid response but no version field
         doc = b"\x02sysInfo\x00\x0c\x00\x00\x00Linux x86_64\x00"
         return _build_op_reply(doc), None
@@ -182,7 +183,7 @@ def test_run_mongodb_version_false_branch() -> None:
 
 def test_run_mongodb_resp_falsy_branch() -> None:
     # 310->316: resp is falsy (empty bytes)
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         return b"", None
 
     result = run_mongodb("localhost", connector=connector)
@@ -192,7 +193,7 @@ def test_run_mongodb_resp_falsy_branch() -> None:
 
 def test_run_mongodb_exception_branch() -> None:
     # 305->320: exception during _send_recv
-    def connector(host, port, request, timeout):
+    def connector(host: str, port: int, request: bytes, timeout: float) -> tuple[bytes | None, str | None]:
         raise ConnectionError("network down")
 
     result = run_mongodb("localhost", connector=connector)

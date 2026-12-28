@@ -16,7 +16,7 @@ the ``max_workers`` actually passed).
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Any, cast
+from typing import Any, Literal, cast
 from unittest import mock
 
 import pytest
@@ -40,33 +40,33 @@ class _RecorderExecutor:
 
     last_max_workers: object = None
 
-    def __init__(self, max_workers, **kwargs):
+    def __init__(self, max_workers: object, **kwargs: object) -> None:
         type(self).last_max_workers = max_workers
 
-    def submit(self, fn, *args, **kwargs):
+    def submit(self, fn: Any, *args: Any, **kwargs: Any) -> Future:
         fut: Future = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
-    def __enter__(self):
+    def __enter__(self) -> "_RecorderExecutor":
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: Any) -> Literal[False]:
         return False
 
-    def shutdown(self, wait=True):
+    def shutdown(self, wait: bool = True) -> None:
         pass
 
 
-def _fake_resolve_a(domain, timeout=2.0):
+def _fake_resolve_a(domain: str, timeout: float = 2.0) -> list[str]:
     return ["192.0.2.1"]
 
 
-def _fake_resolve_aaaa(domain, timeout=2.0):
+def _fake_resolve_aaaa(domain: str, timeout: float = 2.0) -> list[str]:
     return []
 
 
-def _run(workers: object):
+def _run(workers: object) -> Any:
     # Patch the globals that `run_dns` actually reads (run_dns.__globals__),
     # not `ethscan.dns` module attributes. test_dns.py's
     # test_* reload ethscan.dns, creating a new module object,
