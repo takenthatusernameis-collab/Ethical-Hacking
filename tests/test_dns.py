@@ -109,11 +109,11 @@ def test_format_dns_report_markdown_empty_records() -> None:
     assert "*No records found*" in output
 
 
-def test_run_dns_offline_basic(monkeypatch) -> None:
-    def mock_resolve_a(domain, timeout=2.0):
+def test_run_dns_offline_basic(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         return ["93.184.216.34"]
 
-    def mock_resolve_aaaa(domain, timeout=2.0):
+    def mock_resolve_aaaa(domain: Any, timeout: Any=2.0) -> Any:
         return ["2606:2800:220:1:248:1893:25c8:1946"]
 
     monkeypatch.setattr("ethscan.dns.resolve_a_records", mock_resolve_a)
@@ -128,8 +128,8 @@ def test_run_dns_offline_basic(monkeypatch) -> None:
     assert results["dnspython_available"] is False
 
 
-def test_run_dns_unknown_types_ignored(monkeypatch) -> None:
-    def mock_resolve_a(domain, timeout=2.0):
+def test_run_dns_unknown_types_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         return ["93.184.216.34"]
 
     monkeypatch.setattr("ethscan.dns.resolve_a_records", mock_resolve_a)
@@ -149,7 +149,7 @@ def test_resolve_aaaa_records_offline() -> None:
     assert results == []
 
 
-def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
+def test_resolve_a_records_restores_default_socket_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_a_records restores the default socket timeout it temporarily set.
 
     The helper switches the process-wide default timeout for its own lookup and
@@ -157,7 +157,7 @@ def test_resolve_a_records_restores_default_socket_timeout(monkeypatch) -> None:
     other) default timeout from this call.
     """
 
-    def blocked(*args, **kwargs):
+    def blocked(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("blocked")
 
     monkeypatch.setattr("ethscan.dns.socket.getaddrinfo", blocked)
@@ -250,19 +250,19 @@ def test_format_dns_report_csv_multiple_types() -> None:
     assert "example.com,example.com,NS,ns2.example.com" in lines
 
 
-def test_run_dns_workers_sequential(monkeypatch) -> None:
+def test_run_dns_workers_sequential(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that workers=1 runs sequentially (order preserved)."""
     call_order = []
 
-    def mock_resolve_a(domain, timeout=2.0):
+    def mock_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         call_order.append(("A", timeout))
         return ["1.2.3.4"]
 
-    def mock_resolve_aaaa(domain, timeout=2.0):
+    def mock_resolve_aaaa(domain: Any, timeout: Any=2.0) -> Any:
         call_order.append(("AAAA", timeout))
         return ["2001:db8::1"]
 
-    def mock_resolve_with_dnspython(domain, record_type, timeout=2.0):
+    def mock_resolve_with_dnspython(domain: Any, record_type: Any, timeout: Any=2.0) -> Any:
         call_order.append((record_type, timeout))
         return [f"mocked-{record_type}"]
 
@@ -291,15 +291,15 @@ def test_run_dns_workers_sequential(monkeypatch) -> None:
     assert list(results["records"].keys()) == ["A", "AAAA", "MX"]
 
 
-def test_run_dns_invalid_workers_falls_back_to_one(monkeypatch) -> None:
+def test_run_dns_invalid_workers_falls_back_to_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns falls back to workers=1 when int(workers) raises (lines 178-181)."""
     call_order = []
 
-    def mock_resolve_a(domain, timeout=2.0):
+    def mock_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         call_order.append(("A", timeout))
         return ["1.2.3.4"]
 
-    def mock_resolve_with_dnspython(domain, record_type, timeout=2.0):
+    def mock_resolve_with_dnspython(domain: Any, record_type: Any, timeout: Any=2.0) -> Any:
         call_order.append((record_type, timeout))
         return [f"mocked-{record_type}"]
 
@@ -320,22 +320,22 @@ def test_run_dns_invalid_workers_falls_back_to_one(monkeypatch) -> None:
     assert results["records"]["MX"] == ["mocked-MX"]
 
 
-def test_run_dns_workers_parallel(monkeypatch) -> None:
+def test_run_dns_workers_parallel(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that workers>1 runs in parallel (all record types processed)."""
     call_order = []
     call_lock = threading.Lock()
 
-    def mock_resolve_a(domain, timeout=2.0):
+    def mock_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         with call_lock:
             call_order.append(("A", timeout))
         return ["1.2.3.4"]
 
-    def mock_resolve_aaaa(domain, timeout=2.0):
+    def mock_resolve_aaaa(domain: Any, timeout: Any=2.0) -> Any:
         with call_lock:
             call_order.append(("AAAA", timeout))
         return ["2001:db8::1"]
 
-    def mock_resolve_with_dnspython(domain, record_type, timeout=2.0):
+    def mock_resolve_with_dnspython(domain: Any, record_type: Any, timeout: Any=2.0) -> Any:
         with call_lock:
             call_order.append((record_type, timeout))
         return [f"mocked-{record_type}"]
@@ -403,7 +403,7 @@ def test_resolve_with_dnspython_unavailable() -> None:
         dns_mod.DNS_AVAILABLE = original
 
 
-def _install_fake_dns(monkeypatch, resolver_resolve, dns_exception=None):
+def _install_fake_dns(monkeypatch: pytest.MonkeyPatch, resolver_resolve: Any, dns_exception: Any=None) -> Any:
     """Inject a fake dns package into ethscan.dns so dnspython paths are testable."""
     import types
 
@@ -419,12 +419,12 @@ def _install_fake_dns(monkeypatch, resolver_resolve, dns_exception=None):
     fake_dns.exception.DNSException = dns_exception or DNSException
 
     class FakeResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
-            self.nameservers = []
+            self.nameservers: list[Any] = []
 
-        def resolve(self, domain, rdtype):
+        def resolve(self, domain: Any, rdtype: Any) -> Any:
             return resolver_resolve(domain, rdtype, self)
 
     fake_dns.resolver.Resolver = FakeResolver
@@ -432,19 +432,19 @@ def _install_fake_dns(monkeypatch, resolver_resolve, dns_exception=None):
     monkeypatch.setattr(dns_mod, "DNS_AVAILABLE", True)
 
 
-def test_resolve_with_dnspython_success(monkeypatch) -> None:
+def test_resolve_with_dnspython_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_with_dnspython returns sorted unique rdata strings (lines 100-105)."""
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         assert domain == "example.com"
         assert rdtype == "MX"
         assert self.timeout == 1.0
         assert self.lifetime == 1.0
 
         class Rdata:
-            def __str__(self_):
+            def __str__(self_: Any) -> Any:
                 return self_.value
 
-            def __init__(self_, value):
+            def __init__(self_: Any, value: Any) -> None:
                 self_.value = value
 
         return [Rdata("mail.example.com"), Rdata("mail.example.com"), Rdata("mail2.example.com")]
@@ -456,12 +456,12 @@ def test_resolve_with_dnspython_success(monkeypatch) -> None:
     assert result == ["mail.example.com", "mail2.example.com"]
 
 
-def test_resolve_with_dnspython_dns_exception(monkeypatch) -> None:
+def test_resolve_with_dnspython_dns_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_with_dnspython swallows dns.exception.DNSException (line 106-107)."""
     class MyDNSException(Exception):
         pass
 
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise MyDNSException("boom")
 
     _install_fake_dns(monkeypatch, fake_resolve, dns_exception=MyDNSException)
@@ -470,9 +470,9 @@ def test_resolve_with_dnspython_dns_exception(monkeypatch) -> None:
     assert dns_mod.resolve_with_dnspython("example.com", "MX", 0.1) == []
 
 
-def test_resolve_with_dnspython_oserror(monkeypatch) -> None:
+def test_resolve_with_dnspython_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_with_dnspython swallows OSError (line 106-107)."""
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise OSError("network down")
 
     _install_fake_dns(monkeypatch, fake_resolve)
@@ -481,9 +481,9 @@ def test_resolve_with_dnspython_oserror(monkeypatch) -> None:
     assert dns_mod.resolve_with_dnspython("example.com", "MX", 0.1) == []
 
 
-def test_resolve_with_dnspython_valueerror(monkeypatch) -> None:
+def test_resolve_with_dnspython_valueerror(monkeypatch: pytest.MonkeyPatch) -> None:
     """resolve_with_dnspython swallows ValueError (line 106-107)."""
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise ValueError("bad input")
 
     _install_fake_dns(monkeypatch, fake_resolve)
@@ -492,18 +492,18 @@ def test_resolve_with_dnspython_valueerror(monkeypatch) -> None:
     assert dns_mod.resolve_with_dnspython("example.com", "MX", 0.1) == []
 
 
-def test_run_dns_custom_server_success(monkeypatch) -> None:
+def test_run_dns_custom_server_success(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns uses the custom-server dnspython path (lines 145-152)."""
     seen = {}
 
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         seen["domain"] = domain
         seen["rdtype"] = rdtype
         seen["nameservers"] = self.nameservers
         seen["timeout"] = self.timeout
 
         class Rdata:
-            def __str__(self_):
+            def __str__(self_: Any) -> Any:
                 return "mocked.example.com"
 
         return [Rdata()]
@@ -518,12 +518,12 @@ def test_run_dns_custom_server_success(monkeypatch) -> None:
     assert results["dnspython_available"] is True
 
 
-def test_run_dns_custom_server_dns_exception(monkeypatch) -> None:
+def test_run_dns_custom_server_dns_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns custom-server path swallows DNSException (lines 153-154)."""
     class MyDNSException(Exception):
         pass
 
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise MyDNSException("boom")
 
     _install_fake_dns(monkeypatch, fake_resolve, dns_exception=MyDNSException)
@@ -533,9 +533,9 @@ def test_run_dns_custom_server_dns_exception(monkeypatch) -> None:
     assert results["records"]["MX"] == []
 
 
-def test_run_dns_custom_server_oserror(monkeypatch) -> None:
+def test_run_dns_custom_server_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns custom-server path swallows OSError (lines 153-154)."""
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise OSError("network down")
 
     _install_fake_dns(monkeypatch, fake_resolve)
@@ -545,9 +545,9 @@ def test_run_dns_custom_server_oserror(monkeypatch) -> None:
     assert results["records"]["MX"] == []
 
 
-def test_run_dns_custom_server_valueerror(monkeypatch) -> None:
+def test_run_dns_custom_server_valueerror(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns custom-server path swallows ValueError (lines 153-154)."""
-    def fake_resolve(domain, rdtype, self):
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise ValueError("bad input")
 
     _install_fake_dns(monkeypatch, fake_resolve)
@@ -557,7 +557,7 @@ def test_run_dns_custom_server_valueerror(monkeypatch) -> None:
     assert results["records"]["MX"] == []
 
 
-def test_run_dns_dnspython_unavailable_returns_empty(monkeypatch) -> None:
+def test_run_dns_dnspython_unavailable_returns_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns returns [] for non-A/AAAA types when DNS_AVAILABLE is False (lines 157-158)."""
     monkeypatch.setattr("ethscan.dns.DNS_AVAILABLE", False)
 
@@ -567,11 +567,11 @@ def test_run_dns_dnspython_unavailable_returns_empty(monkeypatch) -> None:
     assert results["dnspython_available"] is False
 
 
-def test_run_dns_dnspython_path_without_server(monkeypatch) -> None:
+def test_run_dns_dnspython_path_without_server(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns delegates to resolve_with_dnspython when DNS_AVAILABLE and no server (line 156)."""
     calls = []
 
-    def fake_resolve_with_dnspython(domain, record_type, timeout=2.0):
+    def fake_resolve_with_dnspython(domain: Any, record_type: Any, timeout: Any=2.0) -> Any:
         calls.append((domain, record_type, timeout))
         return [f"r:{record_type}"]
 
@@ -586,7 +586,7 @@ def test_run_dns_dnspython_path_without_server(monkeypatch) -> None:
     assert results["dnspython_available"] is True
 
 
-def test_dns_availability_flag_true(monkeypatch) -> None:
+def test_dns_availability_flag_true(monkeypatch: pytest.MonkeyPatch) -> None:
     """DNS_AVAILABLE is True when the dns package imports cleanly (lines 11-12)."""
     import sys
     import types
@@ -605,10 +605,10 @@ def test_dns_availability_flag_true(monkeypatch) -> None:
     dns_exception.DNSException = DNSException  # type: ignore[attr-defined]
 
     class Resolver:
-        def __init__(self):
+        def __init__(self) -> None:
             pass
 
-        def resolve(self, domain, rdtype):
+        def resolve(self, domain: Any, rdtype: Any) -> Any:
             return []
 
     dns_resolver.Resolver = Resolver  # type: ignore[attr-defined]
@@ -646,15 +646,15 @@ ESCAPE_TYPES = [
 ]
 
 
-def _make_raise_resolve(exc):
-    def fake_resolve(domain, rdtype, self):
+def _make_raise_resolve(exc: Any) -> Any:
+    def fake_resolve(domain: Any, rdtype: Any, self: Any) -> Any:
         raise exc("boom")
 
     return fake_resolve
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """resolve_with_dnspython returns [] instead of raising IndexError/AttributeError/KeyError (line 107)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod
@@ -663,7 +663,7 @@ def test_resolve_with_dnspython_swallows_unlisted_exceptions(monkeypatch, exc) -
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """run_dns dnspython path (no server) returns [] for MX on unlisted exceptions (line 156)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod
@@ -673,7 +673,7 @@ def test_run_dns_mx_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
 
 
 @pytest.mark.parametrize("exc", ESCAPE_TYPES)
-def test_run_dns_custom_server_swallows_unlisted_exceptions(monkeypatch, exc) -> None:
+def test_run_dns_custom_server_swallows_unlisted_exceptions(monkeypatch: pytest.MonkeyPatch, exc: Any) -> None:
     """run_dns custom-server dnspython path returns [] for MX on unlisted exceptions (line 154)."""
     _install_fake_dns(monkeypatch, _make_raise_resolve(exc))
     import ethscan.dns as dns_mod
@@ -684,7 +684,7 @@ def test_run_dns_custom_server_swallows_unlisted_exceptions(monkeypatch, exc) ->
     assert results["records"]["MX"] == []
 
 
-def test_dns_availability_flag_false(monkeypatch) -> None:
+def test_dns_availability_flag_false(monkeypatch: pytest.MonkeyPatch) -> None:
     """DNS_AVAILABLE is False when dns is not importable (the except branch)."""
     import sys
     from importlib import reload
@@ -716,11 +716,11 @@ def test_dns_reload_tests_do_not_pollute_module() -> None:
     assert dns_mod.dns is sys.modules["dns"]
 
 
-def test_dns_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_dns_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failing stdlib resolution is reported as empty records, not raised."""
     import ethscan.dns
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.dns.socket.getaddrinfo", boom)
@@ -730,17 +730,17 @@ def test_dns_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert isinstance(results, dict)
     assert results["records"]["A"] == []
 
-def test_run_dns_server_without_dnspython_returns_empty(monkeypatch) -> None:
+def test_run_dns_server_without_dnspython_returns_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.dns as dns_mod
     monkeypatch.setattr(dns_mod, "DNS_AVAILABLE", False)
     data = cast(dict[str, Any], dns_mod.run_dns("example.com", record_types=["MX"], server="8.8.8.8"))
     assert data["records"]["MX"] == []
 
 
-def test_run_dns_resolver_unexpected_exception_is_swallowed(monkeypatch) -> None:
+def test_run_dns_resolver_unexpected_exception_is_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_dns swallows an unexpected exception raised inside resolve_type (lines 172-173)."""
 
-    def raising_resolve_a(domain, timeout=2.0):
+    def raising_resolve_a(domain: Any, timeout: Any=2.0) -> Any:
         raise RuntimeError("unexpected resolver failure")
 
     monkeypatch.setattr("ethscan.dns.resolve_a_records", raising_resolve_a)
@@ -829,25 +829,25 @@ def test_format_dns_report_csv_non_dict() -> None:
 
 
 class _RaisingFuture:
-    def result(self):
+    def result(self) -> Any:
         raise RuntimeError("boom")
 
 
 class _RaisingExecutor:
-    def __init__(self, *a, **k):
+    def __init__(self, *a: Any, **k: Any) -> None:
         pass
 
-    def __enter__(self):
+    def __enter__(self) -> Any:
         return self
 
-    def __exit__(self, *a):
+    def __exit__(self, *a: Any) -> Any:
         return False
 
-    def submit(self, fn, *a, **k):
+    def submit(self, fn: Any, *a: Any, **k: Any) -> Any:
         return _RaisingFuture()
 
 
-def test_run_dns_parallel_future_result_raises(monkeypatch) -> None:
+def test_run_dns_parallel_future_result_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dns.ThreadPoolExecutor", _RaisingExecutor)
     results = cast(dict[str, Any], run_dns("example.com", record_types=["A", "MX"], timeout=1.0, workers=2))
     assert results["records"]["A"] == []
@@ -855,11 +855,11 @@ def test_run_dns_parallel_future_result_raises(monkeypatch) -> None:
 
 
 class _ExplodingExecutor:
-    def __init__(self, *a, **k):
+    def __init__(self, *a: Any, **k: Any) -> None:
         raise RuntimeError("boom")
 
 
-def test_run_dns_parallel_executor_raises(monkeypatch) -> None:
+def test_run_dns_parallel_executor_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.dns.ThreadPoolExecutor", _ExplodingExecutor)
     results = cast(dict[str, Any], run_dns("example.com", record_types=["A", "MX"], timeout=1.0, workers=2))
     assert results["records"]["A"] == []

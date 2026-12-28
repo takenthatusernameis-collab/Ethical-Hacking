@@ -343,7 +343,7 @@ def test_format_completion_report_csv_escaping() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _run_completion_cli(args: list):
+def _run_completion_cli(args: list) -> Any:
     return CliRunner().invoke(cli, ["completion"] + args)
 
 
@@ -418,7 +418,7 @@ def test_completion_cli_deprecated_format_still_produces_report() -> None:
     assert '"shell": "bash"' in result.output
 
 
-def test_completion_cli_out_writes_raw_script(tmp_path) -> None:
+def test_completion_cli_out_writes_raw_script(tmp_path: Path) -> None:
     out = tmp_path / "comp.bash"
     result = _run_completion_cli(["bash", "--out", str(out)])
     assert result.exit_code == 0, result.output
@@ -428,7 +428,7 @@ def test_completion_cli_out_writes_raw_script(tmp_path) -> None:
     assert not content.lstrip().startswith("{")
 
 
-def test_completion_cli_out_with_output_format_writes_report(tmp_path) -> None:
+def test_completion_cli_out_with_output_format_writes_report(tmp_path: Path) -> None:
     out = tmp_path / "comp.json"
     result = _run_completion_cli(["bash", "--output-format", "json", "--out", str(out)])
     assert result.exit_code == 0, result.output
@@ -447,7 +447,7 @@ def _run_completion_install_cli(args: list) -> Any:
     return CliRunner().invoke(cli, ["completion", "--install"] + args)
 
 
-def _monkeypatch_home(monkeypatch, fake_home: Path) -> None:
+def _monkeypatch_home(monkeypatch: pytest.MonkeyPatch, fake_home: Path) -> None:
     """Monkeypatch os.path.expanduser to use a fake home directory."""
     import os
 
@@ -463,7 +463,7 @@ def _monkeypatch_home(monkeypatch, fake_home: Path) -> None:
     monkeypatch.setattr(os.path, "expanduser", fake_expanduser)
 
 
-def test_completion_install_auto_detect_json(monkeypatch, tmp_path) -> None:
+def test_completion_install_auto_detect_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with auto-detect shell (via SHELL env var) and JSON output."""
     # Set up a fake home directory and SHELL
     fake_home = tmp_path / "home"
@@ -488,7 +488,7 @@ def test_completion_install_auto_detect_json(monkeypatch, tmp_path) -> None:
     assert "_ethscan_completion" in script_path.read_text()
 
 
-def test_completion_install_explicit_shell_json(monkeypatch, tmp_path) -> None:
+def test_completion_install_explicit_shell_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with explicit --shell option and JSON output."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -510,7 +510,7 @@ def test_completion_install_explicit_shell_json(monkeypatch, tmp_path) -> None:
     assert "compdef" in script_path.read_text()
 
 
-def test_completion_install_fish(monkeypatch, tmp_path) -> None:
+def test_completion_install_fish(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install for fish shell."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -528,7 +528,7 @@ def test_completion_install_fish(monkeypatch, tmp_path) -> None:
     assert parsed["installed"] is True
 
 
-def test_completion_install_already_installed(monkeypatch, tmp_path) -> None:
+def test_completion_install_already_installed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install when already installed (idempotent)."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -551,7 +551,7 @@ def test_completion_install_already_installed(monkeypatch, tmp_path) -> None:
     assert parsed2["already_installed"] is True
 
 
-def test_completion_install_ignores_commented_source_line(monkeypatch, tmp_path) -> None:
+def test_completion_install_ignores_commented_source_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A commented-out source line does not count as installed.
 
     Regression: the already-installed check was a substring test, so an RC
@@ -589,7 +589,7 @@ def test_completion_install_ignores_commented_source_line(monkeypatch, tmp_path)
 
 
 def test_completion_install_ignores_longer_filename_with_same_prefix(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A source line for a longer filename sharing the prefix is not a match.
 
@@ -617,7 +617,7 @@ def test_completion_install_ignores_longer_filename_with_same_prefix(
     assert "source ~/.ethscan_complete.bash" in rc_lines
 
 
-def test_completion_install_recognizes_indented_source_line(monkeypatch, tmp_path) -> None:
+def test_completion_install_recognizes_indented_source_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An indented source line with trailing whitespace counts as installed.
 
     Pins the other side of the line-exact check: surrounding whitespace is
@@ -640,7 +640,7 @@ def test_completion_install_recognizes_indented_source_line(monkeypatch, tmp_pat
     assert (fake_home / ".bashrc").read_text(encoding="utf-8") == original
 
 
-def test_completion_install_same_prog_rerun_updates_nothing(monkeypatch, tmp_path) -> None:
+def test_completion_install_same_prog_rerun_updates_nothing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A byte-identical re-run reports no script update and rewrites nothing.
 
     Pins the honest contract: ``script_updated`` is False and the plain
@@ -682,7 +682,7 @@ def test_completion_install_same_prog_rerun_updates_nothing(monkeypatch, tmp_pat
 
 
 def test_completion_install_changed_prog_name_reports_script_regenerated(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Re-running with a different ``--prog-name`` regenerates the script.
 
@@ -760,7 +760,7 @@ def test_completion_install_changed_prog_name_reports_script_regenerated(
     assert script_path.read_bytes() == second_bytes
 
 
-def test_completion_install_honors_config_file_fmt(monkeypatch, tmp_path) -> None:
+def test_completion_install_honors_config_file_fmt(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A config-file ``fmt`` (click DEFAULT_MAP) selects the install report
     format.
 
@@ -788,7 +788,7 @@ def test_completion_install_honors_config_file_fmt(monkeypatch, tmp_path) -> Non
 
 
 def test_completion_install_writes_through_symlinked_script_path(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A symlinked completion script path is resolved and its target is
     updated in place; the link itself is preserved (never detached).
@@ -824,7 +824,7 @@ def test_completion_install_writes_through_symlinked_script_path(
 
 
 def test_completion_install_creates_target_for_dangling_symlinked_script(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A dangling symlinked script path gets its target created; exit 0.
 
@@ -856,7 +856,7 @@ def test_completion_install_creates_target_for_dangling_symlinked_script(
 
 
 def test_completion_install_creates_missing_parent_for_symlinked_script(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A symlinked script path whose target's parent directory does not exist
     still installs: the parent is created and the target is written through
@@ -890,7 +890,7 @@ def test_completion_install_creates_missing_parent_for_symlinked_script(
 
 
 def test_completion_install_appends_through_symlinked_rc_file(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A symlinked RC file has the source line appended to its target.
 
@@ -921,7 +921,7 @@ def test_completion_install_appends_through_symlinked_rc_file(
 
 
 def test_completion_install_symlinked_script_to_directory_rejected(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A symlink whose target is a directory is rejected as a usage error.
 
@@ -949,7 +949,7 @@ def test_completion_install_symlinked_script_to_directory_rejected(
 
 
 def test_completion_install_script_updated_in_markdown_and_csv_reports(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """The markdown/CSV install reports carry the ``script_updated`` field."""
     fake_home = tmp_path / "home"
@@ -997,7 +997,7 @@ def test_completion_install_script_updated_in_markdown_and_csv_reports(
 
 
 def test_completion_install_rejects_leading_hyphen_prog_name(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A leading hyphen is refused before any script or RC file is written.
 
@@ -1029,7 +1029,7 @@ def test_completion_install_rejects_leading_hyphen_prog_name(
     assert not (fake_home / ".bashrc").exists()
 
 
-def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:
+def test_completion_install_invalid_shell(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with invalid shell."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1041,7 +1041,7 @@ def test_completion_install_invalid_shell(monkeypatch, tmp_path) -> None:
     assert "Unsupported shell" in result.output or "not one of" in result.output
 
 
-def test_completion_install_rc_file_is_directory_is_usage_error(monkeypatch, tmp_path) -> None:
+def test_completion_install_rc_file_is_directory_is_usage_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An RC path that is a directory is refused as a usage error (exit 2).
 
     Regression: ``install_completion`` raised ``IsADirectoryError`` from
@@ -1061,7 +1061,7 @@ def test_completion_install_rc_file_is_directory_is_usage_error(monkeypatch, tmp
     assert ".bashrc" in result.output
 
 
-def test_completion_install_non_utf8_rc_file_succeeds(monkeypatch, tmp_path) -> None:
+def test_completion_install_non_utf8_rc_file_succeeds(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """An RC file with non-UTF-8 bytes installs instead of failing to decode.
 
     Regression: ``install_completion`` read the RC file with strict locale
@@ -1097,7 +1097,7 @@ def test_completion_install_non_utf8_rc_file_succeeds(monkeypatch, tmp_path) -> 
     assert json.loads(result2.output)["already_installed"] is True
 
 
-def test_completion_install_script_path_is_directory_is_usage_error(monkeypatch, tmp_path) -> None:
+def test_completion_install_script_path_is_directory_is_usage_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """A script path that is a directory is refused as a usage error (exit 2).
 
     Regression: writing the completion script raised ``IsADirectoryError``
@@ -1115,7 +1115,7 @@ def test_completion_install_script_path_is_directory_is_usage_error(monkeypatch,
     assert ".ethscan_complete.bash" in result.output
 
 
-def test_completion_install_markdown_output(monkeypatch, tmp_path) -> None:
+def test_completion_install_markdown_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with markdown output."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1129,7 +1129,7 @@ def test_completion_install_markdown_output(monkeypatch, tmp_path) -> None:
     assert "bash" in result.output
 
 
-def test_completion_install_csv_output(monkeypatch, tmp_path) -> None:
+def test_completion_install_csv_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with CSV output."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1144,7 +1144,7 @@ def test_completion_install_csv_output(monkeypatch, tmp_path) -> None:
     assert "shell,bash" in lines
 
 
-def test_completion_install_with_out_file(monkeypatch, tmp_path) -> None:
+def test_completion_install_with_out_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install with --out file."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1161,7 +1161,7 @@ def test_completion_install_with_out_file(monkeypatch, tmp_path) -> None:
     assert parsed["shell"] == "bash"
 
 
-def test_completion_install_default_output_is_human_message(monkeypatch, tmp_path) -> None:
+def test_completion_install_default_output_is_human_message(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """``--install`` with no format emits the human-readable message, not JSON.
 
     Regression: previously the deprecated ``--format`` default of "json" leaked
@@ -1179,7 +1179,7 @@ def test_completion_install_default_output_is_human_message(monkeypatch, tmp_pat
     assert result.output.strip() == "Completion for bash installed successfully."
 
 
-def test_completion_install_out_default_writes_human_message(monkeypatch, tmp_path) -> None:
+def test_completion_install_out_default_writes_human_message(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """``--install --out`` with no format writes the human-readable message.
 
     Regression: previously ``--install --out FILE`` (no format) wrote the
@@ -1204,7 +1204,7 @@ def test_completion_install_out_default_writes_human_message(monkeypatch, tmp_pa
     assert out_file.read_text().strip() == "Completion for bash installed successfully."
 
 
-def test_completion_install_out_explicit_format_writes_report(monkeypatch, tmp_path) -> None:
+def test_completion_install_out_explicit_format_writes_report(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """``--install --out FILE --output-format json`` writes the JSON report."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1231,7 +1231,7 @@ def test_completion_install_out_explicit_format_writes_report(monkeypatch, tmp_p
     assert "message" in parsed
 
 
-def test_completion_install_explicit_format_alias_json(monkeypatch, tmp_path) -> None:
+def test_completion_install_explicit_format_alias_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """``--install --format json`` (deprecated alias, explicit) still emits JSON."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1247,7 +1247,7 @@ def test_completion_install_explicit_format_alias_json(monkeypatch, tmp_path) ->
 
 
 def test_completion_install_explicit_positional_bash_overrides_detection(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """An explicit positional shell must be honored, not treated as auto-detect.
 
@@ -1267,7 +1267,7 @@ def test_completion_install_explicit_positional_bash_overrides_detection(
 
 
 def test_completion_install_no_shell_auto_detects_from_env(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Without an explicit shell, --install should auto-detect from $SHELL."""
     fake_home = tmp_path / "home"
@@ -1282,7 +1282,7 @@ def test_completion_install_no_shell_auto_detects_from_env(
     assert "bash" not in result.output
 
 
-def test_completion_install_no_shell_env(monkeypatch, tmp_path) -> None:
+def test_completion_install_no_shell_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Test --install when SHELL env var is not set and no --shell given."""
     fake_home = tmp_path / "home"
     fake_home.mkdir()
@@ -1408,7 +1408,7 @@ def test_format_uninstall_report_csv() -> None:
     assert "script_removed,true" in lines
 
 
-def test_uninstall_completion_removes_script_and_rc_line(monkeypatch, tmp_path) -> None:
+def test_uninstall_completion_removes_script_and_rc_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1429,7 +1429,7 @@ def test_uninstall_completion_removes_script_and_rc_line(monkeypatch, tmp_path) 
     assert "source ~/.ethscan_complete.bash" not in "\n".join(remaining)
 
 
-def test_uninstall_completion_already_uninstalled(monkeypatch, tmp_path) -> None:
+def test_uninstall_completion_already_uninstalled(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1444,7 +1444,7 @@ def test_uninstall_completion_already_uninstalled(monkeypatch, tmp_path) -> None
     assert rc.read_text(encoding="utf-8") == "# unrelated only\n"
 
 
-def test_uninstall_completion_script_removed_false_when_no_script(monkeypatch, tmp_path) -> None:
+def test_uninstall_completion_script_removed_false_when_no_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1464,13 +1464,13 @@ def test_uninstall_completion_unsupported_shell_raises() -> None:
         uninstall_completion(shell="powershell", prog_name="ethscan")
 
 
-def test_uninstall_completion_cannot_detect_shell_raises(monkeypatch) -> None:
+def test_uninstall_completion_cannot_detect_shell_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("SHELL", raising=False)
     with pytest.raises(ValueError, match="Could not detect shell"):
         uninstall_completion(shell=None, prog_name="ethscan")
 
 
-def test_completion_uninstall_auto_detect_json(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_auto_detect_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1492,7 +1492,7 @@ def test_completion_uninstall_auto_detect_json(monkeypatch, tmp_path) -> None:
     assert "source ~/.ethscan_complete.bash" not in rc.read_text(encoding="utf-8")
 
 
-def test_completion_uninstall_explicit_shell_json(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_explicit_shell_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1512,7 +1512,7 @@ def test_completion_uninstall_explicit_shell_json(monkeypatch, tmp_path) -> None
     assert not script_path.exists()
 
 
-def test_completion_uninstall_fish(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_fish(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1534,7 +1534,7 @@ def test_completion_uninstall_fish(monkeypatch, tmp_path) -> None:
     assert not script_path.exists()
 
 
-def test_completion_uninstall_already_uninstalled(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_already_uninstalled(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1554,7 +1554,7 @@ def test_completion_uninstall_already_uninstalled(monkeypatch, tmp_path) -> None
 
 
 def test_uninstall_completion_rc_source_line_no_trailing_newline(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """An RC file holding the source line without a trailing newline still
     has it removed, exercising the ``rc_content.endswith("\\n")`` false path.
@@ -1573,7 +1573,7 @@ def test_uninstall_completion_rc_source_line_no_trailing_newline(
     assert rc.read_text(encoding="utf-8") == ""
 
 
-def test_completion_uninstall_rc_line_removed_others_preserved(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_rc_line_removed_others_preserved(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1595,7 +1595,7 @@ def test_completion_uninstall_rc_line_removed_others_preserved(monkeypatch, tmp_
     assert "source ~/.ethscan_complete.bash" not in "\n".join(remaining)
 
 
-def test_completion_uninstall_script_removed_false_when_no_script(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_script_removed_false_when_no_script(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1612,7 +1612,7 @@ def test_completion_uninstall_script_removed_false_when_no_script(monkeypatch, t
     assert parsed["already_uninstalled"] is False
 
 
-def test_completion_uninstall_preserves_crlf_line_endings(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_preserves_crlf_line_endings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Removing the source line leaves CRLF line endings intact.
 
     Regression: the RC was read as text (universal newlines) and rewritten
@@ -1635,7 +1635,7 @@ def test_completion_uninstall_preserves_crlf_line_endings(monkeypatch, tmp_path)
     assert rc.read_bytes() == b"# keep me\r\n# keep me too\r\n"
 
 
-def test_completion_uninstall_preserves_non_utf8_bytes(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_preserves_non_utf8_bytes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Removing the source line preserves non-UTF-8 bytes in the RC.
 
     Regression: the RC was decoded with errors="replace" and rewritten,
@@ -1657,7 +1657,7 @@ def test_completion_uninstall_preserves_non_utf8_bytes(monkeypatch, tmp_path) ->
 
 
 def test_completion_uninstall_leaves_rc_untouched_without_source_line(
-    monkeypatch, tmp_path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Without the source line the RC file is not rewritten at all.
 
@@ -1684,7 +1684,7 @@ def test_completion_uninstall_leaves_rc_untouched_without_source_line(
     assert rc.stat().st_mtime_ns == 1_000_000_000
 
 
-def test_completion_uninstall_explicit_positional_overrides_detection(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_explicit_positional_overrides_detection(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1701,7 +1701,7 @@ def test_completion_uninstall_explicit_positional_overrides_detection(monkeypatc
     assert "zsh" not in result.output
 
 
-def test_completion_uninstall_no_shell_auto_detects_from_env(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_no_shell_auto_detects_from_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1718,7 +1718,7 @@ def test_completion_uninstall_no_shell_auto_detects_from_env(monkeypatch, tmp_pa
     assert "bash" not in result.output
 
 
-def test_completion_uninstall_no_shell_env(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_no_shell_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1730,7 +1730,7 @@ def test_completion_uninstall_no_shell_env(monkeypatch, tmp_path) -> None:
     assert "Could not detect shell" in result.output
 
 
-def test_completion_uninstall_invalid_shell(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_invalid_shell(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1740,7 +1740,7 @@ def test_completion_uninstall_invalid_shell(monkeypatch, tmp_path) -> None:
     assert "Unsupported shell" in result.output or "not one of" in result.output
 
 
-def test_completion_uninstall_markdown_output(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_markdown_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1757,7 +1757,7 @@ def test_completion_uninstall_markdown_output(monkeypatch, tmp_path) -> None:
     assert "bash" in result.output
 
 
-def test_completion_uninstall_csv_output(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_csv_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1776,7 +1776,7 @@ def test_completion_uninstall_csv_output(monkeypatch, tmp_path) -> None:
     assert "uninstalled,true" in lines
 
 
-def test_completion_uninstall_with_out_file(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_with_out_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1790,7 +1790,7 @@ def test_completion_uninstall_with_out_file(monkeypatch, tmp_path) -> None:
     assert parsed["shell"] == "bash"
 
 
-def test_completion_uninstall_default_output_is_human_message(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_default_output_is_human_message(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1801,7 +1801,7 @@ def test_completion_uninstall_default_output_is_human_message(monkeypatch, tmp_p
     assert result.output.strip() == "Completion for bash uninstalled successfully."
 
 
-def test_completion_uninstall_out_default_writes_human_message(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_out_default_writes_human_message(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)
@@ -1814,7 +1814,7 @@ def test_completion_uninstall_out_default_writes_human_message(monkeypatch, tmp_
     assert out_file.read_text().strip() == "Completion for bash uninstalled successfully."
 
 
-def test_completion_uninstall_out_explicit_format_writes_report(monkeypatch, tmp_path) -> None:
+def test_completion_uninstall_out_explicit_format_writes_report(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     fake_home = tmp_path / "home"
     fake_home.mkdir()
     _monkeypatch_home(monkeypatch, fake_home)

@@ -61,7 +61,7 @@ SYSNAME = STANDARD_OIDS["sysName"]
 def _build_get_response(
     version: int = 1,
     community: str = "public",
-    varbinds=None,
+    varbinds: Any=None,
     error_status: int = 0,
     request_id: int = 1,
 ) -> bytes:
@@ -90,7 +90,7 @@ def _system_varbinds(
     sys_object_id: bytes | None = None,
     sys_up_ticks: int = 12345678,
     sys_name: bytes = b"router-01",
-):
+) -> Any:
     """Build the standard MIB-II varbind list for responses."""
     if sys_object_id is None:
         sys_object_id = _encode_oid_value("1.3.6.1.4.1.9.1.1")
@@ -456,7 +456,7 @@ def test_parse_snmp_message_empty_community() -> None:
 
 
 def test_send_recv_with_connector_returns_data() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"response", None
 
     data, err = _send_recv("h", 161, b"req", 1.0, connector=connector)
@@ -465,7 +465,7 @@ def test_send_recv_with_connector_returns_data() -> None:
 
 
 def test_send_recv_with_connector_returns_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     data, err = _send_recv("h", 161, b"req", 1.0, connector=connector)
@@ -476,7 +476,7 @@ def test_send_recv_with_connector_returns_error() -> None:
 def test_send_recv_connector_receives_arguments() -> None:
     captured: dict[str, object] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured.update(host=host, port=port, request=request, timeout=timeout)
         return None, "timeout"
 
@@ -495,7 +495,7 @@ def test_send_recv_connector_receives_arguments() -> None:
 
 
 def test_probe_community_valid_v2c() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_get_response(varbinds=_system_varbinds()), None
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -509,7 +509,7 @@ def test_probe_community_valid_v2c() -> None:
 def test_probe_community_v2c_timeout_then_v1_success() -> None:
     calls = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         calls.append(request)
         message = _parse_snmp_message(request)
         if message["version"] == 1:
@@ -525,7 +525,7 @@ def test_probe_community_v2c_timeout_then_v1_success() -> None:
 
 
 def test_probe_community_all_timeouts() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -535,7 +535,7 @@ def test_probe_community_all_timeouts() -> None:
 
 
 def test_probe_community_connection_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "[Errno 111] Connection refused"
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -544,7 +544,7 @@ def test_probe_community_connection_refused() -> None:
 
 
 def test_probe_community_error_status() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_get_response(error_status=2), None  # noSuchName
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -554,7 +554,7 @@ def test_probe_community_error_status() -> None:
 
 
 def test_probe_community_parse_failure() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return b"\x30\x02\x00", None  # malformed
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -566,7 +566,7 @@ def test_probe_community_unexpected_pdu() -> None:
     # A get-request PDU (not a get-response) is rejected.
     request_pdu = _build_get_request(1, "public", [SYSDESC])
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return request_pdu, None
 
     entry = _probe_community("h", 161, "public", 1.0, connector)
@@ -580,7 +580,7 @@ def test_probe_community_unexpected_pdu() -> None:
 
 
 def test_run_snmp_full_interaction() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         message = _parse_snmp_message(request)
         if message["community"] == "public":
             return _build_get_response(
@@ -608,7 +608,7 @@ def test_run_snmp_full_interaction() -> None:
 
 
 def test_run_snmp_multiple_valid_communities() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         message = _parse_snmp_message(request)
         if message["community"] in ("public", "private"):
             return _build_get_response(
@@ -627,7 +627,7 @@ def test_run_snmp_multiple_valid_communities() -> None:
 def test_run_snmp_custom_communities() -> None:
     probed = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         message = _parse_snmp_message(request)
         probed.append(message["community"])
         return _build_get_response(
@@ -646,7 +646,7 @@ def test_run_snmp_custom_communities() -> None:
 
 
 def test_run_snmp_empty_community_valid() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         message = _parse_snmp_message(request)
         if message["community"] == "":
             return _build_get_response(
@@ -662,7 +662,7 @@ def test_run_snmp_empty_community_valid() -> None:
 
 
 def test_run_snmp_all_timeouts_sets_error() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return None, "timeout"
 
     results = run_snmp("snmp.example.com", timeout=1.0, connector=connector)
@@ -675,7 +675,7 @@ def test_run_snmp_all_timeouts_sets_error() -> None:
 def test_run_snmp_port_override() -> None:
     captured = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured["port"] = port
         return None, "timeout"
 
@@ -689,7 +689,7 @@ def test_run_snmp_port_override() -> None:
 def test_run_snmp_url_target() -> None:
     captured: dict[str, object] = {}
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         captured.update(host=host, port=port)
         return None, "timeout"
 
@@ -701,7 +701,7 @@ def test_run_snmp_url_target() -> None:
 
 
 def test_run_snmp_community_error_does_not_mask_success() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         message = _parse_snmp_message(request)
         if message["community"] == "public":
             return None, "timeout"
@@ -720,7 +720,7 @@ def test_run_snmp_community_error_does_not_mask_success() -> None:
 
 
 def test_run_snmp_response_with_mismatched_community_still_valid() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         return _build_get_response(
             community="other", varbinds=_system_varbinds()
         ), None
@@ -1167,7 +1167,7 @@ def test_send_recv_connector_path() -> None:
 
     called = []
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         called.append((host, port, request, timeout))
         return b"resp", None
 
@@ -1177,7 +1177,7 @@ def test_send_recv_connector_path() -> None:
     assert called
 
 
-def test_send_recv_timeout_and_oserror(monkeypatch) -> None:
+def test_send_recv_timeout_and_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import snmp
@@ -1191,10 +1191,10 @@ def test_send_recv_timeout_and_oserror(monkeypatch) -> None:
 
     # timeout
     class BadSock:
-        def settimeout(self, t): pass
-        def sendto(self, data, addr): raise socket.timeout()
-        def recvfrom(self, n): return b"", ("", 0)
-        def close(self): pass
+        def settimeout(self, t: Any) -> Any: pass
+        def sendto(self, data: Any, addr: Any) -> Any: raise socket.timeout()
+        def recvfrom(self, n: Any) -> Any: return b"", ("", 0)
+        def close(self) -> Any: pass
 
     orig = socket.socket
     socket.socket = lambda *a, **k: BadSock()  # type: ignore[misc,assignment]
@@ -1207,10 +1207,10 @@ def test_send_recv_timeout_and_oserror(monkeypatch) -> None:
 
     # oserror
     class BadSock2:
-        def settimeout(self, t): pass
-        def sendto(self, data, addr): raise OSError("boom")
-        def recvfrom(self, n): return b"", ("", 0)
-        def close(self): pass
+        def settimeout(self, t: Any) -> Any: pass
+        def sendto(self, data: Any, addr: Any) -> Any: raise OSError("boom")
+        def recvfrom(self, n: Any) -> Any: return b"", ("", 0)
+        def close(self) -> Any: pass
 
     socket.socket = lambda *a, **k: BadSock2()  # type: ignore[misc,assignment]
     try:
@@ -1221,7 +1221,7 @@ def test_send_recv_timeout_and_oserror(monkeypatch) -> None:
         socket.socket = orig  # type: ignore[misc,assignment]
 
 
-def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_send_recv_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 literal resolves to an AF_INET6 UDP socket."""
     import socket
 
@@ -1230,22 +1230,22 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> Any:
             captured["sent"] = data
             captured["sockaddr"] = addr
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             return b"resp", ("::1", 161, 0, 0)
 
-        def close(self):
+        def close(self) -> Any:
             captured["closed"] = True
 
     monkeypatch.setattr(
@@ -1270,7 +1270,7 @@ def test_send_recv_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["closed"] is True
 
 
-def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_send_recv_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 literal resolves to an AF_INET UDP socket."""
     import socket
 
@@ -1279,19 +1279,19 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> Any:
             captured["sockaddr"] = addr
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             return b"resp", ("127.0.0.1", 161)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1315,7 +1315,7 @@ def test_send_recv_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 161)
 
 
-def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as address resolution failed."""
     import socket
 
@@ -1332,7 +1332,7 @@ def test_send_recv_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "address resolution failed" in err
 
 
-def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as no address found."""
     from ethscan import snmp
 
@@ -1347,23 +1347,23 @@ def test_send_recv_empty_getaddrinfo_is_reported(monkeypatch) -> None:
     assert "no address found" in err
 
 
-def test_send_recv_real_socket_path_closes_socket(monkeypatch) -> None:
+def test_send_recv_real_socket_path_closes_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket as _socket
 
     class _FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> Any:
             pass
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             return b"resp", ("h", 161)
 
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     fake = _FakeSock()
@@ -1416,7 +1416,7 @@ def test_run_snmp_mapped_varbinds_and_unknown() -> None:
     # build response with mapped and unmapped OID
     from ethscan import snmp as m
 
-    def connector(host, port, req, timeout):
+    def connector(host: Any, port: Any, req: Any, timeout: Any) -> Any:
         # echo back a response with known oids
         # build GET-RESPONSE style? easier to construct message
         # but we just parse - send back properly formed GET-RESPONSE? _parse_snmp_message accepts GET/GET-RESPONSE style
@@ -1442,7 +1442,7 @@ def test_run_snmp_mapped_varbinds_and_unknown() -> None:
 
 def test_run_snmp_snmpv2c() -> None:
     from ethscan import snmp
-    def connector(host, port, req, timeout):
+    def connector(host: Any, port: Any, req: Any, timeout: Any) -> Any:
         from ethscan import snmp as m
         vb = m._encode_tlv(m.TAG_SEQUENCE, m._encode_oid("1.3.6.1.2.1.1.1.0") + m._encode_tlv(m.TAG_OCTET_STRING, b"Host"))
         varbind_list = m._encode_tlv(m.TAG_SEQUENCE, vb)
@@ -1649,7 +1649,7 @@ def test_format_snmp_report_csv_no_findings() -> None:
 def test_run_snmp_connector_uncaught_exception_is_caught() -> None:
     """A connector that raises an uncaught exception type is reported, not propagated."""
 
-    def boom(host, port, request, timeout):
+    def boom(host: Any, port: Any, request: Any, timeout: Any) -> Any:
         raise RuntimeError("hostile connector")
 
     result = run_snmp("127.0.0.1", timeout=0.1, connector=boom)

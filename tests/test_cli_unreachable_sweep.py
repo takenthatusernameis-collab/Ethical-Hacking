@@ -32,7 +32,7 @@ UNRESOLVABLE_HOST = "host.invalid"
 
 
 @pytest.fixture(autouse=True)
-def _restore_default_socket_timeout():
+def _restore_default_socket_timeout() -> Any:
     """Restore the process-wide default socket timeout after every check.
 
     The resolution helpers call ``socket.setdefaulttimeout()``, which changes
@@ -54,10 +54,10 @@ def _run_cli(args: list[str]) -> dict[str, Any]:
     return json.loads(result.output)
 
 
-def test_ping_cli_reports_an_unreachable_target(monkeypatch) -> None:
+def test_ping_cli_reports_an_unreachable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ping command reports a failed probe and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.ping.socket.socket", boom)
@@ -71,10 +71,10 @@ def test_ping_cli_reports_an_unreachable_target(monkeypatch) -> None:
     assert report["successful"] == 0
 
 
-def test_osdetect_cli_reports_an_unreachable_target(monkeypatch) -> None:
+def test_osdetect_cli_reports_an_unreachable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The osdetect command reports a NO-RESPONSE probe and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise socket.timeout("timed out")
 
     monkeypatch.setattr("ethscan.osdetect.socket.create_connection", boom)
@@ -87,7 +87,7 @@ def test_osdetect_cli_reports_an_unreachable_target(monkeypatch) -> None:
     assert report["inferred_os"] == []
 
 
-def test_osdetect_cli_reports_a_hostile_transport(monkeypatch) -> None:
+def test_osdetect_cli_reports_a_hostile_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """The osdetect command reports a transport error of an unknown type.
 
     A transport that fails with a type the module does not name (a
@@ -95,7 +95,7 @@ def test_osdetect_cli_reports_a_hostile_transport(monkeypatch) -> None:
     reported through the probe's own failure field and never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.osdetect.socket.create_connection", boom)
@@ -108,10 +108,10 @@ def test_osdetect_cli_reports_a_hostile_transport(monkeypatch) -> None:
     assert report["inferred_os"] == []
 
 
-def test_resolve_cli_reports_an_unresolvable_target(monkeypatch) -> None:
+def test_resolve_cli_reports_an_unresolvable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The resolve command reports empty records and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("name does not resolve")
 
     monkeypatch.setattr("ethscan.resolve.socket.getaddrinfo", boom)
@@ -121,14 +121,14 @@ def test_resolve_cli_reports_an_unresolvable_target(monkeypatch) -> None:
     assert report["records"]["A"] == []
 
 
-def test_resolve_cli_reports_a_hostile_transport(monkeypatch) -> None:
+def test_resolve_cli_reports_a_hostile_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """The resolve command reports a transport error of an unknown type.
 
     A resolver that fails with a type the module does not name must still be
     reported as an empty record set and never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.resolve.socket.getaddrinfo", boom)
@@ -138,7 +138,7 @@ def test_resolve_cli_reports_a_hostile_transport(monkeypatch) -> None:
     assert report["records"]["A"] == []
 
 
-def test_resolve_cli_reports_dnspython_server_failure_in_band(monkeypatch) -> None:
+def test_resolve_cli_reports_dnspython_server_failure_in_band(monkeypatch: pytest.MonkeyPatch) -> None:
     """A dnspython custom-server failure is reported in-band, never raised.
 
     Pins the CLI contract for the dnspython custom-server path: a resolver
@@ -175,10 +175,10 @@ def test_resolve_cli_reports_dnspython_server_failure_in_band(monkeypatch) -> No
     assert report["records"]["A"] == []
 
 
-def test_dns_cli_reports_an_unresolvable_target(monkeypatch) -> None:
+def test_dns_cli_reports_an_unresolvable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The dns command reports empty records and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("name does not resolve")
 
     monkeypatch.setattr("ethscan.dns.socket.getaddrinfo", boom)
@@ -188,10 +188,10 @@ def test_dns_cli_reports_an_unresolvable_target(monkeypatch) -> None:
     assert report["records"]["A"] == []
 
 
-def test_dns_cli_reports_a_hostile_transport(monkeypatch) -> None:
+def test_dns_cli_reports_a_hostile_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """The dns command reports a transport error of an unknown type and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.dns.socket.getaddrinfo", boom)
@@ -201,10 +201,10 @@ def test_dns_cli_reports_a_hostile_transport(monkeypatch) -> None:
     assert report["records"]["A"] == []
 
 
-def test_stale_cli_reports_an_unresolvable_target(monkeypatch) -> None:
+def test_stale_cli_reports_an_unresolvable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The stale command reports a stale domain and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("name does not resolve")
 
     monkeypatch.setattr("ethscan.stale.socket.getaddrinfo", boom)
@@ -216,10 +216,10 @@ def test_stale_cli_reports_an_unresolvable_target(monkeypatch) -> None:
     assert entry["stale"] is True
 
 
-def test_stale_cli_reports_a_hostile_transport(monkeypatch) -> None:
+def test_stale_cli_reports_a_hostile_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """The stale command reports a transport error of an unknown type and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.stale.socket.getaddrinfo", boom)
@@ -231,10 +231,10 @@ def test_stale_cli_reports_a_hostile_transport(monkeypatch) -> None:
     assert entry["stale"] is True
 
 
-def test_subdomains_cli_reports_an_unresolvable_target(monkeypatch) -> None:
+def test_subdomains_cli_reports_an_unresolvable_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """The subdomains command reports unresolved names and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise socket.gaierror("name does not resolve")
 
     monkeypatch.setattr("ethscan.subdomains.socket.gethostbyname", boom)
@@ -246,10 +246,10 @@ def test_subdomains_cli_reports_an_unresolvable_target(monkeypatch) -> None:
     assert all(entry["ip"] is None for entry in report["all_results"])
 
 
-def test_subdomains_cli_reports_a_hostile_transport(monkeypatch) -> None:
+def test_subdomains_cli_reports_a_hostile_transport(monkeypatch: pytest.MonkeyPatch) -> None:
     """The subdomains command reports a transport error of an unknown type and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.subdomains.socket.gethostbyname", boom)
@@ -269,10 +269,10 @@ def test_subdomains_cli_reports_a_hostile_transport(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_scan_cli_reports_a_closed_port(monkeypatch) -> None:
+def test_scan_cli_reports_a_closed_port(monkeypatch: pytest.MonkeyPatch) -> None:
     """The scan command reports closed ports and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.scanner.socket.create_connection", boom)
@@ -286,14 +286,14 @@ def test_scan_cli_reports_a_closed_port(monkeypatch) -> None:
     assert all(not entry["open"] for entry in report["details"])
 
 
-def test_dnsbrute_cli_reports_a_refused_zone_transfer(monkeypatch) -> None:
+def test_dnsbrute_cli_reports_a_refused_zone_transfer(monkeypatch: pytest.MonkeyPatch) -> None:
     """The dnsbrute command reports a refused transfer and exits 0.
 
     The raw socket path is the one that is exercised here, whatever the host
     has installed, so dnspython is disabled for the check.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.dnsbrute.socket.create_connection", boom)
@@ -310,10 +310,10 @@ def test_dnsbrute_cli_reports_a_refused_zone_transfer(monkeypatch) -> None:
     assert report["resolved"] == []
 
 
-def _database_cli_report(monkeypatch, command, target, module):
+def _database_cli_report(monkeypatch: pytest.MonkeyPatch, command: Any, target: Any, module: Any) -> Any:
     """Run a database command against a hostile transport and return the report."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(f"ethscan.{module}.socket.create_connection", boom)
@@ -321,21 +321,21 @@ def _database_cli_report(monkeypatch, command, target, module):
     return _run_cli([command, "--target", target, "--timeout", "1.0"])
 
 
-def test_mysql_cli_reports_a_refused_connection(monkeypatch) -> None:
+def test_mysql_cli_reports_a_refused_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The mysql command reports a refused connection and exits 0."""
     report = _database_cli_report(monkeypatch, "mysql", "127.0.0.1:1", "mysql")
     assert report["accessible"] is False
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_mongodb_cli_reports_a_refused_connection(monkeypatch) -> None:
+def test_mongodb_cli_reports_a_refused_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The mongodb command reports a refused connection and exits 0."""
     report = _database_cli_report(monkeypatch, "mongodb", "127.0.0.1:1", "mongodb")
     assert report["accessible"] is False
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_postgresql_cli_reports_a_refused_connection(monkeypatch) -> None:
+def test_postgresql_cli_reports_a_refused_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The postgresql command reports a refused connection and exits 0."""
     report = _database_cli_report(
         monkeypatch, "postgresql", "127.0.0.1:1", "postgresql"
@@ -344,24 +344,24 @@ def test_postgresql_cli_reports_a_refused_connection(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_mssql_cli_reports_a_refused_connection(monkeypatch) -> None:
+def test_mssql_cli_reports_a_refused_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The mssql command reports a refused connection and exits 0."""
     report = _database_cli_report(monkeypatch, "mssql", "127.0.0.1:1", "mssql")
     assert report["accessible"] is False
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_oracle_cli_reports_a_refused_connection(monkeypatch) -> None:
+def test_oracle_cli_reports_a_refused_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The oracle command reports a refused connection and exits 0."""
     report = _database_cli_report(monkeypatch, "oracle", "127.0.0.1:1", "oracle")
     assert report["accessible"] is False
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_netbios_cli_reports_a_failed_request(monkeypatch) -> None:
+def test_netbios_cli_reports_a_failed_request(monkeypatch: pytest.MonkeyPatch) -> None:
     """The netbios command reports a failed request and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.netbios.socket.socket", boom)
@@ -372,10 +372,10 @@ def test_netbios_cli_reports_a_failed_request(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_ftp_cli_reports_a_failed_connection(monkeypatch) -> None:
+def test_ftp_cli_reports_a_failed_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ftp command reports a failed connection and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.ftp._connect", boom)
@@ -386,10 +386,10 @@ def test_ftp_cli_reports_a_failed_connection(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_smtp_cli_reports_a_failed_connection(monkeypatch) -> None:
+def test_smtp_cli_reports_a_failed_connection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The smtp command reports a failed connection and exits 0."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.smtp._connect", boom)
@@ -408,20 +408,20 @@ def test_smtp_cli_reports_a_failed_connection(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _hostile_transport(monkeypatch, seam: str) -> None:
+def _hostile_transport(monkeypatch: pytest.MonkeyPatch, seam: str) -> None:
     """Make the transport at *seam* fail with an error type the module ignores.
 
     A failure the module does not know is the interesting one: it has to be
     reported through the module's own failure field, never raised.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(seam, boom)
 
 
-def test_redis_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_redis_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The redis command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.redis.socket.socket")
 
@@ -431,7 +431,7 @@ def test_redis_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_memcached_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_memcached_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The memcached command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.memcached.socket.socket")
 
@@ -441,7 +441,7 @@ def test_memcached_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_ntp_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_ntp_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ntp command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.ntp.socket.socket")
 
@@ -452,7 +452,7 @@ def test_ntp_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_ldap_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_ldap_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ldap command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.ldap.socket.socket")
 
@@ -462,7 +462,7 @@ def test_ldap_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_smb_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_smb_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The smb command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.smb.socket.socket")
 
@@ -472,7 +472,7 @@ def test_smb_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_snmp_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_snmp_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The snmp command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.snmp.socket.socket")
 
@@ -482,7 +482,7 @@ def test_snmp_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_ssh_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_ssh_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ssh command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.ssh.socket.create_connection")
 
@@ -492,7 +492,7 @@ def test_ssh_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_ssl_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_ssl_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ssl command reports a failed probe and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.ssl.socket.create_connection")
 
@@ -503,7 +503,7 @@ def test_ssl_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_tls_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_tls_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The tls command reports a failed probe per version and per cipher."""
     _hostile_transport(monkeypatch, "ethscan.tls.socket.create_connection")
 
@@ -521,22 +521,22 @@ def test_tls_cli_reports_a_failed_probe(monkeypatch) -> None:
     assert report["supported_ciphers"] == []
 
 
-def test_whois_cli_reports_a_failed_lookup(monkeypatch) -> None:
+def test_whois_cli_reports_a_failed_lookup(monkeypatch: pytest.MonkeyPatch) -> None:
     """The whois command reports a failed lookup and exits 0."""
 
     class _FailingSocket:
         """A socket whose connection fails like a refused one does."""
 
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, *args, **kwargs):
+        def settimeout(self, *args: Any, **kwargs: Any) -> Any:
             pass
 
-        def connect(self, *args, **kwargs):
+        def connect(self, *args: Any, **kwargs: Any) -> Any:
             raise RuntimeError("hostile transport")
 
-        def close(self, *args, **kwargs):
+        def close(self, *args: Any, **kwargs: Any) -> Any:
             pass
 
     monkeypatch.setattr("ethscan.whois.socket.socket", _FailingSocket)
@@ -558,7 +558,7 @@ def test_whois_cli_reports_a_failed_lookup(monkeypatch) -> None:
     assert "hostile transport" in (report["error"] or "")
 
 
-def test_service_cli_reports_a_closed_port(monkeypatch) -> None:
+def test_service_cli_reports_a_closed_port(monkeypatch: pytest.MonkeyPatch) -> None:
     """The service command reports closed ports and exits 0."""
     _hostile_transport(monkeypatch, "ethscan.service.socket.create_connection")
 
@@ -579,14 +579,14 @@ def test_service_cli_reports_a_closed_port(monkeypatch) -> None:
     assert report["results"] == []
 
 
-def test_dnssec_cli_reports_a_failed_probe(monkeypatch) -> None:
+def test_dnssec_cli_reports_a_failed_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The dnssec command reports a failed probe and exits 0.
 
     Both the stdlib path and the dnspython path are stubbed, so the check
     holds whether or not dnspython is installed.
     """
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr(
