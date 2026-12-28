@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import Callable
 
 import pytest
-from pathlib import Path
 
 from ethscan import whois
 
