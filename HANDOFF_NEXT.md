@@ -1,8 +1,8 @@
 # Handoff — repository fully green; no pending task (2026-12-28)
 
-- HEAD `c9c842d` on `main` (control-marker-only handoff-docs commit; last code change `1a371b8`; parent `6c08305` also docs-only). Working tree clean at session start; this handoff edit is intentionally left uncommitted for the controller.
-- Independently re-verified the full gate first-hand at HEAD `c9c842d`:
-  - `python -m pytest -q` → 75321 passed, 147 skipped, 0 failed (~8m10s).
+- HEAD `624c84f` on `main` (control-marker-only handoff-docs commit; last code change `1a371b8`). Working tree clean at session start; this handoff edit is intentionally left uncommitted for the controller.
+- Independently re-verified the full gate first-hand at HEAD `624c84f` (Python 3.14.4):
+  - `python -m pytest -q` → 75321 passed, 147 skipped, 0 failed (~8m13s).
   - `python -m mypy ethscan/ tests/` → Success: no issues found in 435 source files (`check_untyped_defs` + `strict_equality`; `disallow_untyped_defs` override for `ethscan.*` only).
   - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
   - `python3 check_readme.py` → 54 commands, no drift, exit 0.

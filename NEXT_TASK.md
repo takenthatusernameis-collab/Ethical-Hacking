@@ -1,9 +1,9 @@
 # Next task — none pending (2026-12-28)
 
 ## State
-- HEAD `c9c842d` on `main` (control-marker-only handoff-docs commit; last code change `1a371b8`); working tree clean before this handoff edit.
-- Fully green, independently re-verified first-hand this session:
-  - `pytest -q` → 75321 passed, 147 skipped, 0 failed (~8m10s)
+- HEAD `624c84f` on `main` (control-marker-only handoff-docs commit; last code change `1a371b8`); working tree clean before this handoff edit.
+- Fully green, independently re-verified first-hand this session (Python 3.14.4):
+  - `pytest -q` → 75321 passed, 147 skipped, 0 failed (~8m13s)
   - `mypy ethscan/ tests/` → Success, no issues in 435 files (`check_untyped_defs`, `strict_equality`; `disallow_untyped_defs` override for `ethscan.*`)
   - `ruff check ethscan/ tests/ check_readme.py` → All checks passed
   - `check_readme.py` → 54 commands, no drift, exit 0
