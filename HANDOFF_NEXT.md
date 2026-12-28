@@ -8,12 +8,13 @@
 - Verification (this session, per-file):
   - test_service.py: mypy Success; ruff All checks passed; pytest 70 passed.
   - test_subtake.py: mypy Success; ruff All checks passed; pytest 78 passed.
+  - test_web.py: mypy --disallow-untyped-defs Success (90 -> 0 errors); ruff All checks passed; pytest 106 passed.
 - Full gate (with test_service.py + test_subtake.py):
   - `python -m mypy ethscan/ tests/` -> Success: no issues found in 435 source files
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed
   - `python3 check_readme.py` -> 54 commands, no drift, exit 0
   - `python -m pytest -q` (full) -> 75321 passed, 147 skipped, 0 failed (baseline unchanged)
-- Global `mypy --disallow-untyped-defs tests/`: 2218 errors in 25 files remaining (was 2306/26; -88 from test_subtake.py).
+- Global `mypy --disallow-untyped-defs tests/`: 2128 errors in 24 files remaining (was 2218/25; -90 from test_web.py).
 - Annotation script: /home/runner/work/_temp/kilo-tmp/annotate_tests.py (handles test_* defs -> `-> None` + named params; other defs -> `-> Any`/`Any` params). Does NOT fix variable annotations inside bodies — hand-add those when mypy reports `var-annotated`.
 - Known limitations unchanged: oracle/postgresql empty-target handling (exit 0, in-band per contract), ethscan/cli.py:4318 unreachable defensive guard. Do not modify .github/workflows/*. Do not commit manually (controller commits).
 
@@ -23,6 +24,7 @@
 
 ## One precise next task
 
-- Continue the incremental `--disallow-untyped-defs` batch on the next smallest regular test file: `tests/test_web.py` (90 errors). Reproduce with `python -m mypy --disallow-untyped-defs tests/test_web.py` first, fix only missing annotations (no behavior changes; use `Any` for fixtures/mocks; run annotate_tests.py then hand-add any var annotations mypy reports), then `python -m ruff check <file>` and focused pytest.
-- After test_web.py: test_resolve.py (108), test_config.py (110), test_smtp.py (136). test_cli.py (1276) is too large for one session.
+- test_web.py is now complete: `python -m mypy --disallow-untyped-defs tests/test_web.py` → 0 errors; `ruff check tests/test_web.py` → all checks passed; `pytest tests/test_web.py -q` → 106 passed.
+- Continue the incremental `--disallow-untyped-defs` batch on the next smallest regular test file: `tests/test_resolve.py` (108 errors). Reproduce with `python -m mypy --disallow-untyped-defs tests/test_resolve.py` first, fix only missing annotations (no behavior changes; use `Any` for fixtures/mocks; run annotate_tests.py then hand-add any var annotations mypy reports), then `python -m ruff check <file>` and focused pytest.
+- After test_resolve.py: test_config.py (110), test_smtp.py (136). test_cli.py (1276) is too large for one session.
 - Do not enable `disallow_untyped_defs` globally in one step (2218 errors / 25 files remain). Oracle scripts carry small residual counts (1-7 each) but are lower priority.

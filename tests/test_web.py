@@ -45,7 +45,7 @@ class _GarbledServer(socketserver.TCPServer):
     allow_reuse_address = True
 
 
-def _start_garbled_http_server():
+def _start_garbled_http_server() -> Any:
     """Start a server that answers with a malformed status line.
 
     Returns the server and its port; the caller closes the server.
@@ -275,7 +275,7 @@ def test_check_ssl_configuration_invalid_host() -> None:
 
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
-def test_check_ssl_configuration_success(mock_ssl_context, mock_socket) -> None:
+def test_check_ssl_configuration_success(mock_ssl_context: Any, mock_socket: Any) -> None:
     mock_sock = MagicMock()
     mock_socket.return_value.__enter__.return_value = mock_sock
     mock_ctx = MagicMock()
@@ -300,7 +300,7 @@ def test_check_ssl_configuration_success(mock_ssl_context, mock_socket) -> None:
 
 
 @patch("ethscan.web.socket.create_connection")
-def test_check_ssl_configuration_connection_error(mock_socket) -> None:
+def test_check_ssl_configuration_connection_error(mock_socket: Any) -> None:
     mock_socket.side_effect = OSError("Connection refused")
     result = check_ssl_configuration("example.com", port=443, timeout=5.0)
     assert result["valid"] is False
@@ -311,7 +311,7 @@ def test_check_ssl_configuration_connection_error(mock_socket) -> None:
 
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
-def test_check_ssl_configuration_ssl_error(mock_ssl_context, mock_socket) -> None:
+def test_check_ssl_configuration_ssl_error(mock_ssl_context: Any, mock_socket: Any) -> None:
     import ssl
 
     mock_sock = MagicMock()
@@ -327,7 +327,7 @@ def test_check_ssl_configuration_ssl_error(mock_ssl_context, mock_socket) -> Non
 
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
-def test_check_ssl_configuration_expired_cert(mock_ssl_context, mock_socket) -> None:
+def test_check_ssl_configuration_expired_cert(mock_ssl_context: Any, mock_socket: Any) -> None:
     mock_sock = MagicMock()
     mock_socket.return_value.__enter__.return_value = mock_sock
     mock_ctx = MagicMock()
@@ -351,7 +351,7 @@ def test_check_ssl_configuration_expired_cert(mock_ssl_context, mock_socket) -> 
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
 def test_check_ssl_configuration_expiring_within_one_day_is_valid(
-    mock_ssl_context, mock_socket
+    mock_ssl_context: Any, mock_socket: Any
 ) -> None:
     mock_sock = MagicMock()
     mock_socket.return_value.__enter__.return_value = mock_sock
@@ -373,7 +373,7 @@ def test_check_ssl_configuration_expiring_within_one_day_is_valid(
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
 def test_check_ssl_configuration_not_before_in_future_is_invalid(
-    mock_ssl_context, mock_socket
+    mock_ssl_context: Any, mock_socket: Any
 ) -> None:
     mock_sock = MagicMock()
     mock_socket.return_value.__enter__.return_value = mock_sock
@@ -398,7 +398,7 @@ def test_check_ssl_configuration_not_before_in_future_is_invalid(
 @patch("ethscan.web.socket.create_connection")
 @patch("ethscan.web.ssl.create_default_context")
 def test_check_ssl_configuration_not_before_unparseable_is_invalid(
-    mock_ssl_context, mock_socket
+    mock_ssl_context: Any, mock_socket: Any
 ) -> None:
     mock_sock = MagicMock()
     mock_socket.return_value.__enter__.return_value = mock_sock
@@ -430,7 +430,7 @@ def test_fetch_headers_offline() -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_success(mock_urlopen) -> None:
+def test_fetch_headers_success(mock_urlopen: Any) -> None:
     mock_response = MagicMock()
     mock_response.headers = {
         "Content-Type": "text/html",
@@ -447,7 +447,7 @@ def test_fetch_headers_success(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_http_error(mock_urlopen) -> None:
+def test_fetch_headers_http_error(mock_urlopen: Any) -> None:
     import urllib.error
 
     mock_headers = {"Content-Type": "text/html"}
@@ -466,7 +466,7 @@ def test_fetch_headers_http_error(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_connection_error(mock_urlopen) -> None:
+def test_fetch_headers_connection_error(mock_urlopen: Any) -> None:
     import urllib.error
 
     mock_urlopen.side_effect = urllib.error.URLError("Connection refused")
@@ -487,7 +487,7 @@ def test_fetch_headers_malformed_status_line() -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_reports_a_transport_failure(mock_urlopen) -> None:
+def test_fetch_headers_reports_a_transport_failure(mock_urlopen: Any) -> None:
     # A transport failure of a type the guard does not name is reported
     # instead of taken as a crash.
     mock_urlopen.side_effect = RuntimeError("hostile transport")
@@ -500,7 +500,7 @@ def test_fetch_headers_reports_a_transport_failure(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_records_status_on_success(mock_urlopen) -> None:
+def test_fetch_headers_records_status_on_success(mock_urlopen: Any) -> None:
     mock_response = MagicMock()
     mock_response.status = 200
     mock_response.headers = {
@@ -516,7 +516,7 @@ def test_fetch_headers_records_status_on_success(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_records_status_on_http_error(mock_urlopen) -> None:
+def test_fetch_headers_records_status_on_http_error(mock_urlopen: Any) -> None:
     import urllib.error
 
     error = urllib.error.HTTPError(
@@ -538,7 +538,7 @@ def test_fetch_headers_records_status_on_http_error(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_fetch_headers_status_none_on_transport_failure(mock_urlopen) -> None:
+def test_fetch_headers_status_none_on_transport_failure(mock_urlopen: Any) -> None:
     mock_urlopen.side_effect = RuntimeError("hostile transport")
 
     headers = fetch_headers("https://example.com")
@@ -548,7 +548,7 @@ def test_fetch_headers_status_none_on_transport_failure(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_run_web_checks_reports_a_transport_failure(mock_urlopen) -> None:
+def test_run_web_checks_reports_a_transport_failure(mock_urlopen: Any) -> None:
     mock_urlopen.side_effect = RuntimeError("hostile transport")
 
     results = run_web_checks("https://example.com", ["headers", "info_disclosure"], timeout=1.0)
@@ -559,7 +559,7 @@ def test_run_web_checks_reports_a_transport_failure(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_run_web_checks_records_http_error_status(mock_urlopen) -> None:
+def test_run_web_checks_records_http_error_status(mock_urlopen: Any) -> None:
     import urllib.error
 
     error = urllib.error.HTTPError(
@@ -581,7 +581,7 @@ def test_run_web_checks_records_http_error_status(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_run_web_checks_records_5xx_status(mock_urlopen) -> None:
+def test_run_web_checks_records_5xx_status(mock_urlopen: Any) -> None:
     import urllib.error
 
     error = urllib.error.HTTPError(
@@ -601,7 +601,7 @@ def test_run_web_checks_records_5xx_status(mock_urlopen) -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
-def test_run_web_checks_status_none_on_transport_failure(mock_urlopen) -> None:
+def test_run_web_checks_status_none_on_transport_failure(mock_urlopen: Any) -> None:
     mock_urlopen.side_effect = RuntimeError("hostile transport")
 
     results = run_web_checks("https://example.com", ["headers"], timeout=1.0)
@@ -640,7 +640,7 @@ def test_run_web_checks_offline_target() -> None:
 
 
 @patch("ethscan.web.fetch_headers")
-def test_run_web_checks_https(mock_fetch_headers) -> None:
+def test_run_web_checks_https(mock_fetch_headers: Any) -> None:
     mock_fetch_headers.return_value = {
         "content-security-policy": "default-src 'self'",
         "x-frame-options": "DENY",
@@ -655,7 +655,7 @@ def test_run_web_checks_https(mock_fetch_headers) -> None:
 
 
 @patch("ethscan.web.check_ssl_configuration")
-def test_run_web_checks_ssl_check(mock_check_ssl) -> None:
+def test_run_web_checks_ssl_check(mock_check_ssl: Any) -> None:
     mock_check_ssl.return_value = {
         "valid": True,
         "error": None,
@@ -674,7 +674,7 @@ def test_run_web_checks_ssl_check(mock_check_ssl) -> None:
 
 
 @patch("ethscan.web.fetch_headers")
-def test_run_web_checks_url_target(mock_fetch_headers) -> None:
+def test_run_web_checks_url_target(mock_fetch_headers: Any) -> None:
     mock_fetch_headers.return_value = {"content-type": "text/html"}
     results = run_web_checks("http://example.com:8080", ["headers"], timeout=1.0)
     assert results["target"] == "http://example.com:8080"
@@ -685,7 +685,7 @@ def test_run_web_checks_url_target(mock_fetch_headers) -> None:
 
 
 @patch("ethscan.web.fetch_headers")
-def test_run_web_checks_strips_whitespace_from_schemed_url(mock_fetch_headers) -> None:
+def test_run_web_checks_strips_whitespace_from_schemed_url(mock_fetch_headers: Any) -> None:
     """A whitespace-wrapped schemed target reaches fetch_headers stripped.
 
     _parse_url strips internally, but the URL handed to the transport must not
@@ -702,7 +702,7 @@ def test_run_web_checks_strips_whitespace_from_schemed_url(mock_fetch_headers) -
 
 
 @patch("ethscan.web.fetch_headers")
-def test_run_web_checks_old_server_version_finding(mock_fetch_headers) -> None:
+def test_run_web_checks_old_server_version_finding(mock_fetch_headers: Any) -> None:
     mock_fetch_headers.return_value = {
         "server": "Apache/1.3.42",
         "content-security-policy": "default-src 'self'",
@@ -1161,25 +1161,25 @@ def test_check_ssl_cert_bytes_decode_success() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return b'goodbytes'
             return None
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1206,7 +1206,7 @@ def test_check_ssl_cert_bytes_decode_fallback() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return b'goodbytes'
             return {
@@ -1215,20 +1215,20 @@ def test_check_ssl_cert_bytes_decode_fallback() -> None:
                 'notAfter': 'Dec 31 23:59:59 2099 GMT',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1246,7 +1246,7 @@ def test_check_ssl_cert_bytes_decode_bytes_fails_then_fallback() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return b'badbytes'
             return {
@@ -1255,20 +1255,20 @@ def test_check_ssl_cert_bytes_decode_bytes_fails_then_fallback() -> None:
                 'notAfter': 'Dec 31 23:59:59 2099 GMT',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1285,7 +1285,7 @@ def test_check_ssl_cert_bin_not_bytes_goes_to_else() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return 'notbytes'
             return {
@@ -1294,20 +1294,20 @@ def test_check_ssl_cert_bin_not_bytes_goes_to_else() -> None:
                 'notAfter': 'Dec 31 23:59:59 2099 GMT',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1323,7 +1323,7 @@ def test_check_ssl_cert_bin_raises_fallback() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 raise _BadCertError('boom')
             return {
@@ -1332,20 +1332,20 @@ def test_check_ssl_cert_bin_raises_fallback() -> None:
                 'notAfter': 'Dec 31 23:59:59 2099 GMT',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1361,7 +1361,7 @@ def test_check_ssl_cert_bin_is_dict() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return {
                     'subject': ((('commonName', 'dict.com'),),),
@@ -1370,20 +1370,20 @@ def test_check_ssl_cert_bin_is_dict() -> None:
                 }
             return None
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1399,7 +1399,7 @@ def test_check_ssl_cert_bin_unexpected_type_fallback() -> None:
     from unittest.mock import MagicMock, patch
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return 123
             return {
@@ -1408,20 +1408,20 @@ def test_check_ssl_cert_bin_unexpected_type_fallback() -> None:
                 'notAfter': 'Dec 31 23:59:59 2099 GMT',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1436,25 +1436,25 @@ def test_check_ssl_cert_unlink_raises() -> None:
     """Test os.unlink raising is swallowed after cert decode."""
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return b'goodbytes'
             return None
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1480,23 +1480,23 @@ def test_check_ssl_cert_both_peercert_calls_raise() -> None:
     """Test getpeercert(True) and getpeercert() both raise -> cert None."""
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             raise RuntimeError('peercert boom')
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1514,7 +1514,7 @@ def test_check_ssl_cert_invalid_date_format() -> None:
     """Test notAfter with unparseable date sets valid False."""
 
     class FakeSSock:
-        def getpeercert(self, binary_form=False):
+        def getpeercert(self, binary_form: Any=False) -> Any:
             if binary_form:
                 return b'goodbytes'
             return {
@@ -1523,20 +1523,20 @@ def test_check_ssl_cert_invalid_date_format() -> None:
                 'notAfter': 'not-a-date',
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
@@ -1554,7 +1554,7 @@ def test_check_ssl_cert_missing_not_after() -> None:
     """Cert with no notAfter leaves validity fields unset."""
 
     class FakeSSock:
-        def getpeercert(self, binary_form: bool = False):
+        def getpeercert(self, binary_form: bool = False) -> Any:
             if binary_form:
                 return b'goodbytes'
             return {
@@ -1562,20 +1562,20 @@ def test_check_ssl_cert_missing_not_after() -> None:
                 'issuer': ((('commonName', 'ca'),),),
             }
 
-        def get_verified_chain(self):
+        def get_verified_chain(self) -> Any:
             return []
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     class FakeConn:
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return MagicMock()
 
-        def __exit__(self, *a):
+        def __exit__(self, *a: Any) -> Any:
             return None
 
     ctx = MagicMock()
