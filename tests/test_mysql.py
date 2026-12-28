@@ -203,7 +203,7 @@ def test_assess_handshake_unparseable_version_without_marker_not_flagged() -> No
 
 
 def test_run_mysql_mariadb_compat_prefix_no_old_finding() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         payload = b"\x0a" + b"5.5.5-10.4.6-MariaDB\x00"
         payload += b"\x01\x02\x03\x04"  # thread id
         payload += b"\x73\x61\x6c\x74\x31\x00"  # salt1
@@ -255,7 +255,7 @@ def test_assess_handshake_error_in_capabilities() -> None:
 
 
 def test_send_recv_with_connector() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: Any, port: Any, req: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         assert host == "127.0.0.1"
         assert port == 3306
         assert req == b"pytest"
@@ -268,7 +268,7 @@ def test_send_recv_with_connector() -> None:
 
 
 def test_send_recv_connector_error() -> None:
-    def fake(host, port, req, timeout):
+    def fake(host: Any, port: Any, req: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         raise ValueError("test error")
 
     data, err = _send_recv("127.0.0.1", 3306, b"pytest", 1.5, connector=fake)
@@ -279,7 +279,7 @@ def test_send_recv_connector_error() -> None:
 def test_send_recv_connector_passes_all_args() -> None:
     received = {}
 
-    def fake(host, port, req, timeout):
+    def fake(host: Any, port: Any, req: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         received.update({"host": host, "port": port, "req": req, "timeout": timeout})
         return b"ok", None
 
@@ -383,7 +383,7 @@ def _encode_handshake(
 
 
 def test_run_mysql_handshake_simple() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         # Server handshake V10 - construct a minimal one
         payload = b"\x0a" + b"8.0.28\x00"
         payload += b"\x01\x02\x03\x04"  # thread id
@@ -410,7 +410,7 @@ def test_run_mysql_handshake_internal_nul_in_salt2() -> None:
     salt2 = b"12\x00345678901\x00"  # 12 bytes incl. internal NUL + terminator
     packet = _encode_handshake(b"salt1234", 0x00FFFF, 0x21, 0x0002, 21, salt2, "mysql_native_password")
 
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         return packet, None
 
     results = run_mysql("localhost", connector=connector)
@@ -421,7 +421,7 @@ def test_run_mysql_handshake_internal_nul_in_salt2() -> None:
 
 
 def test_run_mysql_timeout() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         return None, "Timeout"
 
     results = run_mysql("localhost", connector=connector)
@@ -430,7 +430,7 @@ def test_run_mysql_timeout() -> None:
 
 
 def test_run_mysql_connection_refused() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         return None, "Connection refused"
 
     results = run_mysql("localhost", connector=connector)
@@ -439,7 +439,7 @@ def test_run_mysql_connection_refused() -> None:
 
 
 def test_run_mysql_url_format() -> None:
-    def conn(host, port, request, timeout):
+    def conn(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         assert host == "db.example.com"
         assert port == 3306
         payload = b"\x0a" + b"5.7.44\x00" + b"\x01\x00\x00\x00"
@@ -452,7 +452,7 @@ def test_run_mysql_url_format() -> None:
 
 
 def test_run_mysql_case_insensitive_probes() -> None:
-    def conn(host, port, request, timeout):
+    def conn(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         payload = b"\x0a" + b"8.0.0\x00" + b"\x01\x00\x00\x00"
         header = bytes([len(payload), 0, 0, 0])
         return header + payload, None
@@ -467,7 +467,7 @@ def test_run_mysql_invalid_target() -> None:
 
 
 def test_run_mysql_response_too_short() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         # Return less than 5 bytes (so that _parse_handshake returns empty dict)
         return b"1234", None  # 4 bytes
 
@@ -481,7 +481,7 @@ def test_run_mysql_response_too_short() -> None:
 
 def test_run_mysql_unexpected_packet_type() -> None:
     # There is no packet type in MySQL handshake, but we can send garbage that doesn't parse as handshake
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         return b"\x00\x00\x00\x01\xff", None  # random bytes
 
     results = run_mysql("localhost", connector=connector)
@@ -494,7 +494,7 @@ def test_run_mysql_unexpected_packet_type() -> None:
 
 
 def test_run_mysql_whitespace_probe_names() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
         header = bytes([len(payload), 0, 0, 0])
         return header + payload, None
@@ -504,7 +504,7 @@ def test_run_mysql_whitespace_probe_names() -> None:
 
 
 def test_run_mysql_unknown_probe() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         return b"", None  # no response
 
     results = run_mysql("localhost", probes=["unknown"], connector=connector)
@@ -513,17 +513,17 @@ def test_run_mysql_unknown_probe() -> None:
 
 
 def test_run_mysql_connector_exception() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         raise RuntimeError("test")
 
     results = run_mysql("localhost", connector=connector)
     assert results["accessible"] is False
     assert results["error"] == "connector error: test"
 
-def test_run_mysql_transport_failure_is_reported(monkeypatch) -> None:
+def test_run_mysql_transport_failure_is_reported(monkeypatch: Any) -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.mysql.socket.create_connection", boom)
@@ -533,10 +533,10 @@ def test_run_mysql_transport_failure_is_reported(monkeypatch) -> None:
     assert "hostile transport" in results["error"]
 
 
-def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch: Any) -> None:
     """A transport failure of an unnamed type (ValueError) is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.mysql.socket.create_connection", boom)
@@ -547,7 +547,7 @@ def test_run_mysql_transport_failure_of_unnamed_type_is_reported(monkeypatch) ->
 
 
 def test_run_mysql_default_port() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         assert port == 3306  # default port
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
         payload += b"\x73\x61\x6c\x74\x31\x00"  # salt1
@@ -565,7 +565,7 @@ def test_run_mysql_default_port() -> None:
 
 
 def test_run_mysql_ipv6_host() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         assert host == "::1"
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
         payload += b"\x73\x61\x6c\x74\x31\x00"  # salt1
@@ -583,7 +583,7 @@ def test_run_mysql_ipv6_host() -> None:
 
 
 def test_run_mysql_url_with_ipv6() -> None:
-    def connector(host, port, request, timeout):
+    def connector(host: Any, port: Any, request: Any, timeout: Any) -> tuple[bytes | None, str | None]:
         assert host == "::1"
         assert port == 3307
         payload = b"\x0a" + b"5.7.0\x00" + b"\x01\x02\x03\x04"
@@ -1326,8 +1326,8 @@ def test_assess_handshake_unparseable_version_marker() -> None:
     assert any("Old MySQL version detected" in f for f in findings)
 
 
-def test_run_mysql_normalize_target_value_error_branch(monkeypatch) -> None:
-    def _boom(_target):
+def test_run_mysql_normalize_target_value_error_branch(monkeypatch: Any) -> None:
+    def _boom(_target: Any) -> None:
         raise ValueError("boom")
 
     monkeypatch.setattr("ethscan.mysql._normalize_target", _boom)

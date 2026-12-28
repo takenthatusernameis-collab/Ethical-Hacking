@@ -12,9 +12,9 @@ from ethscan.headers import (
 from ethscan.web import SECURITY_HEADERS
 
 
-def test_run_headers_offline_target(monkeypatch) -> None:
+def test_run_headers_offline_target(monkeypatch: Any) -> None:
     """Test run_headers with an offline target (no network)."""
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return {}
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -30,12 +30,12 @@ def test_run_headers_offline_target(monkeypatch) -> None:
     assert results["security_headers"]["missing_count"] == len(SECURITY_HEADERS)
 
 
-def test_run_headers_propagates_fetch_error(monkeypatch) -> None:
+def test_run_headers_propagates_fetch_error(monkeypatch: Any) -> None:
     """When fetch_headers returns an object carrying an .error, it is propagated."""
     class FakeFetch(dict):
         error = "connection refused"
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return FakeFetch()
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -44,7 +44,7 @@ def test_run_headers_propagates_fetch_error(monkeypatch) -> None:
     assert results["error"] == "connection refused"
 
 
-def test_run_headers_with_headers(monkeypatch) -> None:
+def test_run_headers_with_headers(monkeypatch: Any) -> None:
     """Test run_headers when some security headers are present."""
     mock_headers = {
         "content-security-policy": "default-src 'self'",
@@ -53,7 +53,7 @@ def test_run_headers_with_headers(monkeypatch) -> None:
         "server": "nginx",
     }
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return mock_headers
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -67,9 +67,9 @@ def test_run_headers_with_headers(monkeypatch) -> None:
     assert "Strict-Transport-Security" in results["security_headers"]["present"]
 
 
-def test_run_headers_http_target(monkeypatch) -> None:
+def test_run_headers_http_target(monkeypatch: Any) -> None:
     """Test run_headers with HTTP target (not HTTPS)."""
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return {"x-frame-options": "SAMEORIGIN"}
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -82,9 +82,9 @@ def test_run_headers_http_target(monkeypatch) -> None:
     assert results["security_headers"]["present_count"] == 1
 
 
-def test_run_headers_bare_domain(monkeypatch) -> None:
+def test_run_headers_bare_domain(monkeypatch: Any) -> None:
     """Test run_headers with bare domain (no scheme)."""
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return {}
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -96,7 +96,7 @@ def test_run_headers_bare_domain(monkeypatch) -> None:
     assert results["secure"] is True
 
 
-def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch) -> None:
+def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch: Any) -> None:
     """A whitespace-wrapped schemed target reaches fetch_headers stripped.
 
     _parse_url strips internally, but the URL handed to the transport must not
@@ -105,7 +105,7 @@ def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch) -> None:
     """
     captured: dict[str, object] = {}
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         captured["url"] = url
         return {}
 
@@ -120,9 +120,9 @@ def test_run_headers_strips_whitespace_from_schemed_url(monkeypatch) -> None:
     assert results["secure"] is True
 
 
-def test_run_headers_reports_a_transport_failure(monkeypatch) -> None:
+def test_run_headers_reports_a_transport_failure(monkeypatch: Any) -> None:
     """A transport failure of a type the guard does not name is reported."""
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> None:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("urllib.request.urlopen", boom)
@@ -381,9 +381,9 @@ def test_format_headers_report_csv_no_findings() -> None:
     output = format_headers_report_csv(data)
     assert "finding" not in output
 
-def test_run_headers_web_server_findings(monkeypatch) -> None:
+def test_run_headers_web_server_findings(monkeypatch: Any) -> None:
     """Line 51: run_headers sets findings when server version assessed."""
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return {"server": "Apache/1.3.3"}
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -420,13 +420,13 @@ def test_format_headers_report_markdown_with_findings() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_headers_records_status_on_success(monkeypatch) -> None:
+def test_run_headers_records_status_on_success(monkeypatch: Any) -> None:
     """A reachable target reports the HTTP status code."""
     class FakeFetch(dict):
         error = None
         status = 200
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return FakeFetch({"server": "nginx"})
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -437,13 +437,13 @@ def test_run_headers_records_status_on_success(monkeypatch) -> None:
     assert results["headers"] == {"server": "nginx"}
 
 
-def test_run_headers_records_status_on_http_error(monkeypatch) -> None:
+def test_run_headers_records_status_on_http_error(monkeypatch: Any) -> None:
     """A 4xx/5xx response carries a status and headers, no transport error."""
     class FakeFetch(dict):
         error = None
         status = 403
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return FakeFetch({"server": "Apache/2.4.1"})
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -454,13 +454,13 @@ def test_run_headers_records_status_on_http_error(monkeypatch) -> None:
     assert results["headers"] == {"server": "Apache/2.4.1"}
 
 
-def test_run_headers_status_absent_on_transport_failure(monkeypatch) -> None:
+def test_run_headers_status_absent_on_transport_failure(monkeypatch: Any) -> None:
     """A transport failure has no status and an error is reported."""
     class FakeFetch(dict):
         error = "hostile transport"
         status = None
 
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return FakeFetch()
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)
@@ -471,9 +471,9 @@ def test_run_headers_status_absent_on_transport_failure(monkeypatch) -> None:
     assert "status" not in results
 
 
-def test_run_headers_status_absent_from_plain_dict(monkeypatch) -> None:
+def test_run_headers_status_absent_from_plain_dict(monkeypatch: Any) -> None:
     """A plain dict (no .status) never invents a status."""
-    def mock_fetch_headers(url, timeout=5.0):
+    def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
         return {"server": "nginx"}
 
     monkeypatch.setattr("ethscan.headers.fetch_headers", mock_fetch_headers)

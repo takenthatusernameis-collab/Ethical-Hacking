@@ -102,7 +102,7 @@ def test_resolve_host_invalid() -> None:
     assert result is None
 
 
-def test_resolve_host_empty_infos_returns_none(monkeypatch) -> None:
+def test_resolve_host_empty_infos_returns_none(monkeypatch: Any) -> None:
     """An empty getaddrinfo result (no addresses) is a failed lookup, not a crash."""
     monkeypatch.setattr("ethscan.cert.socket.getaddrinfo", lambda *args, **kwargs: [])
 
@@ -120,7 +120,7 @@ def test_load_cache_missing() -> None:
         assert result == {}
 
 
-def test_load_cache_invalid_json(tmp_path) -> None:
+def test_load_cache_invalid_json(tmp_path: Any) -> None:
     cache_file = tmp_path / "cert_cache.json"
     cache_file.write_text("not valid json")
     with patch("ethscan.cert.CACHE_FILE", cache_file):
@@ -128,7 +128,7 @@ def test_load_cache_invalid_json(tmp_path) -> None:
         assert result == {}
 
 
-def test_load_cache_valid(tmp_path) -> None:
+def test_load_cache_valid(tmp_path: Any) -> None:
     cache_file = tmp_path / "cert_cache.json"
     cache_file.write_text('{"example.com": {"count": 5}}')
     with patch("ethscan.cert.CACHE_FILE", cache_file):
@@ -137,7 +137,7 @@ def test_load_cache_valid(tmp_path) -> None:
         assert result["example.com"]["count"] == 5
 
 
-def test_load_cache_non_dict_top_level(tmp_path) -> None:
+def test_load_cache_non_dict_top_level(tmp_path: Any) -> None:
     # Non-dict top-level JSON should return empty cache (line 68)
     cache_file = tmp_path / "cert_cache.json"
     cache_file.write_text('["not", "a", "dict"]')
@@ -146,7 +146,7 @@ def test_load_cache_non_dict_top_level(tmp_path) -> None:
         assert result == {}
 
 
-def test_load_cache_non_dict_entry_filtered(tmp_path) -> None:
+def test_load_cache_non_dict_entry_filtered(tmp_path: Any) -> None:
     # Dict with non-dict entries should filter them out (line 69)
     cache_file = tmp_path / "cert_cache.json"
     cache_file.write_text('{"example.com": {"count": 5}, "bad": "not a dict"}')
@@ -156,7 +156,7 @@ def test_load_cache_non_dict_entry_filtered(tmp_path) -> None:
         assert "bad" not in result
 
 
-def test_save_cache(tmp_path) -> None:
+def test_save_cache(tmp_path: Any) -> None:
     cache_file = tmp_path / "cert_cache.json"
     with patch("ethscan.cert.CACHE_DIR", tmp_path), patch("ethscan.cert.CACHE_FILE", cache_file):
             _save_cache({"example.com": {"count": 5}})
@@ -334,7 +334,7 @@ def test_fetch_cert_data_brackets_in_string_not_rejected() -> None:
     assert result["count"] == 1
 
 
-def test_run_cert_deep_cache_entry_is_unusable_not_a_crash(monkeypatch, tmp_path) -> None:
+def test_run_cert_deep_cache_entry_is_unusable_not_a_crash(monkeypatch: Any, tmp_path: Any) -> None:
     """A cache entry nested ~995 deep is an empty cache, not a formatter crash.
 
     The entry parses under a bare JSON parser, but echoing it through the
@@ -370,7 +370,7 @@ def test_run_cert_deep_cache_entry_is_unusable_not_a_crash(monkeypatch, tmp_path
 # ---------------------------------------------------------------------------
 
 
-def test_get_cached_or_fetch_cache_hit(tmp_path) -> None:
+def test_get_cached_or_fetch_cache_hit(tmp_path: Any) -> None:
     cached_data = {
         "domain": "8.8.8.8",
         "entries": [{"name_value": "8.8.8.8"}],

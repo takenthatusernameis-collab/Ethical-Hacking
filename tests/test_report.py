@@ -5,6 +5,7 @@ import io
 import json
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -38,7 +39,7 @@ def test_run_report_ports_all() -> None:
     assert data["scan"]["ports_scanned"] == 65535
 
 
-def test_run_report_with_audit_file(tmp_path) -> None:
+def test_run_report_with_audit_file(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n123456\n")
     data = run_report(
@@ -51,7 +52,7 @@ def test_run_report_with_audit_file(tmp_path) -> None:
         assert key in data["audit"]["results"][0]
 
 
-def test_run_report_with_min_length(tmp_path) -> None:
+def test_run_report_with_min_length(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("short\nlongenoughpassword\n")
     data = run_report(
@@ -601,14 +602,14 @@ def test_resolve_ports_and_defaults_explicit_flags_are_independent() -> None:
     assert workers == 200
 
 
-def test_run_report_forwards_explicit_flags(monkeypatch) -> None:
+def test_run_report_forwards_explicit_flags(monkeypatch: Any) -> None:
     """``run_report`` must pass the explicitness flags through to the scan."""
     import ethscan.report as report_module
     from ethscan.report import run_report
 
     called = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[Any, bool]]:
         called["timeout"] = timeout
         called["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -691,7 +692,7 @@ def test_run_report_profile_overrides_ports() -> None:
     assert data["scan"]["ports_scanned"] == 2
 
 
-def test_run_report_profile_with_audit_file(tmp_path) -> None:
+def test_run_report_profile_with_audit_file(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n")
     data = run_report(
@@ -706,10 +707,10 @@ def test_run_report_profile_with_audit_file(tmp_path) -> None:
     assert data["audit"]["passwords_audited"] == 1
 
 
-def test_run_report_open_only_filters_closed_ports(monkeypatch) -> None:
+def test_run_report_open_only_filters_closed_ports(monkeypatch: Any) -> None:
     from ethscan import report as report_module
 
-    def fake_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def fake_scan_ports(host: Any, ports: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[Any, bool]]:
         return [(p, p in (80, 443)) for p in ports]
 
     monkeypatch.setattr(report_module, "scan_ports", fake_scan_ports)
@@ -724,10 +725,10 @@ def test_run_report_open_only_filters_closed_ports(monkeypatch) -> None:
     assert 3306 not in details_ports
 
 
-def test_run_report_open_only_default_false(monkeypatch) -> None:
+def test_run_report_open_only_default_false(monkeypatch: Any) -> None:
     from ethscan import report as report_module
 
-    def fake_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def fake_scan_ports(host: Any, ports: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[Any, bool]]:
         return [(p, p in (80,)) for p in ports]
 
     monkeypatch.setattr(report_module, "scan_ports", fake_scan_ports)
@@ -811,7 +812,7 @@ def test_format_report_csv_open_only() -> None:
 # --- sort option tests ---
 
 
-def _audit_results():
+def _audit_results() -> list[dict[str, Any]]:
     return [
         {"password": "a", "length": 1, "entropy": 1.0, "common": False, "patterns": False, "too_short": False, "score": 10.0, "verdict": "strong"},
         {"password": "b", "length": 8, "entropy": 3.0, "common": True, "patterns": False, "too_short": False, "score": 20.0, "verdict": "weak"},
@@ -819,7 +820,7 @@ def _audit_results():
     ]
 
 
-def test_run_report_sort_by_score_desc(tmp_path) -> None:
+def test_run_report_sort_by_score_desc(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -832,7 +833,7 @@ def test_run_report_sort_by_score_desc(tmp_path) -> None:
     assert data["audit"]["sort_desc"] is True
 
 
-def test_run_report_sort_by_score_asc(tmp_path) -> None:
+def test_run_report_sort_by_score_asc(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -844,7 +845,7 @@ def test_run_report_sort_by_score_asc(tmp_path) -> None:
     assert data["audit"]["sort_desc"] is False
 
 
-def test_run_report_sort_by_length_desc(tmp_path) -> None:
+def test_run_report_sort_by_length_desc(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -856,7 +857,7 @@ def test_run_report_sort_by_length_desc(tmp_path) -> None:
     assert data["audit"]["sort_by"] == "length"
 
 
-def test_run_report_sort_by_verdict_desc(tmp_path) -> None:
+def test_run_report_sort_by_verdict_desc(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -868,7 +869,7 @@ def test_run_report_sort_by_verdict_desc(tmp_path) -> None:
     assert data["audit"]["sort_by"] == "verdict"
 
 
-def test_run_report_sort_defaults_to_none(tmp_path) -> None:
+def test_run_report_sort_defaults_to_none(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -878,7 +879,7 @@ def test_run_report_sort_defaults_to_none(tmp_path) -> None:
     assert data["audit"]["sort_desc"] is True
 
 
-def test_run_report_sort_preserves_original_when_invalid(tmp_path) -> None:
+def test_run_report_sort_preserves_original_when_invalid(tmp_path: Any) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     data = run_report(
@@ -958,12 +959,12 @@ def test_format_report_csv_with_sort() -> None:
     assert rows[3][9] == "10.0"
 
 
-def test_run_report_with_salt_and_pepper(tmp_path, monkeypatch) -> None:
+def test_run_report_with_salt_and_pepper(tmp_path: Any, monkeypatch: Any) -> None:
     """Test run_report with salt and pepper options."""
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n")
 
-    def mock_scan_ports(host, port_list, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, port_list: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[int, bool]]:
         return [(80, False)]
 
     monkeypatch.setattr("ethscan.report.scan_ports", mock_scan_ports)
@@ -986,12 +987,12 @@ def test_run_report_with_salt_and_pepper(tmp_path, monkeypatch) -> None:
     assert data["audit"]["results"][0]["length"] == 64
 
 
-def test_run_report_with_salt_only(tmp_path, monkeypatch) -> None:
+def test_run_report_with_salt_only(tmp_path: Any, monkeypatch: Any) -> None:
     """Test run_report with salt only."""
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n")
 
-    def mock_scan_ports(host, port_list, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, port_list: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[int, bool]]:
         return [(80, False)]
 
     monkeypatch.setattr("ethscan.report.scan_ports", mock_scan_ports)
@@ -1011,12 +1012,12 @@ def test_run_report_with_salt_only(tmp_path, monkeypatch) -> None:
     assert data["audit"]["results"][0]["pepper"] is False
 
 
-def test_run_report_with_pepper_only(tmp_path, monkeypatch) -> None:
+def test_run_report_with_pepper_only(tmp_path: Any, monkeypatch: Any) -> None:
     """Test run_report with pepper only."""
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n")
 
-    def mock_scan_ports(host, port_list, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, port_list: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[int, bool]]:
         return [(80, False)]
 
     monkeypatch.setattr("ethscan.report.scan_ports", mock_scan_ports)
@@ -1036,12 +1037,12 @@ def test_run_report_with_pepper_only(tmp_path, monkeypatch) -> None:
     assert data["audit"]["results"][0]["pepper"] is True
 
 
-def test_run_report_salt_pepper_defaults_to_false(tmp_path, monkeypatch) -> None:
+def test_run_report_salt_pepper_defaults_to_false(tmp_path: Any, monkeypatch: Any) -> None:
     """Test run_report defaults salt and pepper to False."""
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("password\n")
 
-    def mock_scan_ports(host, port_list, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, port_list: Any, timeout: float = 1.0, max_workers: int = 100) -> list[tuple[int, bool]]:
         return [(80, False)]
 
     monkeypatch.setattr("ethscan.report.scan_ports", mock_scan_ports)
