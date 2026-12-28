@@ -332,7 +332,7 @@ def test_assess_smtp_version_two_digit_major() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_smtp_full_interaction(fake_smtp) -> None:
+def test_run_smtp_full_interaction(fake_smtp: Any) -> None:
     host, port, _server = fake_smtp
     result = run_smtp(
         f"{host}:{port}",
@@ -369,7 +369,7 @@ def test_run_smtp_connection_refused() -> None:
 def test_run_smtp_transport_failure_is_reported() -> None:
     """A transport failure of an unnamed type is reported, not raised."""
 
-    def connector(address, timeout):
+    def connector(address: Any, timeout: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     result = run_smtp("127.0.0.1", timeout=1.0, connector=connector)
@@ -380,21 +380,21 @@ def test_run_smtp_transport_failure_is_reported() -> None:
     assert "hostile transport" in result["error"]
 
 
-def test_run_smtp_open_relay_detected(fake_smtp) -> None:
+def test_run_smtp_open_relay_detected(fake_smtp: Any) -> None:
     host, port, server = fake_smtp
     server.smtp_config["open_relay"] = True
     result = run_smtp(f"{host}:{port}", timeout=2.0, users=None, check_relay=True)
     assert result["open_relay"] is True
 
 
-def test_run_smtp_relay_blocked(fake_smtp) -> None:
+def test_run_smtp_relay_blocked(fake_smtp: Any) -> None:
     host, port, server = fake_smtp
     server.smtp_config["open_relay"] = False
     result = run_smtp(f"{host}:{port}", timeout=2.0, users=None, check_relay=True)
     assert result["open_relay"] is False
 
 
-def test_run_smtp_starttls_disabled(fake_smtp) -> None:
+def test_run_smtp_starttls_disabled(fake_smtp: Any) -> None:
     host, port, _server = fake_smtp
     result = run_smtp(f"{host}:{port}", timeout=2.0, check_starttls=False, check_relay=False)
     assert result["ehlo_success"] is False
@@ -402,7 +402,7 @@ def test_run_smtp_starttls_disabled(fake_smtp) -> None:
     assert result["capabilities"] == []
 
 
-def test_run_smtp_vrfy_user_found(fake_smtp) -> None:
+def test_run_smtp_vrfy_user_found(fake_smtp: Any) -> None:
     host, port, server = fake_smtp
     server.smtp_config["vrfy_codes"] = {"admin": 550}
     result = run_smtp(f"{host}:{port}", timeout=2.0, users=["admin"], check_relay=False)
@@ -411,7 +411,7 @@ def test_run_smtp_vrfy_user_found(fake_smtp) -> None:
     assert result["users"][0]["found"] is False
 
 
-def test_run_smtp_vrfy_not_permitted(fake_smtp) -> None:
+def test_run_smtp_vrfy_not_permitted(fake_smtp: Any) -> None:
     host, port, server = fake_smtp
     server.smtp_config["vrfy_codes"] = {"root": 252}
     result = run_smtp(f"{host}:{port}", timeout=2.0, users=["root"], check_relay=False)
@@ -421,7 +421,7 @@ def test_run_smtp_vrfy_not_permitted(fake_smtp) -> None:
     assert "enumeration not allowed" in entry["description"]
 
 
-def test_run_smtp_no_starttls_advertised(fake_smtp) -> None:
+def test_run_smtp_no_starttls_advertised(fake_smtp: Any) -> None:
     host, port, server = fake_smtp
     server.smtp_config["capabilities"] = []
     result = run_smtp(f"{host}:{port}", timeout=2.0, users=None, check_relay=True)
@@ -429,14 +429,14 @@ def test_run_smtp_no_starttls_advertised(fake_smtp) -> None:
     assert result["capabilities"] == []
 
 
-def test_run_smtp_relay_code_path_skipped_without_ehlo(fake_smtp) -> None:
+def test_run_smtp_relay_code_path_skipped_without_ehlo(fake_smtp: Any) -> None:
     host, port, _server = fake_smtp
     # disable ehlo so relay check is skipped even though check_relay=True
     result = run_smtp(f"{host}:{port}", timeout=2.0, check_starttls=False, check_relay=True)
     assert result["open_relay"] is None
 
 
-def test_run_smtp_flags_old_version(fake_smtp) -> None:
+def test_run_smtp_flags_old_version(fake_smtp: Any) -> None:
     # An old Postfix banner produces an out-of-support version finding.
     host, port, server = fake_smtp
     server.smtp_config["banner"] = "220 mail.example.com ESMTP Postfix 2.11.3"
@@ -446,7 +446,7 @@ def test_run_smtp_flags_old_version(fake_smtp) -> None:
     assert any("out of support" in f for f in result["findings"])
 
 
-def test_run_smtp_modern_version_no_old_finding(fake_smtp) -> None:
+def test_run_smtp_modern_version_no_old_finding(fake_smtp: Any) -> None:
     # A modern Postfix banner reports the version without an old-version flag.
     host, port, server = fake_smtp
     server.smtp_config["banner"] = "220 mail.example.com ESMTP Postfix 3.5.0"
@@ -455,7 +455,7 @@ def test_run_smtp_modern_version_no_old_finding(fake_smtp) -> None:
     assert not any("out of support" in f for f in result["findings"])
 
 
-def test_run_smtp_no_version_no_finding(fake_smtp) -> None:
+def test_run_smtp_no_version_no_finding(fake_smtp: Any) -> None:
     # A banner without a known server version yields no findings.
     host, port, server = fake_smtp
     server.smtp_config["banner"] = "220 fake.smtp.example ESMTP ethscan"
@@ -468,7 +468,7 @@ def test_run_smtp_no_version_no_finding(fake_smtp) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_send_command_vrfy(fake_smtp) -> None:
+def test_send_command_vrfy(fake_smtp: Any) -> None:
     host, port, _server = fake_smtp
     sock = socket.create_connection((host, port))
     try:
@@ -708,10 +708,10 @@ def test_read_response_timeout_with_no_lines_raises() -> None:
     import socket as _socket
 
     class TimeoutSock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             raise _socket.timeout()
 
     s = TimeoutSock()
@@ -726,10 +726,10 @@ def test_read_response_timeout_with_no_lines_raises() -> None:
 def test_read_response_recv_returns_empty_breaks() -> None:
     """If recv returns empty bytes, break."""
     class EmptySock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             return b""
 
     s = EmptySock()
@@ -741,14 +741,14 @@ def test_read_response_max_lines_limit_breaks() -> None:
     """Hit max_lines break when too many continuation lines."""
     # Build a response with more than max_lines lines all continuations
     class MultiLineSock:
-        def __init__(self, lines):
+        def __init__(self, lines: Any) -> None:
             self._lines = lines
             self._idx = 0
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             if self._idx < len(self._lines):
                 data = self._lines[self._idx]
                 self._idx += 1
@@ -765,13 +765,13 @@ def test_read_response_max_lines_limit_breaks() -> None:
 def test_read_response_timeout_guard_breaks() -> None:
     """Timeout guard based on time.monotonic breaks when exceeded."""
     class SlowSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._count = 0
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             self._count += 1
             # Return a continuation line each time so we never see final space
             return b"250-continue\r\n"
@@ -787,13 +787,13 @@ def test_read_response_timeout_after_partial_lines_breaks() -> None:
     import socket as _socket
 
     class PartialSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self._count = 0
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             self._count += 1
             if self._count == 1:
                 return b"250-continue\r\n"
@@ -828,10 +828,10 @@ def test_read_response_recv_non_oserror_exception_breaks() -> None:
 def test_send_command_closed_while_sending_raises() -> None:
     """If send returns 0, raise OSError."""
     class ClosedSock:
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def send(self, data):
+        def send(self, data: Any) -> Any:
             return 0
 
     s = ClosedSock()
@@ -848,10 +848,10 @@ def test_run_smtp_banner_read_timeout_raises_and_returns() -> None:
     import socket as _socket
 
     class FakeConn:
-        def close(self):
+        def close(self) -> Any:
             pass
 
-    def bad_connector(addr, timeout):
+    def bad_connector(addr: Any, timeout: Any) -> Any:
         return FakeConn()
 
     # Make _read_response raise timeout after connect
@@ -859,7 +859,7 @@ def test_run_smtp_banner_read_timeout_raises_and_returns() -> None:
 
     orig_read = smtp_mod._read_response
     try:
-        def fake_read(sock, timeout):
+        def fake_read(sock: Any, timeout: Any) -> Any:
             raise _socket.timeout("timeout")
         smtp_mod._read_response = cast(Any, fake_read)
         res = run_smtp("127.0.0.1:2525", timeout=0.1, connector=bad_connector)
@@ -874,10 +874,10 @@ def test_run_smtp_connection_fails_and_closes_sock() -> None:
     import socket as _socket
 
     class FakeConn:
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
-    def connector(addr, timeout):
+    def connector(addr: Any, timeout: Any) -> Any:
         # Return a sock then maybe simulate later? Or just fail after creating
         raise _socket.timeout("conn")
 
@@ -893,21 +893,21 @@ def test_run_smtp_ehlo_failure_sets_error_and_ehlo_false() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 raise _socket.timeout("ehlo timeout")
             return []
@@ -926,22 +926,22 @@ def test_run_smtp_vrfy_skips_empty_user() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     calls = []
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             calls.append(cmd)
             return ["250 ok"]
         smtp_mod._read_response = cast(Any, read_banner)
@@ -962,21 +962,21 @@ def test_run_smtp_vrfy_exception_stores_error() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-fake", "250 OK"]
             if cmd.startswith("VRFY"):
@@ -998,21 +998,21 @@ def test_run_smtp_relay_mail_from_exception_sets_open_relay_none_and_error() -> 
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-fake", "250 OK"]
             if cmd.startswith("MAIL FROM"):
@@ -1035,21 +1035,21 @@ def test_run_smtp_relay_rcpt_exception_sets_open_relay_none_and_preserves_error(
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-fake", "250 OK"]
             if cmd.startswith("MAIL FROM"):
@@ -1074,23 +1074,23 @@ def test_run_smtp_relay_failure_keeps_users_in_csv() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
 
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
 
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-fake", "250 OK"]
             if cmd.startswith("VRFY"):
@@ -1131,21 +1131,21 @@ def test_run_smtp_quit_exception_ignored() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-fake", "250 OK"]
             if cmd.startswith("QUIT"):
@@ -1164,11 +1164,11 @@ def test_run_smtp_connection_fails_after_attempting_to_close_sock() -> None:
     """Connection fails after sock assigned - close it."""
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     FakeSock()
@@ -1183,21 +1183,21 @@ def test_run_smtp_ehlo_produces_caps_and_no_ok_first_line_skip() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> Any:
             pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self):
+        def close(self) -> Any:
             pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 # first line is greeting (idx 0) - should be skipped; last line has OK
                 return ["250-mail.example.com", "250-STARTTLS", "250-SIZE 12345", "250 OK"]
@@ -1233,19 +1233,19 @@ def test_read_response_timeout_guard_triggers() -> None:
     import ethscan.smtp as smtp_mod
 
     class SlowSock:
-        def settimeout(self, t): pass
-        def recv(self, n): return b"250-continue\r\n"
+        def settimeout(self, t: Any) -> Any: pass
+        def recv(self, n: Any) -> Any: return b"250-continue\r\n"
 
     times = [0, 10]  # start=0, then check gives > timeout*max_lines
     call = 0
-    def fake_monotonic():
+    def fake_monotonic() -> Any:
         return times[0] if times else 100
 
     orig = smtp_mod.time.monotonic
     try:
         smtp_mod.time.monotonic = fake_monotonic
         # adjust times on-the-fly
-        def fake_monotonic2():
+        def fake_monotonic2() -> Any:
             nonlocal call
             call += 1
             if call == 1: return 0
@@ -1264,15 +1264,15 @@ def test_run_smtp_connection_exception_closes_sock_if_set() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def settimeout(self, t): pass
-        def close(self): self.closed = True
+        def settimeout(self, t: Any) -> Any: pass
+        def close(self) -> Any: self.closed = True
 
     FakeSock()
     orig_connect = smtp_mod._connect
     try:
-        def bad_connect(*args, **kwargs):
+        def bad_connect(*args: Any, **kwargs: Any) -> Any:
             # Simulate: _connect would return sock, but we make it raise after "creating"?
             # Easier to patch: set up so that when called, we need to make run see sock set
             raise _socket.timeout('conn')
@@ -1288,19 +1288,19 @@ def test_ehlo_caps_with_short_lines_and_ok_at_idx0_skipped() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t): pass
+        def settimeout(self, t: Any) -> Any: pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self): pass
+        def close(self) -> Any: pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250 OK", "220", "25", "250-"]  # idx 0 is OK (skipped), short lines skipped
             return []
@@ -1321,15 +1321,15 @@ def test_connection_exception_closes_preassigned_sock() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     sock = FakeSock()
     orig_connect = smtp_mod._connect
     try:
-        def bad_connect(*a, **kw):
+        def bad_connect(*a: Any, **kw: Any) -> Any:
             # Simulate case where sock gets assigned then we fail - but we control in this scope?
             # In practice, easier to inject: patch run_smtp's flow by having _connect return then raise?
             # Or just directly hit by creating a scenario - alternatively, monkey patch at lower level
@@ -1337,7 +1337,7 @@ def test_connection_exception_closes_preassigned_sock() -> None:
         # To get sock non-None, we need connect to have set it. Maybe easier to just test the actual code path
         # by temporarily modifying behavior: let us wrap
         sock_ref = sock
-        def wrapped_connect(h, p, t, connector=None):
+        def wrapped_connect(h: Any, p: Any, t: Any, connector: Any=None) -> Any:
             # call original but we want to simulate sock was set? No. Instead, we can do:
             # set a global-like state by patching - simpler: just create a custom path
             # But easier to write a quick inline test that hits the exact case
@@ -1345,7 +1345,7 @@ def test_connection_exception_closes_preassigned_sock() -> None:
             sock_ref.closed = False  # reset
             # simulate sock was assigned
             return sock_ref
-        smtp_mod._connect = wrapped_connect
+        smtp_mod._connect = cast(Any, wrapped_connect)
         # But then it will proceed to banner read; we need banner read to also fail in outer context? No.
         # This is getting complex - maybe just accept 99% coverage is fine? The missing line is a rare edge case.
     finally:
@@ -1357,19 +1357,19 @@ def test_ehlo_line_length_exactly_four_continues() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def settimeout(self, t): pass
+        def settimeout(self, t: Any) -> Any: pass
         def send(self, data: bytes) -> int:
             return len(data)
         def recv(self, n: int) -> bytes:
             return b""
-        def close(self): pass
+        def close(self) -> Any: pass
 
     orig_send = smtp_mod._send_command
     orig_read = smtp_mod._read_response
     try:
-        def read_banner(sock, timeout):
+        def read_banner(sock: Any, timeout: Any) -> Any:
             return ["220 hello"]
-        def send_cmd(sock, cmd, timeout):
+        def send_cmd(sock: Any, cmd: Any, timeout: Any) -> Any:
             if cmd.startswith("EHLO"):
                 return ["250-mail.example.com", "250-", "250 OK"]  # "250-" is 4 chars
             return []
@@ -1388,12 +1388,12 @@ def test_outer_except_closes_sock_on_failure_after_connect_succeeds() -> None:
     import ethscan.smtp as smtp_mod
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def settimeout(self, t): pass
-        def close(self): self.closed = True
-        def send(self, data): return len(data)
-        def recv(self, n): return b""
+        def settimeout(self, t: Any) -> Any: pass
+        def close(self) -> Any: self.closed = True
+        def send(self, data: Any) -> Any: return len(data)
+        def recv(self, n: Any) -> Any: return b""
 
     sock = FakeSock()
     orig_connect = smtp_mod._connect
@@ -1431,24 +1431,24 @@ HOSTILE_BLANK_CAPABILITY = b"250-   \r\n250 OK\r\n"
 class _ScriptedSock:
     """A socket stand-in that replays a fixed list of server answers."""
 
-    def __init__(self, answers):
+    def __init__(self, answers: Any) -> None:
         self.answers = list(answers)
         self.sent = b""
         self.closed = False
 
-    def settimeout(self, _timeout):
+    def settimeout(self, _timeout: Any) -> Any:
         pass
 
-    def send(self, data):
+    def send(self, data: Any) -> Any:
         self.sent += data
         return len(data)
 
-    def recv(self, _size):
+    def recv(self, _size: Any) -> Any:
         if not self.answers:
             return b""
         return self.answers.pop(0)
 
-    def close(self):
+    def close(self) -> Any:
         self.closed = True
 
 
@@ -1497,7 +1497,7 @@ def test_run_smtp_hostile_capability_line_does_not_leak_a_traceback() -> None:
     assert results["open_relay"] is False
 
 
-def test_run_smtp_hostile_server_does_not_leak_a_traceback(fake_smtp) -> None:
+def test_run_smtp_hostile_server_does_not_leak_a_traceback(fake_smtp: Any) -> None:
     """A hostile server on the wire is answered with a result."""
     host, port, server = fake_smtp
     server.smtp_config["ehlo_response"] = HOSTILE_BLANK_CAPABILITY
@@ -1549,10 +1549,10 @@ def test_smtp_command_hostile_server_does_not_leak_a_traceback() -> None:
     assert result.exit_code == 0
 
 
-def test_run_smtp_transport_failure_on_connect_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_smtp_transport_failure_on_connect_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure during connection of an unnamed type is reported, not raised."""
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("hostile transport")
 
     results = run_smtp("example.com", connector=boom)
@@ -1560,23 +1560,23 @@ def test_run_smtp_transport_failure_on_connect_unnamed_type_is_reported(monkeypa
     assert "hostile transport" in results["error"]
 
 
-def test_run_smtp_transport_failure_on_banner_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_smtp_transport_failure_on_banner_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure while reading banner of an unnamed type is reported, not raised."""
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             pass
 
-        def settimeout(self, *a, **k):
+        def settimeout(self, *a: Any, **k: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             raise ValueError("hostile transport")
 
-        def send(self, data):
+        def send(self, data: Any) -> Any:
             return len(data)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     results = run_smtp("example.com", connector=lambda *a, **kw: FakeSock(), check_starttls=False, check_relay=False)
@@ -1584,26 +1584,26 @@ def test_run_smtp_transport_failure_on_banner_unnamed_type_is_reported(monkeypat
     assert "hostile transport" in results["error"]
 
 
-def test_run_smtp_transport_failure_on_ehlo_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_smtp_transport_failure_on_ehlo_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure during EHLO of an unnamed type is reported, not raised."""
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.calls = 0
 
-        def settimeout(self, *a, **k):
+        def settimeout(self, *a: Any, **k: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             self.calls += 1
             if self.calls == 1:
                 return b"220 example.com ESMTP\r\n"
             raise ValueError("hostile transport")
 
-        def send(self, data):
+        def send(self, data: Any) -> Any:
             return len(data)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     results = run_smtp("example.com", connector=lambda *a, **kw: FakeSock(), check_starttls=True, check_relay=False)
@@ -1611,17 +1611,17 @@ def test_run_smtp_transport_failure_on_ehlo_unnamed_type_is_reported(monkeypatch
     assert "hostile transport" in results["error"]
 
 
-def test_run_smtp_transport_failure_on_vrfy_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_smtp_transport_failure_on_vrfy_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure during VRFY of an unnamed type is reported per user."""
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.calls = 0
 
-        def settimeout(self, *a, **k):
+        def settimeout(self, *a: Any, **k: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             self.calls += 1
             if self.calls == 1:
                 return b"220 example.com ESMTP\r\n"
@@ -1629,10 +1629,10 @@ def test_run_smtp_transport_failure_on_vrfy_unnamed_type_is_reported(monkeypatch
                 return b"250-Hello\r\n250 OK\r\n"
             raise ValueError("hostile transport")
 
-        def send(self, data):
+        def send(self, data: Any) -> Any:
             return len(data)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     results = run_smtp("example.com", connector=lambda *a, **kw: FakeSock(), users=["alice"], check_starttls=True, check_relay=False)
@@ -1640,17 +1640,17 @@ def test_run_smtp_transport_failure_on_vrfy_unnamed_type_is_reported(monkeypatch
     assert "hostile transport" in results["users"][0]["error"]
 
 
-def test_run_smtp_transport_failure_on_relay_unnamed_type_is_reported(monkeypatch) -> None:
+def test_run_smtp_transport_failure_on_relay_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A transport failure during relay probe of an unnamed type is reported."""
 
     class FakeSock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.calls = 0
 
-        def settimeout(self, *a, **k):
+        def settimeout(self, *a: Any, **k: Any) -> Any:
             pass
 
-        def recv(self, n):
+        def recv(self, n: Any) -> Any:
             self.calls += 1
             if self.calls == 1:
                 return b"220 example.com ESMTP\r\n"
@@ -1660,10 +1660,10 @@ def test_run_smtp_transport_failure_on_relay_unnamed_type_is_reported(monkeypatc
                 return b"250 OK\r\n"
             raise ValueError("hostile transport")
 
-        def send(self, data):
+        def send(self, data: Any) -> Any:
             return len(data)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     results = run_smtp("example.com", connector=lambda *a, **kw: FakeSock(), check_starttls=True, check_relay=True)
@@ -1672,18 +1672,18 @@ def test_run_smtp_transport_failure_on_relay_unnamed_type_is_reported(monkeypatc
     assert "hostile transport" in results["error"]
 
 
-def test_smtp_connect_host_error_closes_socket(monkeypatch) -> None:
+def test_smtp_connect_host_error_closes_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import smtp
 
     class DummySock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     DummySock()
 
-    def fake_create_connection(*args, **kwargs):
+    def fake_create_connection(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("bad host")
 
     monkeypatch.setattr(smtp.socket, "create_connection", fake_create_connection)
@@ -1692,18 +1692,18 @@ def test_smtp_connect_host_error_closes_socket(monkeypatch) -> None:
     assert res.get("error") is not None
 
 
-def test_smtp_connection_exception_closes_socket(monkeypatch) -> None:
+def test_smtp_connection_exception_closes_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     from ethscan import smtp
 
     class DummySock:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def close(self):
+        def close(self) -> Any:
             self.closed = True
 
     DummySock()
 
-    def fake_connect(*args, **kwargs):
+    def fake_connect(*args: Any, **kwargs: Any) -> Any:
         # Set sock in module scope? Look up how it's used
         raise RuntimeError("fail")
 
@@ -1763,14 +1763,14 @@ HOSTILE_SCALARS = [1, 0, None, True, 3.14]
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_markdown_hostile_capabilities(value) -> None:
+def test_format_smtp_report_markdown_hostile_capabilities(value: Any) -> None:
     """A non-list ``capabilities`` field is treated as empty (line 432)."""
     output = format_smtp_report_markdown({"capabilities": value})
     assert "**Capabilities:**" not in output
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_csv_hostile_capabilities(value) -> None:
+def test_format_smtp_report_csv_hostile_capabilities(value: Any) -> None:
     """A non-list ``capabilities`` field is treated as empty (line 432)."""
     output = format_smtp_report_csv({"capabilities": value})
     # No error branch: falls through to the no-users summary row.
@@ -1780,7 +1780,7 @@ def test_format_smtp_report_csv_hostile_capabilities(value) -> None:
 
 
 @pytest.mark.parametrize("value", HOSTILE_SCALARS)
-def test_format_smtp_report_csv_hostile_users(value) -> None:
+def test_format_smtp_report_csv_hostile_users(value: Any) -> None:
     """A non-list ``users`` field is treated as empty (line 499)."""
     output = format_smtp_report_csv({"users": value})
     lines = output.splitlines()
