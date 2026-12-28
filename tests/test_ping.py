@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any, cast
 
+import pytest
+
 from ethscan.ping import (
     DEFAULT_COUNT,
     DEFAULT_PORT,
@@ -39,6 +41,7 @@ from ethscan.ping import (
     format_ping_report_markdown,
     probe_icmp,
     run_ping,
+    _ProbeResult,
 )
 
 # ---------------------------------------------------------------------------
@@ -118,7 +121,12 @@ def test_build_icmp_echo_request_empty_payload() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _make_icmp_reply_packet(identifier: int, sequence: int, src_ip: str = "10.0.0.1", payload: bytes = b"") -> bytes:
+def _make_icmp_reply_packet(
+    identifier: int,
+    sequence: int,
+    src_ip: str = "10.0.0.1",
+    payload: bytes = b"",
+) -> bytes:
     """Build a synthetic ICMP Echo Reply packet for testing."""
     # IP header (minimal)
     version_ihl = (4 << 4) | 5
@@ -378,7 +386,7 @@ def test_resolve_host_invalid() -> None:
     assert result == (None, None, None)
 
 
-def test_resolve_host_empty_getaddrinfo_result(monkeypatch) -> None:
+def test_resolve_host_empty_getaddrinfo_result(monkeypatch: pytest.MonkeyPatch) -> None:
     """A host that resolves to no addresses returns the failure tuple.
 
     getaddrinfo can legitimately return an empty list (e.g. a name with no
@@ -400,10 +408,10 @@ def test_try_create_raw_socket() -> None:
         result.close()
 
 
-def test_try_create_raw_socket_success(monkeypatch) -> None:
+def test_try_create_raw_socket_success(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_sock = object()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         assert family == socket.AF_INET
         assert type_ == socket.SOCK_RAW
         assert proto == socket.IPPROTO_ICMP
@@ -414,11 +422,11 @@ def test_try_create_raw_socket_success(monkeypatch) -> None:
     assert result is fake_sock
 
 
-def test_try_create_raw_socket_ipv6(monkeypatch) -> None:
+def test_try_create_raw_socket_ipv6(monkeypatch: pytest.MonkeyPatch) -> None:
     """_try_create_raw_socket(AF_INET6) creates an ICMPv6 raw socket."""
     fake_sock = object()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         assert family == socket.AF_INET6
         assert type_ == socket.SOCK_RAW
         assert proto == socket.IPPROTO_ICMPV6
@@ -541,26 +549,30 @@ class _FakeRawSocket:
         self.closed = True
 
 
-def test_probe_icmp_raw_socket_echo_reply(monkeypatch) -> None:
+def test_probe_icmp_raw_socket_echo_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     reply_packet = _make_icmp_reply_packet(12345, 1, "192.168.1.1", b"test")
     fake_raw = _FakeRawSocket(data=reply_packet)
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.sent = False
             self.closed = False
-        def setsockopt(self, *args, **kwargs):
+
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
-        def settimeout(self, t):
+
+        def settimeout(self, t: Any) -> None:
             pass
-        def sendto(self, data, addr):
+
+        def sendto(self, data: Any, addr: Any) -> None:
             self.sent = True
-        def close(self):
+
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -586,24 +598,28 @@ def test_probe_icmp_raw_socket_echo_reply(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_raw_socket_timeout(monkeypatch) -> None:
+def test_probe_icmp_raw_socket_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_raw = _FakeRawSocket(data=b"")
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def setsockopt(self, *args, **kwargs):
+
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
-        def settimeout(self, t):
+
+        def settimeout(self, t: Any) -> None:
             pass
-        def sendto(self, data, addr):
+
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
-        def close(self):
+
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -624,24 +640,28 @@ def test_probe_icmp_raw_socket_timeout(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_raw_socket_oserror(monkeypatch) -> None:
+def test_probe_icmp_raw_socket_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     fake_raw = _FakeRawSocket(recv_error=OSError("socket closed"))
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def setsockopt(self, *args, **kwargs):
+
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
-        def settimeout(self, t):
+
+        def settimeout(self, t: Any) -> None:
             pass
-        def sendto(self, data, addr):
+
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
-        def close(self):
+
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -662,25 +682,29 @@ def test_probe_icmp_raw_socket_oserror(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_raw_socket_wrong_id(monkeypatch) -> None:
+def test_probe_icmp_raw_socket_wrong_id(monkeypatch: pytest.MonkeyPatch) -> None:
     reply_packet = _make_icmp_reply_packet(54321, 1, "192.168.1.1")
     fake_raw = _FakeRawSocket(data=reply_packet)
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
-        def setsockopt(self, *args, **kwargs):
+
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
-        def settimeout(self, t):
+
+        def settimeout(self, t: Any) -> None:
             pass
-        def sendto(self, data, addr):
+
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
-        def close(self):
+
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -703,13 +727,13 @@ def test_probe_icmp_raw_socket_wrong_id(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_raw_send_socket_creation_fails_falls_back(monkeypatch) -> None:
+def test_probe_icmp_raw_send_socket_creation_fails_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     # raw_socket is provided but creating the send raw socket fails ->
     # raw_socket is reset to None and the TCP fallback path is used.
     fake_raw = _FakeRawSocket()
     original_socket = socket.socket
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             raise OSError("no raw socket")
         return original_socket(family, type_, proto)
@@ -737,29 +761,29 @@ def test_probe_icmp_raw_send_socket_creation_fails_falls_back(monkeypatch) -> No
     assert result["ip"] == "127.0.0.1"
 
 
-def test_probe_icmp_raw_sendto_oserror(monkeypatch) -> None:
+def test_probe_icmp_raw_sendto_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     # send_sock is created but sendto raises OSError -> RESP_NO_RESPONSE.
     fake_raw = _FakeRawSocket()
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.closed = False
 
-        def setsockopt(self, *args, **kwargs):
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> None:
             raise OSError("send failed")
 
-        def close(self):
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -782,28 +806,28 @@ def test_probe_icmp_raw_sendto_oserror(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_ipv6_send_socket_creation_failure_uses_tcp_fallback(monkeypatch) -> None:
+def test_probe_icmp_ipv6_send_socket_creation_failure_uses_tcp_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed ICMPv6 raw send socket falls back to a TCP connect probe."""
     fake_raw = _FakeRawSocket(data=b"")
     seen: dict[str, object] = {}
 
     class _FakeStreamSocket:
-        def setsockopt(self, level, opt, value):
+        def setsockopt(self, level: Any, opt: Any, value: Any) -> None:
             seen["setsockopt"] = (level, opt, value)
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             seen["timeout"] = timeout
 
-        def connect_ex(self, addr):
+        def connect_ex(self, addr: Any) -> int:
             seen["addr"] = addr
             return 111
 
-        def close(self):
+        def close(self) -> None:
             seen["closed"] = True
 
     fake_stream = _FakeStreamSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             raise OSError("no raw socket")
         assert family == socket.AF_INET6
@@ -832,30 +856,30 @@ def test_probe_icmp_ipv6_send_socket_creation_failure_uses_tcp_fallback(monkeypa
     assert fake_raw.closed is False
 
 
-def test_probe_icmp_ipv4_still_uses_raw_socket(monkeypatch) -> None:
+def test_probe_icmp_ipv4_still_uses_raw_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     """The IPv6 guard must not disable raw ICMP for IPv4 targets."""
     reply_packet = _make_icmp_reply_packet(12345, 1, "192.168.1.1", b"test")
     fake_raw = _FakeRawSocket(data=reply_packet)
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.sent = False
 
-        def setsockopt(self, *args, **kwargs):
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> None:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> None:
             self.sent = True
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMP:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -877,33 +901,33 @@ def test_probe_icmp_ipv4_still_uses_raw_socket(monkeypatch) -> None:
     assert fake_send.sent is True
 
 
-def test_probe_icmp_ipv6_echo_reply(monkeypatch) -> None:
+def test_probe_icmp_ipv6_echo_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target with a raw socket gets an ICMPv6 Echo Reply."""
     reply_packet = _make_icmpv6_reply_packet(12345, 1, b"test")
     fake_raw = _FakeRawSocket(data=reply_packet)
 
     class _FakeSendSocket:
-        def __init__(self):
+        def __init__(self) -> None:
             self.sent = False
             self.closed = False
             self.sent_to = None
 
-        def setsockopt(self, *args, **kwargs):
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> None:
             self.sent = True
             self.sent_to = addr
 
-        def close(self):
+        def close(self) -> None:
             self.closed = True
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -930,26 +954,26 @@ def test_probe_icmp_ipv6_echo_reply(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_ipv6_timeout(monkeypatch) -> None:
+def test_probe_icmp_ipv6_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target whose raw socket times out reports TIMEOUT."""
     fake_raw = _FakeRawSocket(data=b"")
 
     class _FakeSendSocket:
-        def setsockopt(self, *args, **kwargs):
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr):
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -970,12 +994,12 @@ def test_probe_icmp_ipv6_timeout(monkeypatch) -> None:
     assert result["ip"] is None
 
 
-def test_probe_icmp_ipv4_send_socket_creation_fails_tcp_fallback(monkeypatch) -> None:
+def test_probe_icmp_ipv4_send_socket_creation_fails_tcp_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failed IPv4 raw send socket falls back to a TCP connect probe."""
     fake_raw = _FakeRawSocket(data=b"")
     original_socket = socket.socket
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             raise OSError("no raw socket")
         return original_socket(family, type_, proto)
@@ -1003,7 +1027,7 @@ def test_probe_icmp_ipv4_send_socket_creation_fails_tcp_fallback(monkeypatch) ->
     assert result["ip"] == "127.0.0.1"
 
 
-def test_probe_icmp_ipv6_without_unicast_hops_option(monkeypatch) -> None:
+def test_probe_icmp_ipv6_without_unicast_hops_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ICMPv6 path skips IPV6_UNICAST_HOPS when the option is absent."""
     reply_packet = _make_icmpv6_reply_packet(12345, 1, b"test")
     fake_raw = _FakeRawSocket(data=reply_packet)
@@ -1013,13 +1037,13 @@ def test_probe_icmp_ipv6_without_unicast_hops_option(monkeypatch) -> None:
             self.sent = False
             self.closed = False
 
-        def setsockopt(self, *args, **kwargs) -> None:
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t) -> None:
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr) -> None:
+        def sendto(self, data: Any, addr: Any) -> None:
             self.sent = True
 
         def close(self) -> None:
@@ -1027,7 +1051,7 @@ def test_probe_icmp_ipv6_without_unicast_hops_option(monkeypatch) -> None:
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -1050,7 +1074,7 @@ def test_probe_icmp_ipv6_without_unicast_hops_option(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_ipv6_sendto_oserror(monkeypatch) -> None:
+def test_probe_icmp_ipv6_sendto_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     """An ICMPv6 sendto failure reports NO-RESPONSE instead of raising."""
     fake_raw = _FakeRawSocket(data=b"")
 
@@ -1058,13 +1082,13 @@ def test_probe_icmp_ipv6_sendto_oserror(monkeypatch) -> None:
         def __init__(self) -> None:
             self.closed = False
 
-        def setsockopt(self, *args, **kwargs) -> None:
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t) -> None:
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr) -> None:
+        def sendto(self, data: Any, addr: Any) -> None:
             raise OSError("send failed")
 
         def close(self) -> None:
@@ -1072,7 +1096,7 @@ def test_probe_icmp_ipv6_sendto_oserror(monkeypatch) -> None:
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -1095,7 +1119,7 @@ def test_probe_icmp_ipv6_sendto_oserror(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_ipv6_reply_parse_error(monkeypatch) -> None:
+def test_probe_icmp_ipv6_reply_parse_error(monkeypatch: pytest.MonkeyPatch) -> None:
     """An ICMPv6 packet that is not an Echo Reply reports NO-RESPONSE."""
     message = struct.pack("!BBHHH", ICMPV6_ECHO_REQUEST, 0, 0, 12345, 1)
     pseudo = (
@@ -1114,13 +1138,13 @@ def test_probe_icmp_ipv6_reply_parse_error(monkeypatch) -> None:
         def __init__(self) -> None:
             self.closed = False
 
-        def setsockopt(self, *args, **kwargs) -> None:
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t) -> None:
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr) -> None:
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
 
         def close(self) -> None:
@@ -1128,7 +1152,7 @@ def test_probe_icmp_ipv6_reply_parse_error(monkeypatch) -> None:
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -1151,7 +1175,7 @@ def test_probe_icmp_ipv6_reply_parse_error(monkeypatch) -> None:
     assert fake_send.closed is True
 
 
-def test_probe_icmp_ipv6_recv_generic_exception(monkeypatch) -> None:
+def test_probe_icmp_ipv6_recv_generic_exception(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-timeout receive error in the ICMPv6 path is reported, not raised."""
     fake_raw = _FakeRawSocket(recv_error=ValueError("hostile receive"))
 
@@ -1159,13 +1183,13 @@ def test_probe_icmp_ipv6_recv_generic_exception(monkeypatch) -> None:
         def __init__(self) -> None:
             self.closed = False
 
-        def setsockopt(self, *args, **kwargs) -> None:
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, t) -> None:
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def sendto(self, data, addr) -> None:
+        def sendto(self, data: Any, addr: Any) -> None:
             pass
 
         def close(self) -> None:
@@ -1173,7 +1197,7 @@ def test_probe_icmp_ipv6_recv_generic_exception(monkeypatch) -> None:
 
     fake_send = _FakeSendSocket()
 
-    def mock_socket(family, type_, proto=0):
+    def mock_socket(family: int, type_: int, proto: int = 0) -> Any:
         if type_ == socket.SOCK_RAW and proto == socket.IPPROTO_ICMPV6:
             return fake_send
         return socket.socket(family, type_, proto)
@@ -1220,7 +1244,7 @@ def test_probe_icmp_ipv4_tcp_fallback_with_resolved_sockaddr() -> None:
     assert result["ip"] == "127.0.0.1"
 
 
-def test_run_ping_ipv6_sends_checksummed_echo_request_and_parses_reply(monkeypatch) -> None:
+def test_run_ping_ipv6_sends_checksummed_echo_request_and_parses_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     import ethscan.ping as ping_mod
 
     sent: list[bytes] = []
@@ -1306,7 +1330,7 @@ def test_run_ping_ipv6_sends_checksummed_echo_request_and_parses_reply(monkeypat
     assert fake_raw.closed is True
 
 
-def test_run_ping_ipv6_uses_owned_raw_socket(monkeypatch) -> None:
+def test_run_ping_ipv6_uses_owned_raw_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_ping uses its own ICMPv6 raw socket for an IPv6 target (no TCP fallback)."""
     import ethscan.ping as ping_mod
 
@@ -1321,7 +1345,10 @@ def test_run_ping_ipv6_uses_owned_raw_socket(monkeypatch) -> None:
 
     calls: list[dict[str, object]] = []
 
-    def mock_probe(host, **kwargs):
+    def mock_probe(
+        host: str,
+        **kwargs: Any,
+    ) -> _ProbeResult:
         calls.append(kwargs)
         return {
             "ip": "::1",
@@ -1342,7 +1369,7 @@ def test_run_ping_ipv6_uses_owned_raw_socket(monkeypatch) -> None:
     assert any("ICMPv6" in note for note in result["notes"])
 
 
-def test_run_ping_ipv6_does_not_close_caller_raw_socket(monkeypatch) -> None:
+def test_run_ping_ipv6_does_not_close_caller_raw_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     """A caller-owned raw socket is used for IPv6 ICMPv6 but not closed by run_ping."""
     import ethscan.ping as ping_mod
 
@@ -1354,7 +1381,10 @@ def test_run_ping_ipv6_does_not_close_caller_raw_socket(monkeypatch) -> None:
         lambda host: ("::1", socket.AF_INET6, ("::1", 0, 0, 0)),
     )
 
-    def mock_probe(host, **kwargs):
+    def mock_probe(
+        host: str,
+        **kwargs: Any,
+    ) -> _ProbeResult:
         return {
             "ip": "::1",
             "rtt_ms": 0.1,
@@ -1378,10 +1408,22 @@ def test_run_ping_ipv6_does_not_close_caller_raw_socket(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_run_ping_offline_target(monkeypatch) -> None:
+def test_run_ping_offline_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_ping with monkeypatched probe_icmp returns structured results."""
 
-    def mock_probe_icmp(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe_icmp(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": None,
             "rtt_ms": 1.5,
@@ -1413,9 +1455,21 @@ def test_run_ping_offline_target(monkeypatch) -> None:
 def test_run_ping_defaults() -> None:
     import ethscan.ping as ping_mod
 
-    called = []
+    called: list[tuple[str, float, int, int, int]] = []
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         called.append((host, timeout, ttl, identifier, sequence))
         return {
             "ip": "10.0.0.1",
@@ -1448,9 +1502,21 @@ def test_run_ping_defaults() -> None:
 def test_run_ping_custom_params_passed() -> None:
     import ethscan.ping as ping_mod
 
-    called = []
+    called: list[tuple[float, int, int]] = []
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         called.append((timeout, ttl, sequence))
         return {
             "ip": "10.0.0.1",
@@ -1478,7 +1544,19 @@ def test_run_ping_custom_params_passed() -> None:
 def test_run_ping_successful_probes_rtt_stats() -> None:
     import ethscan.ping as ping_mod
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": "10.0.0.1",
             "rtt_ms": float(sequence * 10),  # 10, 20, 30
@@ -1507,7 +1585,19 @@ def test_run_ping_successful_probes_rtt_stats() -> None:
 def test_run_ping_mixed_results() -> None:
     import ethscan.ping as ping_mod
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         if sequence % 2 == 1:
             return {
                 "ip": "10.0.0.1",
@@ -1545,7 +1635,19 @@ def test_run_ping_mixed_results() -> None:
 def test_run_ping_unresolvable_host() -> None:
     import ethscan.ping as ping_mod
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": None,
             "rtt_ms": 1.0,
@@ -1609,22 +1711,34 @@ def test_run_ping_unresolvable_host_reports_failure() -> None:
         assert isinstance(probe["error"], str) and probe["error"]
 
 
-def test_run_ping_raw_socket_available(monkeypatch) -> None:
+def test_run_ping_raw_socket_available(monkeypatch: pytest.MonkeyPatch) -> None:
     class _TrueRawSocket:
         closed = False
 
-        def settimeout(self, t):
+        def settimeout(self, t: Any) -> None:
             pass
 
-        def recvfrom(self, n):
+        def recvfrom(self, n: Any) -> Any:
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> None:
             self.closed = True
 
     fake_raw = _TrueRawSocket()
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": "10.0.0.1",
             "rtt_ms": 1.0,
@@ -1647,7 +1761,19 @@ def test_run_ping_raw_socket_available(monkeypatch) -> None:
 def test_run_ping_url_target() -> None:
     import ethscan.ping as ping_mod
 
-    def mock_probe(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": "10.0.0.1",
             "rtt_ms": 1.0,
@@ -1793,6 +1919,7 @@ def test_format_ping_report_markdown_raw_socket_available() -> None:
     assert "available" in output
     assert "fallback" not in output.lower() or "TCP connect fallback" not in output
 
+
 def test_format_ping_report_csv() -> None:
     data = {
         "target": "example.com",
@@ -1829,11 +1956,11 @@ def test_format_ping_report_csv_non_dict_data() -> None:
     assert len(lines) == 1
 
 
-def test_ping_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_ping_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     """A socket that cannot be created is reported as a failed probe, not raised."""
     import ethscan.ping
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.ping.socket.socket", boom)
@@ -1847,21 +1974,21 @@ def test_ping_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert results["failed"] == 1
 
 
-def test_ping_connect_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
+def test_ping_connect_failure_of_an_unknown_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A connect that fails with an unknown error type is a failed probe, not a raise."""
     import ethscan.ping
 
     class _HostileSocket:
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def setsockopt(self, *args, **kwargs) -> None:
+        def setsockopt(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, *args, **kwargs) -> None:
+        def settimeout(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def connect_ex(self, *args, **kwargs) -> int:
+        def connect_ex(self, *args: Any, **kwargs: Any) -> int:
             raise RuntimeError("hostile transport")
 
         def close(self) -> None:
@@ -1875,11 +2002,11 @@ def test_ping_connect_failure_of_an_unknown_type_is_reported(monkeypatch) -> Non
     assert "hostile transport" in (cast(str | None, probe.get("error")) or "")
 
 
-def test_ping_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> None:
+def test_ping_resolver_failure_of_an_unknown_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A resolver that fails with an unknown error type is a failed lookup, not a raise."""
     import ethscan.ping
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile resolver")
 
     monkeypatch.setattr("ethscan.ping.socket.getaddrinfo", boom)
@@ -1890,11 +2017,11 @@ def test_ping_resolver_failure_of_an_unknown_type_is_reported(monkeypatch) -> No
     assert any("Could not resolve host" in note for note in cast(list[str], results["notes"]))
 
 
-def test_ping_socket_creation_failure_of_unnamed_type_is_reported(monkeypatch) -> None:
+def test_ping_socket_creation_failure_of_unnamed_type_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """A socket creation failure of an unnamed type is a failed probe, not a raise."""
     import ethscan.ping
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("hostile transport")
 
     monkeypatch.setattr("ethscan.ping.socket.socket", boom)
@@ -1904,31 +2031,31 @@ def test_ping_socket_creation_failure_of_unnamed_type_is_reported(monkeypatch) -
     assert isinstance(results, dict)
 
 
-def test_ping_tcp_fallback_ipv6_family_sets_hop_limit(monkeypatch) -> None:
+def test_ping_tcp_fallback_ipv6_family_sets_hop_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target uses the AF_INET6 fallback path and sets IPV6_UNICAST_HOPS."""
     import ethscan.ping
 
     class _FakeSocket:
         instances: list[_FakeSocket] = []
 
-        def __init__(self, family, type_, proto=0):
+        def __init__(self, family: int, type_: int, proto: int = 0) -> None:
             self.family = family
             self.type_ = type_
             self.proto = proto
-            self.setsockopt_calls = []
-            self.timeout = None
+            self.setsockopt_calls: list[tuple[Any, Any, Any]] = []
+            self.timeout: Any = None
             type(self).instances.append(self)
 
-        def setsockopt(self, level, opt, value):
+        def setsockopt(self, level: Any, opt: Any, value: Any) -> None:
             self.setsockopt_calls.append((level, opt, value))
 
-        def settimeout(self, value):
+        def settimeout(self, value: Any) -> None:
             self.timeout = value
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> int:
             return 111  # ECONNREFUSED
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.ping.socket.socket", _FakeSocket)
@@ -1960,31 +2087,31 @@ def test_ping_tcp_fallback_ipv6_family_sets_hop_limit(monkeypatch) -> None:
     assert hop_calls[0][2] == 64
 
 
-def test_ping_tcp_fallback_ipv6_without_unicast_hops_option(monkeypatch) -> None:
+def test_ping_tcp_fallback_ipv6_without_unicast_hops_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """306->310: platforms exposing AF_INET6 without IPV6_UNICAST_HOPS skip the option."""
     import ethscan.ping
 
     class _FakeSocket:
         instances: list[_FakeSocket] = []
 
-        def __init__(self, family, type_, proto=0):
+        def __init__(self, family: int, type_: int, proto: int = 0) -> None:
             self.family = family
             self.type_ = type_
             self.proto = proto
-            self.setsockopt_calls = []
-            self.timeout = None
+            self.setsockopt_calls: list[tuple[Any, Any, Any]] = []
+            self.timeout: Any = None
             type(self).instances.append(self)
 
-        def setsockopt(self, level, opt, value):
+        def setsockopt(self, level: Any, opt: Any, value: Any) -> None:
             self.setsockopt_calls.append((level, opt, value))
 
-        def settimeout(self, value):
+        def settimeout(self, value: Any) -> None:
             self.timeout = value
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> int:
             return 111  # ECONNREFUSED
 
-        def close(self):
+        def close(self) -> None:
             pass
 
     monkeypatch.setattr("ethscan.ping.socket.socket", _FakeSocket)
@@ -2007,11 +2134,23 @@ def test_ping_tcp_fallback_ipv6_without_unicast_hops_option(monkeypatch) -> None
     assert sock.timeout == 1.0
 
 
-def test_run_ping_raw_socket_creation_exception_sets_none(monkeypatch) -> None:
+def test_run_ping_raw_socket_creation_exception_sets_none(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_ping catches exception from _try_create_raw_socket."""
     import ethscan.ping as ping_mod
 
-    def mock_probe_icmp(host, timeout=2.0, ttl=64, raw_socket=None, identifier=0, sequence=0, payload=b"", resolved_ip=None, resolved_family=None, resolved_sockaddr=None, port=80):
+    def mock_probe_icmp(
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": resolved_ip,
             "rtt_ms": 1.0,
@@ -2021,7 +2160,7 @@ def test_run_ping_raw_socket_creation_exception_sets_none(monkeypatch) -> None:
             "error": None,
         }
 
-    def raise_exc(family=None):
+    def raise_exc(family: int | None = None) -> Any:
         raise OSError("permission denied")
 
     orig_probe = ping_mod.probe_icmp
@@ -2037,11 +2176,11 @@ def test_run_ping_raw_socket_creation_exception_sets_none(monkeypatch) -> None:
         ping_mod._try_create_raw_socket = orig_raw
 
 
-def test_run_ping_probe_icmp_exception_caught(monkeypatch) -> None:
+def test_run_ping_probe_icmp_exception_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_ping catches exception from probe_icmp per probe."""
     import ethscan.ping as ping_mod
 
-    def raise_exc(*args, **kwargs):
+    def raise_exc(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("boom")
 
     orig_probe = ping_mod.probe_icmp
@@ -2154,7 +2293,7 @@ def test_format_ping_report_markdown_notes_non_list() -> None:
     assert "# ethscan Ping Report" in out
 
 
-def test_run_ping_supplied_raw_socket_skips_creation(monkeypatch) -> None:
+def test_run_ping_supplied_raw_socket_skips_creation(monkeypatch: pytest.MonkeyPatch) -> None:
     """run_ping uses an explicitly supplied raw socket without creating one."""
 
     class _SuppliedSocket:
@@ -2165,18 +2304,18 @@ def test_run_ping_supplied_raw_socket_skips_creation(monkeypatch) -> None:
     created: list[bool] = []
 
     def mock_probe(
-        host,
-        timeout=2.0,
-        ttl=64,
-        raw_socket=None,
-        identifier=0,
-        sequence=0,
-        payload=b"",
-        resolved_ip=None,
-        resolved_family=None,
-        resolved_sockaddr=None,
-        port=80,
-    ):
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         assert raw_socket is supplied
         return {
             "ip": "10.0.0.1",
@@ -2187,7 +2326,7 @@ def test_run_ping_supplied_raw_socket_skips_creation(monkeypatch) -> None:
             "error": None,
         }
 
-    def fail_create():
+    def fail_create() -> Any:
         created.append(True)
         raise AssertionError("raw socket must not be created when one is supplied")
 
@@ -2202,23 +2341,23 @@ def test_run_ping_supplied_raw_socket_skips_creation(monkeypatch) -> None:
     assert result["failed"] == 0
 
 
-def test_run_ping_successful_probe_with_non_numeric_rtt_excluded_from_stats(monkeypatch) -> None:
+def test_run_ping_successful_probe_with_non_numeric_rtt_excluded_from_stats(monkeypatch: pytest.MonkeyPatch) -> None:
     """A successful probe without a numeric rtt_ms contributes no RTT sample."""
     import ethscan.ping as ping_mod
 
     def mock_probe(
-        host,
-        timeout=2.0,
-        ttl=64,
-        raw_socket=None,
-        identifier=0,
-        sequence=0,
-        payload=b"",
-        resolved_ip=None,
-        resolved_family=None,
-        resolved_sockaddr=None,
-        port=80,
-    ):
+        host: str,
+        timeout: float = 2.0,
+        ttl: int = 64,
+        raw_socket: Any = None,
+        identifier: int = 0,
+        sequence: int = 0,
+        payload: bytes = b"",
+        resolved_ip: str | None = None,
+        resolved_family: int | None = None,
+        resolved_sockaddr: Any = None,
+        port: int = 80,
+    ) -> _ProbeResult:
         return {
             "ip": "10.0.0.1",
             "rtt_ms": None,
