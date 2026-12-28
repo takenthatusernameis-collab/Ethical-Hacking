@@ -1,13 +1,15 @@
 """Tests for the ethscan osdetect module."""
 
 import contextlib
+import pytest
 import csv
 import io
 import json
 import threading
 
-from typing import cast
+from typing import Any, cast
 
+from pathlib import Path
 from ethscan.osdetect import (
     _checksum,
     _match_os_from_banner,
@@ -194,7 +196,7 @@ def test_probe_syn_loopback_open() -> None:
     sock.listen(1)
     port = sock.getsockname()[1]
 
-    def _serve():
+    def _serve() -> Any:
         try:
             conn, _ = sock.accept()
             conn.close()
@@ -293,7 +295,7 @@ def test_run_osdetect_hostile_banners_do_not_crash() -> None:
     assert result["ports_probed"] == 1
 
 
-def test_run_osdetect_banners_file(tmp_path) -> None:
+def test_run_osdetect_banners_file(tmp_path: Path) -> None:
     services_file = tmp_path / "service_report.json"
     services_file.write_text(
         json.dumps(
@@ -581,22 +583,22 @@ def test_probe_syn_noresp() -> None:
         assert res["response"] == "NO-RESPONSE"
 
 
-def test_probe_rst_open(monkeypatch) -> None:
+def test_probe_rst_open(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 0
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -611,22 +613,22 @@ def test_probe_rst_open(monkeypatch) -> None:
     assert res["connected"] is True
 
 
-def test_probe_rst_refused_111(monkeypatch) -> None:
+def test_probe_rst_refused_111(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 111
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -640,22 +642,22 @@ def test_probe_rst_refused_111(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["response"] == "RST"
 
 
-def test_probe_rst_refused_10061(monkeypatch) -> None:
+def test_probe_rst_refused_10061(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 10061
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -669,22 +671,22 @@ def test_probe_rst_refused_10061(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["response"] == "RST"
 
 
-def test_probe_rst_refused_10013(monkeypatch) -> None:
+def test_probe_rst_refused_10013(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 10013
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -698,22 +700,22 @@ def test_probe_rst_refused_10013(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["response"] == "RST"
 
 
-def test_probe_rst_other(monkeypatch) -> None:
+def test_probe_rst_other(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 1
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -728,22 +730,22 @@ def test_probe_rst_other(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["response"] == "NO-RESPONSE"
 
 
-def test_probe_rst_timeout(monkeypatch) -> None:
+def test_probe_rst_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -758,22 +760,22 @@ def test_probe_rst_timeout(monkeypatch) -> None:
     assert res["error"] == "connection timed out"
 
 
-def test_probe_rst_oserror(monkeypatch) -> None:
+def test_probe_rst_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("bad")
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -787,22 +789,22 @@ def test_probe_rst_oserror(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["error"] == "bad"
 
 
-def test_probe_rst_oserror_truncate(monkeypatch) -> None:
+def test_probe_rst_oserror_truncate(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("y" * 300)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -816,22 +818,22 @@ def test_probe_rst_oserror_truncate(monkeypatch) -> None:
     assert cast(str, osdetect.probe_rst("h", 80, 1.0)["error"]).endswith("...")
 
 
-def test_probe_rst_close_err(monkeypatch) -> None:
+def test_probe_rst_close_err(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 1
 
-        def close(self):
+        def close(self) -> Any:
             raise Exception("bad")
 
     monkeypatch.setattr(
@@ -846,22 +848,22 @@ def test_probe_rst_close_err(monkeypatch) -> None:
     assert osdetect.probe_rst("h", 80, 1.0)["response"] == "NO-RESPONSE"
 
 
-def test_probe_fin_open(monkeypatch) -> None:
+def test_probe_fin_open(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 0
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -875,22 +877,22 @@ def test_probe_fin_open(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["connected"] is True
 
 
-def test_probe_fin_refused(monkeypatch) -> None:
+def test_probe_fin_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 111
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -904,22 +906,22 @@ def test_probe_fin_refused(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["response"] == "RST"
 
 
-def test_probe_fin_other(monkeypatch) -> None:
+def test_probe_fin_other(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 2
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -934,22 +936,22 @@ def test_probe_fin_other(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["response"] == "NO-RESPONSE"
 
 
-def test_probe_fin_timeout(monkeypatch) -> None:
+def test_probe_fin_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -963,22 +965,22 @@ def test_probe_fin_timeout(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["error"] == "connection timed out"
 
 
-def test_probe_fin_oserror(monkeypatch) -> None:
+def test_probe_fin_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("bad")
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -992,22 +994,22 @@ def test_probe_fin_oserror(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["error"] == "bad"
 
 
-def test_probe_fin_oserror_truncate(monkeypatch) -> None:
+def test_probe_fin_oserror_truncate(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("z" * 300)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1021,22 +1023,22 @@ def test_probe_fin_oserror_truncate(monkeypatch) -> None:
     assert cast(str, osdetect.probe_fin("h", 80, 1.0)["error"]).endswith("...")
 
 
-def test_probe_fin_close_err(monkeypatch) -> None:
+def test_probe_fin_close_err(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 0
 
-        def close(self):
+        def close(self) -> Any:
             raise Exception("bad")
 
     monkeypatch.setattr(
@@ -1050,22 +1052,22 @@ def test_probe_fin_close_err(monkeypatch) -> None:
     assert osdetect.probe_fin("h", 80, 1.0)["connected"] is True
 
 
-def test_probe_ack_open(monkeypatch) -> None:
+def test_probe_ack_open(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 0
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1079,22 +1081,22 @@ def test_probe_ack_open(monkeypatch) -> None:
     assert osdetect.probe_ack("h", 80, 1.0)["connected"] is True
 
 
-def test_probe_ack_refused(monkeypatch) -> None:
+def test_probe_ack_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 111
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1108,22 +1110,22 @@ def test_probe_ack_refused(monkeypatch) -> None:
     assert osdetect.probe_ack("h", 80, 1.0)["response"] == "RST"
 
 
-def test_probe_ack_other(monkeypatch) -> None:
+def test_probe_ack_other(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 3
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1138,22 +1140,22 @@ def test_probe_ack_other(monkeypatch) -> None:
     assert osdetect.probe_ack("h", 80, 1.0)["error"] == "e"
 
 
-def test_probe_ack_timeout(monkeypatch) -> None:
+def test_probe_ack_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise socket.timeout()
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1167,22 +1169,22 @@ def test_probe_ack_timeout(monkeypatch) -> None:
     assert osdetect.probe_ack("h", 80, 1.0)["response"] == "NO-RESPONSE"
 
 
-def test_probe_ack_oserror(monkeypatch) -> None:
+def test_probe_ack_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("x")
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1196,22 +1198,22 @@ def test_probe_ack_oserror(monkeypatch) -> None:
     assert osdetect.probe_ack("h", 80, 1.0)["error"] == "x"
 
 
-def test_probe_ack_oserror_truncate(monkeypatch) -> None:
+def test_probe_ack_oserror_truncate(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             raise OSError("w" * 300)
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1225,22 +1227,22 @@ def test_probe_ack_oserror_truncate(monkeypatch) -> None:
     assert cast(str, osdetect.probe_ack("h", 80, 1.0)["error"]).endswith("...")
 
 
-def test_probe_ack_close_err(monkeypatch) -> None:
+def test_probe_ack_close_err(monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
 
     from ethscan import osdetect
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             pass
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             return 0
 
-        def close(self):
+        def close(self) -> Any:
             raise Exception("bad")
 
     monkeypatch.setattr(
@@ -1257,7 +1259,7 @@ def test_probe_ack_close_err(monkeypatch) -> None:
 # --- Family-aware transport tests for probe_rst ---
 
 
-def test_probe_rst_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_probe_rst_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target resolves to an AF_INET6 TCP socket."""
     import socket
 
@@ -1266,19 +1268,19 @@ def test_probe_rst_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1301,7 +1303,7 @@ def test_probe_rst_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 80, 0, 0)
 
 
-def test_probe_rst_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_probe_rst_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 target resolves to an AF_INET TCP socket."""
     import socket
 
@@ -1310,17 +1312,17 @@ def test_probe_rst_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1343,7 +1345,7 @@ def test_probe_rst_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 80)
 
 
-def test_probe_rst_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_probe_rst_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as NO-RESPONSE with error."""
     import socket
 
@@ -1360,7 +1362,7 @@ def test_probe_rst_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "name resolution failed" in str(res["error"])
 
 
-def test_probe_rst_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_probe_rst_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as NO-RESPONSE with error."""
     from ethscan import osdetect
 
@@ -1378,7 +1380,7 @@ def test_probe_rst_empty_getaddrinfo_is_reported(monkeypatch) -> None:
 # --- Family-aware transport tests for probe_fin ---
 
 
-def test_probe_fin_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_probe_fin_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target resolves to an AF_INET6 TCP socket."""
     import socket
 
@@ -1387,19 +1389,19 @@ def test_probe_fin_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1422,7 +1424,7 @@ def test_probe_fin_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 80, 0, 0)
 
 
-def test_probe_fin_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_probe_fin_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 target resolves to an AF_INET TCP socket."""
     import socket
 
@@ -1431,17 +1433,17 @@ def test_probe_fin_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1464,7 +1466,7 @@ def test_probe_fin_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 80)
 
 
-def test_probe_fin_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_probe_fin_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as NO-RESPONSE with error."""
     import socket
 
@@ -1481,7 +1483,7 @@ def test_probe_fin_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "name resolution failed" in str(res["error"])
 
 
-def test_probe_fin_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_probe_fin_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as NO-RESPONSE with error."""
     from ethscan import osdetect
 
@@ -1499,7 +1501,7 @@ def test_probe_fin_empty_getaddrinfo_is_reported(monkeypatch) -> None:
 # --- Family-aware transport tests for probe_ack ---
 
 
-def test_probe_ack_ipv6_uses_af_inet6(monkeypatch) -> None:
+def test_probe_ack_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv6 target resolves to an AF_INET6 TCP socket."""
     import socket
 
@@ -1508,19 +1510,19 @@ def test_probe_ack_ipv6_uses_af_inet6(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
             captured["socktype"] = socktype
             captured["proto"] = proto
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1543,7 +1545,7 @@ def test_probe_ack_ipv6_uses_af_inet6(monkeypatch) -> None:
     assert captured["sockaddr"] == ("::1", 80, 0, 0)
 
 
-def test_probe_ack_ipv4_uses_af_inet(monkeypatch) -> None:
+def test_probe_ack_ipv4_uses_af_inet(monkeypatch: pytest.MonkeyPatch) -> None:
     """An IPv4 target resolves to an AF_INET TCP socket."""
     import socket
 
@@ -1552,17 +1554,17 @@ def test_probe_ack_ipv4_uses_af_inet(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     class FakeSock:
-        def __init__(self, family, socktype, proto):
+        def __init__(self, family: Any, socktype: Any, proto: Any) -> None:
             captured["family"] = family
 
-        def settimeout(self, timeout):
+        def settimeout(self, timeout: Any) -> Any:
             pass
 
-        def connect_ex(self, sockaddr):
+        def connect_ex(self, sockaddr: Any) -> Any:
             captured["sockaddr"] = sockaddr
             return 111  # Connection refused
 
-        def close(self):
+        def close(self) -> Any:
             pass
 
     monkeypatch.setattr(
@@ -1585,7 +1587,7 @@ def test_probe_ack_ipv4_uses_af_inet(monkeypatch) -> None:
     assert captured["sockaddr"] == ("127.0.0.1", 80)
 
 
-def test_probe_ack_getaddrinfo_failure_is_reported(monkeypatch) -> None:
+def test_probe_ack_getaddrinfo_failure_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """getaddrinfo OSError is reported as NO-RESPONSE with error."""
     import socket
 
@@ -1602,7 +1604,7 @@ def test_probe_ack_getaddrinfo_failure_is_reported(monkeypatch) -> None:
     assert "name resolution failed" in str(res["error"])
 
 
-def test_probe_ack_empty_getaddrinfo_is_reported(monkeypatch) -> None:
+def test_probe_ack_empty_getaddrinfo_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty getaddrinfo result is reported as NO-RESPONSE with error."""
     from ethscan import osdetect
 
@@ -1663,11 +1665,11 @@ def test_run_osdetect_no_inferred_adds_notes() -> None:
             assert any("No OS signature matched" in n for n in res["notes"])
 
 
-def test_osdetect_transport_failure_is_reported_not_raised(monkeypatch) -> None:
+def test_osdetect_transport_failure_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
     """A failing TCP connect is reported as a NO-RESPONSE probe, not raised."""
     import ethscan.osdetect
 
-    def boom(*args, **kwargs):
+    def boom(*args: Any, **kwargs: Any) -> Any:
         raise RuntimeError("hostile transport")
 
     monkeypatch.setattr("ethscan.osdetect.socket.create_connection", boom)
@@ -1680,13 +1682,13 @@ def test_osdetect_transport_failure_is_reported_not_raised(monkeypatch) -> None:
     assert "hostile transport" in cast(str, probe.get("error") or "")
 
 
-def test_run_osdetect_nonpositive_max_workers_still_probes(monkeypatch) -> None:
+def test_run_osdetect_nonpositive_max_workers_still_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-positive max_workers is clamped to one worker, so the real
     probe path runs (matching the sibling scan entry points) instead of
     failing executor creation."""
     probed: list[object] = []
 
-    def fake_probe_syn(host, port, timeout):
+    def fake_probe_syn(host: Any, port: Any, timeout: Any) -> Any:
         probed.append(port)
         return {
             "port": port,
@@ -1708,10 +1710,10 @@ def test_run_osdetect_nonpositive_max_workers_still_probes(monkeypatch) -> None:
         assert probe["response"] == "SYN-ACK"
 
 
-def test_run_osdetect_hostile_max_workers_still_probes(monkeypatch) -> None:
+def test_run_osdetect_hostile_max_workers_still_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Non-numeric max_workers falls back to DEFAULT_WORKERS instead of raising."""
 
-    def fake_probe_syn(host, port, timeout):
+    def fake_probe_syn(host: Any, port: Any, timeout: Any) -> Any:
         return {
             "port": port,
             "probe_type": "SYN",
@@ -1730,12 +1732,12 @@ def test_run_osdetect_hostile_max_workers_still_probes(monkeypatch) -> None:
         assert {p["port"] for p in result["probes"]} == {22, 80}, raw
 
 
-def test_run_osdetect_executor_failure_reports_probes(monkeypatch) -> None:
+def test_run_osdetect_executor_failure_reports_probes(monkeypatch: pytest.MonkeyPatch) -> None:
     """If executor creation itself fails, the outer except reports
     NO-RESPONSE probes for every port instead of raising."""
 
     class BoomExecutor:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             raise RuntimeError("executor boom")
 
     monkeypatch.setattr("ethscan.osdetect.ThreadPoolExecutor", BoomExecutor)
