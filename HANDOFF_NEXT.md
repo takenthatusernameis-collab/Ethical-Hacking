@@ -14,10 +14,11 @@
 - `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error per documented contract). `ethscan/cli.py` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`.
 
 ## What changed this session
-- Nothing: no source or test changes. The assigned next task (continue the `disallow-untyped-defs` batch on the next five test files) was executed by inspection/reproduction — all five are already clean, so there is nothing to fix.
+- Nothing: no source or test changes. Independently re-verified the baseline first-hand at HEAD `ff02f94` (not trusting the prior claim) — all gates green, working tree clean. Fresh-angle probes (non-dict YAML root via `config --config`, `load_config` code path) reproduced no gap.
 
 ## What was actually verified (evidence)
 - All five gates above green first-hand at HEAD `ff02f94`; pytest count 75305/163/0. `git status --porcelain` empty.
+- This session (2026-12-29): re-confirmed mypy (493 files clean), ruff (all checks passed), `check_readme.py` (54 commands, 0 drift, exit 0), `scripts/verify_oracles.sh` (58/58 exit 0), plus a focused pytest subset (677 passed) and an empirical `config --config <non-dict-yaml>` probe (in-band parse error, exit 0 — no defect).
 
 ## Blockers
 - None.
