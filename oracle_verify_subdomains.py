@@ -23,6 +23,7 @@ import io
 import json
 import random
 import sys
+from typing import Any
 
 from ethscan.subdomains import (
     format_subdomains_report_csv,
@@ -141,7 +142,7 @@ def oracle_format_subdomains_report_markdown(data: object) -> str:
     return "\n".join(lines)
 
 
-def _csv_row(writer, cells: list[object]) -> None:
+def _csv_row(writer: Any, cells: list[object]) -> None:
     writer.writerow([oracle_sanitize_csv_cell(cell) for cell in cells])
 
 
@@ -463,7 +464,7 @@ def _short(value: object) -> str:
     return text if len(text) <= 80 else text[:77] + "..."
 
 
-def _outcome(fn, data: object):
+def _outcome(fn: Any, data: object) -> tuple[str, object | None, str | None]:
     """Run fn(data); return ('ok', output, None) or ('exc', None, type name)."""
     try:
         return ("ok", fn(data), None)

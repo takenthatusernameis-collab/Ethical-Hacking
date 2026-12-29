@@ -56,7 +56,7 @@ def _check_port(port: int | str) -> int:
     return value
 
 
-def _bracket_ipv6_netloc(parsed) -> tuple[str, int | None]:
+def _bracket_ipv6_netloc(parsed: Any) -> tuple[str, int | None]:
     """Bracket an unbracketed IPv6 literal in the authority of parsed.
 
     Returns (hostname, port) tuple.
@@ -470,7 +470,7 @@ def generate_hostile_response_data() -> list[bytes]:
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _call(fn, *args):
+def _call(fn: Any, *args: Any) -> tuple[str, Any]:
     """Return ('ok', value) or ('err', ExceptionTypeName)."""
     try:
         return ("ok", fn(*args))

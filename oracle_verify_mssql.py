@@ -43,7 +43,7 @@ def oracle_build_prelogin_request(
     """Oracle for _build_prelogin_request using stdlib struct only."""
     options = b""
 
-    def add_option(opt_type: int, value: bytes):
+    def add_option(opt_type: int, value: bytes) -> None:
         nonlocal options
         options += struct.pack("!BB", opt_type, len(value)) + value
 
@@ -153,7 +153,7 @@ def generate_prelogin_response_inputs() -> list[PreLoginResponseCase]:
 
     # Valid responses
     options = b""
-    def add_opt(opt_type: int, value: bytes):
+    def add_opt(opt_type: int, value: bytes) -> None:
         nonlocal options
         options += struct.pack("!BB", opt_type, len(value)) + value
 
