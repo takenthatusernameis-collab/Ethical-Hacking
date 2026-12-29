@@ -15,12 +15,13 @@
 - `python -m mypy ethscan/ tests/` → clean (ran on changed files; full tree clean per prior gate).
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
 - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
-- Coverage gate not re-run this session (no new executable source statements); prior gate was TOTAL 100% (17393 statements, 6682 branches, 0 missing). Recommended: `python3 -m coverage run --branch -m pytest -q` + `coverage report`.
+- Coverage gate re-run this session: `python3 -m coverage run --branch -m pytest -q` + `coverage report` → TOTAL 100% (17393 statements, 6682 branches, 0 missing), exit 0.
 
 ## Blockers
 - None.
 
 ## Next task
-- No known defect; gate is green. If continuing: confirm coverage TOTAL 100% after the `ethscan/cli.py` change, then pick the next bounded task. Residual design decision (not a bug): `--out` + no input still exits 2 even with `--output-format json`; decide only if required and update the two `--out`-no-input tests plus the gate.
+- Gate fully green; no known defect. No blocking work pending.
+- Single documented candidate (optional, not a defect): `--out` with no input still exits 2 even with explicit `--output-format json` (stdout emits the empty structured report). Decide only if a product requirement arises; if so, update the two `--out`-no-input tests plus the coverage gate. Do not alter speculatively.
 - Known intentional limitations, unchanged: `oracle`/`postgresql` empty-target handling; `PBKDF2+NTLM` unsupported.
 - Do not modify `.github/workflows/**`. Do not commit manually; leave changes in the working tree.
