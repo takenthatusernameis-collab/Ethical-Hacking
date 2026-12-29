@@ -1,10 +1,10 @@
 # Next task — none: gate green (2026-12-29)
 
 ## State
-- HEAD: `git rev-parse HEAD` (commit `6a61159`). Working tree clean; previous agent's changes committed (`README.md`, `ethscan/cli.py`, `tests/test_cli_hostile_sweep.py` rewritten, `tests/test_cli_full_sweep.py` deleted).
+- HEAD: `git rev-parse HEAD` → `b8df0f37`. Working tree clean; previous agent's changes committed (`README.md`, `ethscan/cli.py`, `tests/test_cli_hostile_sweep.py` rewritten, `tests/test_cli_full_sweep.py` deleted).
 - Strict typing: `python -m mypy ethscan/ tests/` → clean.
 - Coverage TOTAL 100% (17393 statements, 6682 branches, 0 missing), exit 0, verified this session.
-- Full suite under this session: **75384 passed, 147 skipped, 0 failed** (~7 min).
+- Full suite under this session: **75384 passed, 147 skipped, 0 failed** (~7 min), re-confirmed at `b8df0f37`.
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed. `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
 
 ## What changed this session
