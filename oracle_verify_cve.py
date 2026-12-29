@@ -118,7 +118,7 @@ def oracle_exceeds_max_fetch_depth(value: object) -> bool:
     return False
 
 
-def gen_inputs():
+def gen_inputs() -> tuple[list[object], list[object]]:
     cases: list[object] = []
     for _ in range(2000):
         cases.append(None)
@@ -132,7 +132,7 @@ def gen_inputs():
                 d["vulnerabilities"].append(random.choice([None, 5, {}, {"cve": None}, {"cve": {"id": "CVE-2020-1", "descriptions": [{"lang": "en", "value": "desc"}], "metrics": {"cvssMetricV31": [{"cvssData": {"baseSeverity": "high", "baseScore": 7.5}}]}, "published": "p", "lastModified": "m", "references": [{"url": "http://x"}]}}]))
         cases.append(d)
     # cache valid entries
-    cache_cases = []
+    cache_cases: list[object] = []
     for _ in range(2000):
         cache_cases.append(random.choice([None, 42, "s", {}, {"timestamp": None}, {"timestamp": "abc"}, {"timestamp": float("nan")}, {"timestamp": float("inf")}, {"timestamp": time.time() - 10}, {"timestamp": time.time() + 100000}]))
     return cases, cache_cases

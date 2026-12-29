@@ -21,6 +21,7 @@ import io
 import json
 import random
 import sys
+from typing import Any
 
 from ethscan.stale import (
     _normalize_records,
@@ -419,7 +420,7 @@ def verify_normalize_records() -> list[_MISMATCH]:
     return mismatches
 
 
-def _call(fn, data: object):
+def _call(fn: Any, data: object) -> tuple[object | None, str | None]:
     try:
         return fn(data), None
     except Exception as e:  # noqa: BLE001

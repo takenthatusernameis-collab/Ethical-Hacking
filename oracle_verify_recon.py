@@ -239,7 +239,7 @@ def oracle_format_csv(data: object) -> str:
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\r\n")
     # We'll sanitize manually per cell
-    def wrow(row):
+    def wrow(row: list[object]) -> None:
         writer.writerow([oracle_sanitize_csv_cell(c) for c in row])
     wrow(["module", "field", "value"])
     if not isinstance(data, dict):

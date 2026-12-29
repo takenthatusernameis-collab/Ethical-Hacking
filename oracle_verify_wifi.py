@@ -34,7 +34,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, Iterator
 from unittest.mock import patch
 
 import ethscan.wifi as wifi
@@ -242,8 +242,8 @@ def _ap_rows_equal(ours: list[dict[str, Any]], oracle: list[dict[str, Any]]) -> 
 
 
 @contextmanager
-def _stub_tool_output(output: str):
-    def fake_run(args, **kwargs):
+def _stub_tool_output(output: str) -> Iterator[None]:
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess(args, 0, output, "")
 
     with patch.object(wifi.subprocess, "run", fake_run):
