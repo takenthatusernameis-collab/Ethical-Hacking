@@ -218,6 +218,48 @@ def test_load_config_alias_expansion_bomb_is_parse_error(tmp_path: Path) -> None
     assert "expand excessively" in config["_parse_error"]
 
 
+def test_load_config_duplicate_key_is_parse_error(tmp_path: Path) -> None:
+    """A YAML mapping with duplicate keys is ambiguous and must not load
+    silently (PyYAML would keep the last value and drop the rest).
+
+    ``save_config`` already refuses to rewrite such files; ``load_config``
+    rejects them the same way via ``_parse_error`` so a user's earlier
+    entry is not silently lost.
+    """
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults:\n  timeout: 5.0\n  timeout: 10.0\ncommands: {}\n")
+    config = load_config(str(path))
+    # PyYAML keeps the last value, so the data is still loadable; the
+    # duplicate is surfaced as _parse_error instead of being silently lost.
+    assert config["defaults"] == {"timeout": 10.0}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "Failed to parse" in config["_parse_error"]
+    assert "duplicate key" in config["_parse_error"]
+    assert "'timeout'" in config["_parse_error"]
+
+
+def test_load_config_duplicate_top_level_key_is_parse_error(tmp_path: Path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults: {}\ndefaults: {}\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "duplicate key" in config["_parse_error"]
+    assert "'defaults'" in config["_parse_error"]
+
+
+def test_load_config_distinct_keys_still_load(tmp_path: Path) -> None:
+    """Duplicate-key rejection must not reject legitimate configs."""
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults:\n  timeout: 5.0\n  workers: 50\ncommands:\n  scan:\n    ports: common\n")
+    config = load_config(str(path))
+    assert "_parse_error" not in config
+    assert config["defaults"] == {"timeout": 5.0, "workers": 50}
+    assert config["commands"] == {"scan": {"ports": "common"}}
+
+
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
 def test_load_config_huge_int_value_is_parse_error(tmp_path: Path) -> None:
     path = tmp_path / "ethscan.yaml"

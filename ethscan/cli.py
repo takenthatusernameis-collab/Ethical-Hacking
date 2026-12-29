@@ -4457,10 +4457,13 @@ def config(
     if set_values:
         # Refuse to overwrite a config file that could not be parsed: writing
         # would silently discard its (unparseable) contents, so the user must
-        # fix or remove the file before values can be set. This is reported as
-        # a usage error (exit code 2) with the --set hint, like the other
-        # unusable --set inputs below.
-        if loaded.get("_parse_error"):
+        # fix or remove the file before values can be set. A duplicate-key
+        # file is still loadable (last value wins): ``save_config`` handles it
+        # by refusing the rewrite or preserving the duplicates, so nothing is
+        # silently lost. This is reported as a usage error (exit code 2) with
+        # the --set hint, like the other unusable --set inputs below.
+        parse_error = loaded.get("_parse_error")
+        if parse_error is not None and "duplicate key" not in parse_error:
             raise click.BadParameter(
                 f"cannot modify {path}: the config file could not be parsed; "
                 "fix or remove it first",

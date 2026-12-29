@@ -200,7 +200,53 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
         }
 
     try:
-        data = yaml.safe_load(read_text(path))
+        text = read_text(path)
+    except OSError as exc:
+        return {
+            "defaults": {},
+            "commands": {},
+            "_path": str(path),
+            "_parse_error": f"Failed to read {path}: {exc}",
+        }
+
+    # Compose the document so duplicate mapping keys survive (yaml.safe_load
+    # silently keeps the last value, which is silent data loss).
+    # save_config already refuses to rewrite such files (_preserve_sections);
+    # load_config rejects them the same way via _parse_error. Check every
+    # mapping level, not just the root, so a duplicate under ``defaults``
+    # or ``commands`` is caught too.
+    #
+    # A self-referential alias (``defaults: &a`` with ``timeout: *a`` inside
+    # it) cannot be composed: compose recurses on the alias and raises
+    # RecursionError where safe_load builds a cyclic dict. Those cyclic
+    # files are rejected below by _has_circular_reference, so when compose
+    # fails on recursion we simply skip the duplicate check and let
+    # safe_load + _has_circular_reference handle it (preserving the
+    # existing "circular reference" error message).
+    root = None
+    try:
+        root = yaml.compose(text)
+    except RecursionError:
+        root = None
+    except (yaml.YAMLError, ValueError) as exc:
+        return {
+            "defaults": {},
+            "commands": {},
+            "_path": str(path),
+            "_parse_error": f"Failed to parse {path}: {exc}",
+        }
+    duplicate_error: str | None = None
+    if root is not None:
+        duplicates = _duplicate_keys_in_node(root)
+        if duplicates:
+            duplicate_error = (
+                "Failed to parse "
+                + str(path)
+                + ": config contains duplicate key(s) "
+                + ", ".join(repr(key) for key in duplicates)
+            )
+    try:
+        data = yaml.safe_load(text)
     # A file whose YAML nests deeper than the parser can read raises a
     # ``RecursionError``, which is not a ``yaml.YAMLError``: it is a file
     # that cannot be parsed, and it is reported like a file with broken YAML.
@@ -210,13 +256,6 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
             "commands": {},
             "_path": str(path),
             "_parse_error": f"Failed to parse {path}: {exc}",
-        }
-    except OSError as exc:
-        return {
-            "defaults": {},
-            "commands": {},
-            "_path": str(path),
-            "_parse_error": f"Failed to read {path}: {exc}",
         }
 
     if not isinstance(data, dict):
@@ -252,11 +291,19 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
             ),
         }
 
-    return {
+    result: dict[str, Any] = {
         "defaults": defaults,
         "commands": commands,
         "_path": str(path),
     }
+    # Report duplicate keys as a parse error (the user's earlier entry is not
+    # silently lost) while still returning the loaded data so callers such as
+    # ``--set`` can hand the file to ``save_config``, which refuses or
+    # preserves duplicates as appropriate. A circular-reference error takes
+    # precedence (it returns above).
+    if duplicate_error is not None:
+        result["_parse_error"] = duplicate_error
+    return result
 
 
 def _merge(defaults: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
@@ -892,9 +939,14 @@ def _duplicate_keys_in_node(node: Any) -> list[str]:
     from yaml.nodes import MappingNode, SequenceNode
 
     duplicates: list[str] = []
+    visited: set[int] = set()
 
     def visit(current: Any) -> None:
         if isinstance(current, MappingNode):
+            node_id = id(current)
+            if node_id in visited:
+                return
+            visited.add(node_id)
             local: set[str] = set()
             for key_node, value_node in current.value:
                 key = key_node.value
@@ -906,6 +958,10 @@ def _duplicate_keys_in_node(node: Any) -> list[str]:
                         local.add(key)
                 visit(value_node)
         elif isinstance(current, SequenceNode):
+            node_id = id(current)
+            if node_id in visited:
+                return
+            visited.add(node_id)
             for item in current.value:
                 visit(item)
 
