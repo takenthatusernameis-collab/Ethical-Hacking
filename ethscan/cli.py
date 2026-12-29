@@ -908,6 +908,107 @@ def _write_output(out_path: str, output: str, message: str | None = None) -> Non
     click.echo(message or f"Report written to {out_path}")
 
 
+def _explicit_output_format(
+    ctx: click.Context, output_fmt: str | None, fmt: str
+) -> str | None:
+    """Return the output format explicitly requested, or None for the default.
+
+    ``--output-format`` defaults to ``None``, so any value is explicit. The
+    deprecated ``--format`` defaults to ``"json"``, which is also the value
+    used when the flag is omitted, so its parameter source decides whether a
+    structured format was actually requested. Config-provided defaults count
+    as explicit.
+    """
+    if output_fmt is not None:
+        return output_fmt
+    source = ctx.get_parameter_source("fmt")
+    if source in (
+        ParameterSource.COMMANDLINE,
+        ParameterSource.ENVIRONMENT,
+        ParameterSource.DEFAULT_MAP,
+    ):
+        return fmt
+    return None
+
+
+def _empty_audit_report(
+    fmt: str,
+    *,
+    min_length: int | None,
+    sort_by: str | None,
+    sort_desc: bool,
+    salt: str | None,
+    pepper: str | None,
+) -> str:
+    """Render a structured report for an empty password list."""
+    results = audit_passwords([])
+    if fmt == "json":
+        return format_audit_report_json(
+            [],
+            results,
+            min_length=min_length,
+            sort_by=sort_by,
+            sort_desc=sort_desc,
+            salt=salt,
+            pepper=pepper,
+        )
+    if fmt == "markdown":
+        return format_audit_report_markdown(
+            [],
+            results,
+            min_length=min_length,
+            sort_by=sort_by,
+            sort_desc=sort_desc,
+            salt=salt,
+            pepper=pepper,
+        )
+    return format_audit_report_csv(
+        [], results, min_length=min_length, salt=salt, pepper=pepper
+    )
+
+
+def _empty_hash_report(
+    fmt: str,
+    *,
+    algorithm: str | None,
+    salt: str | None,
+    pepper: str | None,
+    iterations: int | None,
+    check_digest: str | None,
+) -> str:
+    """Render a structured report for an empty password list."""
+    if check_digest is not None:
+        result: dict[str, object] = {
+            "password": "",
+            "digest": check_digest,
+            "algorithm": None,
+            "salt": bool(salt),
+            "pepper": bool(pepper),
+            "iterations": iterations,
+            "salt_value": salt,
+            "computed": None,
+            "match": None,
+            "error": "No passwords provided.",
+        }
+        if fmt == "json":
+            return format_check_report_json(result)
+        if fmt == "csv":
+            return format_check_report_csv(result)
+        return format_check_report_markdown(result)
+    results = run_hash(
+        [],
+        algorithm=algorithm or "md5",
+        salt=salt,
+        pepper=pepper,
+        iterations=iterations,
+    )
+    if fmt == "json":
+        return format_hash_report_json(results)
+    if fmt == "csv":
+        return format_hash_report_csv(results)
+    return format_hash_report_markdown(results)
+
+
 def _validate_enum_target(target: str) -> None:
     """Reject an unusable ``--target`` before reading enumeration wordlists.
 
@@ -1304,7 +1405,9 @@ def scan(ctx: click.Context, target: str, ports: str, protocol: str, profile: st
     type=click.Path(writable=True),
     help="Output file path (default: stdout)",
 )
+@click.pass_context
 def audit(
+    ctx: click.Context,
     file: str,
     min_length: int | None,
     salt: str | None,
@@ -1329,7 +1432,20 @@ def audit(
                 "--out cannot be used with no input: there is no audit report "
                 "to write when no passwords are provided."
             )
-        click.echo("No passwords provided.")
+        explicit_fmt = _explicit_output_format(ctx, output_fmt, fmt)
+        if explicit_fmt is None:
+            click.echo("No passwords provided.")
+            return
+        click.echo(
+            _empty_audit_report(
+                explicit_fmt,
+                min_length=min_length,
+                sort_by=sort_by,
+                sort_desc=sort_desc,
+                salt=salt,
+                pepper=pepper,
+            )
+        )
         return
 
     results = audit_passwords(
@@ -3790,7 +3906,9 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     type=click.Path(writable=True),
     help="Output file path (default: stdout)",
 )
+@click.pass_context
 def hash_cmd(
+    ctx: click.Context,
     passwords: tuple[str, ...],
     password_file: str | None,
     algorithm: str | None,
@@ -3821,7 +3939,20 @@ def hash_cmd(
                 "--out cannot be used with no input: there is no hash report "
                 "to write when no passwords are provided."
             )
-        click.echo("No passwords provided.")
+        explicit_fmt = _explicit_output_format(ctx, output_fmt, fmt)
+        if explicit_fmt is None:
+            click.echo("No passwords provided.")
+            return
+        click.echo(
+            _empty_hash_report(
+                explicit_fmt,
+                algorithm=algorithm,
+                salt=salt,
+                pepper=pepper,
+                iterations=iterations,
+                check_digest=check_digest,
+            )
+        )
         return
 
     if check_digest is not None:

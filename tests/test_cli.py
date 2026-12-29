@@ -16700,7 +16700,9 @@ def test_hash_no_passwords() -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["hash", "--format", "json"], input="")
     assert result.exit_code == 0
-    assert "No passwords provided" in result.output
+    data = json.loads(result.output)
+    assert data["passwords_hashed"] == 0
+    assert data["results"] == []
 
 
 def test_hash_no_passwords_with_out_is_usage_error(tmp_path: pathlib.Path) -> None:
