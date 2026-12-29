@@ -1,11 +1,12 @@
 # Next task — none: gate green (2026-12-29)
 
 ## State
-- HEAD: `git rev-parse HEAD` → `ef1ba8c46958d968c6a7895780ad6636267c6e54`. Working tree clean.
-- Strict typing: `python -m mypy ethscan/ tests/` → clean (438 source files).
+- HEAD: `d66a682ffa46d997ba75f00c44987f0c24593bcb`. Working tree clean.
+- Strict typing: `python -m mypy ethscan/ tests/ oracle_verify_*.py` → clean (496 source files).
+- Full suite under this session: **75384 passed, 147 skipped, 0 failed** (~6m27s), re-confirmed at `d66a682`.
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed. `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
 - Coverage TOTAL 100% (17393 statements, 6682 branches, 0 missing), exit 0, verified this session.
-- Full suite under this session: **75384 passed, 147 skipped, 0 failed** (~6m22s), re-confirmed at `ef1ba8c`.
-- `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed. `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+- All 58 `oracle_verify_*.py` scripts exit 0 (`scripts/verify_oracles.sh`).
 
 ## What changed this session
 - None (verification-only; no source or test changes).
