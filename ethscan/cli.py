@@ -3058,8 +3058,8 @@ def osdetect(
     "--probes-per-hop",
     "probes_per_hop",
     default=3,
-    type=click.IntRange(min=1),
-    help="Number of probes per hop for RTT averaging (default: 3)",
+    type=click.IntRange(min=1, max=1000),
+    help="Number of probes per hop for RTT averaging (default: 3, max: 1000)",
 )
 @click.option("--timeout", default=3.0, type=_FiniteFloatRange(min=0.001), help="Per-probe timeout in seconds")
 @click.option(
@@ -3415,8 +3415,8 @@ def geo(
     "--trace-probes-per-hop",
     "trace_probes_per_hop",
     default=3,
-    type=click.IntRange(min=1),
-    help="Number of probes per hop for RTT averaging (default: 3)",
+    type=click.IntRange(min=1, max=1000),
+    help="Number of probes per hop for traceroute (default: 3, max: 1000)",
 )
 @click.option("--timeout", default=5.0, type=_FiniteFloatRange(min=0.001), help="Network timeout in seconds")
 @click.option(

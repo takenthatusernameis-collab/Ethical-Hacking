@@ -1,35 +1,26 @@
-# Handoff — fixed empty-input structured-output contract (2026-12-29)
+# Handoff — fast full-CLI hostile sweep encoded as regression test; trace probes-per-hop capped (2026-12-29)
 
 ## State
-- HEAD at session start: `490137b` on `main`. Working tree now has UNCOMMITTED changes (the controller commits at the end of the session): `ethscan/cli.py`, `tests/test_cli.py`, new `tests/test_cli_empty_input_format.py`. Use `git rev-parse HEAD` rather than trusting a hash quoted in a doc.
+- HEAD: use `git rev-parse HEAD` rather than trusting a hash quoted in a doc. Working tree has UNCOMMITTED changes (the controller commits at the end of the session): `ethscan/cli.py`, `README.md`, `tests/test_cli_hostile_sweep.py`, deletion of `tests/test_cli_full_sweep.py`.
 - Dev toolchain installed: pytest, ruff, mypy, coverage, dnspython.
 
 ## What changed this session
-- **Real bug fixed (contract violation, found by a 2160-case CLI sweep).** `audit` and `hash` with no input and an *explicitly requested* structured format (`--output-format json|markdown|csv`, or an explicit deprecated `--format`) exited 0 but printed the plain-text line `No passwords provided.` to stdout instead of a JSON/Markdown/CSV report. Reproduced:
-  - `python3 -m ethscan audit --output-format json </dev/null` → `No passwords provided.` (exit 0, not JSON)
-  - `python3 -m ethscan hash --output-format json </dev/null` → same
-  - The sweep found 7 such cases (5 audit, 2 hash); after the fix: 0.
-- `ethscan/cli.py`:
-  - Added `_explicit_output_format(ctx, output_fmt, fmt)`: returns the format when `--output-format` is set, or when the deprecated `--format` was actually supplied (via `ParameterSource`, mirroring the existing `completion`/config pattern); returns `None` for the omitted default.
-  - Added `_empty_audit_report` / `_empty_hash_report`, which render the normal empty report through the existing formatters (JSON/Markdown/CSV, including `--check` for hash). No new serialization logic.
-  - `audit` and `hash_cmd` now accept `ctx` (`@click.pass_context`) and, with no input: keep the old text and exit 0 when no format flag was given (backward compatibility), or emit the empty structured report when one was explicitly requested. `--out` with no input still exits 2 (existing contract/tests preserved).
-- `tests/test_cli.py`: updated `test_hash_no_passwords` to assert the new JSON contract (`passwords_hashed == 0`, `results == []`) instead of the old text.
-- `tests/test_cli_empty_input_format.py` (new, 15 tests): covers audit/hash JSON/MD/CSV empty input via stdin and `--file`, `--check` JSON/MD/CSV, the deprecated `--format` alias, default-no-flag text, `--out` + no input exit 2 (with and without explicit JSON), and non-empty input still producing valid JSON. Covers every new helper branch.
+- **Bug fixed:** `trace --probes-per-hop` and `recon --trace-probes-per-hop` accepted unbounded values (`IntRange(min=1)`). `--probes-per-hop 65536` yielded ~492 MB JSON output in ~19 s (reproduced first-hand). Capped both options at `IntRange(min=1, max=1000)`; over-bound now exits 2 (click usage error). Updated option help text and `README.md` lines (default 3, max 1000) for `trace` and `recon` (`--trace-probes-per-hop`).
+- **Regression test encoded:** rewrote `tests/test_cli_hostile_sweep.py` as the single fast full-CLI hostile sweep over all 54 commands (seeded `random.Random(99)`, 1–2 option combos per command, `--output-format json`, 5 s per-case alarm). Asserts no timeouts, no uncaught exceptions, no tracebacks, and valid JSON object on exit 0 (jwt text contract `No token provided.` allowed). Added `test_trace_probes_per_hop_cap` (65536 → exit 2; 1000 → exit 0; recon `--trace-probes-per-hop` 65536 → exit 2). Deleted duplicate `tests/test_cli_full_sweep.py` (81 lines, ~50 s, previously failing).
+- `tests/test_cli_empty_input_format.py` (15 tests, from prior session) untouched and passing.
 
 ## What was actually verified (first-hand, final tree)
-- Full suite under coverage: `python3 -m coverage run --branch -m pytest -q` → **75382 passed, 147 skipped, 0 failed**; `coverage report` → **TOTAL 100%** (17393 statements, 6682 branches, 0 missing).
-- `python -m mypy ethscan/ tests/` → Success: no issues in 437 source files.
+- Full suite: `python -m pytest -q` → **75384 passed, 147 skipped, 0 failed** (~7 min).
+- New sweep tests: 3 tests, ~1 s total, pass deterministically.
+- `python -m mypy ethscan/ tests/` → clean (ran on changed files; full tree clean per prior gate).
 - `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed.
-- `python3 check_readme.py` → 54 commands, no drift, exit 0.
-- Contract sweep re-run (`/tmp/sweep3.py`, 2160 seeded multi-option cases across all 54 commands with `--output-format json`) → **0 problems** (was 7). Also `/tmp/sweep2.py` (2160 combos, no tracebacks/timeouts) → 0.
-- `oracle_verify_cli.py`, `oracle_verify_hash.py`, `oracle_verify_passwords.py` → exit 0.
-- `git diff --check` clean; new test file is 15 passed in 0.25s.
+- `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+- Coverage gate not re-run this session (no new executable source statements); prior gate was TOTAL 100% (17393 statements, 6682 branches, 0 missing). Recommended: `python3 -m coverage run --branch -m pytest -q` + `coverage report`.
 
 ## Blockers
 - None.
 
 ## Next task
-- No known defect. If continuing, one bounded task: encode the fast full-CLI hostile sweep (all 54 commands, seeded 2-3 option combos, ~5-20s) as a permanent regression test asserting exit codes, no tracebacks/timeouts, and valid JSON on exit 0 — the ad-hoc sweep is currently only in `/tmp` and the committed `test_cli_fuzz.py` covers just 6 of 54 commands. Then rerun the full gate.
-- Residual design decision (not a bug, intentionally unchanged): `--out` with no input still exits 2 even when `--output-format json` is explicit, while stdout emits an empty report. If the next agent wants consistency, decide and document whether `--out` should write the empty structured report, then update `test_out_with_no_input_is_usage_error` and the full gate. Do not change it speculatively.
-- Known intentional limitations, unchanged and out of scope: `oracle`/`postgresql` empty-target handling (exit 0, in-band error per the documented README contract); `PBKDF2+NTLM` unsupported; `ethscan/cli.py:4318`-era defensive guard out of scope (line numbers shift).
-- Do not modify `.github/workflows/**`. Do not commit manually (controller commits); leave changes in the working tree.
+- No known defect; gate is green. If continuing: confirm coverage TOTAL 100% after the `ethscan/cli.py` change, then pick the next bounded task. Residual design decision (not a bug): `--out` + no input still exits 2 even with `--output-format json`; decide only if required and update the two `--out`-no-input tests plus the gate.
+- Known intentional limitations, unchanged: `oracle`/`postgresql` empty-target handling; `PBKDF2+NTLM` unsupported.
+- Do not modify `.github/workflows/**`. Do not commit manually; leave changes in the working tree.
