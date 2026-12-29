@@ -94,7 +94,7 @@ def test_normalize_list_preserves_elements_as_is() -> None:
 
 
 def test_normalize_list_accepts_list_subclass() -> None:
-    class MyList(list):  # type: ignore[type-arg]
+    class MyList(list):
         pass
 
     value = MyList(["a", "b"])

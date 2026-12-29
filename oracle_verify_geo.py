@@ -73,7 +73,7 @@ def oracle_is_cache_valid(entry: object, ttl: float, now: float) -> bool:
     if not isinstance(entry, dict) or "timestamp" not in entry:
         return False
     try:
-        timestamp = float(entry["timestamp"])  # type: ignore[arg-type]
+        timestamp = float(entry["timestamp"])
     except (TypeError, ValueError):
         return False
     if not math.isfinite(timestamp):
@@ -467,7 +467,7 @@ def main() -> int:
     ]
     depth_mism = 0
     for cd in depth_cases:
-        got = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        got = _exceeds_max_fetch_depth(cd)
         exp = oracle_exceeds_max_fetch_depth(cd)
         if got != exp:
             depth_mism += 1

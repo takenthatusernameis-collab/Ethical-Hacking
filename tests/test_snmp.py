@@ -1203,7 +1203,7 @@ def test_send_recv_timeout_and_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
         assert resp is None
         assert err == "timeout"
     finally:
-        socket.socket = orig  # type: ignore[misc,assignment]
+        socket.socket = orig  # type: ignore[misc]
 
     # oserror
     class BadSock2:
@@ -1218,7 +1218,7 @@ def test_send_recv_timeout_and_oserror(monkeypatch: pytest.MonkeyPatch) -> None:
         assert resp is None
         assert err == "boom"
     finally:
-        socket.socket = orig  # type: ignore[misc,assignment]
+        socket.socket = orig  # type: ignore[misc]
 
 
 def test_send_recv_ipv6_uses_af_inet6(monkeypatch: pytest.MonkeyPatch) -> None:

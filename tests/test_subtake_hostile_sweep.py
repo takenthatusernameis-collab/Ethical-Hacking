@@ -28,7 +28,7 @@ HOSTILE_TOPLEVEL: tuple[Any, ...] = (None, [], "x", 123, True, object())
 
 @pytest.mark.parametrize("data", HOSTILE_TOPLEVEL)
 def test_csv_toplevel_hostile_never_raises(data: Any) -> None:
-    out = format_subtake_report_csv(data)  # type: ignore[arg-type]
+    out = format_subtake_report_csv(data)
     reader = csv.DictReader(io.StringIO(out))
     rows = list(reader)
     assert rows == []
@@ -37,7 +37,7 @@ def test_csv_toplevel_hostile_never_raises(data: Any) -> None:
 
 @pytest.mark.parametrize("data", HOSTILE_TOPLEVEL)
 def test_json_toplevel_hostile_never_raises(data: Any) -> None:
-    out = format_subtake_report_json(data)  # type: ignore[arg-type]
+    out = format_subtake_report_json(data)
     # Must be valid JSON (json.dumps handles primitives/object via default=str)
     json.loads(out)
 

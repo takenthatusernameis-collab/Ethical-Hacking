@@ -1147,8 +1147,8 @@ def test_fetch_headers_http_error_with_bad_headers() -> None:
             with contextlib.suppress(Exception):
                 super().__init__('http://x', 500, 'err', cast(Any, None), None)
 
-        @property  # type: ignore[override, misc]
-        def headers(self) -> Any:  # type: ignore[override, misc]
+        @property  # type: ignore[misc]
+        def headers(self) -> Any:  # type: ignore[override]
             raise _BadHeaderError('bad')
 
     with patch('urllib.request.urlopen', side_effect=BadErr()):

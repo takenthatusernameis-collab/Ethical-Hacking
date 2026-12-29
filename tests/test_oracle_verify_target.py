@@ -1263,7 +1263,7 @@ def test_standalone_guard_catches_dropped_oracle_guard(monkeypatch: pytest.Monke
     def broken(port: object) -> int | None:
         if not isinstance(port, (str, int)):
             return None
-        return real(port)  # type: ignore[arg-type]
+        return real(port)
 
     monkeypatch.setattr(mod, "oracle_check_port", broken)
     mismatches = mod.verify_oracle_check_port_type_guard()

@@ -148,7 +148,7 @@ def test_data_preserved_verbatim_as_suffix() -> None:
 def test_input_data_not_mutated() -> None:
     data = bytearray(b"original-payload")
     snapshot = bytes(data)
-    _build_mongodb_message(1, 0, 2004, bytes(data))  # type: ignore[arg-type]
+    _build_mongodb_message(1, 0, 2004, bytes(data))
     assert bytes(data) == snapshot
 
 

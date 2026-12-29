@@ -31,7 +31,7 @@ def oracle_is_cache_valid(entry: object, ttl: int = 3600) -> bool:
     if not isinstance(entry, dict) or "timestamp" not in entry:
         return False
     try:
-        timestamp = float(entry["timestamp"])  # type: ignore[index]
+        timestamp = float(entry["timestamp"])
     except (TypeError, ValueError):
         return False
     if not math.isfinite(timestamp):
@@ -51,7 +51,7 @@ def oracle_extract_cve_summary(cve_data: object) -> dict[str, Any]:
         return {}
     cve_raw = first.get("cve")
     cve = cve_raw if isinstance(cve_raw, dict) else {}
-    if not cve:  # type: ignore[truthy-bool]
+    if not cve:
         return {}
 
     cve_id = cve.get("id") or ""
@@ -73,7 +73,7 @@ def oracle_extract_cve_summary(cve_data: object) -> dict[str, Any]:
         entries = entries_raw if isinstance(entries_raw, list) else []
         if entries and isinstance(entries[0], dict):
             cvss_raw = entries[0].get("cvssData")
-            cvss = cvss_raw if isinstance(cvss_raw, dict) else {}  # type: ignore[assignment]
+            cvss = cvss_raw if isinstance(cvss_raw, dict) else {}
             break
 
     severity_raw = cvss.get("baseSeverity")
@@ -184,7 +184,7 @@ def main() -> int:
         None,
     ]
     for cd in depth_cases:
-        ra = _exceeds_max_fetch_depth(cd)  # type: ignore[arg-type]
+        ra = _exceeds_max_fetch_depth(cd)
         rb = oracle_exceeds_max_fetch_depth(cd)
         if ra != rb:
             mismatches += 1

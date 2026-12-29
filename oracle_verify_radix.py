@@ -50,7 +50,7 @@ def oracle_merge_networks(
     """Oracle: use ipaddress.collapse_addresses to merge networks."""
     # collapse_addresses requires homogeneous network types; we only call
     # with single-version lists, so this is safe.
-    return list(ipaddress.collapse_addresses(networks))  # type: ignore[type-var, return-value, arg-type]
+    return list(ipaddress.collapse_addresses(networks))  # type: ignore[type-var]
 
 
 def oracle_subtract_networks(
@@ -117,7 +117,7 @@ def oracle_common_prefix_of_pair(
 ) -> int:
     """Oracle: prefix length covering range from start to end."""
     max_bits = 32 if is_v4 else 128
-    span = int(end) ^ int(start)  # type: ignore[call-overload, arg-type]
+    span = int(end) ^ int(start)  # type: ignore[call-overload]
     return max(0, max_bits - span.bit_length())
 
 
@@ -126,7 +126,7 @@ def oracle_nth_bit(addr: ipaddress._IPAddressBase, bit_index: int, is_v4: bool) 
     max_bits = 32 if is_v4 else 128
     if bit_index >= max_bits:
         return 0
-    return (int(addr) >> (max_bits - 1 - bit_index)) & 1  # type: ignore[call-overload, arg-type]
+    return (int(addr) >> (max_bits - 1 - bit_index)) & 1  # type: ignore[call-overload]
 
 
 def oracle_format_network_info(network: ipaddress._BaseNetwork) -> dict[str, object]:
@@ -947,7 +947,7 @@ def verify_collapse_networks() -> list[tuple[str, str, str]]:
     for a, b in v4_cases:
         try:
             ours_v4 = _collapse_v4_networks(a, b)  # type: ignore[arg-type]
-            oracle_v4 = list(ipaddress.collapse_addresses([a, b]))  # type: ignore[type-var, return-value, arg-type]
+            oracle_v4 = list(ipaddress.collapse_addresses([a, b]))  # type: ignore[type-var]
             ours_str = [str(n) for n in ours_v4]
             oracle_str = [str(n) for n in oracle_v4]
             if ours_str != oracle_str:
@@ -972,7 +972,7 @@ def verify_collapse_networks() -> list[tuple[str, str, str]]:
     for a, b in v6_cases:
         try:
             ours = _collapse_v6_networks(a, b)  # type: ignore[arg-type]
-            oracle_v6 = list(ipaddress.collapse_addresses([a, b]))  # type: ignore[type-var, return-value, arg-type]
+            oracle_v6 = list(ipaddress.collapse_addresses([a, b]))  # type: ignore[type-var]
             ours_str = [str(n) for n in ours]
             oracle_str = [str(n) for n in oracle_v6]
             if ours_str != oracle_str:

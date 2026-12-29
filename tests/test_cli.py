@@ -24,7 +24,7 @@ def _make_runner() -> CliRunner:
     back to ``CliRunner()`` keeps the suite working on both click lines.
     """
     try:
-        return CliRunner(mix_stderr=False)  # type: ignore[call-arg]
+        return CliRunner(mix_stderr=False)
     except TypeError:
         return CliRunner()
 

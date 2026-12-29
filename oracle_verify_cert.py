@@ -175,7 +175,7 @@ def main() -> int:
                 cn = rng.choice(["", "d.com", None])
                 entries.append({"name_value": nv, "common_name": cn})
         cd = {"entries": entries} if rng.random() < 0.8 else {}
-        a = _extract_subdomains(cd)  # type: ignore[assignment, arg-type]
+        a = _extract_subdomains(cd)  # type: ignore[assignment]
         b = o_extract_subdomains(cd)  # type: ignore[assignment]
         if a != b:
             mism += 1

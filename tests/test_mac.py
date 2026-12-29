@@ -297,9 +297,9 @@ def test_is_cache_valid_timestamp_type_error() -> None:
     """Non-numeric timestamp raises TypeError on float() conversion."""
     entry: dict[str, object] = {"timestamp": None}
     assert _is_cache_valid(entry, ttl=60) is False
-    entry = {"timestamp": ["not", "a", "number"]}  # type: ignore[assignment]
+    entry = {"timestamp": ["not", "a", "number"]}
     assert _is_cache_valid(entry, ttl=60) is False
-    entry = {"timestamp": {"nested": "dict"}}  # type: ignore[assignment]
+    entry = {"timestamp": {"nested": "dict"}}
     assert _is_cache_valid(entry, ttl=60) is False
 
 
@@ -1140,7 +1140,7 @@ def test_format_mac_report_markdown_non_dict() -> None:
 
     hostile_payloads: tuple[Any, ...] = (None, [], "string", 123, ("a", "b"), {"nested": "dict"})
     for payload in hostile_payloads:
-        output = format_mac_report_markdown(payload)  # type: ignore[arg-type]
+        output = format_mac_report_markdown(payload)
         assert "# ethscan MAC Vendor Lookup Report" in output
         assert "*No MAC vendor data available.*" in output
 
@@ -1151,7 +1151,7 @@ def test_format_mac_report_csv_non_dict() -> None:
 
     hostile_payloads: tuple[Any, ...] = (None, [], "string", 123, ("a", "b"), {"nested": "dict"})
     for payload in hostile_payloads:
-        output = format_mac_report_csv(payload)  # type: ignore[arg-type]
+        output = format_mac_report_csv(payload)
         reader = list(csv.reader(io.StringIO(output)))
         assert reader[0] == ["target", "mac", "oui", "vendor", "cached", "offline_fallback", "error"]
         assert reader[1] == ["", "", "", "", "false", "false", ""]

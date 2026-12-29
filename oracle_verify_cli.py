@@ -53,7 +53,7 @@ def oracle_validate_s3_region(value: Any) -> str | None:
         return None
     original = value
     try:
-        value = value.strip().lower()  # type: ignore[union-attr]
+        value = value.strip().lower()
     except AttributeError:
         raise _UsageError(
             f"Invalid value for '--region': {original!r} is not a known AWS region. "
@@ -76,7 +76,7 @@ def oracle_validate_dns_resolver(value: Any, option_name: str = "--resolver") ->
     if value is None:
         return None
     try:
-        value = value.strip()  # type: ignore[union-attr]
+        value = value.strip()
     except AttributeError:
         raise _UsageError(
             f"Invalid value for '{option_name}': {value!r} is not a valid IP address or https:// resolver URL."
@@ -99,7 +99,7 @@ def oracle_validate_api_url(value: Any, option_name: str = "--api-url") -> str |
     if value is None:
         return None
     try:
-        value = value.strip()  # type: ignore[union-attr]
+        value = value.strip()
     except AttributeError:
         raise _UsageError(
             f"Invalid value for '{option_name}': {value!r} is not a valid URL."
@@ -122,7 +122,7 @@ def oracle_validate_api_url(value: Any, option_name: str = "--api-url") -> str |
 def oracle_validate_whois_server(value: Any, option_name: str = "--server") -> str:
     """Oracle for _validate_whois_server."""
     original = value
-    value = value.strip()  # type: ignore[union-attr]
+    value = value.strip()
     if not value:
         raise _UsageError(
             f"Invalid value for '{option_name}': {original!r} is not a valid WHOIS server hostname or IP address."

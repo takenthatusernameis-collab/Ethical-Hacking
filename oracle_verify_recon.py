@@ -324,7 +324,7 @@ def main() -> int:
         except Exception as e:  # noqa
             a = ("EXC", type(e).__name__, str(e))
         try:
-            b = oracle_normalize_domain(bad_t)  # type: ignore[arg-type]
+            b = oracle_normalize_domain(bad_t)
         except Exception as e:  # noqa
             b = ("EXC", type(e).__name__, str(e))
         if not check("_normalize_domain hostile", a, b):

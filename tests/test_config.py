@@ -708,7 +708,7 @@ def test_load_config_oserror_on_open(tmp_path: Path) -> None:
     def bad_open(*args: Any, **kwargs: Any) -> Any:
         raise OSError("nope")
 
-    builtins.open = bad_open  # type: ignore[assignment]
+    builtins.open = bad_open
     try:
         config = cfg.load_config(str(path))
         assert config["defaults"] == {}
@@ -717,7 +717,7 @@ def test_load_config_oserror_on_open(tmp_path: Path) -> None:
         assert "_parse_error" in config
         assert "Failed to read" in config["_parse_error"]
     finally:
-        builtins.open = original_open  # type: ignore[assignment]
+        builtins.open = original_open
 
 
 def test_build_default_map_non_dict_overrides(tmp_path: Path) -> None:
@@ -2352,7 +2352,7 @@ def test_config_cli_set_preserves_non_string_top_level_keys(monkeypatch: pytest.
 
 
 def test_duplicate_root_keys_non_mapping_returns_empty() -> None:
-    assert _duplicate_root_keys([]) == []  # type: ignore[arg-type]
+    assert _duplicate_root_keys([]) == []
 
 
 def test_flow_section_end_single_line_and_multiline() -> None:

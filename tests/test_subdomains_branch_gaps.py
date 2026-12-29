@@ -21,7 +21,7 @@ def test_enumerate_depth_future_exception_missing_label(monkeypatch: pytest.Monk
         bad: Future[Any] = Future()
         bad.set_exception(RuntimeError("boom"))
         yield bad
-        yield from list(futures)  # type: ignore[arg-type]
+        yield from list(futures)
 
     monkeypatch.setattr(subdomains_mod, "as_completed", fake_as_completed)
     monkeypatch.setattr(

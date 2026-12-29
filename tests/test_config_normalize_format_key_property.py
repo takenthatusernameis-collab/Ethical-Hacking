@@ -88,7 +88,7 @@ def _assert_matches_oracle(options: Any) -> Any:
 
 def test_non_dict_is_identity_passthrough() -> None:
     for value in _NON_DICT:
-        got = _normalize_format_key(value)  # type: ignore[arg-type]
+        got = _normalize_format_key(value)
         assert got is value
 
 
@@ -235,4 +235,4 @@ def test_never_raises_for_hostile_input() -> None:
         if isinstance(value, dict) and rng.random() < 0.5:
             value = dict(value)
             value[rng.choice(["format", "fmt", "z"])] = rng.choice([1, "s", None])
-        _normalize_format_key(value)  # type: ignore[arg-type]
+        _normalize_format_key(value)

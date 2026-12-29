@@ -41,7 +41,7 @@ HOSTILE_WORDLISTS: tuple[list[Any], ...] = (
 
 @pytest.mark.parametrize("data", HOSTILE_TOPLEVEL)
 def test_csv_toplevel_hostile_never_raises(data: Any) -> None:
-    out = format_fuzz_report_csv(data)  # type: ignore[arg-type]
+    out = format_fuzz_report_csv(data)
     reader = csv.DictReader(io.StringIO(out))
     rows = list(reader)
     assert rows == []
@@ -50,13 +50,13 @@ def test_csv_toplevel_hostile_never_raises(data: Any) -> None:
 
 @pytest.mark.parametrize("data", HOSTILE_TOPLEVEL)
 def test_markdown_toplevel_hostile_never_raises(data: Any) -> None:
-    out = format_fuzz_report_markdown(data)  # type: ignore[arg-type]
+    out = format_fuzz_report_markdown(data)
     assert "# ethscan HTTP Fuzz Report" in out
 
 
 @pytest.mark.parametrize("data", HOSTILE_TOPLEVEL)
 def test_json_toplevel_hostile_never_raises(data: Any) -> None:
-    out = format_fuzz_report_json(data)  # type: ignore[arg-type]
+    out = format_fuzz_report_json(data)
     json.loads(out)
 
 

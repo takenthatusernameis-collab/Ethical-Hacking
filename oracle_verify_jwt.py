@@ -99,8 +99,8 @@ def main() -> int:
         seg = "".join(rng.choice(string.ascii_letters + string.digits + "-_") for _ in range(n))
         cases.append(seg)
     for seg in cases:
-        got = _b64url_decode(seg)  # type: ignore[assignment]
-        exp = oracle_b64url_decode(seg)  # type: ignore[assignment]
+        got = _b64url_decode(seg)
+        exp = oracle_b64url_decode(seg)
         if got != exp:
             mism += 1
             if mism < 10:

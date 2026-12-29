@@ -157,10 +157,10 @@ def _decode_cert(ssock: ssl.SSLSocket) -> dict[str, Any]:
             # Try internal API if available (not guaranteed across Python versions)
             ssl_mod = getattr(ssl, "_ssl", None)
             if ssl_mod is not None and hasattr(ssl_mod, "_test_decode_cert"):
-                return ssl_mod._test_decode_cert(cert_path)  # type: ignore[no-any-return]
+                return ssl_mod._test_decode_cert(cert_path)
             # Fallback to parsing via standard library if possible
             try:
-                return ssl._ssl._test_decode_cert(cert_path)  # type: ignore[attr-defined,no-any-return]
+                return ssl._ssl._test_decode_cert(cert_path)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 -- defensive fallback for a private C API
                 return ssock.getpeercert() or {}
         except (ValueError, OSError, ssl.SSLError):
@@ -178,7 +178,7 @@ def _get_chain(ssock: ssl.SSLSocket) -> list[Any]:
             with contextlib.suppress(Exception):  # pragma: no cover - defensive
                 chain = method()
                 if chain:
-                    return chain  # type: ignore[no-any-return]
+                    return chain
     return []
 
 

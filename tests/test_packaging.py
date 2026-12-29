@@ -139,7 +139,7 @@ def _load_pyproject() -> dict[str, Any]:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10: tomllib is not in the stdlib yet
         try:
-            import tomli as tomllib  # type: ignore[no-redef]
+            import tomli as tomllib
         except ModuleNotFoundError:
             pytest.skip("no TOML parser available (need tomllib or tomli)")
     data = tomllib.loads(PYPROJECT_PATH.read_text(encoding="utf-8"))

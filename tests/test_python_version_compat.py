@@ -81,7 +81,7 @@ def _python_floor() -> tuple[int, int]:
         import tomllib
     except ModuleNotFoundError:  # Python 3.10: tomllib is not in the stdlib yet
         try:
-            import tomli as tomllib  # type: ignore[no-redef]
+            import tomli as tomllib
         except ModuleNotFoundError as exc:
             raise AssertionError(
                 "no TOML parser available (need tomllib or tomli) to read requires-python"

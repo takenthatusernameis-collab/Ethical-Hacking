@@ -246,7 +246,7 @@ def test_cache_invalid_without_timestamp() -> None:
 
 
 def test_cache_invalid_non_dict() -> None:
-    assert _is_cache_valid("not a dict") is False  # type: ignore[arg-type]
+    assert _is_cache_valid("not a dict") is False
 
 
 def test_extract_cve_summary_valid() -> None:
@@ -1928,7 +1928,7 @@ def test_cli_cve_services_file_non_utf8_no_traceback(tmp_path: object) -> None:
 
     d = tmp_path / "svc"  # type: ignore
     d.mkdir()
-    services_file = d / "services.json"  # type: ignore
+    services_file = d / "services.json"
     # Write invalid UTF-8 bytes
     services_file.write_bytes(b'{"services": [{"port": 80, "banner": "Apache/2.4 \xff bad"}]}')
 
