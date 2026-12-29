@@ -1,13 +1,17 @@
-# Next task — optional incremental `disallow-untyped-defs` batch (2026-12-29)
+# Next task — oracle `disallow-untyped-defs` batch COMPLETE (2026-12-29)
 
 ## State
-- HEAD `3166961` on `main`; working tree clean. Prior handoff referenced stale HEAD `2090b22`; reconciled to true HEAD this session.
-- Configured quality gate is green: `mypy ethscan/ tests/` clean (435 files); `ruff check` all passed; `check_readme.py` 54 commands, 0 drift; prior `pytest -q` 75321 passed / 147 skipped / 0 failed; coverage TOTAL 100%; all 58 oracle_verify_*.py exit 0.
-- This session completed an incremental `disallow-untyped-defs` typing-hygiene batch on 5 oracle scripts (8 errors, annotations only). `mypy ethscan/ tests/ oracle_verify_*.py` clean (493 files); ruff clean; check_readme 0 drift; all 5 edited oracle scripts exit 0; `tests/test_oracle_verify_scripts.py` → 61 passed.
+- HEAD `543a14a` on `main`; working tree has uncommitted changes in `oracle_verify_passwords.py` and `oracle_verify_ssl.py` (this session's batch).
+- The incremental `disallow-untyped-defs` batch on oracle verification scripts is COMPLETE: all 58 `oracle_verify_*.py` scripts pass `mypy --disallow-untyped-defs` (0 errors). Prior batches cleared headers/dns/cli/cert/osdetect (commit `543a14a`) and fuzz/mssql/oracle/subdomains/trace (commit `c184b65`); this session cleared the final two: `oracle_verify_ssl.py` (7 errors) and `oracle_verify_passwords.py` (4 errors).
+- Full quality gate green at current HEAD + uncommitted changes:
+  - `mypy ethscan/ tests/ oracle_verify_*.py` → Success, 493 source files
+  - `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed
+  - `python3 check_readme.py` → 54 commands, 0 drift, exit 0
+  - `python -m pytest tests/test_oracle_verify_scripts.py -q` → 61 passed
+  - `python -m pytest -q` → 75321 passed, 147 skipped, 0 failed
+  - all 58 `oracle_verify_*.py` scripts exit 0 ("ALL VERIFICATIONS PASSED")
 
-## One precise next task (optional, bounded)
-- Continue the incremental `disallow-untyped-defs` batch on the remaining small `oracle_verify_*.py` scripts (~25 errors across 7 files), one small batch per session. Verify each file with `python -m mypy --disallow-untyped-defs <file>`, then `python -m ruff check <file>`, then run the script (`python <file> → exit 0`), then the focused `tests/test_oracle_verify_scripts.py`, then the full gate before declaring done.
-  - Suggested next batch (smallest first): `oracle_verify_headers.py` (2), `oracle_verify_dns.py` (2), `oracle_verify_cli.py` (2), `oracle_verify_cert.py` (4), `oracle_verify_osdetect.py` (4).
-- `tests/test_cli.py` carries 1279 `disallow-untyped-defs` errors — too large for one batch; do not attempt in a single session.
-- Do not enable `disallow_untyped_defs` globally in one step (4108 errors / 81 files remain); migrate incrementally.
-- Do not fabricate work; if no reproducible gap exists, leave a "none pending" handoff. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+## Next task
+- None pending for the oracle batch. If future work is needed, pick a single bounded, high-value, verifiable improvement and reproduce it first — do not speculate or weaken safety controls.
+- Residual `--disallow-untyped-defs` errors remain only in `tests/test_cli.py` (1279 errors — too large for one batch; defer). Do not enable `disallow_untyped_defs` globally (4108 errors / 81 files remain).
+- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

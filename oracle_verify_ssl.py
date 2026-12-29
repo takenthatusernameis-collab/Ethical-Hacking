@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import random
 import sys
+from typing import Callable
 
 from ethscan.ssl import _estimate_key_size, _parse_cert, _rdn_to_str
 
@@ -20,7 +21,7 @@ mismatches = 0
 cases = 0
 
 
-def _call(fn, *args):
+def _call(fn: Callable[..., object], *args: object) -> tuple[str, object]:
     """Call fn, returning ("ok", result) or ("raise", exception_type)."""
     try:
         return "ok", fn(*args)
@@ -28,7 +29,7 @@ def _call(fn, *args):
         return "raise", type(exc)
 
 
-def _eq(a, b):
+def _eq(a: tuple[str, object], b: tuple[str, object]) -> bool:
     if a[0] != b[0]:
         return False
     if a[0] == "raise":
@@ -36,7 +37,7 @@ def _eq(a, b):
     return a[1] == b[1]
 
 
-def _report(label, impl, oracle):
+def _report(label: str, impl: tuple[str, object], oracle: tuple[str, object]) -> None:
     global mismatches, cases
     cases += 1
     if not _eq(impl, oracle):
@@ -50,14 +51,14 @@ def _report(label, impl, oracle):
 # Independent re-implementations of the contract (never call the module).
 # ---------------------------------------------------------------------------
 
-def o_rdn_to_str(rdn):
+def o_rdn_to_str(rdn: dict[object, object]) -> str:
     parts = []
     for key, value in rdn.items():
         parts.append(f"{key}={value}")
     return ", ".join(parts)
 
 
-def o_estimate_key_size(info):
+def o_estimate_key_size(info: object) -> int | None:
     try:
         if isinstance(info, dict):
             bits = info.get("bits")
@@ -71,7 +72,7 @@ def o_estimate_key_size(info):
     return None
 
 
-def _o_dict_from_items(items):
+def _o_dict_from_items(items: object) -> dict[object, object]:
     result: dict[object, object] = {}
     if not isinstance(items, (tuple, list)):
         return result
@@ -86,7 +87,7 @@ def _o_dict_from_items(items):
     return result
 
 
-def o_parse_cert(cert):
+def o_parse_cert(cert: object) -> dict[str, object]:
     if not isinstance(cert, dict):
         cert = {}
     subject_dict = _o_dict_from_items(cert.get("subject"))

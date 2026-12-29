@@ -21,7 +21,7 @@ import random
 import re
 import string
 import sys
-from typing import Any, cast
+from typing import Any, Callable, cast
 
 from ethscan.passwords import (
     _character_pool,
@@ -84,7 +84,7 @@ def oracle_has_repeated(password: str) -> bool:
     return _REPEATED_RE.search(password.lower()) is not None
 
 
-def _call(fn, *args):
+def _call(fn: Callable[..., object], *args: object) -> tuple[str, object]:
     """Return ('ok', value) or ('err', ExceptionTypeName)."""
     try:
         return ("ok", fn(*args))
@@ -174,12 +174,16 @@ def oracle_evaluate(
     }
 
 
-def oracle_sort_pairs(results, sort_by, sort_desc):
+def oracle_sort_pairs(
+    results: list[tuple[str, dict[str, object]]],
+    sort_by: object,
+    sort_desc: object,
+) -> list[tuple[str, dict[str, object]]]:
     if sort_by not in VALID_SORT_KEYS:
         return list(results)
     defaults = {"score": 0.0, "verdict": "", "length": 0}
 
-    def key(item):
+    def key(item: tuple[str, dict[str, object]]) -> Any:
         _, data = item
         value = data.get(sort_by)
         if value is None:
@@ -188,7 +192,7 @@ def oracle_sort_pairs(results, sort_by, sort_desc):
             return str(value).lower()
         return value
 
-    return sorted(results, key=key, reverse=sort_desc)
+    return sorted(results, key=key, reverse=cast(bool, sort_desc))
 
 
 def oracle_passwords_list(passwords: object) -> list[str]:
@@ -595,7 +599,7 @@ def _password_matrix() -> list[str]:
 def main() -> int:
     mismatches = 0
 
-    def report(label: str, got, exp, ctx) -> None:
+    def report(label: str, got: object, exp: object, ctx: object) -> None:
         nonlocal mismatches
         mismatches += 1
         if mismatches <= 20:
