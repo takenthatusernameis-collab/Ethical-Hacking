@@ -16,7 +16,7 @@ try:
     import dns.reversename
     DNS_AVAILABLE = True
 except Exception:  # noqa: BLE001
-    dns = None
+    dns = None  # type: ignore[assignment]
     DNS_AVAILABLE = False
 
 
