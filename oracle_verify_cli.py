@@ -363,7 +363,7 @@ def generate_whois_server_inputs() -> list[tuple[Any, str, str]]:
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _run_impl(func, *args) -> tuple[str, Any]:
+def _run_impl(func: Any, *args: Any) -> tuple[str, Any]:
     """Run an implementation function, returning ('ok', result) or ('error', message)."""
     try:
         result = func(*args)
@@ -374,7 +374,7 @@ def _run_impl(func, *args) -> tuple[str, Any]:
         return ("error", f"EXCEPTION {type(exc).__name__}: {exc}")
 
 
-def _run_oracle(func, *args) -> tuple[str, Any]:
+def _run_oracle(func: Any, *args: Any) -> tuple[str, Any]:
     """Run an oracle function, returning ('ok', result) or ('error', message)."""
     try:
         result = func(*args)

@@ -7,6 +7,7 @@ table, then compares against the implementation over a hostile matrix.
 import random
 import re
 import sys
+from typing import Mapping
 
 from ethscan.osdetect import (
     OS_SIGNATURES as IMPL_SIGS,
@@ -25,7 +26,7 @@ ORACLE_SIGS = [
 ]
 
 
-def o_banner(banner):
+def o_banner(banner: str) -> list[str]:
     out = []
     for name, pats, _ in ORACLE_SIGS:
         for p in pats:
@@ -35,7 +36,7 @@ def o_banner(banner):
     return out
 
 
-def o_ttl(ttl):
+def o_ttl(ttl: int) -> list[str]:
     out = []
     for name, _, (lo, hi) in ORACLE_SIGS:
         if lo <= ttl <= hi:
@@ -43,7 +44,7 @@ def o_ttl(ttl):
     return out
 
 
-def o_behavior(behavior):
+def o_behavior(behavior: Mapping[str, object]) -> list[str]:
     out = []
     response = str(behavior.get("response") or "")
     probe = str(behavior.get("probe_type", ""))
@@ -54,7 +55,7 @@ def o_behavior(behavior):
     return out
 
 
-def main():
+def main() -> int:
     rng = random.Random(42)
     mism = 0
     cases = 0

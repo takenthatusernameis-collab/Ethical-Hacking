@@ -20,6 +20,7 @@ import io
 import json
 import random
 import sys
+from typing import Any
 
 from ethscan.dns import (
     format_dns_report_csv,
@@ -333,7 +334,7 @@ def _short(value: object) -> str:
     return text if len(text) <= 80 else text[:77] + "..."
 
 
-def _outcome(fn, data: object):
+def _outcome(fn: Any, data: object) -> tuple[str, object | None, str | None]:
     """Run fn(data); return ('ok', output, None) or ('exc', None, type name)."""
     try:
         return ("ok", fn(data), None)

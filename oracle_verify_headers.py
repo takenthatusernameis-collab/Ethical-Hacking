@@ -20,7 +20,7 @@ import io
 import json
 import random
 import sys
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from ethscan.headers import (
     format_headers_report_csv,
@@ -330,7 +330,7 @@ def generate_headers_inputs() -> list[HeadersCase]:
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _call(fn, data: object):
+def _call(fn: Any, data: object) -> tuple[object | None, Exception | None]:
     """Call a formatter, returning (output, exception) — never raises itself."""
     try:
         return fn(data), None

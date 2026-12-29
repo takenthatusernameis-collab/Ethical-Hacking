@@ -14,7 +14,7 @@ from ethscan.cert import (
 from ethscan.target import TargetSpecError
 
 
-def o_normalize_target(target):
+def o_normalize_target(target: str) -> str:
     s = target.strip()
     if "://" not in s:
         s = "https://" + s
@@ -25,7 +25,7 @@ def o_normalize_target(target):
     return host
 
 
-def o_is_cache_valid(entry, ttl=3600):
+def o_is_cache_valid(entry: object, ttl: int = 3600) -> bool:
     if not isinstance(entry, dict) or "timestamp" not in entry:
         return False
     try:
@@ -37,7 +37,7 @@ def o_is_cache_valid(entry, ttl=3600):
     return (time.time() - timestamp) < ttl
 
 
-def o_extract_subdomains(cert_data):
+def o_extract_subdomains(cert_data: object) -> list[str]:
     names = []
     seen = set()
     entries = cert_data.get("entries") if isinstance(cert_data, dict) else None
@@ -75,7 +75,7 @@ def oracle_exceeds_max_fetch_depth(value: object) -> bool:
     return False
 
 
-def main():
+def main() -> int:
     rng = random.Random(7)
     mism = 0
     cases = 0
@@ -123,7 +123,7 @@ def main():
     for entry, ttl in cache_cases:
         cases += 1
         a = _is_cache_valid(entry, ttl) if ttl is not None else _is_cache_valid(entry)  # type: ignore[assignment, arg-type]
-        b = o_is_cache_valid(entry, ttl if ttl is not None else 3600)
+        b = o_is_cache_valid(entry, ttl if ttl is not None else 3600)  # type: ignore[assignment]
         if a != b:
             mism += 1
             print("MISMATCH cache", entry, ttl, a, b)
@@ -136,7 +136,7 @@ def main():
             entry = "notdict"
         ttl = rng.choice([1, 3600, 0, -5])
         a = _is_cache_valid(entry, ttl)  # type: ignore[assignment, arg-type]
-        b = o_is_cache_valid(entry, ttl)
+        b = o_is_cache_valid(entry, ttl)  # type: ignore[assignment]
         if a != b:
             mism += 1
             print("MISMATCH cache rand", entry, ttl, a, b)
@@ -157,7 +157,7 @@ def main():
     for cd in hostile:
         cases += 1
         a = _extract_subdomains(cd)  # type: ignore[assignment, arg-type]
-        b = o_extract_subdomains(cd)
+        b = o_extract_subdomains(cd)  # type: ignore[assignment]
         if a != b:
             mism += 1
             print("MISMATCH extract", cd, a, b)
@@ -176,7 +176,7 @@ def main():
                 entries.append({"name_value": nv, "common_name": cn})
         cd = {"entries": entries} if rng.random() < 0.8 else {}
         a = _extract_subdomains(cd)  # type: ignore[assignment, arg-type]
-        b = o_extract_subdomains(cd)
+        b = o_extract_subdomains(cd)  # type: ignore[assignment]
         if a != b:
             mism += 1
             print("MISMATCH extract rand", cd, a, b)
