@@ -3630,3 +3630,30 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
   - `tests/test_cli_cov_gaps.py` (10)
   - `tests/test_urlcheck.py` (10)
 - Optional after the batch: add per-module mypy overrides (or a documented gate invocation) so migrated modules stay enforced; do not enable `disallow_untyped_defs` globally in one step (4108 errors / 81 files remain). `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+# Session (Mon Dec 28 2026, disallow-untyped-defs batch reproduced — already complete)
+
+## This session
+- The assigned next task was to continue the incremental `disallow-untyped-defs` batch on the next five smallest test files. Rather than trusting the stale error counts, I independently re-verified the true baseline first-hand at HEAD `ff02f94` (this repo is a single-commit snapshot; older HEAD references in TASK.md belong to a different lineage). Working tree clean.
+- Reproduced `python -m mypy --disallow-untyped-defs` on each of the five named files: **0 errors on all five** (`tests/test_dns_run_property.py`, `tests/test_mongodb_branch_gaps.py`, `tests/test_osdetect_branch_gaps.py`, `tests/test_cli_cov_gaps.py`, `tests/test_urlcheck.py`). The prior session's batch (36 fixes across 5 files) is complete and verified; the remaining error counts were stale estimates (mirrors session 6's finding). This mirrors session 6 exactly — the named files were already clean.
+- The only residual `--disallow-untyped-defs` errors across `tests/` are in `tests/test_cli.py` (~1276 errors in 1 file), explicitly deferred in all prior handoffs as too large for one batch. Note: the project mypy config only enables `disallow_untyped_defs` for `ethscan.*` (`pyproject.toml:50-52`), not `tests/`, so this is an optional forward migration, not a gate failure.
+- Full gate verified first-hand at true HEAD:
+  - `python -m pytest -q` → 75305 passed, 163 skipped, 0 failed (~10m10s).
+  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success: no issues found in 493 source files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+  - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+  - `bash scripts/verify_oracles.sh` → all 58 `oracle_verify_*.py` scripts exit 0.
+- No source or test changes were needed or made; working tree clean; nothing committed (controller commits).
+
+## What was actually verified (evidence)
+- All five gates above green first-hand at HEAD `ff02f94`; pytest 75305/163/0; mypy 493 files clean; ruff clean; check_readme 54/54 no drift; all 58 oracles exit 0. `git status --porcelain` empty.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Editing the five named test files: reproduced first, found already clean — no edit warranted (do not fabricate work).
+- Enabling `disallow_untyped_defs` globally: rejected — 4108 errors / 81 files remain; project config scopes it to `ethscan.*` only; incremental per-module migration if ever taken on.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75305 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat verification-only sessions as progress. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
