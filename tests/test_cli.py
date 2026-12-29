@@ -3,8 +3,10 @@
 import base64
 import json
 import os
+import pathlib
 import sys
 import tempfile
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -124,7 +126,7 @@ def test_audit_help() -> None:
     assert "markdown" in result.output
 
 
-def test_audit_offline_target_json(tmp_path) -> None:
+def test_audit_offline_target_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\ncorrect-Horse-battery-staple-9x!\n")
     runner = CliRunner()
@@ -146,7 +148,7 @@ def test_audit_offline_target_json(tmp_path) -> None:
     assert "verdict" in result.output
 
 
-def test_audit_offline_target_markdown(tmp_path) -> None:
+def test_audit_offline_target_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -166,7 +168,7 @@ def test_audit_offline_target_markdown(tmp_path) -> None:
     assert "password" in result.output
 
 
-def test_audit_out_option_json(tmp_path) -> None:
+def test_audit_out_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "audit_report.json"
@@ -189,7 +191,7 @@ def test_audit_out_option_json(tmp_path) -> None:
     assert "password" in content
 
 
-def test_audit_out_option_markdown(tmp_path) -> None:
+def test_audit_out_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "audit_report.md"
@@ -214,7 +216,7 @@ def test_audit_out_option_markdown(tmp_path) -> None:
     assert "password" in content
 
 
-def test_audit_no_passwords(tmp_path) -> None:
+def test_audit_no_passwords(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("")
     runner = CliRunner()
@@ -226,7 +228,7 @@ def test_audit_no_passwords(tmp_path) -> None:
     assert "No passwords provided" in result.output
 
 
-def test_audit_no_passwords_with_out_is_usage_error(tmp_path) -> None:
+def test_audit_no_passwords_with_out_is_usage_error(tmp_path: pathlib.Path) -> None:
     """``--out`` with no input is a usage error and writes no file."""
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("")
@@ -272,7 +274,7 @@ def test_audit_help_shows_min_length() -> None:
     assert "--min-length" in result.output
 
 
-def test_audit_min_length_option_json(tmp_path) -> None:
+def test_audit_min_length_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -296,7 +298,7 @@ def test_audit_min_length_option_json(tmp_path) -> None:
     assert "longenoughpassword" in result.output
 
 
-def test_audit_min_length_option_markdown(tmp_path) -> None:
+def test_audit_min_length_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -321,7 +323,7 @@ def test_audit_min_length_option_markdown(tmp_path) -> None:
     assert "No" in result.output
 
 
-def test_audit_min_length_with_out_option(tmp_path) -> None:
+def test_audit_min_length_with_out_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     out_file = tmp_path / "audit_report.json"
@@ -346,7 +348,7 @@ def test_audit_min_length_with_out_option(tmp_path) -> None:
     assert "too_short" in content
 
 
-def test_audit_min_length_disabled_by_default(tmp_path) -> None:
+def test_audit_min_length_disabled_by_default(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -385,7 +387,7 @@ def test_audit_help_shows_salt_pepper() -> None:
     assert "sha256" in result.output
 
 
-def test_audit_salt_option_json(tmp_path) -> None:
+def test_audit_salt_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -409,7 +411,7 @@ def test_audit_salt_option_json(tmp_path) -> None:
     assert data["results"][0]["pepper"] is False
 
 
-def test_audit_salt_option_markdown(tmp_path) -> None:
+def test_audit_salt_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -430,7 +432,7 @@ def test_audit_salt_option_markdown(tmp_path) -> None:
     assert "**Pepper:**" not in result.output
 
 
-def test_audit_pepper_option_json(tmp_path) -> None:
+def test_audit_pepper_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -454,7 +456,7 @@ def test_audit_pepper_option_json(tmp_path) -> None:
     assert data["results"][0]["pepper"] is True
 
 
-def test_audit_pepper_option_markdown(tmp_path) -> None:
+def test_audit_pepper_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -475,7 +477,7 @@ def test_audit_pepper_option_markdown(tmp_path) -> None:
     assert "**Salt:**" not in result.output
 
 
-def test_audit_salt_pepper_combined_json(tmp_path) -> None:
+def test_audit_salt_pepper_combined_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -501,7 +503,7 @@ def test_audit_salt_pepper_combined_json(tmp_path) -> None:
     assert data["results"][0]["pepper"] is True
 
 
-def test_audit_salt_with_file_option(tmp_path) -> None:
+def test_audit_salt_with_file_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n123456\n")
     runner = CliRunner()
@@ -523,7 +525,7 @@ def test_audit_salt_with_file_option(tmp_path) -> None:
     assert data["salt"] is True
 
 
-def test_audit_salt_pepper_with_out_option(tmp_path) -> None:
+def test_audit_salt_pepper_with_out_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "audit_report.json"
@@ -552,7 +554,7 @@ def test_audit_salt_pepper_with_out_option(tmp_path) -> None:
     assert data["pepper"] is True
 
 
-def test_audit_algorithm_option(tmp_path) -> None:
+def test_audit_algorithm_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -585,7 +587,7 @@ def test_audit_help_shows_salt_pepper_in_help() -> None:
     assert "Hash algorithm for salted/peppered evaluation" in result.output
 
 
-def test_audit_csv_output(tmp_path) -> None:
+def test_audit_csv_output(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\ncorrect-Horse-battery-staple-9x!\n")
     runner = CliRunner()
@@ -609,7 +611,7 @@ def test_audit_csv_output(tmp_path) -> None:
     assert "false" in lines[2]  # not common
 
 
-def test_audit_csv_output_with_min_length(tmp_path) -> None:
+def test_audit_csv_output_with_min_length(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -634,7 +636,7 @@ def test_audit_csv_output_with_min_length(tmp_path) -> None:
     assert "false" in lines[2]  # not too_short
 
 
-def test_audit_csv_with_out_option(tmp_path) -> None:
+def test_audit_csv_with_out_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "audit_report.csv"
@@ -659,7 +661,7 @@ def test_audit_csv_with_out_option(tmp_path) -> None:
     assert "password" in content
 
 
-def test_audit_csv_escapes_special_characters(tmp_path) -> None:
+def test_audit_csv_escapes_special_characters(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("pass,word\n")
     runner = CliRunner()
@@ -680,7 +682,7 @@ def test_audit_csv_escapes_special_characters(tmp_path) -> None:
     assert '"pass,word"' in lines[1]
 
 
-def test_audit_output_format_precedence_over_format(tmp_path) -> None:
+def test_audit_output_format_precedence_over_format(tmp_path: pathlib.Path) -> None:
     """--output-format should take precedence over deprecated --format."""
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
@@ -703,7 +705,7 @@ def test_audit_output_format_precedence_over_format(tmp_path) -> None:
     assert "password" in result.output
 
 
-def test_audit_deprecated_format_csv_still_works(tmp_path) -> None:
+def test_audit_deprecated_format_csv_still_works(tmp_path: pathlib.Path) -> None:
     """Deprecated --format csv should still work when --output-format not given."""
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
@@ -736,7 +738,7 @@ def test_audit_help_shows_sort() -> None:
     assert "--sort-asc" in result.output
 
 
-def test_audit_sort_option_json(tmp_path) -> None:
+def test_audit_sort_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -759,7 +761,7 @@ def test_audit_sort_option_json(tmp_path) -> None:
     assert data["sort_desc"] is True
 
 
-def test_audit_sort_asc_option(tmp_path) -> None:
+def test_audit_sort_asc_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -782,7 +784,7 @@ def test_audit_sort_asc_option(tmp_path) -> None:
     assert data["sort_desc"] is False
 
 
-def test_audit_sort_disabled_by_default(tmp_path) -> None:
+def test_audit_sort_disabled_by_default(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -802,7 +804,7 @@ def test_audit_sort_disabled_by_default(tmp_path) -> None:
     assert data["sort_desc"] is True
 
 
-def test_audit_sort_markdown_shows_sorted_by(tmp_path) -> None:
+def test_audit_sort_markdown_shows_sorted_by(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -823,7 +825,7 @@ def test_audit_sort_markdown_shows_sorted_by(tmp_path) -> None:
     assert "**Sorted By:** score (Descending)" in result.output
 
 
-def test_audit_sort_reorders_results(tmp_path) -> None:
+def test_audit_sort_reorders_results(tmp_path: pathlib.Path) -> None:
     """Sort should actually reorder the audit rows in output."""
     password_file = tmp_path / "passwords.txt"
     # Mix of strong and weak passwords so scores differ.
@@ -848,7 +850,7 @@ def test_audit_sort_reorders_results(tmp_path) -> None:
     assert scores == sorted(scores, reverse=True)
 
 
-def test_audit_sort_verdict_case_insensitive(tmp_path) -> None:
+def test_audit_sort_verdict_case_insensitive(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n123456\n")
     runner = CliRunner()
@@ -884,7 +886,7 @@ def test_report_help() -> None:
     assert "markdown" in result.output
 
 
-def test_report_offline_json(tmp_path) -> None:
+def test_report_offline_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\ncorrect-Horse-battery-staple-9x!\n")
     runner = CliRunner()
@@ -909,7 +911,7 @@ def test_report_offline_json(tmp_path) -> None:
     assert "open_ports" in result.output
 
 
-def test_report_offline_markdown(tmp_path) -> None:
+def test_report_offline_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -934,7 +936,7 @@ def test_report_offline_markdown(tmp_path) -> None:
     assert "password" in result.output
 
 
-def test_report_out_option_json(tmp_path) -> None:
+def test_report_out_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "report.json"
@@ -962,7 +964,7 @@ def test_report_out_option_json(tmp_path) -> None:
     assert "passwords_audited" in content
 
 
-def test_report_out_option_markdown(tmp_path) -> None:
+def test_report_out_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "report.md"
@@ -992,7 +994,7 @@ def test_report_out_option_markdown(tmp_path) -> None:
     assert "Password Audit" in content
 
 
-def test_report_no_audit_file(tmp_path) -> None:
+def test_report_no_audit_file(tmp_path: pathlib.Path) -> None:
     runner = CliRunner()
     result = runner.invoke(
         cli,
@@ -1019,7 +1021,7 @@ def test_report_help_shows_output_option() -> None:
     assert "--out" in result.output
 
 
-def test_report_output_option_json(tmp_path) -> None:
+def test_report_output_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "report_output.json"
@@ -1047,7 +1049,7 @@ def test_report_output_option_json(tmp_path) -> None:
     assert "passwords_audited" in content
 
 
-def test_report_output_option_markdown(tmp_path) -> None:
+def test_report_output_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "report_output.md"
@@ -1085,7 +1087,7 @@ def test_report_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_report_output_format_csv(tmp_path) -> None:
+def test_report_output_format_csv(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1113,7 +1115,7 @@ def test_report_output_format_csv(tmp_path) -> None:
     assert any("password" in line for line in rows)
 
 
-def test_report_output_format_csv_with_out(tmp_path) -> None:
+def test_report_output_format_csv_with_out(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     out_file = tmp_path / "report.csv"
@@ -1145,7 +1147,7 @@ def test_report_output_format_csv_with_out(tmp_path) -> None:
     assert "audit," in content
 
 
-def test_report_output_format_json_explicit(tmp_path) -> None:
+def test_report_output_format_json_explicit(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1171,7 +1173,7 @@ def test_report_output_format_json_explicit(tmp_path) -> None:
     assert data["audit"]["passwords_audited"] == 1
 
 
-def test_report_output_format_takes_precedence_over_format(tmp_path) -> None:
+def test_report_output_format_takes_precedence_over_format(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1198,7 +1200,7 @@ def test_report_output_format_takes_precedence_over_format(tmp_path) -> None:
     assert "section,port,open" not in result.output
 
 
-def test_report_deprecated_format_csv(tmp_path) -> None:
+def test_report_deprecated_format_csv(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1233,7 +1235,7 @@ def test_report_help_shows_profile() -> None:
     assert "full" in result.output
 
 
-def test_report_profile_fast(tmp_path) -> None:
+def test_report_profile_fast(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1259,7 +1261,7 @@ def test_report_profile_fast(tmp_path) -> None:
     assert data["scan"]["ports_scanned"] == 18
 
 
-def test_report_profile_normal(tmp_path) -> None:
+def test_report_profile_normal(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1285,7 +1287,7 @@ def test_report_profile_normal(tmp_path) -> None:
     assert data["scan"]["ports_scanned"] == 24
 
 
-def test_report_profile_full(tmp_path) -> None:
+def test_report_profile_full(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1311,7 +1313,7 @@ def test_report_profile_full(tmp_path) -> None:
     assert data["scan"]["ports_scanned"] > 1000
 
 
-def test_report_profile_override_ports(tmp_path) -> None:
+def test_report_profile_override_ports(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1339,7 +1341,7 @@ def test_report_profile_override_ports(tmp_path) -> None:
     assert data["scan"]["ports_scanned"] == 2
 
 
-def test_report_profile_override_timeout_workers(tmp_path) -> None:
+def test_report_profile_override_timeout_workers(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1366,7 +1368,7 @@ def test_report_profile_override_timeout_workers(tmp_path) -> None:
     assert data["scan"]["profile"] == "fast"
 
 
-def test_report_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch) -> None:
+def test_report_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit ``--timeout`` must survive a profile even when it equals the
     option's built-in default.
 
@@ -1376,7 +1378,7 @@ def test_report_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypa
     """
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -1394,11 +1396,11 @@ def test_report_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypa
     assert called_args["max_workers"] == 200
 
 
-def test_report_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch) -> None:
+def test_report_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same regression applies to ``--workers`` and its sentinel (``100``)."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -1416,11 +1418,11 @@ def test_report_profile_preserves_explicit_workers_equal_to_cli_default(monkeypa
     assert called_args["timeout"] == 0.5
 
 
-def test_report_profile_applies_defaults_when_not_explicit(monkeypatch) -> None:
+def test_report_profile_applies_defaults_when_not_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without explicit flags the profile still supplies timeout and workers."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -1437,7 +1439,7 @@ def test_report_profile_applies_defaults_when_not_explicit(monkeypatch) -> None:
     assert called_args["max_workers"] == 200
 
 
-def test_report_profile_disabled_by_default(tmp_path) -> None:
+def test_report_profile_disabled_by_default(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n")
     runner = CliRunner()
@@ -1469,7 +1471,7 @@ def test_report_help_shows_min_length() -> None:
     assert "--min-length" in result.output
 
 
-def test_report_min_length_option_json(tmp_path) -> None:
+def test_report_min_length_option_json(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -1497,7 +1499,7 @@ def test_report_min_length_option_json(tmp_path) -> None:
     assert data["audit"]["results"][1]["too_short"] is False
 
 
-def test_report_min_length_option_markdown(tmp_path) -> None:
+def test_report_min_length_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -1524,7 +1526,7 @@ def test_report_min_length_option_markdown(tmp_path) -> None:
     assert "longenoughpassword" in result.output
 
 
-def test_report_min_length_with_out_option(tmp_path) -> None:
+def test_report_min_length_with_out_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     out_file = tmp_path / "report.json"
@@ -1553,7 +1555,7 @@ def test_report_min_length_with_out_option(tmp_path) -> None:
     assert "too_short" in content
 
 
-def test_report_min_length_disabled_by_default(tmp_path) -> None:
+def test_report_min_length_disabled_by_default(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("short\nlongenoughpassword\n")
     runner = CliRunner()
@@ -1583,10 +1585,10 @@ def test_report_help_shows_open_only() -> None:
     assert "--open-only" in result.output
 
 
-def test_report_open_only_option_json(monkeypatch) -> None:
+def test_report_open_only_option_json(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_report(*args, **kwargs):
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         called_args.update(kwargs)
         return {
             "scan": {
@@ -1628,8 +1630,8 @@ def test_report_open_only_option_json(monkeypatch) -> None:
     assert data["scan"]["details"][0]["open"] is True
 
 
-def test_report_open_only_option_markdown(monkeypatch) -> None:
-    def mock_run_report(*args, **kwargs):
+def test_report_open_only_option_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         return {
             "scan": {
                 "target": "127.0.0.1",
@@ -1665,8 +1667,8 @@ def test_report_open_only_option_markdown(monkeypatch) -> None:
     assert "443" not in result.output
 
 
-def test_report_open_only_option_csv(monkeypatch) -> None:
-    def mock_run_report(*args, **kwargs):
+def test_report_open_only_option_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         return {
             "scan": {
                 "target": "127.0.0.1",
@@ -1703,10 +1705,10 @@ def test_report_open_only_option_csv(monkeypatch) -> None:
     assert len(lines) == 2
 
 
-def test_report_open_only_disabled_by_default(monkeypatch) -> None:
+def test_report_open_only_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_report(*args, **kwargs):
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         called_args.update(kwargs)
         return {
             "scan": {
@@ -1755,10 +1757,10 @@ def test_report_help_shows_sort() -> None:
     assert "--sort-asc" in result.output
 
 
-def test_report_sort_option_json(monkeypatch) -> None:
+def test_report_sort_option_json(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_report(*args, **kwargs):
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         called_args.update(kwargs)
         return {
             "scan": {
@@ -1800,10 +1802,10 @@ def test_report_sort_option_json(monkeypatch) -> None:
     assert called_args["sort_desc"] is True
 
 
-def test_report_sort_asc_option(monkeypatch) -> None:
+def test_report_sort_asc_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_report(*args, **kwargs):
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         called_args.update(kwargs)
         return {
             "scan": {
@@ -1845,10 +1847,10 @@ def test_report_sort_asc_option(monkeypatch) -> None:
     assert called_args["sort_desc"] is False
 
 
-def test_report_sort_disabled_by_default(monkeypatch) -> None:
+def test_report_sort_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_report(*args, **kwargs):
+    def mock_run_report(*args: Any, **kwargs: Any) -> Any:
         called_args.update(kwargs)
         return {
             "scan": {
@@ -1887,7 +1889,7 @@ def test_report_sort_disabled_by_default(monkeypatch) -> None:
     assert called_args["sort_desc"] is True
 
 
-def test_report_sort_markdown_shows_sorted_by(tmp_path) -> None:
+def test_report_sort_markdown_shows_sorted_by(tmp_path: pathlib.Path) -> None:
     audit_file = tmp_path / "passwords.txt"
     audit_file.write_text("a\nb\nc\n")
     runner = CliRunner()
@@ -1957,11 +1959,11 @@ def test_web_unknown_check() -> None:
     assert "Valid checks" in result.output
 
 
-def test_web_empty_checks_rejected(monkeypatch) -> None:
+def test_web_empty_checks_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """--checks containing only separators reaches a clean rejection before side effects."""
     called = False
 
-    def _boom(*_a, **_k):
+    def _boom(*_a: Any, **_k: Any) -> Any:
         nonlocal called
         called = True
         return {}
@@ -2016,8 +2018,8 @@ def test_cli_help_lists_headers() -> None:
     assert "headers" in result.output
 
 
-def test_headers_offline_target_json(monkeypatch) -> None:
-    def mock_run_headers(target, timeout=5.0):
+def test_headers_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_headers(target: Any, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -2046,8 +2048,8 @@ def test_headers_offline_target_json(monkeypatch) -> None:
     assert "missing_count" in result.output
 
 
-def test_headers_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_headers(target, timeout=5.0):
+def test_headers_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_headers(target: Any, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -2083,8 +2085,8 @@ def test_headers_offline_target_markdown(monkeypatch) -> None:
     assert "Content-Security-Policy" in result.output
 
 
-def test_headers_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_headers(target, timeout=5.0):
+def test_headers_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_headers(target: Any, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -2124,8 +2126,8 @@ def test_headers_out_option_json(tmp_path, monkeypatch) -> None:
     assert "present_count" in content
 
 
-def test_headers_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_headers(target, timeout=5.0):
+def test_headers_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_headers(target: Any, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -2167,8 +2169,8 @@ def test_headers_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "X-Frame-Options" in content
 
 
-def test_headers_http_target(monkeypatch) -> None:
-    def mock_run_headers(target, timeout=5.0):
+def test_headers_http_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_headers(target: Any, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -2244,7 +2246,7 @@ def test_subdomains_offline_target_markdown() -> None:
     assert "Subdomain Enumeration Report" in result.output
 
 
-def test_subdomains_wordlist_option(tmp_path) -> None:
+def test_subdomains_wordlist_option(tmp_path: pathlib.Path) -> None:
     wordlist_file = tmp_path / "subs.txt"
     wordlist_file.write_text("www\nmail\n")
     runner = CliRunner()
@@ -2265,7 +2267,7 @@ def test_subdomains_wordlist_option(tmp_path) -> None:
     assert "mail" in result.output
 
 
-def test_subdomains_out_option(tmp_path) -> None:
+def test_subdomains_out_option(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "report.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -2287,18 +2289,18 @@ def test_subdomains_out_option(tmp_path) -> None:
     assert "nonexistent.invalid.domain.tld" in content
 
 
-def test_subdomains_resolver_option(monkeypatch) -> None:
+def test_subdomains_resolver_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subdomains(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["resolver"] = resolver
         called_args["target"] = target
         return {
@@ -2355,21 +2357,21 @@ def test_subdomains_help_shows_recursive() -> None:
     assert "--max-depth" in result.output
 
 
-def test_subdomains_recursive_option(monkeypatch) -> None:
+def test_subdomains_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subdomains(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         called_args["target"] = target
@@ -2413,21 +2415,21 @@ def test_subdomains_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 3
 
 
-def test_subdomains_recursive_disabled_by_default(monkeypatch) -> None:
+def test_subdomains_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subdomains(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -2467,18 +2469,18 @@ def test_subdomains_recursive_disabled_by_default(monkeypatch) -> None:
     assert called_args["max_depth"] == 2
 
 
-def test_subdomains_max_depth_option(monkeypatch) -> None:
+def test_subdomains_max_depth_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subdomains(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["max_depth"] = max_depth
         return {
             "target": target,
@@ -2569,7 +2571,7 @@ def test_subtake_offline_target_markdown() -> None:
     assert "Subdomain Takeover Report" in result.output
 
 
-def test_subtake_wordlist_option(tmp_path) -> None:
+def test_subtake_wordlist_option(tmp_path: pathlib.Path) -> None:
     wordlist_file = tmp_path / "subs.txt"
     wordlist_file.write_text("www\nmail\n")
     runner = CliRunner()
@@ -2590,17 +2592,17 @@ def test_subtake_wordlist_option(tmp_path) -> None:
     assert "mail" in result.output
 
 
-def test_subtake_resolver_option(monkeypatch) -> None:
+def test_subtake_resolver_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subtake(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        http_timeout=5.0,
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        http_timeout: Any=5.0,
+    ) -> Any:
         called_args["resolver"] = resolver
         called_args["target"] = target
         return {
@@ -2636,7 +2638,7 @@ def test_subtake_resolver_option(monkeypatch) -> None:
     assert called_args["resolver"] == "8.8.8.8"
 
 
-def test_subtake_out_option(tmp_path) -> None:
+def test_subtake_out_option(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "report.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -2658,17 +2660,17 @@ def test_subtake_out_option(tmp_path) -> None:
     assert "nonexistent.invalid.domain.tld" in content
 
 
-def test_subtake_http_timeout_option(monkeypatch) -> None:
+def test_subtake_http_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_subtake(
-        target,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        http_timeout=5.0,
-    ):
+        target: Any,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        http_timeout: Any=5.0,
+    ) -> Any:
         called_args["http_timeout"] = http_timeout
         called_args["target"] = target
         return {
@@ -2711,7 +2713,7 @@ def test_subtake_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def _subtake_csv_result():
+def _subtake_csv_result() -> Any:
     return {
         "target": "example.com",
         "domain": "example.com",
@@ -2750,7 +2752,7 @@ def _subtake_csv_result():
     }
 
 
-def test_subtake_output_format_csv(monkeypatch) -> None:
+def test_subtake_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.cli.run_subtake", lambda target, **kw: _subtake_csv_result())
 
     runner = CliRunner()
@@ -2772,7 +2774,7 @@ def test_subtake_output_format_csv(monkeypatch) -> None:
     assert "mail,mail.example.com,,1.2.3.4,,false,,,false" in result.output
 
 
-def test_subtake_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_subtake_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.cli.run_subtake", lambda target, **kw: _subtake_csv_result())
 
     out_file = tmp_path / "subtake_report.csv"
@@ -2799,7 +2801,7 @@ def test_subtake_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "www,www.example.com,mybucket.s3.amazonaws.com,,,true,AWS S3,NoSuchBucket,true" in content
 
 
-def test_subtake_format_csv_alias(monkeypatch) -> None:
+def test_subtake_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     """Deprecated --format csv alias still routes to the CSV formatter."""
     monkeypatch.setattr("ethscan.cli.run_subtake", lambda target, **kw: _subtake_csv_result())
 
@@ -2820,7 +2822,7 @@ def test_subtake_format_csv_alias(monkeypatch) -> None:
     assert "subdomain,hostname,cname,a_records,aaaa_records,vulnerable,service,fingerprint,http_confirmed" in result.output
 
 
-def test_subtake_output_format_default_is_json(monkeypatch) -> None:
+def test_subtake_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ethscan.cli.run_subtake", lambda target, **kw: _subtake_csv_result())
 
     runner = CliRunner()
@@ -2853,9 +2855,9 @@ def test_cli_help_lists_whois() -> None:
     assert "whois" in result.output
 
 
-def test_whois_offline_target_json(monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -2887,9 +2889,9 @@ def test_whois_offline_target_json(monkeypatch) -> None:
     assert "Test Registrar" in result.output
 
 
-def test_whois_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -2928,11 +2930,11 @@ def test_whois_offline_target_markdown(monkeypatch) -> None:
     assert "WHOIS Lookup Report" in result.output
 
 
-def test_whois_server_option(monkeypatch) -> None:
+def test_whois_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         called_args["server"] = server
         called_args["target"] = target
         return {
@@ -2973,9 +2975,9 @@ def test_whois_server_option(monkeypatch) -> None:
     assert called_args["server"] == "whois.example.org"
 
 
-def test_whois_out_option(tmp_path, monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -3028,11 +3030,11 @@ def test_whois_help_shows_recursive() -> None:
     assert "--max-depth" in result.output
 
 
-def test_whois_recursive_option(monkeypatch) -> None:
+def test_whois_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         called_args["target"] = target
@@ -3067,11 +3069,11 @@ def test_whois_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 2
 
 
-def test_whois_recursive_disabled_by_default(monkeypatch) -> None:
+def test_whois_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         called_args["recursive"] = recursive
         return {
             "target": target,
@@ -3103,11 +3105,11 @@ def test_whois_recursive_disabled_by_default(monkeypatch) -> None:
     assert called_args["recursive"] is False
 
 
-def test_whois_max_depth_option(monkeypatch) -> None:
+def test_whois_max_depth_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         called_args["max_depth"] = max_depth
         return {
             "target": target,
@@ -3160,8 +3162,8 @@ def test_cli_help_lists_dns() -> None:
     assert "dns" in result.output
 
 
-def test_dns_offline_target_json(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3185,8 +3187,8 @@ def test_dns_offline_target_json(monkeypatch) -> None:
     assert "93.184.216.34" in result.output
 
 
-def test_dns_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3217,10 +3219,10 @@ def test_dns_offline_target_markdown(monkeypatch) -> None:
     assert "DNS Record Enumeration Report" in result.output
 
 
-def test_dns_types_option(monkeypatch) -> None:
+def test_dns_types_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         called_args["record_types"] = record_types
         called_args["target"] = target
         return {
@@ -3269,10 +3271,10 @@ def test_dns_unknown_type() -> None:
     assert "Valid types" in result.output
 
 
-def test_dns_server_option(monkeypatch) -> None:
+def test_dns_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         called_args["server"] = server
         called_args["target"] = target
         return {
@@ -3302,8 +3304,8 @@ def test_dns_server_option(monkeypatch) -> None:
     assert called_args["server"] == "8.8.8.8"
 
 
-def test_dns_out_option(tmp_path, monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3343,8 +3345,8 @@ def test_dns_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_dns_output_format_csv(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3370,8 +3372,8 @@ def test_dns_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,AAAA,2606:2800:220:1:248:1893:25c8:1946" in lines
 
 
-def test_dns_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3407,8 +3409,8 @@ def test_dns_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "example.com,example.com,A,93.184.216.34" in lines
 
 
-def test_dns_format_csv_alias(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3430,8 +3432,8 @@ def test_dns_format_csv_alias(monkeypatch) -> None:
     assert "example.com,example.com,A,93.184.216.34" in lines
 
 
-def test_dns_output_format_default_is_json(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3453,8 +3455,8 @@ def test_dns_output_format_default_is_json(monkeypatch) -> None:
     assert "93.184.216.34" in result.output
 
 
-def test_dns_output_format_precedence_over_format(monkeypatch) -> None:
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+def test_dns_output_format_precedence_over_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -3485,11 +3487,11 @@ def test_dns_output_format_precedence_over_format(monkeypatch) -> None:
     assert result.output.strip().startswith("target,domain,record_type,record_value")
 
 
-def test_dns_workers_option(monkeypatch) -> None:
+def test_dns_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that --workers option is present and passes value correctly."""
     called_args = {}
 
-    def mock_run_dns(target, record_types=None, server=None, timeout=2.0, workers=1):
+    def mock_run_dns(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0, workers: Any=1) -> Any:
         called_args.update(
             {
                 "target": target,
@@ -3548,8 +3550,8 @@ def test_cli_help_lists_ssl() -> None:
     assert "ssl" in result.output
 
 
-def test_ssl_offline_target_json(monkeypatch) -> None:
-    def mock_run_ssl(target, port=443, timeout=5.0):
+def test_ssl_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssl(target: Any, port: Any=443, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -3574,8 +3576,8 @@ def test_ssl_offline_target_json(monkeypatch) -> None:
     assert "connection refused" in result.output
 
 
-def test_ssl_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_ssl(target, port=443, timeout=5.0):
+def test_ssl_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssl(target: Any, port: Any=443, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -3615,10 +3617,10 @@ def test_ssl_offline_target_markdown(monkeypatch) -> None:
     assert "SSL/TLS Certificate Report" in result.output
 
 
-def test_ssl_port_option(monkeypatch) -> None:
+def test_ssl_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_ssl(target, port=443, timeout=5.0):
+    def mock_run_ssl(target: Any, port: Any=443, timeout: Any=5.0) -> Any:
         called_args["port"] = port
         called_args["target"] = target
         return {
@@ -3652,8 +3654,8 @@ def test_ssl_port_option(monkeypatch) -> None:
     assert called_args["port"] == 8443
 
 
-def test_ssl_out_option(tmp_path, monkeypatch) -> None:
-    def mock_run_ssl(target, port=443, timeout=5.0):
+def test_ssl_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssl(target: Any, port: Any=443, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -3720,16 +3722,16 @@ def test_cli_help_lists_brute() -> None:
     assert "brute" in result.output
 
 
-def test_brute_offline_target_json(monkeypatch) -> None:
+def test_brute_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -3777,16 +3779,16 @@ def test_brute_offline_target_json(monkeypatch) -> None:
     assert "secret" in result.output
 
 
-def test_brute_offline_target_markdown(monkeypatch) -> None:
+def test_brute_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -3827,18 +3829,18 @@ def test_brute_offline_target_markdown(monkeypatch) -> None:
     assert "Brute Force Report" in result.output
 
 
-def test_brute_protocol_option(monkeypatch) -> None:
+def test_brute_protocol_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["protocol"] = protocol
         called_args["target"] = target
         return {
@@ -3874,18 +3876,18 @@ def test_brute_protocol_option(monkeypatch) -> None:
     assert called_args["protocol"] == "ssh"
 
 
-def test_brute_port_option(monkeypatch) -> None:
+def test_brute_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["port"] = port
         called_args["target"] = target
         return {
@@ -3921,18 +3923,18 @@ def test_brute_port_option(monkeypatch) -> None:
     assert called_args["port"] == 2121
 
 
-def test_brute_workers_option(monkeypatch) -> None:
+def test_brute_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["max_workers"] = max_workers
         called_args["target"] = target
         return {
@@ -3968,18 +3970,18 @@ def test_brute_workers_option(monkeypatch) -> None:
     assert called_args["max_workers"] == 20
 
 
-def test_brute_timeout_option(monkeypatch) -> None:
+def test_brute_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["timeout"] = timeout
         called_args["target"] = target
         return {
@@ -4022,7 +4024,7 @@ def test_brute_invalid_port_is_usage_error() -> None:
         assert "Invalid value for '--port'" in result.output
 
 
-def test_brute_wordlist_options(tmp_path, monkeypatch) -> None:
+def test_brute_wordlist_options(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     user_file = tmp_path / "users.txt"
     user_file.write_text("admin\nroot\n")
     pass_file = tmp_path / "passwords.txt"
@@ -4031,14 +4033,14 @@ def test_brute_wordlist_options(tmp_path, monkeypatch) -> None:
     called_args = {}
 
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["usernames"] = usernames
         called_args["passwords"] = passwords
         called_args["target"] = target
@@ -4078,16 +4080,16 @@ def test_brute_wordlist_options(tmp_path, monkeypatch) -> None:
     assert called_args["passwords"] == ["secret", "password"]
 
 
-def test_brute_out_option(tmp_path, monkeypatch) -> None:
+def test_brute_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4141,16 +4143,16 @@ def test_brute_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_brute_output_format_csv(monkeypatch) -> None:
+def test_brute_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4206,16 +4208,16 @@ def test_brute_output_format_csv(monkeypatch) -> None:
     assert "admin,wrong,false,530 Login incorrect" in result.output
 
 
-def test_brute_output_format_markdown(monkeypatch) -> None:
+def test_brute_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4256,16 +4258,16 @@ def test_brute_output_format_markdown(monkeypatch) -> None:
     assert "Brute Force Report" in result.output
 
 
-def test_brute_output_format_default_is_json(monkeypatch) -> None:
+def test_brute_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4300,16 +4302,16 @@ def test_brute_output_format_default_is_json(monkeypatch) -> None:
     assert '"target"' in result.output
 
 
-def test_brute_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_brute_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_brute(
-        target,
-        protocol="ftp",
-        usernames=None,
-        passwords=None,
-        port=None,
-        timeout=5.0,
-        max_workers=10,
-    ):
+        target: Any,
+        protocol: Any="ftp",
+        usernames: Any=None,
+        passwords: Any=None,
+        port: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4378,13 +4380,13 @@ def test_cli_help_lists_service() -> None:
     assert "service" in result.output
 
 
-def test_service_offline_target_json(monkeypatch) -> None:
+def test_service_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4410,13 +4412,13 @@ def test_service_offline_target_json(monkeypatch) -> None:
     assert "OpenSSH" in result.output
 
 
-def test_service_offline_target_markdown(monkeypatch) -> None:
+def test_service_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4446,15 +4448,15 @@ def test_service_offline_target_markdown(monkeypatch) -> None:
     assert "*No services detected.*" in result.output
 
 
-def test_service_ports_option(monkeypatch) -> None:
+def test_service_ports_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -4485,15 +4487,15 @@ def test_service_ports_option(monkeypatch) -> None:
     assert called_args["ports"] == [21, 22, 80, 443]
 
 
-def test_service_ports_range_option(monkeypatch) -> None:
+def test_service_ports_range_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -4524,15 +4526,15 @@ def test_service_ports_range_option(monkeypatch) -> None:
     assert called_args["ports"] == list(range(8000, 8011))
 
 
-def test_service_workers_option(monkeypatch) -> None:
+def test_service_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         called_args["max_workers"] = max_workers
         called_args["target"] = target
         return {
@@ -4563,13 +4565,13 @@ def test_service_workers_option(monkeypatch) -> None:
     assert called_args["max_workers"] == 100
 
 
-def test_service_out_option(tmp_path, monkeypatch) -> None:
+def test_service_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_service(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -4619,10 +4621,10 @@ def test_scan_help() -> None:
     assert "full" in result.output
 
 
-def test_scan_profile_fast(monkeypatch) -> None:
+def test_scan_profile_fast(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4639,10 +4641,10 @@ def test_scan_profile_fast(monkeypatch) -> None:
     assert called_args["max_workers"] == 200
 
 
-def test_scan_profile_normal(monkeypatch) -> None:
+def test_scan_profile_normal(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4659,10 +4661,10 @@ def test_scan_profile_normal(monkeypatch) -> None:
     assert called_args["max_workers"] == 100
 
 
-def test_scan_profile_full(monkeypatch) -> None:
+def test_scan_profile_full(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4679,10 +4681,10 @@ def test_scan_profile_full(monkeypatch) -> None:
     assert called_args["max_workers"] == 50
 
 
-def test_scan_profile_override_ports(monkeypatch) -> None:
+def test_scan_profile_override_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4699,10 +4701,10 @@ def test_scan_profile_override_ports(monkeypatch) -> None:
     assert called_args["max_workers"] == 200
 
 
-def test_scan_profile_override_timeout_workers(monkeypatch) -> None:
+def test_scan_profile_override_timeout_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4719,7 +4721,7 @@ def test_scan_profile_override_timeout_workers(monkeypatch) -> None:
     assert called_args["max_workers"] == 10
 
 
-def test_scan_profile_with_all_ports_keyword(monkeypatch) -> None:
+def test_scan_profile_with_all_ports_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--profile`` combined with an explicit ``--ports all`` must not crash.
 
     The profile branch used to feed the keyword straight into
@@ -4728,7 +4730,7 @@ def test_scan_profile_with_all_ports_keyword(monkeypatch) -> None:
     """
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -4743,11 +4745,11 @@ def test_scan_profile_with_all_ports_keyword(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_scan_profile_ports_keyword_is_case_insensitive(monkeypatch) -> None:
+def test_scan_profile_ports_keyword_is_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--ports COMMON`` must resolve like ``--ports common`` under a profile."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["ports"] = ports
         return [(p, False) for p in ports]
 
@@ -4759,7 +4761,7 @@ def test_scan_profile_ports_keyword_is_case_insensitive(monkeypatch) -> None:
     assert called_args["ports"] == [21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 993, 995, 3306, 3389, 5432, 8080, 8443]
 
 
-def test_scan_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch) -> None:
+def test_scan_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit ``--timeout`` must survive a profile even when it equals the
     option's built-in default.
 
@@ -4770,7 +4772,7 @@ def test_scan_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatc
     """
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -4785,11 +4787,11 @@ def test_scan_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatc
     assert called_args["max_workers"] == 200
 
 
-def test_scan_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch) -> None:
+def test_scan_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same regression applies to ``--workers`` and its sentinel (``100``)."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -4804,11 +4806,11 @@ def test_scan_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatc
     assert called_args["timeout"] == 0.5
 
 
-def test_scan_profile_full_preserves_explicit_timeout_and_workers(monkeypatch) -> None:
+def test_scan_profile_full_preserves_explicit_timeout_and_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit values must win over a profile whose defaults differ."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -4825,7 +4827,7 @@ def test_scan_profile_full_preserves_explicit_timeout_and_workers(monkeypatch) -
     assert called_args["max_workers"] == 100
 
 
-def test_scan_profile_preserves_config_file_timeout_and_workers(tmp_path, monkeypatch) -> None:
+def test_scan_profile_preserves_config_file_timeout_and_workers(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Config-file defaults must also survive a profile.
 
     ``--config`` values reach the command through Click's ``default_map``,
@@ -4838,7 +4840,7 @@ def test_scan_profile_preserves_config_file_timeout_and_workers(tmp_path, monkey
     config_file.write_text("defaults:\n  timeout: 1.0\n  workers: 100\n")
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return [(p, False) for p in ports]
@@ -4855,7 +4857,7 @@ def test_scan_profile_preserves_config_file_timeout_and_workers(tmp_path, monkey
     assert called_args["max_workers"] == 100
 
 
-def test_hash_passwords_from_config_list(tmp_path) -> None:
+def test_hash_passwords_from_config_list(tmp_path: pathlib.Path) -> None:
     """A config-file list for a multiple option is converted to text.
 
     ``--password`` is ``multiple=True``, so a config value of
@@ -4882,7 +4884,7 @@ def test_hash_passwords_from_config_list(tmp_path) -> None:
     assert "5f4dcc3b5aa765d61d8327deb882cf99" in result.output
 
 
-def test_config_hash_passwords_non_scalar_item_rejected(tmp_path) -> None:
+def test_config_hash_passwords_non_scalar_item_rejected(tmp_path: pathlib.Path) -> None:
     """A non-scalar item in a multiple-option config list is rejected.
 
     ``--password`` is ``multiple=True``, so a config value of
@@ -4911,7 +4913,7 @@ def test_config_hash_passwords_non_scalar_item_rejected(tmp_path) -> None:
     )
 
 
-def test_config_scan_workers_non_scalar_rejected(tmp_path) -> None:
+def test_config_scan_workers_non_scalar_rejected(tmp_path: pathlib.Path) -> None:
     """A non-scalar value for a single option is rejected.
 
     ``--workers`` is a single (non-multiple) option, so a config value of
@@ -4932,11 +4934,11 @@ def test_config_scan_workers_non_scalar_rejected(tmp_path) -> None:
     )
 
 
-def test_report_profile_with_all_ports_keyword(monkeypatch) -> None:
+def test_report_profile_with_all_ports_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ``report`` command shares the profile/ports resolution logic."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["ports"] = ports
         return [(p, False) for p in ports]
 
@@ -4979,8 +4981,8 @@ def test_scan_help_shows_format_out() -> None:
     assert "markdown" in result.output
 
 
-def test_scan_json_output(monkeypatch, tmp_path) -> None:
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+def test_scan_json_output(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, True), (443, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -4994,8 +4996,8 @@ def test_scan_json_output(monkeypatch, tmp_path) -> None:
     assert '"open": true' in result.output
 
 
-def test_scan_markdown_output(monkeypatch, tmp_path) -> None:
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+def test_scan_markdown_output(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, True), (443, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5011,10 +5013,10 @@ def test_scan_markdown_output(monkeypatch, tmp_path) -> None:
     assert "| 443 | TCP | Closed |" in result.output
 
 
-def test_scan_out_json(monkeypatch, tmp_path) -> None:
+def test_scan_out_json(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "scan_report.json"
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5029,10 +5031,10 @@ def test_scan_out_json(monkeypatch, tmp_path) -> None:
     assert "22" in content  # open_ports contains 22
 
 
-def test_scan_out_markdown(monkeypatch, tmp_path) -> None:
+def test_scan_out_markdown(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "scan_report.md"
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5048,8 +5050,8 @@ def test_scan_out_markdown(monkeypatch, tmp_path) -> None:
     assert "**Open Ports:** 22" in content
 
 
-def test_scan_csv_output(monkeypatch) -> None:
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+def test_scan_csv_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, True), (443, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5064,10 +5066,10 @@ def test_scan_csv_output(monkeypatch) -> None:
     assert "443,tcp,false" in lines
 
 
-def test_scan_csv_out(monkeypatch, tmp_path) -> None:
+def test_scan_csv_out(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "scan_report.csv"
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5084,9 +5086,9 @@ def test_scan_csv_out(monkeypatch, tmp_path) -> None:
     assert "80,tcp,false" in lines
 
 
-def test_scan_open_only_json(monkeypatch) -> None:
+def test_scan_open_only_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """--open-only filters closed ports in JSON output."""
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False), (443, True)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5103,9 +5105,9 @@ def test_scan_open_only_json(monkeypatch) -> None:
     assert {d["port"] for d in data["details"]} == {22, 443}
 
 
-def test_scan_open_only_markdown(monkeypatch) -> None:
+def test_scan_open_only_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     """--open-only filters closed ports in Markdown output."""
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False), (443, True)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5119,9 +5121,9 @@ def test_scan_open_only_markdown(monkeypatch) -> None:
     assert "| 80 | Closed |" not in result.output
 
 
-def test_scan_open_only_csv(monkeypatch) -> None:
+def test_scan_open_only_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     """--open-only filters closed ports in CSV output."""
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False), (443, True)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5137,9 +5139,9 @@ def test_scan_open_only_csv(monkeypatch) -> None:
     assert len(lines) == 3  # header + 2 open ports
 
 
-def test_scan_open_only_disabled_by_default(monkeypatch) -> None:
+def test_scan_open_only_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """--no-open-only (default) includes all ports in output."""
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True), (80, False)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5163,9 +5165,9 @@ def test_scan_open_only_help() -> None:
     assert "--no-open-only" in result.output
 
 
-def test_scan_output_format_precedence(monkeypatch) -> None:
+def test_scan_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
     """--output-format should take precedence over deprecated --format."""
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         return [(22, True)]
 
     monkeypatch.setattr("ethscan.cli.scan_ports", mock_scan_ports)
@@ -5178,10 +5180,10 @@ def test_scan_output_format_precedence(monkeypatch) -> None:
 
 
 
-def test_scan_ports_all(monkeypatch) -> None:
+def test_scan_ports_all(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5196,11 +5198,11 @@ def test_scan_ports_all(monkeypatch) -> None:
     assert len(called_args["ports"]) == 65535
 
 
-def test_scan_ports_common_keyword(monkeypatch) -> None:
+def test_scan_ports_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--ports common`` without a profile must resolve to the common ports."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5215,11 +5217,11 @@ def test_scan_ports_common_keyword(monkeypatch) -> None:
     assert called_args["ports"] == [20, 21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 443, 445, 993, 995, 1723, 3306, 3389, 5432, 5900, 8080, 8443, 8888]
 
 
-def test_scan_ports_common_keyword_is_case_insensitive(monkeypatch) -> None:
+def test_scan_ports_common_keyword_is_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
     """``--ports COMMON`` must resolve like ``--ports common`` without a profile."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["ports"] = ports
         return [(p, False) for p in ports[:2]]
 
@@ -5231,11 +5233,11 @@ def test_scan_ports_common_keyword_is_case_insensitive(monkeypatch) -> None:
     assert called_args["ports"] == [20, 21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 443, 445, 993, 995, 1723, 3306, 3389, 5432, 5900, 8080, 8443, 8888]
 
 
-def test_scan_ports_explicit_list_without_profile(monkeypatch) -> None:
+def test_scan_ports_explicit_list_without_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit port list must still win over the keyword handling."""
     called_args = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["ports"] = ports
         return [(p, False) for p in ports]
 
@@ -5257,11 +5259,11 @@ def test_scan_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_scan_protocol_udp(monkeypatch) -> None:
+def test_scan_protocol_udp(monkeypatch: pytest.MonkeyPatch) -> None:
     """--protocol udp routes to scan_udp_ports."""
     called_args = {}
 
-    def mock_scan_udp_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_udp_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         called_args["host"] = host
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5276,19 +5278,19 @@ def test_scan_protocol_udp(monkeypatch) -> None:
     assert called_args["ports"] == [53, 67, 68]
 
 
-def test_scan_protocol_both(monkeypatch) -> None:
+def test_scan_protocol_both(monkeypatch: pytest.MonkeyPatch) -> None:
     """--protocol both runs both TCP and UDP scans."""
     tcp_called = {}
     udp_called = {}
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         tcp_called["host"] = host
         tcp_called["ports"] = ports
         tcp_called["timeout"] = timeout
         tcp_called["max_workers"] = max_workers
         return [(p, True) for p in ports]
 
-    def mock_scan_udp_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_udp_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         udp_called["host"] = host
         udp_called["ports"] = ports
         udp_called["timeout"] = timeout
@@ -5402,10 +5404,10 @@ def test_port_aware_commands_document_common_and_all_keywords() -> None:
         assert "'all'" in help_text, f"{name} --ports help omits the 'all' keyword"
 
 
-def test_service_csv_output(monkeypatch) -> None:
+def test_service_csv_output(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5429,10 +5431,10 @@ def test_service_csv_output(monkeypatch) -> None:
     assert "22,OpenSSH,SSH-2.0-OpenSSH_9.6" in lines
 
 
-def test_service_csv_out(monkeypatch, tmp_path) -> None:
+def test_service_csv_out(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "service_report.csv"
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -5455,9 +5457,9 @@ def test_service_csv_out(monkeypatch, tmp_path) -> None:
     assert "22,OpenSSH,SSH-2.0-OpenSSH_9.6" in lines
 
 
-def test_service_output_format_precedence(monkeypatch) -> None:
+def test_service_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
     """--output-format should take precedence over deprecated --format."""
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -5486,10 +5488,10 @@ def test_service_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_service_profile_fast(monkeypatch) -> None:
+def test_service_profile_fast(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5513,10 +5515,10 @@ def test_service_profile_fast(monkeypatch) -> None:
     assert called_args["max_workers"] == 200
 
 
-def test_service_profile_normal(monkeypatch) -> None:
+def test_service_profile_normal(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5540,10 +5542,10 @@ def test_service_profile_normal(monkeypatch) -> None:
     assert called_args["max_workers"] == 100
 
 
-def test_service_profile_full(monkeypatch) -> None:
+def test_service_profile_full(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5567,10 +5569,10 @@ def test_service_profile_full(monkeypatch) -> None:
     assert called_args["max_workers"] == 50
 
 
-def test_service_profile_override_ports(monkeypatch) -> None:
+def test_service_profile_override_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5594,10 +5596,10 @@ def test_service_profile_override_ports(monkeypatch) -> None:
     assert called_args["max_workers"] == 200
 
 
-def test_service_profile_override_timeout_workers(monkeypatch) -> None:
+def test_service_profile_override_timeout_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["target"] = target
         called_args["ports"] = ports
         called_args["timeout"] = timeout
@@ -5621,7 +5623,7 @@ def test_service_profile_override_timeout_workers(monkeypatch) -> None:
     assert called_args["max_workers"] == 10
 
 
-def test_service_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch) -> None:
+def test_service_profile_preserves_explicit_timeout_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit ``--timeout`` must survive a profile even when it equals the
     option's built-in default.
 
@@ -5632,7 +5634,7 @@ def test_service_profile_preserves_explicit_timeout_equal_to_cli_default(monkeyp
     """
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return {
@@ -5654,11 +5656,11 @@ def test_service_profile_preserves_explicit_timeout_equal_to_cli_default(monkeyp
     assert called_args["max_workers"] == 200
 
 
-def test_service_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch) -> None:
+def test_service_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same regression applies to ``--workers`` and its sentinel (``50``)."""
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return {
@@ -5680,11 +5682,11 @@ def test_service_profile_preserves_explicit_workers_equal_to_cli_default(monkeyp
     assert called_args["timeout"] == 0.5
 
 
-def test_service_profile_full_preserves_explicit_timeout_and_workers(monkeypatch) -> None:
+def test_service_profile_full_preserves_explicit_timeout_and_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit values must win over a profile whose defaults differ."""
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return {
@@ -5708,10 +5710,10 @@ def test_service_profile_full_preserves_explicit_timeout_and_workers(monkeypatch
     assert called_args["max_workers"] == 50
 
 
-def test_service_ports_common_keyword(monkeypatch) -> None:
+def test_service_ports_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -5733,10 +5735,10 @@ def test_service_ports_common_keyword(monkeypatch) -> None:
     ]
 
 
-def test_service_ports_all_keyword(monkeypatch) -> None:
+def test_service_ports_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -5755,10 +5757,10 @@ def test_service_ports_all_keyword(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_service_ports_common_keyword_case_insensitive(monkeypatch) -> None:
+def test_service_ports_common_keyword_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -5780,10 +5782,10 @@ def test_service_ports_common_keyword_case_insensitive(monkeypatch) -> None:
     ]
 
 
-def test_service_profile_with_common_keyword(monkeypatch) -> None:
+def test_service_profile_with_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -5802,10 +5804,10 @@ def test_service_profile_with_common_keyword(monkeypatch) -> None:
     assert called_args["ports"] == [21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 993, 995, 3306, 3389, 5432, 8080, 8443]
 
 
-def test_service_profile_with_all_keyword(monkeypatch) -> None:
+def test_service_profile_with_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_service(target, ports=None, timeout=3.0, max_workers=50):
+    def mock_run_service(target: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -5847,15 +5849,15 @@ def test_cli_help_lists_tls() -> None:
     assert "tls" in result.output
 
 
-def test_tls_offline_target_json(monkeypatch) -> None:
+def test_tls_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -5914,15 +5916,15 @@ def test_tls_offline_target_json(monkeypatch) -> None:
     assert "supported_version_count" in result.output
 
 
-def test_tls_offline_target_markdown(monkeypatch) -> None:
+def test_tls_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -5988,17 +5990,17 @@ def test_tls_offline_target_markdown(monkeypatch) -> None:
     assert "AES128-GCM-SHA256" in result.output
 
 
-def test_tls_port_option(monkeypatch) -> None:
+def test_tls_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["port"] = port
         called_args["target"] = target
         return {
@@ -6036,17 +6038,17 @@ def test_tls_port_option(monkeypatch) -> None:
     assert called_args["port"] == 8443
 
 
-def test_tls_versions_option(monkeypatch) -> None:
+def test_tls_versions_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["versions"] = versions
         called_args["target"] = target
         return {
@@ -6084,17 +6086,17 @@ def test_tls_versions_option(monkeypatch) -> None:
     assert called_args["versions"] == ["TLSv1_2", "TLSv1_3"]
 
 
-def test_tls_ciphers_option(monkeypatch) -> None:
+def test_tls_ciphers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["ciphers"] = ciphers
         called_args["target"] = target
         return {
@@ -6132,17 +6134,17 @@ def test_tls_ciphers_option(monkeypatch) -> None:
     assert called_args["ciphers"] == ["AES128-GCM-SHA256", "AES256-GCM-SHA384"]
 
 
-def test_tls_workers_option(monkeypatch) -> None:
+def test_tls_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         called_args["max_workers"] = max_workers
         called_args["target"] = target
         return {
@@ -6220,15 +6222,15 @@ def test_tls_unknown_cipher() -> None:
     assert "Valid ciphers" in result.output
 
 
-def test_tls_out_option(tmp_path, monkeypatch) -> None:
+def test_tls_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_tls(
-        target,
-        port=443,
-        timeout=5.0,
-        versions=None,
-        ciphers=None,
-        max_workers=10,
-    ):
+        target: Any,
+        port: Any=443,
+        timeout: Any=5.0,
+        versions: Any=None,
+        ciphers: Any=None,
+        max_workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -6424,11 +6426,11 @@ def test_scan_invalid_target_host_or_port_is_usage_error(bad_target: str) -> Non
     assert "Invalid value for '--target'" in result.output
 
 
-def test_scan_valid_target_port_is_accepted(monkeypatch) -> None:
+def test_scan_valid_target_port_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     """scan accepts a well-formed target:port instead of rejecting it."""
     calls = []
 
-    def mock_scan_ports(host, ports, timeout=1.0, max_workers=100):
+    def mock_scan_ports(host: Any, ports: Any, timeout: Any=1.0, max_workers: Any=100) -> Any:
         calls.append((host, ports))
         return [(80, True)]
 
@@ -6691,23 +6693,23 @@ def test_cli_help_lists_vuln() -> None:
     assert "vuln" in result.output
 
 
-def test_vuln_offline_target_json(monkeypatch) -> None:
+def test_vuln_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -6752,23 +6754,23 @@ def test_vuln_offline_target_json(monkeypatch) -> None:
     assert "finding_count" in result.output
 
 
-def test_vuln_offline_target_markdown(monkeypatch) -> None:
+def test_vuln_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -6819,7 +6821,7 @@ def test_vuln_offline_target_markdown(monkeypatch) -> None:
     assert "SSLv3" in result.output
 
 
-def test_vuln_services_file_option(tmp_path) -> None:
+def test_vuln_services_file_option(tmp_path: pathlib.Path) -> None:
     services_file = tmp_path / "service_report.json"
     services_file.write_text(
         json.dumps(
@@ -6854,7 +6856,7 @@ def test_vuln_services_file_option(tmp_path) -> None:
     assert "ProFTPD" in result.output
 
 
-def test_vuln_services_file_with_a_banner_that_is_not_a_number(tmp_path) -> None:
+def test_vuln_services_file_with_a_banner_that_is_not_a_number(tmp_path: pathlib.Path) -> None:
     """A banner whose version is too long to be a number is not a crash.
 
     ``int()`` refuses a string with more than 4300 digits, and a services
@@ -6894,7 +6896,7 @@ def test_vuln_services_file_with_a_banner_that_is_not_a_number(tmp_path) -> None
     assert "Traceback" not in result.output
 
 
-def test_vuln_tls_file_option(tmp_path) -> None:
+def test_vuln_tls_file_option(tmp_path: pathlib.Path) -> None:
     tls_file = tmp_path / "tls_report.json"
     tls_file.write_text(
         json.dumps(
@@ -6924,7 +6926,7 @@ def test_vuln_tls_file_option(tmp_path) -> None:
     assert "CVE-2013-2566" in result.output
 
 
-def test_vuln_ssl_file_option(tmp_path) -> None:
+def test_vuln_ssl_file_option(tmp_path: pathlib.Path) -> None:
     ssl_file = tmp_path / "ssl_report.json"
     ssl_file.write_text(
         json.dumps(
@@ -6955,7 +6957,7 @@ def test_vuln_ssl_file_option(tmp_path) -> None:
     assert "WEAK-RSA-KEY" in result.output
 
 
-def test_vuln_rejects_bad_target_before_reading_services_file(tmp_path) -> None:
+def test_vuln_rejects_bad_target_before_reading_services_file(tmp_path: pathlib.Path) -> None:
     """An unusable target is rejected before any services file is read.
 
     The services file is deliberately unreadable JSON: if the file were read
@@ -6975,7 +6977,7 @@ def test_vuln_rejects_bad_target_before_reading_services_file(tmp_path) -> None:
     assert "Traceback (most recent call last)" not in result.output, result.output
 
 
-def test_vuln_rejects_bad_target_before_reading_tls_file(tmp_path) -> None:
+def test_vuln_rejects_bad_target_before_reading_tls_file(tmp_path: pathlib.Path) -> None:
     bad_file = tmp_path / "tls.json"
     bad_file.write_text("{not valid json", encoding="utf-8")
     runner = CliRunner()
@@ -6987,7 +6989,7 @@ def test_vuln_rejects_bad_target_before_reading_tls_file(tmp_path) -> None:
     assert "tls-file" not in result.output, result.output
 
 
-def test_vuln_rejects_bad_target_before_reading_ssl_file(tmp_path) -> None:
+def test_vuln_rejects_bad_target_before_reading_ssl_file(tmp_path: pathlib.Path) -> None:
     bad_file = tmp_path / "ssl.json"
     bad_file.write_text("{not valid json", encoding="utf-8")
     runner = CliRunner()
@@ -6999,7 +7001,7 @@ def test_vuln_rejects_bad_target_before_reading_ssl_file(tmp_path) -> None:
     assert "ssl-file" not in result.output, result.output
 
 
-def test_vuln_severity_option(tmp_path) -> None:
+def test_vuln_severity_option(tmp_path: pathlib.Path) -> None:
     services_file = tmp_path / "service_report.json"
     services_file.write_text(
         json.dumps(
@@ -7031,25 +7033,25 @@ def test_vuln_severity_option(tmp_path) -> None:
     assert "CVE-2018-15473" not in result.output
 
 
-def test_vuln_ports_option(monkeypatch) -> None:
+def test_vuln_ports_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -7091,25 +7093,25 @@ def test_vuln_ports_option(monkeypatch) -> None:
     assert called_args["ports"] == [21, 22, 80]
 
 
-def test_vuln_ports_common_keyword(monkeypatch) -> None:
+def test_vuln_ports_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["ports"] = ports
         return {"target": target, "services_checked": 0, "findings": [], "finding_count": 0}
 
@@ -7124,25 +7126,25 @@ def test_vuln_ports_common_keyword(monkeypatch) -> None:
     ]
 
 
-def test_vuln_ports_all_keyword(monkeypatch) -> None:
+def test_vuln_ports_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["ports"] = ports
         return {"target": target, "services_checked": 0, "findings": [], "finding_count": 0}
 
@@ -7154,25 +7156,25 @@ def test_vuln_ports_all_keyword(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_vuln_workers_option(monkeypatch) -> None:
+def test_vuln_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["max_workers"] = max_workers
         called_args["target"] = target
         return {
@@ -7214,23 +7216,23 @@ def test_vuln_workers_option(monkeypatch) -> None:
     assert called_args["max_workers"] == 25
 
 
-def test_vuln_out_option(tmp_path, monkeypatch) -> None:
+def test_vuln_out_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -7286,23 +7288,23 @@ def test_vuln_out_option(tmp_path, monkeypatch) -> None:
     assert "CVE-2018-15473" in content
 
 
-def test_vuln_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_vuln_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -7371,25 +7373,25 @@ def test_vuln_help_shows_min_severity() -> None:
     assert "critical" in result.output
 
 
-def test_vuln_min_severity_option(monkeypatch) -> None:
+def test_vuln_min_severity_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["min_severity"] = min_severity
         return {
             "target": target,
@@ -7422,25 +7424,25 @@ def test_vuln_min_severity_option(monkeypatch) -> None:
     assert called_args["min_severity"] == "high"
 
 
-def test_vuln_min_severity_disabled_by_default(monkeypatch) -> None:
+def test_vuln_min_severity_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["min_severity"] = min_severity
         return {
             "target": target,
@@ -7481,25 +7483,25 @@ def test_vuln_help_shows_recursive() -> None:
     assert "--max-depth" in result.output
 
 
-def test_vuln_recursive_option(monkeypatch) -> None:
+def test_vuln_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -7543,25 +7545,25 @@ def test_vuln_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 3
 
 
-def test_vuln_recursive_disabled_by_default(monkeypatch) -> None:
+def test_vuln_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -7596,23 +7598,23 @@ def test_vuln_recursive_disabled_by_default(monkeypatch) -> None:
     assert called_args["max_depth"] == 2
 
 
-def test_vuln_recursive_output_json(monkeypatch) -> None:
+def test_vuln_recursive_output_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -7689,23 +7691,23 @@ def test_vuln_recursive_output_json(monkeypatch) -> None:
     assert "VSFTPD-2.3.4-BACKDOOR" in result.output
 
 
-def test_vuln_recursive_output_markdown(monkeypatch) -> None:
+def test_vuln_recursive_output_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -7783,24 +7785,24 @@ def test_vuln_recursive_output_markdown(monkeypatch) -> None:
     assert "backend.internal.example.com" in result.output
 
 
-def _install_vuln_salt_mock(monkeypatch, called_args):
+def _install_vuln_salt_mock(monkeypatch: Any, called_args: Any) -> Any:
     """Install a run_vuln mock capturing salt/pepper/algorithm args and echoing them."""
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["salt"] = salt
         called_args["pepper"] = pepper
         called_args["algorithm"] = algorithm
@@ -7840,7 +7842,7 @@ def test_vuln_help_shows_salt_pepper() -> None:
     assert "sha256" in result.output
 
 
-def test_vuln_salt_option(monkeypatch) -> None:
+def test_vuln_salt_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, str | None] = {}
     _install_vuln_salt_mock(monkeypatch, called_args)
 
@@ -7866,7 +7868,7 @@ def test_vuln_salt_option(monkeypatch) -> None:
     assert "**Pepper:**" not in result.output
 
 
-def test_vuln_pepper_option(monkeypatch) -> None:
+def test_vuln_pepper_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, str | None] = {}
     _install_vuln_salt_mock(monkeypatch, called_args)
 
@@ -7892,7 +7894,7 @@ def test_vuln_pepper_option(monkeypatch) -> None:
     assert "**Salt:**" not in result.output
 
 
-def test_vuln_algorithm_option(monkeypatch) -> None:
+def test_vuln_algorithm_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, str | None] = {}
     _install_vuln_salt_mock(monkeypatch, called_args)
 
@@ -7918,7 +7920,7 @@ def test_vuln_algorithm_option(monkeypatch) -> None:
     assert "**Algorithm:** md5" in result.output
 
 
-def test_vuln_salt_pepper_combined(monkeypatch) -> None:
+def test_vuln_salt_pepper_combined(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, str | None] = {}
     _install_vuln_salt_mock(monkeypatch, called_args)
 
@@ -7950,7 +7952,7 @@ def test_vuln_salt_pepper_combined(monkeypatch) -> None:
     assert "**Algorithm:** sha1" in result.output
 
 
-def test_vuln_salt_pepper_disabled_by_default(monkeypatch) -> None:
+def test_vuln_salt_pepper_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, str | None] = {}
     _install_vuln_salt_mock(monkeypatch, called_args)
 
@@ -7998,20 +8000,20 @@ def test_cli_help_lists_dnsbrute() -> None:
     assert "dnsbrute" in result.output
 
 
-def test_dnsbrute_offline_target_json(monkeypatch) -> None:
+def test_dnsbrute_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -8066,20 +8068,20 @@ def test_dnsbrute_offline_target_json(monkeypatch) -> None:
     assert "93.184.216.34" in result.output
 
 
-def test_dnsbrute_offline_target_markdown(monkeypatch) -> None:
+def test_dnsbrute_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -8134,19 +8136,19 @@ def test_dnsbrute_offline_target_markdown(monkeypatch) -> None:
     assert "DNS Brute Force Report" in result.output
 
 
-def test_dnsbrute_ns_option(monkeypatch) -> None:
+def test_dnsbrute_ns_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["nameservers"] = nameservers
         called_args["target"] = target
         return {
@@ -8188,19 +8190,19 @@ def test_dnsbrute_ns_option(monkeypatch) -> None:
     assert called_args["nameservers"] == ["ns1.example.com", "ns2.example.com"]
 
 
-def test_dnsbrute_wordlist_option(tmp_path, monkeypatch) -> None:
+def test_dnsbrute_wordlist_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["subdomains"] = subdomains
         called_args["target"] = target
         return {
@@ -8245,19 +8247,19 @@ def test_dnsbrute_wordlist_option(tmp_path, monkeypatch) -> None:
     assert called_args["subdomains"] == ["www", "mail"]
 
 
-def test_dnsbrute_timeout_workers_option(monkeypatch) -> None:
+def test_dnsbrute_timeout_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return {
@@ -8300,20 +8302,20 @@ def test_dnsbrute_timeout_workers_option(monkeypatch) -> None:
     assert called_args["max_workers"] == 10
 
 
-def test_dnsbrute_out_option_json(tmp_path, monkeypatch) -> None:
+def test_dnsbrute_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -8372,20 +8374,20 @@ def test_dnsbrute_out_option_json(tmp_path, monkeypatch) -> None:
     assert "93.184.216.34" in content
 
 
-def test_dnsbrute_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_dnsbrute_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -8438,19 +8440,19 @@ def test_dnsbrute_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "DNS Brute Force Report" in content
 
 
-def test_dnsbrute_resolver_option(monkeypatch) -> None:
+def test_dnsbrute_resolver_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["resolver"] = resolver
         called_args["target"] = target
         return {
@@ -8507,11 +8509,11 @@ def test_dnsbrute_help_shows_resolver() -> None:
     assert "--resolver" in result.output
 
 
-def test_dnsbrute_ns_rejected_at_cli(monkeypatch) -> None:
+def test_dnsbrute_ns_rejected_at_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     """Malformed --ns values are rejected at CLI (exit 2) before side effects."""
     called = {"ran": False}
 
-    def mock_run_dnsbrute(*args, **kwargs):
+    def mock_run_dnsbrute(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {
             "target": "example.com",
@@ -8551,22 +8553,22 @@ def test_dnsbrute_ns_rejected_at_cli(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_dnsbrute_recursive_option(monkeypatch) -> None:
+def test_dnsbrute_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         called_args["target"] = target
@@ -8618,22 +8620,22 @@ def test_dnsbrute_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 3
 
 
-def test_dnsbrute_no_recursive_by_default(monkeypatch) -> None:
+def test_dnsbrute_no_recursive_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_dnsbrute(
-        target,
-        nameservers=None,
-        subdomains=None,
-        timeout=2.0,
-        max_workers=50,
-        resolver=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        nameservers: Any=None,
+        subdomains: Any=None,
+        timeout: Any=2.0,
+        max_workers: Any=50,
+        resolver: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         called_args["target"] = target
@@ -8714,16 +8716,16 @@ def test_cli_help_lists_urlcheck() -> None:
     assert "urlcheck" in result.output
 
 
-def test_urlcheck_offline_target_json(monkeypatch) -> None:
+def test_urlcheck_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "normalized_target": "https://example.com",
@@ -8797,16 +8799,16 @@ def test_urlcheck_offline_target_json(monkeypatch) -> None:
     assert "admin" in result.output
 
 
-def test_urlcheck_offline_target_markdown(monkeypatch) -> None:
+def test_urlcheck_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "normalized_target": "https://example.com",
@@ -8883,18 +8885,18 @@ def test_urlcheck_offline_target_markdown(monkeypatch) -> None:
     assert "example.com" in result.output
 
 
-def test_urlcheck_checks_option(monkeypatch) -> None:
+def test_urlcheck_checks_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         called_args["checks"] = checks
         called_args["target"] = target
         called_args["fuzz_paths"] = fuzz_paths
@@ -8970,11 +8972,11 @@ def test_urlcheck_unknown_check() -> None:
     assert "Valid checks" in result.output
 
 
-def test_urlcheck_empty_checks_rejected(monkeypatch) -> None:
+def test_urlcheck_empty_checks_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """--checks containing only separators reaches a clean rejection before side effects (no fuzz)."""
     called = False
 
-    def _boom(*_a, **_k):
+    def _boom(*_a: Any, **_k: Any) -> Any:
         nonlocal called
         called = True
         return {}
@@ -8999,20 +9001,20 @@ def test_urlcheck_empty_checks_rejected(monkeypatch) -> None:
     assert not called
 
 
-def test_urlcheck_wordlist_option(tmp_path, monkeypatch) -> None:
+def test_urlcheck_wordlist_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     wordlist_file = tmp_path / "paths.txt"
     wordlist_file.write_text("/admin\n/login\n")
     called_args = {}
 
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         called_args["wordlist"] = wordlist
         called_args["target"] = target
         return {
@@ -9066,18 +9068,18 @@ def test_urlcheck_wordlist_option(tmp_path, monkeypatch) -> None:
     assert called_args["wordlist"] == ["/admin", "/login"]
 
 
-def test_urlcheck_no_fuzz_paths_option(monkeypatch) -> None:
+def test_urlcheck_no_fuzz_paths_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         called_args["fuzz_paths"] = fuzz_paths
         called_args["target"] = target
         return {
@@ -9124,18 +9126,18 @@ def test_urlcheck_no_fuzz_paths_option(monkeypatch) -> None:
     assert called_args["fuzz_paths"] is False
 
 
-def test_urlcheck_port_option(monkeypatch) -> None:
+def test_urlcheck_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         called_args["port"] = port
         called_args["target"] = target
         return {
@@ -9194,18 +9196,18 @@ def test_urlcheck_port_option(monkeypatch) -> None:
     assert called_args["port"] == 8443
 
 
-def test_urlcheck_timeout_workers_option(monkeypatch) -> None:
+def test_urlcheck_timeout_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         called_args["timeout"] = timeout
         called_args["workers"] = workers
         called_args["target"] = target
@@ -9255,16 +9257,16 @@ def test_urlcheck_timeout_workers_option(monkeypatch) -> None:
     assert called_args["workers"] == 25
 
 
-def test_urlcheck_out_option_json(tmp_path, monkeypatch) -> None:
+def test_urlcheck_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "normalized_target": "https://example.com",
@@ -9333,16 +9335,16 @@ def test_urlcheck_out_option_json(tmp_path, monkeypatch) -> None:
     assert "Test CA" in content
 
 
-def test_urlcheck_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_urlcheck_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_urlcheck(
-        target,
-        checks=None,
-        wordlist=None,
-        fuzz_paths=True,
-        port=443,
-        timeout=5.0,
-        workers=10,
-    ):
+        target: Any,
+        checks: Any=None,
+        wordlist: Any=None,
+        fuzz_paths: Any=True,
+        port: Any=443,
+        timeout: Any=5.0,
+        workers: Any=10,
+    ) -> Any:
         return {
             "target": target,
             "normalized_target": "https://example.com",
@@ -9416,14 +9418,14 @@ def test_cli_help_lists_osdetect() -> None:
     assert "osdetect" in result.output
 
 
-def test_osdetect_offline_target_json(monkeypatch) -> None:
+def test_osdetect_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         port_list = ports or [22, 80, 443]
         return {
             "target": target,
@@ -9459,14 +9461,14 @@ def test_osdetect_offline_target_json(monkeypatch) -> None:
     assert "inferred_os" in result.output
 
 
-def test_osdetect_offline_target_markdown(monkeypatch) -> None:
+def test_osdetect_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         port_list = ports or [22, 80, 443]
         return {
             "target": target,
@@ -9509,16 +9511,16 @@ def test_osdetect_offline_target_markdown(monkeypatch) -> None:
     assert "OS Detection Report" in result.output
 
 
-def test_osdetect_ports_option(monkeypatch) -> None:
+def test_osdetect_ports_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -9552,16 +9554,16 @@ def test_osdetect_ports_option(monkeypatch) -> None:
     assert called_args["ports"] == [22, 80, 443]
 
 
-def test_osdetect_ports_common_keyword(monkeypatch) -> None:
+def test_osdetect_ports_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {"target": target, "ports_probed": len(ports or []), "probes": [], "inferred_os": [], "inferred_os_count": 0, "notes": []}
 
@@ -9576,16 +9578,16 @@ def test_osdetect_ports_common_keyword(monkeypatch) -> None:
     ]
 
 
-def test_osdetect_ports_all_keyword(monkeypatch) -> None:
+def test_osdetect_ports_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {"target": target, "ports_probed": len(ports or []), "probes": [], "inferred_os": [], "inferred_os_count": 0, "notes": []}
 
@@ -9597,16 +9599,16 @@ def test_osdetect_ports_all_keyword(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_osdetect_banners_file_option(tmp_path, monkeypatch) -> None:
+def test_osdetect_banners_file_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["banners"] = banners
         called_args["target"] = target
         return {
@@ -9650,7 +9652,7 @@ def test_osdetect_banners_file_option(tmp_path, monkeypatch) -> None:
     assert called_args["banners"] == {22: "SSH-2.0-OpenSSH_8.9 Linux"}
 
 
-def test_osdetect_rejects_bad_target_before_reading_banners_file(tmp_path) -> None:
+def test_osdetect_rejects_bad_target_before_reading_banners_file(tmp_path: pathlib.Path) -> None:
     """An unusable target is rejected before the banners file is read."""
     bad_file = tmp_path / "banners.json"
     bad_file.write_text("{not valid json", encoding="utf-8")
@@ -9705,7 +9707,7 @@ def test_ssh_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output
 
 
-def test_osdetect_banners_file_no_results_key_json(tmp_path) -> None:
+def test_osdetect_banners_file_no_results_key_json(tmp_path: pathlib.Path) -> None:
     """A banners file without a 'results' key runs the normal probe path.
 
     The banners mapping stays empty (None results -> []), so osdetect falls
@@ -9725,7 +9727,7 @@ def test_osdetect_banners_file_no_results_key_json(tmp_path) -> None:
     assert parsed["notes"] == []
 
 
-def test_osdetect_banners_file_results_not_list_json(tmp_path) -> None:
+def test_osdetect_banners_file_results_not_list_json(tmp_path: pathlib.Path) -> None:
     """A banners file whose 'results' value is not a list reports the error."""
     services_file = tmp_path / "service_report.json"
     services_file.write_text(json.dumps({"results": "not a list"}))
@@ -9744,7 +9746,7 @@ def test_osdetect_banners_file_results_not_list_json(tmp_path) -> None:
     assert parsed["notes"] == ["Banners data holds no 'results' list"]
 
 
-def test_osdetect_banners_file_results_not_list_markdown(tmp_path) -> None:
+def test_osdetect_banners_file_results_not_list_markdown(tmp_path: pathlib.Path) -> None:
     """The no-results-list error renders in Markdown without raising."""
     services_file = tmp_path / "service_report.json"
     services_file.write_text(json.dumps({"results": 123}))
@@ -9769,7 +9771,7 @@ def test_osdetect_banners_file_results_not_list_markdown(tmp_path) -> None:
     assert "Banners data holds no 'results' list" in result.output
 
 
-def test_osdetect_banners_file_results_not_list_csv(tmp_path) -> None:
+def test_osdetect_banners_file_results_not_list_csv(tmp_path: pathlib.Path) -> None:
     """The no-results-list error renders in CSV without raising."""
     services_file = tmp_path / "service_report.json"
     services_file.write_text(json.dumps({"results": True}))
@@ -9795,7 +9797,7 @@ def test_osdetect_banners_file_results_not_list_csv(tmp_path) -> None:
     assert len(lines) == 1
 
 
-def test_osdetect_banners_file_results_not_list_out(tmp_path) -> None:
+def test_osdetect_banners_file_results_not_list_out(tmp_path: pathlib.Path) -> None:
     """The no-results-list error is written to --out and reported."""
     services_file = tmp_path / "service_report.json"
     services_file.write_text(json.dumps({"results": "not a list"}))
@@ -9820,7 +9822,7 @@ def test_osdetect_banners_file_results_not_list_out(tmp_path) -> None:
     assert parsed["ports_probed"] == 0
 
 
-def test_osdetect_banners_file_results_not_list_entries_skipped(tmp_path) -> None:
+def test_osdetect_banners_file_results_not_list_entries_skipped(tmp_path: pathlib.Path) -> None:
     """Non-dict entries in 'results' are skipped; valid banners still load."""
     services_file = tmp_path / "service_report.json"
     services_file.write_text(
@@ -9848,18 +9850,18 @@ def test_osdetect_banners_file_results_not_list_entries_skipped(tmp_path) -> Non
 
 
 def test_osdetect_banners_file_non_int_port_entries_skipped(
-    tmp_path, monkeypatch
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Entries whose 'port' is not an int are skipped, never used as dict keys."""
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["banners"] = banners
         return {
             "target": target,
@@ -9908,16 +9910,16 @@ def test_osdetect_banners_file_non_int_port_entries_skipped(
     assert called_args["banners"] == {22: "SSH-2.0-OpenSSH_8.9 Linux"}
 
 
-def test_osdetect_timeout_workers_option(monkeypatch) -> None:
+def test_osdetect_timeout_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         called_args["target"] = target
@@ -9953,14 +9955,14 @@ def test_osdetect_timeout_workers_option(monkeypatch) -> None:
     assert called_args["max_workers"] == 25
 
 
-def test_osdetect_out_option_json(tmp_path, monkeypatch) -> None:
+def test_osdetect_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10006,14 +10008,14 @@ def test_osdetect_out_option_json(tmp_path, monkeypatch) -> None:
     assert "inferred_os" in content
 
 
-def test_osdetect_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_osdetect_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_osdetect(
-        target,
-        ports=None,
-        timeout=5.0,
-        max_workers=10,
-        banners=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=5.0,
+        max_workers: Any=10,
+        banners: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10087,17 +10089,17 @@ def test_cli_help_lists_trace() -> None:
     assert "trace" in result.output
 
 
-def test_trace_offline_target_json(monkeypatch) -> None:
+def test_trace_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10147,17 +10149,17 @@ def test_trace_offline_target_json(monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_trace_offline_target_markdown(monkeypatch) -> None:
+def test_trace_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10213,19 +10215,19 @@ def test_trace_offline_target_markdown(monkeypatch) -> None:
     assert "Hop Table" in result.output
 
 
-def test_trace_port_option(monkeypatch) -> None:
+def test_trace_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["port"] = port
         called_args["target"] = target
         return {
@@ -10254,19 +10256,19 @@ def test_trace_port_option(monkeypatch) -> None:
     assert called_args["port"] == 443
 
 
-def test_trace_max_hops_option(monkeypatch) -> None:
+def test_trace_max_hops_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["max_hops"] = max_hops
         called_args["target"] = target
         return {
@@ -10303,19 +10305,19 @@ def test_trace_max_hops_option(monkeypatch) -> None:
     assert called_args["max_hops"] == 10
 
 
-def test_trace_probes_per_hop_option(monkeypatch) -> None:
+def test_trace_probes_per_hop_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["probes_per_hop"] = probes_per_hop
         return {
             "target": target,
@@ -10351,19 +10353,19 @@ def test_trace_probes_per_hop_option(monkeypatch) -> None:
     assert called_args["probes_per_hop"] == 5
 
 
-def test_trace_timeout_option(monkeypatch) -> None:
+def test_trace_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["timeout"] = timeout
         called_args["target"] = target
         return {
@@ -10392,17 +10394,17 @@ def test_trace_timeout_option(monkeypatch) -> None:
     assert called_args["timeout"] == 5.0
 
 
-def test_trace_out_option_json(tmp_path, monkeypatch) -> None:
+def test_trace_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10444,17 +10446,17 @@ def test_trace_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_trace_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_trace_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10504,19 +10506,19 @@ def test_trace_help_shows_recursive() -> None:
     assert "--max-depth" in result.output
 
 
-def test_trace_recursive_option(monkeypatch) -> None:
+def test_trace_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         called_args["target"] = target
@@ -10549,19 +10551,19 @@ def test_trace_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 3
 
 
-def test_trace_recursive_disabled_by_default(monkeypatch) -> None:
+def test_trace_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -10591,19 +10593,19 @@ def test_trace_recursive_disabled_by_default(monkeypatch) -> None:
     assert called_args["max_depth"] == 2
 
 
-def test_trace_max_depth_option(monkeypatch) -> None:
+def test_trace_max_depth_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         called_args["max_depth"] = max_depth
         return {
             "target": target,
@@ -10631,17 +10633,17 @@ def test_trace_max_depth_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 5
 
 
-def test_trace_recursive_json_output(monkeypatch) -> None:
+def test_trace_recursive_json_output(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10695,17 +10697,17 @@ def test_trace_recursive_json_output(monkeypatch) -> None:
     assert parsed["recursive_traces"][0]["target"] == "1.1.1.1"
 
 
-def test_trace_recursive_markdown_output(monkeypatch) -> None:
+def test_trace_recursive_markdown_output(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10756,17 +10758,17 @@ def test_trace_recursive_markdown_output(monkeypatch) -> None:
     assert "1.1.1.1" in result.output
 
 
-def test_trace_recursive_with_trace_notes(monkeypatch) -> None:
+def test_trace_recursive_with_trace_notes(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_trace(
-        target,
-        port=80,
-        max_hops=30,
-        timeout=3.0,
-        probes_per_hop=3,
-        raw_socket=None,
-        recursive=False,
-        max_depth=2,
-    ):
+        target: Any,
+        port: Any=80,
+        max_hops: Any=30,
+        timeout: Any=3.0,
+        probes_per_hop: Any=3,
+        raw_socket: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10853,15 +10855,15 @@ def test_cli_help_lists_ping() -> None:
     assert "ping" in result.output
 
 
-def test_ping_offline_target_json(monkeypatch) -> None:
+def test_ping_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10912,15 +10914,15 @@ def test_ping_offline_target_json(monkeypatch) -> None:
     assert parsed["count"] == 2
 
 
-def test_ping_offline_target_markdown(monkeypatch) -> None:
+def test_ping_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -10962,17 +10964,17 @@ def test_ping_offline_target_markdown(monkeypatch) -> None:
     assert "TCP connect fallback mode" in result.output
 
 
-def test_ping_count_option(monkeypatch) -> None:
+def test_ping_count_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         called["count"] = count
         return {
             "target": target,
@@ -11000,17 +11002,17 @@ def test_ping_count_option(monkeypatch) -> None:
     assert called["count"] == 10
 
 
-def test_ping_timeout_option(monkeypatch) -> None:
+def test_ping_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         called["timeout"] = timeout
         return {
             "target": target,
@@ -11038,17 +11040,17 @@ def test_ping_timeout_option(monkeypatch) -> None:
     assert called["timeout"] == 5.5
 
 
-def test_ping_ttl_option(monkeypatch) -> None:
+def test_ping_ttl_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         called["ttl"] = ttl
         return {
             "target": target,
@@ -11076,17 +11078,17 @@ def test_ping_ttl_option(monkeypatch) -> None:
     assert called["ttl"] == 128
 
 
-def test_ping_tcp_port_option(monkeypatch) -> None:
+def test_ping_tcp_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         called["port"] = port
         return {
             "target": target,
@@ -11124,15 +11126,15 @@ def test_ping_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output
 
 
-def test_ping_out_option_json(tmp_path, monkeypatch) -> None:
+def test_ping_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -11177,15 +11179,15 @@ def test_ping_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_ping_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_ping_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_ping(
-        target,
-        count=4,
-        timeout=2.0,
-        ttl=64,
-        port=80,
-        raw_socket=None,
-    ):
+        target: Any,
+        count: Any=4,
+        timeout: Any=2.0,
+        ttl: Any=64,
+        port: Any=80,
+        raw_socket: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -11247,8 +11249,8 @@ def test_cli_help_lists_wifi() -> None:
     assert "wifi" in result.output
 
 
-def test_wifi_offline_json(monkeypatch) -> None:
-    def mock_run_wifi(interface=None):
+def test_wifi_offline_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_wifi(interface: Any=None) -> Any:
         return {
             "platform": "Linux",
             "platform_supported": True,
@@ -11270,8 +11272,8 @@ def test_wifi_offline_json(monkeypatch) -> None:
     assert "wlan0" in result.output
 
 
-def test_wifi_offline_markdown(monkeypatch) -> None:
-    def mock_run_wifi(interface=None):
+def test_wifi_offline_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_wifi(interface: Any=None) -> Any:
         return {
             "platform": "Linux",
             "platform_supported": True,
@@ -11293,10 +11295,10 @@ def test_wifi_offline_markdown(monkeypatch) -> None:
     assert "TestNetwork" in result.output
 
 
-def test_wifi_interface_option(monkeypatch) -> None:
+def test_wifi_interface_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_wifi(interface=None):
+    def mock_run_wifi(interface: Any=None) -> Any:
         called_args["interface"] = interface
         return {
             "platform": "Linux",
@@ -11314,8 +11316,8 @@ def test_wifi_interface_option(monkeypatch) -> None:
     assert called_args["interface"] == "wlan1"
 
 
-def test_wifi_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_wifi(interface=None):
+def test_wifi_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_wifi(interface: Any=None) -> Any:
         return {
             "platform": "Linux",
             "platform_supported": True,
@@ -11339,8 +11341,8 @@ def test_wifi_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["platform"] == "Linux"
 
 
-def test_wifi_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_wifi(interface=None):
+def test_wifi_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_wifi(interface: Any=None) -> Any:
         return {
             "platform": "Linux",
             "platform_supported": True,
@@ -11383,8 +11385,8 @@ def test_cli_help_lists_geo() -> None:
     assert "geo" in result.output
 
 
-def test_geo_offline_target_json(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "nonexistent.invalid.domain.tld",
@@ -11414,8 +11416,8 @@ def test_geo_offline_target_json(monkeypatch) -> None:
     assert "geolocation" in result.output
 
 
-def test_geo_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "nonexistent.invalid.domain.tld",
@@ -11445,8 +11447,8 @@ def test_geo_offline_target_markdown(monkeypatch) -> None:
     assert "No geolocation data available" in result.output
 
 
-def test_geo_success_json(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_success_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "8.8.8.8",
@@ -11495,8 +11497,8 @@ def test_geo_success_json(monkeypatch) -> None:
     assert "cached" in result.output
 
 
-def test_geo_success_markdown(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_success_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "8.8.8.8",
@@ -11544,7 +11546,7 @@ def test_geo_success_markdown(monkeypatch) -> None:
     assert "Mountain View" in result.output
 
 
-def test_geo_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+def test_geo_deep_body_does_not_crash(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     """A hostile 2000-deep geo API body is rejected by the fetcher; CLI exits 0."""
     from unittest.mock import MagicMock
 
@@ -11560,8 +11562,8 @@ def test_geo_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
         assert result.exit_code == 0, f"geo {fmt}: {result.output}"
 
 
-def test_geo_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "8.8.8.8",
@@ -11601,8 +11603,8 @@ def test_geo_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["geolocation"]["country"] == "United States"
 
 
-def test_geo_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "8.8.8.8",
@@ -11643,10 +11645,10 @@ def test_geo_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "United States" in content
 
 
-def test_geo_no_cache_option(monkeypatch) -> None:
+def test_geo_no_cache_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["use_cache"] = use_cache
         return {
             "target": target,
@@ -11667,10 +11669,10 @@ def test_geo_no_cache_option(monkeypatch) -> None:
     assert called_args["use_cache"] is False
 
 
-def test_geo_no_offline_fallback_option(monkeypatch) -> None:
+def test_geo_no_offline_fallback_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["offline_fallback"] = offline_fallback
         return {
             "target": target,
@@ -11691,10 +11693,10 @@ def test_geo_no_offline_fallback_option(monkeypatch) -> None:
     assert called_args["offline_fallback"] is False
 
 
-def test_geo_api_url_option(monkeypatch) -> None:
+def test_geo_api_url_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["api_url"] = api_url
         return {
             "target": target,
@@ -11715,10 +11717,10 @@ def test_geo_api_url_option(monkeypatch) -> None:
     assert called_args["api_url"] == "https://custom.example.com/"
 
 
-def test_geo_unknown_api_url_rejected(monkeypatch) -> None:
+def test_geo_unknown_api_url_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_geo(*args, **kwargs):
+    def mock_run_geo(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -11730,10 +11732,10 @@ def test_geo_unknown_api_url_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_geo_timeout_option(monkeypatch) -> None:
+def test_geo_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["timeout"] = timeout
         return {
             "target": target,
@@ -11754,10 +11756,10 @@ def test_geo_timeout_option(monkeypatch) -> None:
     assert called_args["timeout"] == 10.0
 
 
-def test_geo_url_target(monkeypatch) -> None:
+def test_geo_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["target"] = target
         return {
             "target": target,
@@ -11778,7 +11780,7 @@ def test_geo_url_target(monkeypatch) -> None:
     assert called_args["target"] == "https://example.com/path"
 
 
-def test_geo_help_shows_recursive(monkeypatch) -> None:
+def test_geo_help_shows_recursive(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     result = runner.invoke(cli, ["geo", "--help"])
     assert result.exit_code == 0
@@ -11786,10 +11788,10 @@ def test_geo_help_shows_recursive(monkeypatch) -> None:
     assert "--max-depth" in result.output
 
 
-def test_geo_recursive_option(monkeypatch) -> None:
+def test_geo_recursive_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -11816,10 +11818,10 @@ def test_geo_recursive_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 30
 
 
-def test_geo_recursive_disabled_by_default(monkeypatch) -> None:
+def test_geo_recursive_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["recursive"] = recursive
         return {
             "target": target,
@@ -11844,10 +11846,10 @@ def test_geo_recursive_disabled_by_default(monkeypatch) -> None:
     assert called_args["recursive"] is False
 
 
-def test_geo_max_depth_option(monkeypatch) -> None:
+def test_geo_max_depth_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         called_args["recursive"] = recursive
         called_args["max_depth"] = max_depth
         return {
@@ -11874,8 +11876,8 @@ def test_geo_max_depth_option(monkeypatch) -> None:
     assert called_args["max_depth"] == 5
 
 
-def test_geo_recursive_json_output(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_recursive_json_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -11910,8 +11912,8 @@ def test_geo_recursive_json_output(monkeypatch) -> None:
     assert "10.0.0.1" in result.output
 
 
-def test_geo_recursive_markdown_output(monkeypatch) -> None:
-    def mock_run_geo(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None, recursive=False, max_depth=30):
+def test_geo_recursive_markdown_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_geo(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None, recursive: Any=False, max_depth: Any=30) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -11968,12 +11970,12 @@ def test_cli_help_lists_recon() -> None:
     assert "recon" in result.output
 
 
-def test_recon_offline_target_json(tmp_path, monkeypatch) -> None:
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+def test_recon_offline_target_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -11996,12 +11998,12 @@ def test_recon_offline_target_json(tmp_path, monkeypatch) -> None:
     assert "modules_run" in result.output
 
 
-def test_recon_offline_target_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+def test_recon_offline_target_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12023,14 +12025,14 @@ def test_recon_offline_target_markdown(tmp_path, monkeypatch) -> None:
     assert "example.com" in result.output
 
 
-def test_recon_modules_option(tmp_path, monkeypatch) -> None:
+def test_recon_modules_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["modules"] = modules
         return {
             "target": target,
@@ -12052,10 +12054,10 @@ def test_recon_modules_option(tmp_path, monkeypatch) -> None:
     assert called_args["modules"] == ["subdomains", "dns"]
 
 
-def test_recon_modules_unknown_rejected(monkeypatch) -> None:
+def test_recon_modules_unknown_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -12068,10 +12070,10 @@ def test_recon_modules_unknown_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_recon_modules_mixed_unknown_rejected(monkeypatch) -> None:
+def test_recon_modules_mixed_unknown_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -12084,17 +12086,17 @@ def test_recon_modules_mixed_unknown_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_recon_subdomains_wordlist_option(tmp_path, monkeypatch) -> None:
+def test_recon_subdomains_wordlist_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     wordlist_file = tmp_path / "subdomains.txt"
     wordlist_file.write_text("www\nmail\napi\n")
 
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["subdomains_wordlist"] = subdomains_wordlist
         return {
             "target": target,
@@ -12117,7 +12119,7 @@ def test_recon_subdomains_wordlist_option(tmp_path, monkeypatch) -> None:
     assert called_args["subdomains_wordlist"] == ["www", "mail", "api"]
 
 
-def test_recon_rejects_bad_target_before_reading_subdomains_wordlist(tmp_path) -> None:
+def test_recon_rejects_bad_target_before_reading_subdomains_wordlist(tmp_path: pathlib.Path) -> None:
     """An unusable target is rejected before any subdomains wordlist is read.
 
     The wordlist is deliberately missing: if it were read first, its error
@@ -12136,14 +12138,14 @@ def test_recon_rejects_bad_target_before_reading_subdomains_wordlist(tmp_path) -
     assert "Traceback (most recent call last)" not in result.output, result.output
 
 
-def test_recon_dns_types_option(monkeypatch) -> None:
+def test_recon_dns_types_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["dns_record_types"] = dns_record_types
         return {
             "target": target,
@@ -12166,10 +12168,10 @@ def test_recon_dns_types_option(monkeypatch) -> None:
     assert called_args["dns_record_types"] == ["A", "MX", "TXT"]
 
 
-def test_recon_unknown_dns_types_rejected(monkeypatch) -> None:
+def test_recon_unknown_dns_types_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -12182,14 +12184,14 @@ def test_recon_unknown_dns_types_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_recon_dns_server_option(monkeypatch) -> None:
+def test_recon_dns_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["dns_server"] = dns_server
         return {
             "target": target,
@@ -12212,11 +12214,11 @@ def test_recon_dns_server_option(monkeypatch) -> None:
     assert called_args["dns_server"] == "1.1.1.1"
 
 
-def test_recon_whois_server_rejected_at_cli(monkeypatch) -> None:
+def test_recon_whois_server_rejected_at_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     """A malformed recon --whois-server is rejected at CLI before network work."""
     called = {}
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         called["called"] = True
         return {}
 
@@ -12233,14 +12235,14 @@ def test_recon_whois_server_rejected_at_cli(monkeypatch) -> None:
     assert "called" not in called
 
 
-def test_recon_whois_server_option(monkeypatch) -> None:
+def test_recon_whois_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["whois_server"] = whois_server
         called_args["whois_port"] = whois_port
         return {
@@ -12265,14 +12267,14 @@ def test_recon_whois_server_option(monkeypatch) -> None:
     assert called_args["whois_port"] == 443
 
 
-def test_recon_geo_cache_options(monkeypatch) -> None:
+def test_recon_geo_cache_options(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["geo_use_cache"] = geo_use_cache
         called_args["geo_offline_fallback"] = geo_offline_fallback
         called_args["geo_api_url"] = geo_api_url
@@ -12298,14 +12300,14 @@ def test_recon_geo_cache_options(monkeypatch) -> None:
     assert called_args["geo_offline_fallback"] is False
 
 
-def test_recon_geo_api_url_option(monkeypatch) -> None:
+def test_recon_geo_api_url_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["geo_api_url"] = geo_api_url
         return {
             "target": target,
@@ -12328,14 +12330,14 @@ def test_recon_geo_api_url_option(monkeypatch) -> None:
     assert called_args["geo_api_url"] == "https://custom.api/"
 
 
-def test_recon_trace_options(monkeypatch) -> None:
+def test_recon_trace_options(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["trace_port"] = trace_port
         called_args["trace_max_hops"] = trace_max_hops
         called_args["trace_probes_per_hop"] = trace_probes_per_hop
@@ -12363,14 +12365,14 @@ def test_recon_trace_options(monkeypatch) -> None:
     assert called_args["trace_probes_per_hop"] == 5
 
 
-def test_recon_timeout_workers_options(monkeypatch) -> None:
+def test_recon_timeout_workers_options(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["timeout"] = timeout
         called_args["max_workers"] = max_workers
         return {
@@ -12395,14 +12397,14 @@ def test_recon_timeout_workers_options(monkeypatch) -> None:
     assert called_args["max_workers"] == 20
 
 
-def test_recon_resolver_option(monkeypatch) -> None:
+def test_recon_resolver_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["resolver"] = resolver
         return {
             "target": target,
@@ -12425,12 +12427,12 @@ def test_recon_resolver_option(monkeypatch) -> None:
     assert called_args["resolver"] == "8.8.8.8"
 
 
-def test_recon_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+def test_recon_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12456,12 +12458,12 @@ def test_recon_out_option_json(tmp_path, monkeypatch) -> None:
     assert "example.com" in content
 
 
-def test_recon_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+def test_recon_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12499,14 +12501,14 @@ def test_recon_help_shows_modules() -> None:
     assert "trace" in result.output
 
 
-def test_recon_url_target(tmp_path, monkeypatch) -> None:
+def test_recon_url_target(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_recon(target, modules=None, subdomains_wordlist=None, dns_record_types=None,
-                       dns_server=None, whois_server="whois.iana.org", whois_port=43,
-                       geo_use_cache=True, geo_offline_fallback=True, geo_api_url=None,
-                       trace_port=80, trace_max_hops=30, trace_probes_per_hop=3,
-                       timeout=5.0, max_workers=50, resolver=None):
+    def mock_run_recon(target: Any, modules: Any=None, subdomains_wordlist: Any=None, dns_record_types: Any=None,
+                       dns_server: Any=None, whois_server: Any="whois.iana.org", whois_port: Any=43,
+                       geo_use_cache: Any=True, geo_offline_fallback: Any=True, geo_api_url: Any=None,
+                       trace_port: Any=80, trace_max_hops: Any=30, trace_probes_per_hop: Any=3,
+                       timeout: Any=5.0, max_workers: Any=50, resolver: Any=None) -> Any:
         called_args["target"] = target
         return {
             "target": target,
@@ -12553,8 +12555,8 @@ def test_cli_help_lists_cert() -> None:
     assert "cert" in result.output
 
 
-def test_cert_offline_target_json(monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "nonexistent.invalid.domain.tld",
@@ -12585,8 +12587,8 @@ def test_cert_offline_target_json(monkeypatch) -> None:
     assert "cert_data" in result.output
 
 
-def test_cert_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "nonexistent.invalid.domain.tld",
@@ -12617,8 +12619,8 @@ def test_cert_offline_target_markdown(monkeypatch) -> None:
     assert "No subdomains discovered" in result.output
 
 
-def test_cert_success_json(monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_success_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12655,8 +12657,8 @@ def test_cert_success_json(monkeypatch) -> None:
     assert "cached" in result.output
 
 
-def test_cert_success_markdown(monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_success_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12693,7 +12695,7 @@ def test_cert_success_markdown(monkeypatch) -> None:
     assert "1" in result.output
 
 
-def test_cert_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+def test_cert_deep_body_does_not_crash(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     """A hostile 2000-deep CT API body is rejected by the fetcher; CLI exits 0."""
     from unittest.mock import MagicMock
 
@@ -12709,10 +12711,10 @@ def test_cert_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
         assert result.exit_code == 0, f"cert {fmt}: {result.output}"
 
 
-def test_cert_no_cache_option(monkeypatch) -> None:
+def test_cert_no_cache_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         called_args["use_cache"] = use_cache
         return {
             "target": target,
@@ -12739,10 +12741,10 @@ def test_cert_no_cache_option(monkeypatch) -> None:
     assert called_args["use_cache"] is False
 
 
-def test_cert_no_offline_fallback_option(monkeypatch) -> None:
+def test_cert_no_offline_fallback_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         called_args["offline_fallback"] = offline_fallback
         return {
             "target": target,
@@ -12769,10 +12771,10 @@ def test_cert_no_offline_fallback_option(monkeypatch) -> None:
     assert called_args["offline_fallback"] is False
 
 
-def test_cert_api_url_option(monkeypatch) -> None:
+def test_cert_api_url_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         called_args["api_url"] = api_url
         return {
             "target": target,
@@ -12799,10 +12801,10 @@ def test_cert_api_url_option(monkeypatch) -> None:
     assert called_args["api_url"] == "https://custom.example.com/"
 
 
-def test_cert_unknown_api_url_rejected(monkeypatch) -> None:
+def test_cert_unknown_api_url_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_cert(*args, **kwargs):
+    def mock_run_cert(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -12814,10 +12816,10 @@ def test_cert_unknown_api_url_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_cert_timeout_option(monkeypatch) -> None:
+def test_cert_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         called_args["timeout"] = timeout
         return {
             "target": target,
@@ -12844,8 +12846,8 @@ def test_cert_timeout_option(monkeypatch) -> None:
     assert called_args["timeout"] == 30.0
 
 
-def test_cert_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12876,8 +12878,8 @@ def test_cert_out_option_json(tmp_path, monkeypatch) -> None:
     assert "example.com" in content
 
 
-def test_cert_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_cert_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -12911,10 +12913,10 @@ def test_cert_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "example.com" in content
 
 
-def test_cert_url_target(monkeypatch) -> None:
+def test_cert_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cert(target, timeout=10.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_cert(target: Any, timeout: Any=10.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         called_args["target"] = target
         return {
             "target": target,
@@ -12960,8 +12962,8 @@ def test_cli_help_lists_cve() -> None:
     assert "cve" in result.output
 
 
-def test_cve_offline_target_json(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -12983,8 +12985,8 @@ def test_cve_offline_target_json(monkeypatch) -> None:
     assert "services_checked" in result.output
 
 
-def test_cve_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13015,7 +13017,7 @@ def test_cve_offline_target_markdown(monkeypatch) -> None:
     assert "Severity Summary" in result.output
 
 
-def test_cve_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
+def test_cve_deep_body_does_not_crash(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     """A hostile 2000-deep CVE API body is rejected by the fetcher; CLI exits 0."""
     services_file = tmp_path / "services.json"
     services_file.write_text(
@@ -13052,7 +13054,7 @@ def test_cve_deep_body_does_not_crash(monkeypatch, tmp_path) -> None:
         assert result.exit_code == 0, f"cve {fmt}: {result.output}"
 
 
-def test_cve_services_file_option(tmp_path, monkeypatch) -> None:
+def test_cve_services_file_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     services_file = tmp_path / "services.json"
     services_file.write_text(
         json.dumps(
@@ -13088,7 +13090,7 @@ def test_cve_services_file_option(tmp_path, monkeypatch) -> None:
     assert "OpenSSH" in result.output
 
 
-def test_cve_rejects_bad_target_before_reading_services_file(tmp_path) -> None:
+def test_cve_rejects_bad_target_before_reading_services_file(tmp_path: pathlib.Path) -> None:
     """An unusable target is rejected before the services file is read."""
     bad_file = tmp_path / "services.json"
     bad_file.write_text("{not valid json", encoding="utf-8")
@@ -13113,12 +13115,12 @@ def test_cve_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output
 
 
-def test_cve_no_cache_option(monkeypatch) -> None:
+def test_cve_no_cache_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         called_args["use_cache"] = use_cache
         called_args["target"] = target
         return {
@@ -13147,12 +13149,12 @@ def test_cve_no_cache_option(monkeypatch) -> None:
     assert called_args["use_cache"] is False
 
 
-def test_cve_no_offline_fallback_option(monkeypatch) -> None:
+def test_cve_no_offline_fallback_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         called_args["offline_fallback"] = offline_fallback
         called_args["target"] = target
         return {
@@ -13182,12 +13184,12 @@ def test_cve_no_offline_fallback_option(monkeypatch) -> None:
     assert called_args["offline_fallback"] is False
 
 
-def test_cve_api_url_option(monkeypatch) -> None:
+def test_cve_api_url_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         called_args["api_url"] = api_url
         called_args["target"] = target
         return {
@@ -13217,12 +13219,12 @@ def test_cve_api_url_option(monkeypatch) -> None:
     assert called_args["api_url"] == "https://cve.example.com/"
 
 
-def test_cve_severity_option(monkeypatch) -> None:
+def test_cve_severity_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         called_args["severity"] = severity
         called_args["target"] = target
         return {
@@ -13252,10 +13254,10 @@ def test_cve_severity_option(monkeypatch) -> None:
     assert called_args["severity"] == "high"
 
 
-def test_cve_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+def test_cve_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -13287,10 +13289,10 @@ def test_cve_out_option_json(tmp_path, monkeypatch) -> None:
     assert "cve_entries" in content
 
 
-def test_cve_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_cve(target, services_file=None, timeout=10.0, service_timeout=3.0,
-                     workers=50, use_cache=True, offline_fallback=True, api_url=None,
-                     severity=None, min_severity=None, ports=None, profile=None):
+def test_cve_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_cve(target: Any, services_file: Any=None, timeout: Any=10.0, service_timeout: Any=3.0,
+                     workers: Any=50, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None,
+                     severity: Any=None, min_severity: Any=None, ports: Any=None, profile: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -13340,23 +13342,23 @@ def test_cve_help_shows_ports() -> None:
     assert "--ports" in result.output
 
 
-def test_cve_ports_option(monkeypatch) -> None:
+def test_cve_ports_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -13386,23 +13388,23 @@ def test_cve_ports_option(monkeypatch) -> None:
     assert called_args["ports"] == [22, 80, 443]
 
 
-def test_cve_ports_option_with_ranges(monkeypatch) -> None:
+def test_cve_ports_option_with_ranges(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["target"] = target
         return {
@@ -13432,23 +13434,23 @@ def test_cve_ports_option_with_ranges(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 101)) + [443] + list(range(8080, 8091))
 
 
-def test_cve_ports_option_disabled_when_services_file(monkeypatch) -> None:
+def test_cve_ports_option_disabled_when_services_file(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         called_args["services_file"] = services_file
         called_args["target"] = target
@@ -13510,23 +13512,23 @@ def test_cve_ports_option_disabled_when_services_file(monkeypatch) -> None:
     os.unlink(services_file)
 
 
-def test_cve_min_severity_option(monkeypatch) -> None:
+def test_cve_min_severity_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["min_severity"] = min_severity
         called_args["target"] = target
         return {
@@ -13556,23 +13558,23 @@ def test_cve_min_severity_option(monkeypatch) -> None:
     assert called_args["min_severity"] == "high"
 
 
-def test_cve_min_severity_disabled_by_default(monkeypatch) -> None:
+def test_cve_min_severity_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["min_severity"] = min_severity
         called_args["target"] = target
         return {
@@ -13621,8 +13623,8 @@ def test_cve_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_cve_output_format_csv(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13660,8 +13662,8 @@ def test_cve_output_format_csv(monkeypatch) -> None:
     assert "OpenSSH" in result.output
 
 
-def test_cve_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13689,8 +13691,8 @@ def test_cve_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "CVE-2016-6210" in content
 
 
-def test_cve_format_csv_alias(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13715,8 +13717,8 @@ def test_cve_format_csv_alias(monkeypatch) -> None:
     assert "source,port,product,version,cve_id,severity,score,title,description,references,cached,offline_fallback" in header_line
 
 
-def test_cve_output_format_default_is_json(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13737,8 +13739,8 @@ def test_cve_output_format_default_is_json(monkeypatch) -> None:
     assert "cve_entries" in result.output
 
 
-def test_cve_output_format_precedence_over_format(monkeypatch) -> None:
-    def mock_run_service(host, ports=None, timeout=3.0, max_workers=50):
+def test_cve_output_format_precedence_over_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_service(host: Any, ports: Any=None, timeout: Any=3.0, max_workers: Any=50) -> Any:
         return {
             "target": host,
             "host": host,
@@ -13829,7 +13831,7 @@ def test_cidr_output_format_csv() -> None:
     assert "255.255.255.0" in result.output
 
 
-def test_cidr_output_format_csv_out(tmp_path) -> None:
+def test_cidr_output_format_csv_out(tmp_path: pathlib.Path) -> None:
     """Test cidr command with --output-format csv --out."""
     out_file = tmp_path / "cidr_report.csv"
     runner = CliRunner()
@@ -13853,7 +13855,7 @@ def test_cidr_output_format_csv_out(tmp_path) -> None:
     assert "192.168.1.0/24" in content
 
 
-def test_cidr_out_creates_missing_parent_dirs(tmp_path) -> None:
+def test_cidr_out_creates_missing_parent_dirs(tmp_path: pathlib.Path) -> None:
     """A --out path whose directory does not exist is created, not refused.
 
     ``config --init`` already creates the parent directories of its sample
@@ -13873,7 +13875,7 @@ def test_cidr_out_creates_missing_parent_dirs(tmp_path) -> None:
     assert "192.168.1.0/24" in out_file.read_text()
 
 
-def test_cidr_out_refuses_a_directory(tmp_path) -> None:
+def test_cidr_out_refuses_a_directory(tmp_path: pathlib.Path) -> None:
     """A --out path that is itself a directory is a usage error."""
     runner = CliRunner()
     result = runner.invoke(
@@ -13885,7 +13887,7 @@ def test_cidr_out_refuses_a_directory(tmp_path) -> None:
     assert "Is a directory" in result.output
 
 
-def test_cidr_out_directory_error_names_the_destination(tmp_path) -> None:
+def test_cidr_out_directory_error_names_the_destination(tmp_path: pathlib.Path) -> None:
     """The --out directory error names the destination, not a temp file.
 
     Regression: the shared atomic writer created its temp file before
@@ -13903,7 +13905,7 @@ def test_cidr_out_directory_error_names_the_destination(tmp_path) -> None:
     assert "Traceback (most recent call last)" not in result.output
 
 
-def test_out_symlink_updates_target_and_preserves_link(tmp_path) -> None:
+def test_out_symlink_updates_target_and_preserves_link(tmp_path: pathlib.Path) -> None:
     """``--out`` writes through a symlinked destination instead of replacing it."""
     target = tmp_path / "out.json"
     target.write_text("old")
@@ -13997,7 +13999,7 @@ def test_config_no_file_markdown() -> None:
     assert "No config file found" in result.output
 
 
-def test_config_with_explicit_file(tmp_path) -> None:
+def test_config_with_explicit_file(tmp_path: pathlib.Path) -> None:
     """Test config command with an explicit config file."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text(
@@ -14012,7 +14014,7 @@ def test_config_with_explicit_file(tmp_path) -> None:
     assert parsed["commands"]["scan"]["ports"] == "common"
 
 
-def test_config_out_writes_report(tmp_path) -> None:
+def test_config_out_writes_report(tmp_path: pathlib.Path) -> None:
     """``config --out <file>`` writes the loaded config report to the file."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
@@ -14026,7 +14028,7 @@ def test_config_out_writes_report(tmp_path) -> None:
     assert parsed["defaults"]["timeout"] == 5.0
 
 
-def test_config_out_writes_markdown_report(tmp_path) -> None:
+def test_config_out_writes_markdown_report(tmp_path: pathlib.Path) -> None:
     """``config --format markdown --out <file>`` writes a markdown report."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
@@ -14042,7 +14044,7 @@ def test_config_out_writes_markdown_report(tmp_path) -> None:
     assert "ethscan.yaml" in content
 
 
-def test_config_with_a_file_that_nests_too_deeply(tmp_path) -> None:
+def test_config_with_a_file_that_nests_too_deeply(tmp_path: pathlib.Path) -> None:
     """A config file whose YAML nests too deeply is a parse error, not a crash.
 
     The YAML parser raises a ``RecursionError`` for such a file, which is not
@@ -14059,7 +14061,7 @@ def test_config_with_a_file_that_nests_too_deeply(tmp_path) -> None:
     assert "Failed to parse" in parsed["parse_error"]
 
 
-def test_config_with_circular_reference_is_parse_error_not_crash(tmp_path) -> None:
+def test_config_with_circular_reference_is_parse_error_not_crash(tmp_path: pathlib.Path) -> None:
     """A config built self-referential with YAML anchors must not crash.
 
     ``defaults: &a`` with ``timeout: *a`` parses, then the JSON config
@@ -14078,7 +14080,7 @@ def test_config_with_circular_reference_is_parse_error_not_crash(tmp_path) -> No
     assert "circular reference" in parsed["parse_error"]
 
 
-def test_config_with_alias_expansion_bomb_is_parse_error_not_hang(tmp_path) -> None:
+def test_config_with_alias_expansion_bomb_is_parse_error_not_hang(tmp_path: pathlib.Path) -> None:
     """A config whose YAML aliases expand exponentially must not hang.
 
     Each level aliases the previous one twice, so the 25-line file expands
@@ -14103,7 +14105,7 @@ def test_config_with_alias_expansion_bomb_is_parse_error_not_hang(tmp_path) -> N
 
 
 @pytest.mark.skipif(sys.version_info < (3, 11), reason="no int-to-str digit limit before 3.11")
-def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path) -> None:
+def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: " + "9" * 5000 + "\n")
     runner = CliRunner()
@@ -14114,7 +14116,7 @@ def test_config_with_huge_int_value_is_parse_error_not_crash(tmp_path) -> None:
     assert "Failed to parse" in parsed["parse_error"]
 
 
-def test_config_path_must_name_a_readable_file(tmp_path) -> None:
+def test_config_path_must_name_a_readable_file(tmp_path: pathlib.Path) -> None:
     """An explicit ``--config`` path must name a readable file.
 
     ``_check_config_path`` refuses a path that does not exist, a directory, and
@@ -14155,7 +14157,7 @@ def test_config_path_must_name_a_readable_file(tmp_path) -> None:
         )
 
 
-def test_config_inherits_parent_config(tmp_path) -> None:
+def test_config_inherits_parent_config(tmp_path: pathlib.Path) -> None:
     """Test config subcommand inherits parent --config."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 7.0\n")
@@ -14167,7 +14169,7 @@ def test_config_inherits_parent_config(tmp_path) -> None:
     assert parsed["defaults"]["timeout"] == 7.0
 
 
-def test_config_init_writes_sample(tmp_path) -> None:
+def test_config_init_writes_sample(tmp_path: pathlib.Path) -> None:
     """Test config --init writes a sample config file."""
     out = tmp_path / "sample.yaml"
     runner = CliRunner()
@@ -14180,7 +14182,7 @@ def test_config_init_writes_sample(tmp_path) -> None:
     assert "commands:" in content
 
 
-def test_config_init_creates_parent_dirs(tmp_path) -> None:
+def test_config_init_creates_parent_dirs(tmp_path: pathlib.Path) -> None:
     """Test config --init creates missing parent directories."""
     out = tmp_path / "nested" / "deep" / "config.yaml"
     runner = CliRunner()
@@ -14189,7 +14191,7 @@ def test_config_init_creates_parent_dirs(tmp_path) -> None:
     assert "Sample config written" in result.output
 
 
-def test_config_init_and_out_are_mutually_exclusive(tmp_path) -> None:
+def test_config_init_and_out_are_mutually_exclusive(tmp_path: pathlib.Path) -> None:
     """`config --init PATH --out OUT` is a usage error, not a silent drop.
 
     ``--init`` writes a sample config file and exits; it has no report to
@@ -14208,7 +14210,7 @@ def test_config_init_and_out_are_mutually_exclusive(tmp_path) -> None:
     assert not sample.exists()
 
 
-def test_config_init_sample_runs_end_to_end(tmp_path) -> None:
+def test_config_init_sample_runs_end_to_end(tmp_path: pathlib.Path) -> None:
     """A config written by `config --init` loads and runs a command cleanly.
 
     The documented onboarding flow is `ethscan config --init PATH` followed by
@@ -14229,7 +14231,7 @@ def test_config_init_sample_runs_end_to_end(tmp_path) -> None:
     assert "network_address" in result.output
 
 
-def test_config_option_unknown_bogus_warning(tmp_path) -> None:
+def test_config_option_unknown_bogus_warning(tmp_path: pathlib.Path) -> None:
     """Unknown option in config for a command emits a warning on stderr."""
     config_file = tmp_path / "ethscan.yaml"
     config_file.write_text("commands:\n  cidr:\n    bogus: 1\n")
@@ -14239,7 +14241,7 @@ def test_config_option_unknown_bogus_warning(tmp_path) -> None:
     assert "Unknown option 'bogus' for command 'cidr'" in result.stderr
 
 
-def test_config_unknown_default_option_warning(tmp_path) -> None:
+def test_config_unknown_default_option_warning(tmp_path: pathlib.Path) -> None:
     """A typo in global defaults emits a warning on stderr, because defaults are
     merged into every command's default map and would otherwise be silently
     ignored."""
@@ -14251,7 +14253,7 @@ def test_config_unknown_default_option_warning(tmp_path) -> None:
     assert "Unknown option 'timeot' in global defaults" in result.stderr
 
 
-def test_config_known_default_option_no_warning(tmp_path) -> None:
+def test_config_known_default_option_no_warning(tmp_path: pathlib.Path) -> None:
     """A default option accepted by at least one command emits no warning."""
     config_file = tmp_path / "ethscan.yaml"
     config_file.write_text("defaults:\n  timeout: 5.0\n")
@@ -14261,7 +14263,7 @@ def test_config_known_default_option_no_warning(tmp_path) -> None:
     assert "Unknown option" not in result.stderr
 
 
-def test_config_option_format_key_no_warning(tmp_path) -> None:
+def test_config_option_format_key_no_warning(tmp_path: pathlib.Path) -> None:
     """Documented format key in config does not emit an unknown-option warning."""
     config_file = tmp_path / "ethscan.yaml"
     config_file.write_text("commands:\n  cidr:\n    format: json\n")
@@ -14270,7 +14272,7 @@ def test_config_option_format_key_no_warning(tmp_path) -> None:
     assert result.exit_code == 0
     assert "Unknown option" not in result.stderr
 
-def test_config_option_wrong_type_errors(tmp_path) -> None:
+def test_config_option_wrong_type_errors(tmp_path: pathlib.Path) -> None:
     """A config value of the wrong type is reported as a usage error."""
     config_file = tmp_path / "ethscan.yaml"
     config_file.write_text("commands:\n  scan:\n    workers: 5.5\n")
@@ -14280,7 +14282,7 @@ def test_config_option_wrong_type_errors(tmp_path) -> None:
     assert "Invalid value for '--workers'" in result.stderr or "Invalid value for '--workers'" in result.output
 
 
-def test_config_out_json(tmp_path) -> None:
+def test_config_out_json(tmp_path: pathlib.Path) -> None:
     """Test config command with --out (json)."""
     out_file = tmp_path / "config.json"
     runner = CliRunner()
@@ -14292,7 +14294,7 @@ def test_config_out_json(tmp_path) -> None:
     assert parsed["config_file"] is None
 
 
-def test_config_out_markdown(tmp_path) -> None:
+def test_config_out_markdown(tmp_path: pathlib.Path) -> None:
     """Test config command with --out (markdown)."""
     out_file = tmp_path / "config.md"
     runner = CliRunner()
@@ -14305,7 +14307,7 @@ def test_config_out_markdown(tmp_path) -> None:
     assert "ethscan Configuration" in out_file.read_text()
 
 
-def test_config_out_creates_missing_parent_dirs(tmp_path) -> None:
+def test_config_out_creates_missing_parent_dirs(tmp_path: pathlib.Path) -> None:
     """A `config --out` path whose directory does not exist is created.
 
     The report commands all delegate to ``ethscan.fileio.write_text``, which
@@ -14324,7 +14326,7 @@ def test_config_out_creates_missing_parent_dirs(tmp_path) -> None:
     assert parsed["config_file"] is None
 
 
-def test_config_out_refuses_a_directory(tmp_path) -> None:
+def test_config_out_refuses_a_directory(tmp_path: pathlib.Path) -> None:
     """A `config --out` path that is itself a directory is a usage error.
 
     ``config`` delegates its ``--out`` to ``_write_output`` the same way every
@@ -14340,7 +14342,7 @@ def test_config_out_refuses_a_directory(tmp_path) -> None:
     assert "Traceback (most recent call last)" not in result.output
 
 
-def test_config_invalid_yaml_shows_parse_error(tmp_path) -> None:
+def test_config_invalid_yaml_shows_parse_error(tmp_path: pathlib.Path) -> None:
     """Test config command surfaces parse errors."""
     cfg = tmp_path / "bad.yaml"
     cfg.write_text("{{{\n")
@@ -14352,7 +14354,7 @@ def test_config_invalid_yaml_shows_parse_error(tmp_path) -> None:
     assert "Failed to parse" in parsed["parse_error"]
 
 
-def test_config_invalid_yaml_markdown(tmp_path) -> None:
+def test_config_invalid_yaml_markdown(tmp_path: pathlib.Path) -> None:
     """Test config command surfaces parse errors in markdown."""
     cfg = tmp_path / "bad.yaml"
     cfg.write_text("{{{\n")
@@ -14365,7 +14367,7 @@ def test_config_invalid_yaml_markdown(tmp_path) -> None:
     assert "Failed to parse" in result.output
 
 
-def test_config_unknown_command_warns(tmp_path) -> None:
+def test_config_unknown_command_warns(tmp_path: pathlib.Path) -> None:
     """Test config command warns about unknown commands."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  nonexistentcmd:\n    foo: bar\n")
@@ -14376,7 +14378,7 @@ def test_config_unknown_command_warns(tmp_path) -> None:
     assert "nonexistentcmd" in parsed["commands"]
 
 
-def test_config_unknown_command_warns_in_json_output(tmp_path) -> None:
+def test_config_unknown_command_warns_in_json_output(tmp_path: pathlib.Path) -> None:
     """An unknown command in the config surfaces a warning in JSON output."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  nonexistentcmd:\n    foo: bar\n")
@@ -14388,7 +14390,7 @@ def test_config_unknown_command_warns_in_json_output(tmp_path) -> None:
     assert any("nonexistentcmd" in w for w in parsed["warnings"])
 
 
-def test_config_unknown_command_warns_in_markdown_output(tmp_path) -> None:
+def test_config_unknown_command_warns_in_markdown_output(tmp_path: pathlib.Path) -> None:
     """An unknown command in the config surfaces a warning in markdown output."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  nonexistentcmd:\n    foo: bar\n")
@@ -14401,7 +14403,7 @@ def test_config_unknown_command_warns_in_markdown_output(tmp_path) -> None:
     assert "Unknown command 'nonexistentcmd'" in result.output
 
 
-def test_config_unknown_command_warns_in_csv_output(tmp_path) -> None:
+def test_config_unknown_command_warns_in_csv_output(tmp_path: pathlib.Path) -> None:
     """An unknown command in the config surfaces a warning in CSV output."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  nonexistentcmd:\n    foo: bar\n")
@@ -14412,7 +14414,7 @@ def test_config_unknown_command_warns_in_csv_output(tmp_path) -> None:
     assert "Unknown command 'nonexistentcmd'" in result.output
 
 
-def test_config_unknown_option_warns_in_json_output(tmp_path) -> None:
+def test_config_unknown_option_warns_in_json_output(tmp_path: pathlib.Path) -> None:
     """An unknown option for a command surfaces a warning in JSON output."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    potrs: common\n")
@@ -14424,7 +14426,7 @@ def test_config_unknown_option_warns_in_json_output(tmp_path) -> None:
     assert any("potrs" in w and "scan" in w for w in parsed["warnings"])
 
 
-def test_config_applies_to_scan_command(tmp_path) -> None:
+def test_config_applies_to_scan_command(tmp_path: pathlib.Path) -> None:
     """Test config values apply to the scan command."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    profile: normal\n")
@@ -14435,7 +14437,7 @@ def test_config_applies_to_scan_command(tmp_path) -> None:
     assert '"ports_scanned": 24' in result.output
 
 
-def test_config_explicit_overrides_config(tmp_path) -> None:
+def test_config_explicit_overrides_config(tmp_path: pathlib.Path) -> None:
     """Test CLI argument overrides config value."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  cidr:\n    format: markdown\n")
@@ -14447,7 +14449,7 @@ def test_config_explicit_overrides_config(tmp_path) -> None:
     json.loads(result.output)
 
 
-def test_config_validate_clean_config_exits_zero(tmp_path) -> None:
+def test_config_validate_clean_config_exits_zero(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 0 for a valid config."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n")
@@ -14456,7 +14458,7 @@ def test_config_validate_clean_config_exits_zero(tmp_path) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_config_validate_invalid_default_timeout_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_default_timeout_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 for a default value no command can accept.
 
     The value is checked the way a command checks it when it uses it, so
@@ -14475,7 +14477,7 @@ def test_config_validate_invalid_default_timeout_exits_one(tmp_path) -> None:
     assert "not a valid float" in result.stderr
 
 
-def test_config_validate_invalid_default_workers_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_default_workers_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 for an out-of-range default value."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  workers: -5\n")
@@ -14489,7 +14491,7 @@ def test_config_validate_invalid_default_workers_exits_one(tmp_path) -> None:
     assert "is not in the range" in result.stderr
 
 
-def test_config_validate_invalid_command_value_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_command_value_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 for a non-scalar per-command value."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    timeout: [1, 2]\n")
@@ -14503,7 +14505,7 @@ def test_config_validate_invalid_command_value_exits_one(tmp_path) -> None:
     assert "expected a text value" in result.stderr
 
 
-def test_config_validate_invalid_default_format_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_default_format_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 for a bogus ``format`` default.
 
     An explicit ``--format`` overrides the bogus config value, so this
@@ -14528,7 +14530,7 @@ def test_config_validate_invalid_default_format_exits_one(tmp_path) -> None:
 
 
 def test_config_validate_invalid_default_format_without_explicit_format_exits_one(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """`config --validate` exits 1 for a bogus ``format`` default, no override.
 
@@ -14559,7 +14561,7 @@ def test_config_validate_invalid_default_format_without_explicit_format_exits_on
 
 
 def test_config_validate_invalid_command_format_without_explicit_format_exits_one(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """A bogus per-command ``config`` format is also a validate warning, not exit 2."""
     cfg = tmp_path / "ethscan.yaml"
@@ -14573,7 +14575,7 @@ def test_config_validate_invalid_command_format_without_explicit_format_exits_on
     )
 
 
-def test_config_validate_non_scalar_default_format_exits_one(tmp_path) -> None:
+def test_config_validate_non_scalar_default_format_exits_one(tmp_path: pathlib.Path) -> None:
     """A non-scalar bogus ``format`` default is a validate warning, not a crash.
 
     Handing the raw value through to Click's choice converter would raise a
@@ -14594,7 +14596,7 @@ def test_config_validate_non_scalar_default_format_exits_one(tmp_path) -> None:
 
 
 def test_config_bogus_default_format_without_validate_reports_json_and_exits_zero(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """Bare ``config`` with a bogus ``format`` default reports JSON (the fallback).
 
@@ -14614,7 +14616,7 @@ def test_config_bogus_default_format_without_validate_reports_json_and_exits_zer
     ]
 
 
-def test_config_valid_default_format_is_still_honoured(tmp_path) -> None:
+def test_config_valid_default_format_is_still_honoured(tmp_path: pathlib.Path) -> None:
     """A valid ``format`` default still drives the ``config`` report format."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  format: markdown\n")
@@ -14624,7 +14626,7 @@ def test_config_valid_default_format_is_still_honoured(tmp_path) -> None:
     assert result.output.startswith("# ethscan Configuration")
 
 
-def test_bogus_default_format_other_command_still_exits_two(tmp_path) -> None:
+def test_bogus_default_format_other_command_still_exits_two(tmp_path: pathlib.Path) -> None:
     """The ``fmt`` fallback is ``config``-only: other commands keep exit 2."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  format: bogus\n")
@@ -14634,7 +14636,7 @@ def test_bogus_default_format_other_command_still_exits_two(tmp_path) -> None:
     )
 
 
-def test_config_validate_invalid_default_output_format_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_default_output_format_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 for a bogus ``output_fmt`` default.
 
     The ``config`` command's own ``output_fmt`` default would otherwise be
@@ -14664,7 +14666,7 @@ def test_config_validate_invalid_default_output_format_exits_one(tmp_path) -> No
 
 
 def test_config_validate_invalid_default_output_format_explicit_override_exits_one(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """`config --validate --output-format json` exits 1 for a bogus default.
 
@@ -14693,7 +14695,7 @@ def test_config_validate_invalid_default_output_format_explicit_override_exits_o
     assert "is not one of 'json', 'markdown', 'csv'" in result.stderr
 
 
-def test_config_validate_invalid_command_output_format_exits_one(tmp_path) -> None:
+def test_config_validate_invalid_command_output_format_exits_one(tmp_path: pathlib.Path) -> None:
     """A bogus per-command ``config`` ``output_fmt`` is a validate warning."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  config:\n    output_fmt: bogus\n")
@@ -14706,7 +14708,7 @@ def test_config_validate_invalid_command_output_format_exits_one(tmp_path) -> No
     )
 
 
-def test_config_validate_non_scalar_default_output_format_exits_one(tmp_path) -> None:
+def test_config_validate_non_scalar_default_output_format_exits_one(tmp_path: pathlib.Path) -> None:
     """A non-scalar bogus ``output_fmt`` default is a warning, not a crash."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  output_fmt: [bogus]\n")
@@ -14721,7 +14723,7 @@ def test_config_validate_non_scalar_default_output_format_exits_one(tmp_path) ->
     assert "expected a text value" in result.stderr
 
 
-def test_config_bogus_default_output_format_without_validate_reports_json(tmp_path) -> None:
+def test_config_bogus_default_output_format_without_validate_reports_json(tmp_path: pathlib.Path) -> None:
     """Bare ``config`` with a bogus ``output_fmt`` default reports JSON.
 
     ``output_fmt`` falls back to ``None`` ("use ``fmt``", whose own default
@@ -14741,7 +14743,7 @@ def test_config_bogus_default_output_format_without_validate_reports_json(tmp_pa
     ]
 
 
-def test_config_valid_default_output_format_is_still_honoured(tmp_path) -> None:
+def test_config_valid_default_output_format_is_still_honoured(tmp_path: pathlib.Path) -> None:
     """A valid ``output_fmt`` default still drives the ``config`` report."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  output_fmt: markdown\n")
@@ -14751,7 +14753,7 @@ def test_config_valid_default_output_format_is_still_honoured(tmp_path) -> None:
     assert result.output.startswith("# ethscan Configuration")
 
 
-def test_bogus_default_output_format_other_command_still_exits_two(tmp_path) -> None:
+def test_bogus_default_output_format_other_command_still_exits_two(tmp_path: pathlib.Path) -> None:
     """The ``output_fmt`` fallback is ``config``-only: others keep exit 2."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  output_fmt: bogus\n")
@@ -14761,7 +14763,7 @@ def test_bogus_default_output_format_other_command_still_exits_two(tmp_path) -> 
     )
 
 
-def test_config_validate_null_default_value_exits_zero(tmp_path) -> None:
+def test_config_validate_null_default_value_exits_zero(tmp_path: pathlib.Path) -> None:
     """A ``null`` config value is not a validation warning.
 
     ``_CheckedDefaultMap`` hands ``None`` through unchecked (a command then
@@ -14776,7 +14778,7 @@ def test_config_validate_null_default_value_exits_zero(tmp_path) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_config_validate_multiple_option_values(tmp_path) -> None:
+def test_config_validate_multiple_option_values(tmp_path: pathlib.Path) -> None:
     """`config --validate` checks list values element-wise for `multiple` options."""
     cfg = tmp_path / "ethscan.yaml"
     runner = _make_runner()
@@ -14792,7 +14794,7 @@ def test_config_validate_multiple_option_values(tmp_path) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_config_validate_command_opts_not_mapping_exits_one(tmp_path) -> None:
+def test_config_validate_command_opts_not_mapping_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` still reports the structural warning for non-mapping opts."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan: [1, 2]\n")
@@ -14802,7 +14804,7 @@ def test_config_validate_command_opts_not_mapping_exits_one(tmp_path) -> None:
     assert "must be a mapping of option names to values" in result.stderr
 
 
-def test_config_validate_null_command_value_exits_zero(tmp_path) -> None:
+def test_config_validate_null_command_value_exits_zero(tmp_path: pathlib.Path) -> None:
     """A per-command ``null`` value is not a validation warning (mirrors defaults)."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    timeout: null\n")
@@ -14811,7 +14813,7 @@ def test_config_validate_null_command_value_exits_zero(tmp_path) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_config_validate_non_string_option_key_exits_one(tmp_path) -> None:
+def test_config_validate_non_string_option_key_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` reports a non-string option key instead of crashing."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    1: x\n")
@@ -14834,7 +14836,7 @@ def test_config_value_warnings_tolerates_missing_sections() -> None:
     assert _config_value_warnings({"defaults": [1], "commands": [1]}) == []
 
 
-def test_config_value_warnings_non_click_error_becomes_warning(monkeypatch) -> None:
+def test_config_value_warnings_non_click_error_becomes_warning(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-click conversion failure becomes a warning, not a crash.
 
     The checker runs inside ``config --validate`` on hostile config values;
@@ -14852,7 +14854,7 @@ def test_config_value_warnings_non_click_error_becomes_warning(monkeypatch) -> N
     assert warnings == ["Invalid value for 'timeout' in global defaults: ValueError"]
 
 
-def test_config_validate_unknown_option_exits_one(tmp_path) -> None:
+def test_config_validate_unknown_option_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 when config has an unknown option."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    bogus: 1\n")
@@ -14862,7 +14864,7 @@ def test_config_validate_unknown_option_exits_one(tmp_path) -> None:
     assert "Validation warning: Unknown option 'bogus' for command 'scan'" in result.stderr
 
 
-def test_config_validate_unknown_default_exits_one(tmp_path) -> None:
+def test_config_validate_unknown_default_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 when global defaults have an unknown option."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeot: 5.0\n")
@@ -14872,7 +14874,7 @@ def test_config_validate_unknown_default_exits_one(tmp_path) -> None:
     assert "Validation warning: Unknown option 'timeot' in global defaults" in result.stderr
 
 
-def test_config_validate_unknown_command_exits_one(tmp_path) -> None:
+def test_config_validate_unknown_command_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 when config references an unknown command."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  nonexistentcmd:\n    timeout: 5.0\n")
@@ -14882,7 +14884,7 @@ def test_config_validate_unknown_command_exits_one(tmp_path) -> None:
     assert "Validation warning: Unknown command 'nonexistentcmd' in config" in result.stderr
 
 
-def test_config_validate_parse_error_exits_one(tmp_path) -> None:
+def test_config_validate_parse_error_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate` exits 1 when config file has a parse error."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("{{{\n")
@@ -14892,7 +14894,7 @@ def test_config_validate_parse_error_exits_one(tmp_path) -> None:
     assert "Validation warning: Failed to parse" in result.stderr
 
 
-def test_config_validate_no_file_exits_zero(tmp_path, monkeypatch) -> None:
+def test_config_validate_no_file_exits_zero(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`config --validate` exits 0 when no config file is found (uses defaults)."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
@@ -14901,7 +14903,7 @@ def test_config_validate_no_file_exits_zero(tmp_path, monkeypatch) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_config_validate_with_out_writes_report_and_exits_one(tmp_path) -> None:
+def test_config_validate_with_out_writes_report_and_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate --out` writes the report (with warnings embedded) and exits 1.
 
     ``--validate`` reports validation warnings and exits 1, but ``--out`` still
@@ -14934,7 +14936,7 @@ def test_config_validate_with_out_writes_report_and_exits_one(tmp_path) -> None:
     assert "## Warnings" in content
 
 
-def test_config_validate_with_out_json_writes_report_and_exits_one(tmp_path) -> None:
+def test_config_validate_with_out_json_writes_report_and_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate --out --format json` writes the JSON report and exits 1."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    bogus: 1\n")
@@ -14963,7 +14965,7 @@ def test_config_validate_with_out_json_writes_report_and_exits_one(tmp_path) -> 
     assert any("bogus" in w for w in payload["warnings"])
 
 
-def test_config_validate_with_out_csv_writes_report_and_exits_one(tmp_path) -> None:
+def test_config_validate_with_out_csv_writes_report_and_exits_one(tmp_path: pathlib.Path) -> None:
     """`config --validate --out --format csv` writes the CSV report and exits 1."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("commands:\n  scan:\n    bogus: 1\n")
@@ -14990,7 +14992,7 @@ def test_config_validate_with_out_csv_writes_report_and_exits_one(tmp_path) -> N
     assert "# Warning: Unknown option 'bogus' for command 'scan'" in content
 
 
-def test_config_validate_with_out_clean_config_writes_report_and_exits_zero(tmp_path) -> None:
+def test_config_validate_with_out_clean_config_writes_report_and_exits_zero(tmp_path: pathlib.Path) -> None:
     """`config --validate --out` on a clean config writes the report and exits 0."""
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
@@ -15041,8 +15043,8 @@ def test_cli_help_lists_mac() -> None:
     assert "mac" in result.output
 
 
-def test_mac_offline_target_json(monkeypatch) -> None:
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_mac_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "mac": "00:1a:2b:3c:4d:5e",
@@ -15076,8 +15078,8 @@ def test_mac_offline_target_json(monkeypatch) -> None:
     assert "001a2b3c" in result.output
 
 
-def test_mac_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_mac_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "mac": "00:1a:2b:3c:4d:5e",
@@ -15112,8 +15114,8 @@ def test_mac_offline_target_markdown(monkeypatch) -> None:
     assert "001a2b3c" in result.output
 
 
-def test_mac_hostname_unresolvable_json(monkeypatch) -> None:
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_mac_hostname_unresolvable_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "mac": None,
@@ -15150,7 +15152,7 @@ def test_mac_invalid_target_is_usage_error() -> None:
     assert "Could not parse host from target" in result.output
 
 
-def test_mac_cli_strips_bare_host_suffix(monkeypatch) -> None:
+def test_mac_cli_strips_bare_host_suffix(monkeypatch: pytest.MonkeyPatch) -> None:
     """mac --target host:notaport extracts the host part, not the raw target.
 
     mac's documented target form carries no port, so a bare ``host:notaport``
@@ -15178,7 +15180,7 @@ def test_mac_cli_strips_bare_host_suffix(monkeypatch) -> None:
     assert "Could not resolve host 'host' to a MAC address" in result.output
 
 
-def test_mac_url_with_colon_mac_preserves_mac(monkeypatch) -> None:
+def test_mac_url_with_colon_mac_preserves_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     """A colon-separated MAC in a URL authority is normalized by run_mac.
 
     ``urllib.parse`` splits the authority at the first colon, so
@@ -15188,7 +15190,7 @@ def test_mac_url_with_colon_mac_preserves_mac(monkeypatch) -> None:
     """
     captured: dict[str, object] = {}
 
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         captured["target"] = target
         return {
             "target": target,
@@ -15218,7 +15220,7 @@ def test_mac_url_with_colon_mac_preserves_mac(monkeypatch) -> None:
     assert "Cisco Systems" in result.output
 
 
-def test_mac_url_with_colon_mac_and_port_preserves_mac(monkeypatch) -> None:
+def test_mac_url_with_colon_mac_and_port_preserves_mac(monkeypatch: pytest.MonkeyPatch) -> None:
     """A colon-separated MAC in a URL authority with a trailing port is preserved.
 
     ``urllib.parse`` keeps the port in the netloc, so
@@ -15227,7 +15229,7 @@ def test_mac_url_with_colon_mac_and_port_preserves_mac(monkeypatch) -> None:
     """
     captured: dict[str, object] = {}
 
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         captured["target"] = target
         return {
             "target": target,
@@ -15257,8 +15259,8 @@ def test_mac_url_with_colon_mac_and_port_preserves_mac(monkeypatch) -> None:
     assert "Cisco Systems" in result.output
 
 
-def test_mac_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_mac_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "mac": "00:1a:2b:3c:4d:5e",
@@ -15291,8 +15293,8 @@ def test_mac_out_option_json(tmp_path, monkeypatch) -> None:
     assert "Cisco" in content
 
 
-def test_mac_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_mac(target, timeout=5.0, use_cache=True, offline_fallback=True, api_url=None):
+def test_mac_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mac(target: Any, timeout: Any=5.0, use_cache: Any=True, offline_fallback: Any=True, api_url: Any=None) -> Any:
         return {
             "target": target,
             "mac": "00:1a:2b:3c:4d:5e",
@@ -15326,7 +15328,7 @@ def test_mac_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "MAC Vendor Lookup Report" in out_file.read_text()
 
 
-def test_mac_hostname_resolves_to_ip_json(monkeypatch) -> None:
+def test_mac_hostname_resolves_to_ip_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """A hostname that resolves to an IP is reported as unusable, not as a vendor lookup.
 
     ``_resolve_host`` uses ``socket.gethostbyname``, which returns an IPv4
@@ -15351,7 +15353,7 @@ def test_mac_hostname_resolves_to_ip_json(monkeypatch) -> None:
     assert "null" in result.output  # mac, oui, mac_data are all null
 
 
-def test_mac_hostname_resolves_to_ip_markdown(monkeypatch) -> None:
+def test_mac_hostname_resolves_to_ip_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same path renders a Markdown report that notes the unusable target."""
     monkeypatch.setattr("ethscan.mac._resolve_host", lambda h: "93.184.216.34")
     monkeypatch.setattr(
@@ -15396,8 +15398,8 @@ def test_cli_help_lists_dnssec() -> None:
     assert "dnssec" in result.output
 
 
-def test_dnssec_offline_target_json(monkeypatch) -> None:
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+def test_dnssec_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -15422,8 +15424,8 @@ def test_dnssec_offline_target_json(monkeypatch) -> None:
     assert "false" in result.output.lower()
 
 
-def test_dnssec_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+def test_dnssec_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -15487,10 +15489,10 @@ def test_dnssec_offline_target_markdown(monkeypatch) -> None:
     assert "SHA-256" in result.output
 
 
-def test_dnssec_server_option(monkeypatch) -> None:
+def test_dnssec_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         called_args["server"] = server
         called_args["target"] = target
         return {
@@ -15523,10 +15525,10 @@ def test_dnssec_server_option(monkeypatch) -> None:
     assert called_args["server"] == "8.8.8.8"
 
 
-def test_dnssec_timeout_option(monkeypatch) -> None:
+def test_dnssec_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         called_args["timeout"] = timeout
         called_args["target"] = target
         return {
@@ -15557,10 +15559,10 @@ def test_dnssec_timeout_option(monkeypatch) -> None:
     assert called_args["timeout"] == 10.0
 
 
-def test_dnssec_port_option_forwarded(monkeypatch) -> None:
+def test_dnssec_port_option_forwarded(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args: dict[str, object] = {}
 
-    def mock_run_dnssec(target, server=None, timeout=5.0, port=53):
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0, port: Any=53) -> Any:
         called_args.update(target=target, server=server, timeout=timeout, port=port)
         return {
             "target": target,
@@ -15599,10 +15601,10 @@ def test_dnssec_port_option_forwarded(monkeypatch) -> None:
     }
 
 
-def test_dnssec_port_defaults_to_53(monkeypatch) -> None:
+def test_dnssec_port_defaults_to_53(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_dnssec(target, server=None, timeout=5.0, port=53):
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0, port: Any=53) -> Any:
         called_args["port"] = port
         return {
             "target": target,
@@ -15631,8 +15633,8 @@ def test_dnssec_invalid_port_is_usage_error(port: str) -> None:
     assert "--port" in result.output
 
 
-def test_dnssec_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+def test_dnssec_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -15696,8 +15698,8 @@ def test_dnssec_out_option_json(tmp_path, monkeypatch) -> None:
     assert "RSASHA256" in content
 
 
-def test_dnssec_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_dnssec(target, server=None, timeout=5.0):
+def test_dnssec_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_dnssec(target: Any, server: Any=None, timeout: Any=5.0) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -15885,7 +15887,7 @@ def test_completion_prog_name_with_newline_is_usage_error() -> None:
     assert "_xevil_cmd_completion" not in result.output
 
 
-def test_completion_prog_name_from_config_with_newline_is_usage_error(tmp_path) -> None:
+def test_completion_prog_name_from_config_with_newline_is_usage_error(tmp_path: pathlib.Path) -> None:
     """The same rejection applies when the prog name comes from a config
     file (a shared/auto-loaded config is not trusted shell-script text)."""
     config_file = tmp_path / "ethscan.yaml"
@@ -15920,7 +15922,7 @@ def test_completion_invalid_shell_errors() -> None:
     assert "bash" in result.output
 
 
-def test_completion_out_json(tmp_path) -> None:
+def test_completion_out_json(tmp_path: pathlib.Path) -> None:
     """Test completion command with --out writes the raw script by default."""
     out_file = tmp_path / "completion.bash"
     runner = CliRunner()
@@ -15935,7 +15937,7 @@ def test_completion_out_json(tmp_path) -> None:
     assert not content.lstrip().startswith("{")
 
 
-def test_completion_out_output_format_json(tmp_path) -> None:
+def test_completion_out_output_format_json(tmp_path: pathlib.Path) -> None:
     """Test completion command with --out and an explicit structured format."""
     out_file = tmp_path / "completion.json"
     runner = CliRunner()
@@ -15957,7 +15959,7 @@ def test_completion_out_output_format_json(tmp_path) -> None:
     assert "_ethscan_completion" in parsed["script"]
 
 
-def test_completion_out_markdown(tmp_path) -> None:
+def test_completion_out_markdown(tmp_path: pathlib.Path) -> None:
     """Test completion command with --out (markdown)."""
     out_file = tmp_path / "completion.md"
     runner = CliRunner()
@@ -15982,7 +15984,7 @@ def test_completion_out_markdown(tmp_path) -> None:
     assert "#compdef ethscan" in content
 
 
-def test_jwt_out_option_markdown(tmp_path) -> None:
+def test_jwt_out_option_markdown(tmp_path: pathlib.Path) -> None:
     token = _make_jwt({"alg": "HS256"}, {"sub": "user1", "exp": 1800000000})
     out_file = tmp_path / "report.md"
     runner = CliRunner()
@@ -16062,7 +16064,7 @@ def test_jwt_json_nonfinite_claim_is_strict_json() -> None:
     assert report["claims"]["iat"] == "NaN"
 
 
-def test_vuln_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
+def test_vuln_json_nonfinite_services_file_is_strict_json(tmp_path: pathlib.Path) -> None:
     """A non-finite value loaded from --services-file must not leak bare
     Infinity/NaN into the vuln JSON report."""
     services_file = tmp_path / "service_report.json"
@@ -16100,7 +16102,7 @@ def test_vuln_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
     assert report["findings"][0]["port"] == "Infinity"
 
 
-def test_cve_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
+def test_cve_json_nonfinite_services_file_is_strict_json(tmp_path: pathlib.Path) -> None:
     """A non-finite value loaded from --services-file must not leak bare
     Infinity/NaN into the cve JSON report."""
     services_file = tmp_path / "service_report.json"
@@ -16138,7 +16140,7 @@ def test_cve_json_nonfinite_services_file_is_strict_json(tmp_path) -> None:
     assert report["cve_entries"][0]["port"] == "NaN"
 
 
-def test_geo_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
+def test_geo_json_nonfinite_api_response_is_strict_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-finite lat/lon in a --api-url response (bare Infinity token or
     1e999 overflow) must not leak into the geo JSON report."""
     import urllib.request
@@ -16174,11 +16176,11 @@ def test_geo_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
     assert report["geolocation"]["lon"] == "Infinity"
 
 
-def test_recon_json_nonfinite_geo_is_strict_json(monkeypatch) -> None:
+def test_recon_json_nonfinite_geo_is_strict_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-finite float in the nested geo result must not leak into the
     recon JSON report (recon embeds the geo result verbatim)."""
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         return {
             "target": "example.com",
             "domain": "example.com",
@@ -16207,7 +16209,7 @@ def test_recon_json_nonfinite_geo_is_strict_json(monkeypatch) -> None:
     assert report["geo"]["geolocation"]["lat"] == "Infinity"
 
 
-def test_cert_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
+def test_cert_json_nonfinite_api_response_is_strict_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """A non-finite float in a --api-url CT response (bare Infinity token or
     1e999 overflow) must not leak into the cert JSON report."""
     import urllib.request
@@ -16246,7 +16248,7 @@ def test_cert_json_nonfinite_api_response_is_strict_json(monkeypatch) -> None:
     assert report["subdomains"] == ["a.example.com"]
 
 
-def test_mac_json_nonfinite_cache_is_strict_json(monkeypatch, tmp_path) -> None:
+def test_mac_json_nonfinite_cache_is_strict_json(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
     """A non-finite float in a planted MAC cache entry must not leak into
     the mac JSON report."""
     import json
@@ -16297,7 +16299,7 @@ def test_jwt_no_token_empty_stdin() -> None:
     assert "No token provided." in result.output
 
 
-def test_jwt_no_token_with_out_is_usage_error(tmp_path) -> None:
+def test_jwt_no_token_with_out_is_usage_error(tmp_path: pathlib.Path) -> None:
     """``--out`` with no input is a usage error and writes no file."""
     out_file = tmp_path / "jwt.json"
     runner = CliRunner()
@@ -16412,7 +16414,7 @@ def test_cidr_contains_option_false_json() -> None:
     assert "false" in result.output.lower()
 
 
-def test_cidr_out_option_json(tmp_path) -> None:
+def test_cidr_out_option_json(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "cidr.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -16426,7 +16428,7 @@ def test_cidr_out_option_json(tmp_path) -> None:
     assert "192.168.1.0/24" in content
 
 
-def test_cidr_out_option_markdown(tmp_path) -> None:
+def test_cidr_out_option_markdown(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "cidr.md"
     runner = CliRunner()
     result = runner.invoke(
@@ -16509,7 +16511,7 @@ def test_hash_password_ntlm_json_uses_builtin_digest() -> None:
     assert parsed["results"][0]["error"] is None
 
 
-def test_hash_password_md4_and_ntlm_csv_digests(tmp_path) -> None:
+def test_hash_password_md4_and_ntlm_csv_digests(tmp_path: pathlib.Path) -> None:
     runner = CliRunner()
     for algorithm, digest in (
         ("md4", "8a9d093f14f8701df17732b2bb182c74"),
@@ -16595,7 +16597,7 @@ def test_hash_password_md4_pbkdf2_with_pepper_json() -> None:
     assert parsed["results"][0]["error"] is None
 
 
-def test_hash_password_md4_pbkdf2_csv(tmp_path) -> None:
+def test_hash_password_md4_pbkdf2_csv(tmp_path: pathlib.Path) -> None:
     runner = CliRunner()
     wordlist = tmp_path / "md4_pbkdf2.txt"
     wordlist.write_text("password\n", encoding="utf-8")
@@ -16701,7 +16703,7 @@ def test_hash_no_passwords() -> None:
     assert "No passwords provided" in result.output
 
 
-def test_hash_no_passwords_with_out_is_usage_error(tmp_path) -> None:
+def test_hash_no_passwords_with_out_is_usage_error(tmp_path: pathlib.Path) -> None:
     """``--out`` with no input is a usage error and writes no file."""
     out_file = tmp_path / "hash.json"
     runner = CliRunner()
@@ -16714,7 +16716,7 @@ def test_hash_no_passwords_with_out_is_usage_error(tmp_path) -> None:
     assert not out_file.is_file()
 
 
-def test_hash_out_option_json(tmp_path) -> None:
+def test_hash_out_option_json(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "hash.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -16728,7 +16730,7 @@ def test_hash_out_option_json(tmp_path) -> None:
     assert "5f4dcc3b5aa765d61d8327deb882cf99" in content
 
 
-def test_hash_out_option_markdown(tmp_path) -> None:
+def test_hash_out_option_markdown(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "hash.md"
     runner = CliRunner()
     result = runner.invoke(
@@ -16758,7 +16760,7 @@ def test_hash_help_shows_file_option() -> None:
     assert "--file" in result.output
 
 
-def test_hash_file_option(tmp_path) -> None:
+def test_hash_file_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n123456\n", encoding="utf-8")
     runner = CliRunner()
@@ -16772,7 +16774,7 @@ def test_hash_file_option(tmp_path) -> None:
     assert "e10adc3949ba59abbe56e057f20f883e" in result.output
 
 
-def test_hash_file_option_markdown(tmp_path) -> None:
+def test_hash_file_option_markdown(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n", encoding="utf-8")
     runner = CliRunner()
@@ -16785,7 +16787,7 @@ def test_hash_file_option_markdown(tmp_path) -> None:
     assert "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8" in result.output
 
 
-def test_hash_file_skips_empty_lines_and_strips(tmp_path) -> None:
+def test_hash_file_skips_empty_lines_and_strips(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("  password  \n\n   \n", encoding="utf-8")
     runner = CliRunner()
@@ -16796,7 +16798,7 @@ def test_hash_file_skips_empty_lines_and_strips(tmp_path) -> None:
     assert '"passwords_hashed": 1' in result.output
 
 
-def test_hash_file_with_out_option(tmp_path) -> None:
+def test_hash_file_with_out_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n", encoding="utf-8")
     out_file = tmp_path / "hash.json"
@@ -16811,7 +16813,7 @@ def test_hash_file_with_out_option(tmp_path) -> None:
     assert "5f4dcc3b5aa765d61d8327deb882cf99" in out_file.read_text()
 
 
-def test_hash_password_flags_take_precedence_over_file(tmp_path) -> None:
+def test_hash_password_flags_take_precedence_over_file(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("fromfile\n", encoding="utf-8")
     runner = CliRunner()
@@ -16825,7 +16827,7 @@ def test_hash_password_flags_take_precedence_over_file(tmp_path) -> None:
     assert "fromfile" not in result.output
 
 
-def test_hash_file_takes_precedence_over_stdin(tmp_path) -> None:
+def test_hash_file_takes_precedence_over_stdin(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("fromfile\n", encoding="utf-8")
     runner = CliRunner()
@@ -16840,7 +16842,7 @@ def test_hash_file_takes_precedence_over_stdin(tmp_path) -> None:
     assert "fromstdin" not in result.output
 
 
-def test_hash_file_missing_file_fails(tmp_path) -> None:
+def test_hash_file_missing_file_fails(tmp_path: pathlib.Path) -> None:
     missing = tmp_path / "does-not-exist.txt"
     runner = CliRunner()
     result = runner.invoke(
@@ -17025,7 +17027,7 @@ def test_hash_check_empty_digest_with_algorithm_mismatch() -> None:
     assert parsed["error"] is None
 
 
-def test_hash_check_with_out_option(tmp_path) -> None:
+def test_hash_check_with_out_option(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "check.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -17140,7 +17142,7 @@ def test_hash_salt_and_pepper_combined() -> None:
     assert '"pepper": true' in result.output
 
 
-def test_hash_salt_with_file_option(tmp_path) -> None:
+def test_hash_salt_with_file_option(tmp_path: pathlib.Path) -> None:
     password_file = tmp_path / "passwords.txt"
     password_file.write_text("password\n", encoding="utf-8")
     runner = CliRunner()
@@ -17153,7 +17155,7 @@ def test_hash_salt_with_file_option(tmp_path) -> None:
     assert result.output.count('"passwords_hashed": 1') == 1
 
 
-def test_hash_salt_and_pepper_with_out_option(tmp_path) -> None:
+def test_hash_salt_and_pepper_with_out_option(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "hash.json"
     runner = CliRunner()
     result = runner.invoke(
@@ -17537,7 +17539,7 @@ def test_hash_iterations_markdown() -> None:
     assert "Salt Value" in result.output
 
 
-def test_hash_iterations_with_out_option(tmp_path) -> None:
+def test_hash_iterations_with_out_option(tmp_path: pathlib.Path) -> None:
     import hashlib
 
     runner = CliRunner()
@@ -17716,7 +17718,7 @@ def test_validate_no_specs_json() -> None:
     assert parsed["summary"]["cidrs_specified"] == 0
 
 
-def test_validate_out_option_json(tmp_path) -> None:
+def test_validate_out_option_json(tmp_path: pathlib.Path) -> None:
     """Test validate with --out (json)."""
     out_file = tmp_path / "validate.json"
     runner = CliRunner()
@@ -17730,7 +17732,7 @@ def test_validate_out_option_json(tmp_path) -> None:
     assert parsed["summary"]["ports_total"] == 2
 
 
-def test_validate_out_option_markdown(tmp_path) -> None:
+def test_validate_out_option_markdown(tmp_path: pathlib.Path) -> None:
     """Test validate with --out (markdown)."""
     out_file = tmp_path / "validate.md"
     runner = CliRunner()
@@ -17792,7 +17794,7 @@ def test_cli_help_lists_resolve() -> None:
     assert "resolve" in result.output
 
 
-def test_resolve_offline_domain_json(monkeypatch) -> None:
+def test_resolve_offline_domain_json(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     result = runner.invoke(cli, ["resolve", "--target", "example.com", "--timeout", "1.0"])
@@ -17802,7 +17804,7 @@ def test_resolve_offline_domain_json(monkeypatch) -> None:
     assert parsed["records"]["A"] == ["93.184.216.34"]
 
 
-def test_resolve_offline_domain_markdown(monkeypatch) -> None:
+def test_resolve_offline_domain_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     result = runner.invoke(
@@ -17813,7 +17815,7 @@ def test_resolve_offline_domain_markdown(monkeypatch) -> None:
     assert "example.com" in result.output
 
 
-def test_resolve_url_target(monkeypatch) -> None:
+def test_resolve_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     result = runner.invoke(cli, ["resolve", "--target", "https://example.com/path"])
@@ -17822,11 +17824,11 @@ def test_resolve_url_target(monkeypatch) -> None:
     assert parsed["normalized"] == "example.com"
 
 
-def test_resolve_custom_types(monkeypatch) -> None:
+def test_resolve_custom_types(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     captured = {}
 
-    def fake_run_resolve(target, record_types=None, server=None, timeout=2.0):
+    def fake_run_resolve(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0) -> Any:
         captured["record_types"] = record_types
         return _mock_resolve_result()
 
@@ -17838,24 +17840,24 @@ def test_resolve_custom_types(monkeypatch) -> None:
     assert captured["record_types"] == ["A", "PTR"]
 
 
-def test_resolve_server_option_reaches_cname_resolver(monkeypatch) -> None:
+def test_resolve_server_option_reaches_cname_resolver(monkeypatch: pytest.MonkeyPatch) -> None:
     """End-to-end: `resolve --server` must configure the CNAME lookup resolver."""
     from ethscan import resolve as resolve_mod
 
     class DummyAnswer:
-        def __str__(self):
+        def __str__(self) -> Any:
             return "target.example.com"
 
     created: list["_DummyResolver"] = []
 
     class _DummyResolver:
-        def __init__(self):
+        def __init__(self) -> None:
             self.timeout = None
             self.lifetime = None
             self.nameservers = None
             created.append(self)
 
-        def resolve(self, domain, rtype):
+        def resolve(self, domain: Any, rtype: Any) -> Any:
             assert rtype == "CNAME"
             return [DummyAnswer()]
 
@@ -17899,11 +17901,11 @@ def test_resolve_unknown_types_rejected() -> None:
     assert "Valid types" in result.output
 
 
-def test_resolve_server_option(monkeypatch) -> None:
+def test_resolve_server_option(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     captured = {}
 
-    def fake_run_resolve(target, record_types=None, server=None, timeout=2.0):
+    def fake_run_resolve(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0) -> Any:
         captured["server"] = server
         return _mock_resolve_result()
 
@@ -17915,11 +17917,11 @@ def test_resolve_server_option(monkeypatch) -> None:
     assert captured["server"] == "8.8.8.8"
 
 
-def test_resolve_timeout_passes_through(monkeypatch) -> None:
+def test_resolve_timeout_passes_through(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     captured = {}
 
-    def fake_run_resolve(target, record_types=None, server=None, timeout=2.0):
+    def fake_run_resolve(target: Any, record_types: Any=None, server: Any=None, timeout: Any=2.0) -> Any:
         captured["timeout"] = timeout
         return _mock_resolve_result()
 
@@ -17931,7 +17933,7 @@ def test_resolve_timeout_passes_through(monkeypatch) -> None:
     assert captured["timeout"] == 1.5
 
 
-def test_resolve_out_option_json(tmp_path, monkeypatch) -> None:
+def test_resolve_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     out_file = tmp_path / "resolve.json"
@@ -17946,7 +17948,7 @@ def test_resolve_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_resolve_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_resolve_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     out_file = tmp_path / "resolve.md"
@@ -17969,7 +17971,7 @@ def test_resolve_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "ethscan DNS Forward/Reverse Resolution Report" in content
 
 
-def test_resolve_default_format_is_json(monkeypatch) -> None:
+def test_resolve_default_format_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     monkeypatch.setattr("ethscan.cli.run_resolve", lambda *a, **k: _mock_resolve_result())
     result = runner.invoke(cli, ["resolve", "--target", "example.com"])
@@ -17978,7 +17980,7 @@ def test_resolve_default_format_is_json(monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_resolve_offline_domain_markdown_pipe_escaping(monkeypatch) -> None:
+def test_resolve_offline_domain_markdown_pipe_escaping(monkeypatch: pytest.MonkeyPatch) -> None:
     """Markdown output escapes pipe characters in values."""
     data = _mock_resolve_result()
     data["records"]["CNAME"] = ["a|b.example.com."]
@@ -18108,7 +18110,7 @@ def test_radix_diff_option() -> None:
     assert "192.168.1.0/25" in parsed["diff"]["difference"]
 
 
-def test_radix_out_option_json(tmp_path) -> None:
+def test_radix_out_option_json(tmp_path: pathlib.Path) -> None:
     """Test radix command with --out (json)."""
     out_file = tmp_path / "radix_report.json"
     runner = CliRunner()
@@ -18131,7 +18133,7 @@ def test_radix_out_option_json(tmp_path) -> None:
     assert content["network_count"] == 1
 
 
-def test_radix_out_option_markdown(tmp_path) -> None:
+def test_radix_out_option_markdown(tmp_path: pathlib.Path) -> None:
     """Test radix command with --out (markdown)."""
     out_file = tmp_path / "radix_report.md"
     runner = CliRunner()
@@ -18198,7 +18200,7 @@ def test_radix_markdown_pipe_escaping() -> None:
     assert "|" in result.output  # table separators
 
 
-def test_radix_cidr_file_option(tmp_path) -> None:
+def test_radix_cidr_file_option(tmp_path: pathlib.Path) -> None:
     """Test radix command with --cidr-file option."""
     cidr_file = tmp_path / "cidrs.txt"
     cidr_file.write_text("192.168.0.0/24\n192.168.1.0/24\n")
@@ -18214,7 +18216,7 @@ def test_radix_cidr_file_option(tmp_path) -> None:
     assert parsed["merged"][0] == "192.168.0.0/23"
 
 
-def test_radix_cidr_file_with_comments(tmp_path) -> None:
+def test_radix_cidr_file_with_comments(tmp_path: pathlib.Path) -> None:
     """Test radix command with --cidr-file containing comments and blank lines."""
     cidr_file = tmp_path / "cidrs.txt"
     cidr_file.write_text("# Comment line\n192.168.1.0/24\n\n  # Another comment\n10.0.0.0/8\n")
@@ -18230,7 +18232,7 @@ def test_radix_cidr_file_with_comments(tmp_path) -> None:
     assert "10.0.0.0/8" in parsed["merged"]
 
 
-def test_radix_cidr_file_and_cidrs_combined(tmp_path) -> None:
+def test_radix_cidr_file_and_cidrs_combined(tmp_path: pathlib.Path) -> None:
     """Test radix command with both --cidr-file and --cidrs options."""
     cidr_file = tmp_path / "cidrs.txt"
     cidr_file.write_text("192.168.0.0/24\n")
@@ -18266,7 +18268,7 @@ def test_radix_output_format_csv() -> None:
     assert "192.168.1.0/24" in result.output
 
 
-def test_radix_output_format_csv_out(tmp_path) -> None:
+def test_radix_output_format_csv_out(tmp_path: pathlib.Path) -> None:
     """Test radix command with --output-format csv --out."""
     out_file = tmp_path / "radix_report.csv"
     runner = CliRunner()
@@ -18317,24 +18319,24 @@ def test_vuln_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_vuln_output_format_csv(monkeypatch) -> None:
+def test_vuln_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-        output_fmt=None,
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+        output_fmt: Any=None,
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -18389,23 +18391,23 @@ def test_vuln_output_format_csv(monkeypatch) -> None:
     assert "OpenSSH" in result.output
 
 
-def test_vuln_format_csv_alias(monkeypatch) -> None:
+def test_vuln_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -18438,23 +18440,23 @@ def test_vuln_format_csv_alias(monkeypatch) -> None:
     assert "id,type,severity,product,version,port,title,description" in header_line
 
 
-def test_vuln_out_option_csv(tmp_path, monkeypatch) -> None:
+def test_vuln_out_option_csv(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_vuln(
-        target,
-        ports=None,
-        timeout=3.0,
-        max_workers=50,
-        services=None,
-        tls=None,
-        certificate=None,
-        severity=None,
-        min_severity=None,
-        recursive=False,
-        max_depth=2,
-        salt=None,
-        pepper=None,
-        algorithm="sha256",
-    ):
+        target: Any,
+        ports: Any=None,
+        timeout: Any=3.0,
+        max_workers: Any=50,
+        services: Any=None,
+        tls: Any=None,
+        certificate: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        recursive: Any=False,
+        max_depth: Any=2,
+        salt: Any=None,
+        pepper: Any=None,
+        algorithm: Any="sha256",
+    ) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -18560,7 +18562,7 @@ def test_nmap_top_level_help_lists_command() -> None:
     assert "nmap" in result.output.lower()
 
 
-def test_nmap_offline_json(tmp_path) -> None:
+def test_nmap_offline_json(tmp_path: pathlib.Path) -> None:
     """Test nmap command with valid Nmap XML and JSON output."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18581,7 +18583,7 @@ def test_nmap_offline_json(tmp_path) -> None:
     assert "VSFTPD-2.3.4-BACKDOOR" in cve_ids
 
 
-def test_nmap_offline_markdown(tmp_path) -> None:
+def test_nmap_offline_markdown(tmp_path: pathlib.Path) -> None:
     """Test nmap command with valid Nmap XML and Markdown output."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18599,7 +18601,7 @@ def test_nmap_offline_markdown(tmp_path) -> None:
     assert "vsftpd" in result.output
 
 
-def test_nmap_out_option_json(tmp_path) -> None:
+def test_nmap_out_option_json(tmp_path: pathlib.Path) -> None:
     """Test nmap command with --out option writing JSON to file."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18626,7 +18628,7 @@ def test_nmap_out_option_json(tmp_path) -> None:
     assert "Report written to" in result.output
 
 
-def test_nmap_out_option_markdown(tmp_path) -> None:
+def test_nmap_out_option_markdown(tmp_path: pathlib.Path) -> None:
     """Test nmap command with --out option writing Markdown to file."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18660,7 +18662,7 @@ def test_nmap_missing_input_file() -> None:
     assert "Error" in result.output or "does not exist" in result.output.lower()
 
 
-def test_nmap_default_format_is_json(tmp_path) -> None:
+def test_nmap_default_format_is_json(tmp_path: pathlib.Path) -> None:
     """Test that default format is JSON when --format not specified."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18681,7 +18683,7 @@ def test_nmap_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_nmap_output_format_csv(tmp_path) -> None:
+def test_nmap_output_format_csv(tmp_path: pathlib.Path) -> None:
     """Test nmap command with --output-format csv."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18696,7 +18698,7 @@ def test_nmap_output_format_csv(tmp_path) -> None:
     assert "VSFTPD-2.3.4-BACKDOOR" in result.output
 
 
-def test_nmap_out_option_csv(tmp_path) -> None:
+def test_nmap_out_option_csv(tmp_path: pathlib.Path) -> None:
     """Test nmap command with --output-format csv --out writes CSV to file."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18723,7 +18725,7 @@ def test_nmap_out_option_csv(tmp_path) -> None:
     assert "Report written to" in result.output
 
 
-def test_nmap_format_csv_alias(tmp_path) -> None:
+def test_nmap_format_csv_alias(tmp_path: pathlib.Path) -> None:
     """Test that deprecated --format csv still works."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18736,7 +18738,7 @@ def test_nmap_format_csv_alias(tmp_path) -> None:
     assert "host,addr,port" in result.output
 
 
-def test_nmap_output_format_default_is_json(tmp_path) -> None:
+def test_nmap_output_format_default_is_json(tmp_path: pathlib.Path) -> None:
     """Test that without --output-format, default is JSON."""
     xml_file = tmp_path / "scan.xml"
     xml_file.write_text(SAMPLE_NMAP_XML, encoding="utf-8")
@@ -18769,8 +18771,8 @@ def test_cli_help_lists_stale() -> None:
     assert "stale" in result.output
 
 
-def test_stale_offline_target_json(monkeypatch) -> None:
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+def test_stale_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -18816,8 +18818,8 @@ def test_stale_offline_target_json(monkeypatch) -> None:
     assert "stale_results" in result.output
 
 
-def test_stale_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+def test_stale_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -18863,11 +18865,11 @@ def test_stale_offline_target_markdown(monkeypatch) -> None:
     assert "nonexistent.invalid.domain.tld" in result.output
 
 
-def test_stale_url_target(monkeypatch) -> None:
+def test_stale_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that URL targets are normalized to bare domains."""
     captured = {}
 
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         captured["targets"] = targets
         return {
             "targets": targets,
@@ -18904,11 +18906,11 @@ def test_stale_url_target(monkeypatch) -> None:
     assert captured["targets"] == ["https://example.com/path"]
 
 
-def test_stale_multiple_targets(monkeypatch) -> None:
+def test_stale_multiple_targets(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test multiple --target options."""
     captured = {}
 
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         captured["targets"] = targets
         return {
             "targets": targets,
@@ -18943,14 +18945,14 @@ def test_stale_multiple_targets(monkeypatch) -> None:
     assert "google.com" in captured["targets"]
 
 
-def test_stale_file_option(tmp_path, monkeypatch) -> None:
+def test_stale_file_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --file option for reading domains from file."""
     domain_file = tmp_path / "domains.txt"
     domain_file.write_text("example.com\ngoogle.com\n", encoding="utf-8")
 
     captured = {}
 
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         captured["targets"] = targets
         return {
             "targets": targets,
@@ -18983,11 +18985,11 @@ def test_stale_file_option(tmp_path, monkeypatch) -> None:
     assert "google.com" in captured["targets"]
 
 
-def test_stale_timeout_option(monkeypatch) -> None:
+def test_stale_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --timeout option pass-through."""
     captured = {}
 
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         captured["timeout"] = timeout
         return {
             "targets": targets,
@@ -19019,11 +19021,11 @@ def test_stale_timeout_option(monkeypatch) -> None:
     assert captured["timeout"] == 5.0
 
 
-def test_stale_workers_option(monkeypatch) -> None:
+def test_stale_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --workers option pass-through."""
     captured = {}
 
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         captured["max_workers"] = max_workers
         return {
             "targets": targets,
@@ -19055,9 +19057,9 @@ def test_stale_workers_option(monkeypatch) -> None:
     assert captured["max_workers"] == 100
 
 
-def test_stale_out_option_json(tmp_path, monkeypatch) -> None:
+def test_stale_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --out option writing JSON to file."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19093,9 +19095,9 @@ def test_stale_out_option_json(tmp_path, monkeypatch) -> None:
     assert "Report written to" in result.output
 
 
-def test_stale_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_stale_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --out option writing Markdown to file."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19131,9 +19133,9 @@ def test_stale_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "Report written to" in result.output
 
 
-def test_stale_default_format_is_json(monkeypatch) -> None:
+def test_stale_default_format_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that default format is JSON when --format not specified."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19163,9 +19165,9 @@ def test_stale_help_shows_output_format() -> None:
     assert "csv" in result.output
 
 
-def test_stale_output_format_csv(monkeypatch) -> None:
+def test_stale_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --output-format csv produces correct CSV output."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19213,9 +19215,9 @@ def test_stale_output_format_csv(monkeypatch) -> None:
     assert "true" in lines[1]
 
 
-def test_stale_out_option_csv(tmp_path, monkeypatch) -> None:
+def test_stale_out_option_csv(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test --output-format csv with --out writes CSV file."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19250,9 +19252,9 @@ def test_stale_out_option_csv(tmp_path, monkeypatch) -> None:
     assert "Report written to" in result.output
 
 
-def test_stale_format_csv_alias(monkeypatch) -> None:
+def test_stale_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test deprecated --format csv alias still works."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19285,9 +19287,9 @@ def test_stale_format_csv_alias(monkeypatch) -> None:
     assert "false" in lines[1]
 
 
-def test_stale_output_format_default_is_json(monkeypatch) -> None:
+def test_stale_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test default format is JSON when neither --output-format nor --format specified."""
-    def mock_run_stale(targets, timeout=2.0, max_workers=50):
+    def mock_run_stale(targets: Any, timeout: Any=2.0, max_workers: Any=50) -> Any:
         return {
             "targets": targets,
             "total_checked": 1,
@@ -19328,8 +19330,8 @@ def test_cli_help_lists_ssh() -> None:
     assert "ssh" in result.output
 
 
-def test_ssh_offline_target_json(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "nonexistent.invalid.domain.tld",
@@ -19364,8 +19366,8 @@ def test_ssh_offline_target_json(monkeypatch) -> None:
     assert "nonexistent.invalid.domain.tld" in result.output
 
 
-def test_ssh_offline_target_markdown(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "nonexistent.invalid.domain.tld",
@@ -19399,8 +19401,8 @@ def test_ssh_offline_target_markdown(monkeypatch) -> None:
     assert "connection refused" in result.output
 
 
-def test_ssh_url_target(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19436,8 +19438,8 @@ def test_ssh_url_target(monkeypatch) -> None:
     assert parsed["port"] == 2222
 
 
-def test_ssh_port_option(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19474,8 +19476,8 @@ def test_ssh_port_option(monkeypatch) -> None:
     assert parsed["port"] == 2222
 
 
-def test_ssh_timeout_option(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_timeout_option(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19512,8 +19514,8 @@ def test_ssh_timeout_option(monkeypatch) -> None:
     assert parsed["timeout"] == 5.0
 
 
-def test_ssh_out_option_json(tmp_path, monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19555,8 +19557,8 @@ def test_ssh_out_option_json(tmp_path, monkeypatch) -> None:
     assert "Report written to" in result.output
 
 
-def test_ssh_out_option_markdown(tmp_path, monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19597,8 +19599,8 @@ def test_ssh_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "Report written to" in result.output
 
 
-def test_ssh_default_format_is_json(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_default_format_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19624,8 +19626,8 @@ def test_ssh_default_format_is_json(monkeypatch) -> None:
     assert "curve25519-sha256" in parsed["kex_algorithms"]["supported"]
 
 
-def test_ssh_output_format_csv(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19671,8 +19673,8 @@ def test_ssh_output_format_csv(monkeypatch) -> None:
     assert "weak_host_key,ssh-rsa,high" in result.output
 
 
-def test_ssh_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19728,8 +19730,8 @@ def test_ssh_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "type,algorithm,severity,description" in content
 
 
-def test_ssh_format_csv_alias(monkeypatch) -> None:
-    def mock_run_ssh(target, port=22, timeout=10.0):
+def test_ssh_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ssh(target: Any, port: Any=22, timeout: Any=10.0) -> Any:
         return {
             "target": target,
             "host": "example.com",
@@ -19781,10 +19783,10 @@ def test_cli_help_lists_s3() -> None:
     assert "s3" in result.output
 
 
-def test_s3_offline_target_json(monkeypatch) -> None:
+def test_s3_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -19812,10 +19814,10 @@ def test_s3_offline_target_json(monkeypatch) -> None:
     assert parsed["public_buckets"] == []
 
 
-def test_s3_offline_target_markdown(monkeypatch) -> None:
+def test_s3_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -19844,15 +19846,15 @@ def test_s3_offline_target_markdown(monkeypatch) -> None:
     assert "example.com" in result.output
 
 
-def test_s3_wordlist_option(tmp_path, monkeypatch) -> None:
+def test_s3_wordlist_option(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     wordlist_file = tmp_path / "buckets.txt"
     wordlist_file.write_text("mybucket\nother-bucket\n")
 
     captured = {}
 
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         captured["wordlist"] = wordlist
         captured["target"] = target
         return {
@@ -19882,12 +19884,12 @@ def test_s3_wordlist_option(tmp_path, monkeypatch) -> None:
     assert captured["wordlist"] == ["mybucket", "other-bucket"]
 
 
-def test_s3_region_option(monkeypatch) -> None:
+def test_s3_region_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         captured["region"] = region
         captured["target"] = target
         return {
@@ -19914,12 +19916,12 @@ def test_s3_region_option(monkeypatch) -> None:
     assert captured["region"] == "eu-west-1"
 
 
-def test_s3_timeout_workers_pass_through(monkeypatch) -> None:
+def test_s3_timeout_workers_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         captured["timeout"] = timeout
         captured["workers"] = max_workers
         captured["target"] = target
@@ -19963,7 +19965,7 @@ def test_s3_timeout_workers_pass_through(monkeypatch) -> None:
     assert captured["region"] == "us-west-2"
 
 
-def test_s3_unknown_region_rejected(monkeypatch) -> None:
+def test_s3_unknown_region_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unknown ``--region`` is rejected before any network work.
 
     The library silently accepts any region string and builds an endpoint
@@ -19974,7 +19976,7 @@ def test_s3_unknown_region_rejected(monkeypatch) -> None:
     """
     called = {"called": False}
 
-    def mock_run_s3(*args, **kwargs):
+    def mock_run_s3(*args: Any, **kwargs: Any) -> Any:
         called["called"] = True
         return {}
 
@@ -19988,7 +19990,7 @@ def test_s3_unknown_region_rejected(monkeypatch) -> None:
     assert called["called"] is False
 
 
-def test_s3_unknown_region_rejected_mixedcase(monkeypatch) -> None:
+def test_s3_unknown_region_rejected_mixedcase(monkeypatch: pytest.MonkeyPatch) -> None:
     """A region that is not in the known set is rejected regardless of case.
 
     Validation is case-insensitive against the known region list, so a value
@@ -19997,7 +19999,7 @@ def test_s3_unknown_region_rejected_mixedcase(monkeypatch) -> None:
     """
     called = {"called": False}
 
-    def mock_run_s3(*args, **kwargs):
+    def mock_run_s3(*args: Any, **kwargs: Any) -> Any:
         called["called"] = True
         return {}
 
@@ -20010,11 +20012,11 @@ def test_s3_unknown_region_rejected_mixedcase(monkeypatch) -> None:
     assert called["called"] is False
 
 
-def test_s3_known_region_case_insensitive(monkeypatch) -> None:
+def test_s3_known_region_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
     """A known region accepted in any case reaches the library."""
     captured = {}
 
-    def mock_run_s3(target, wordlist=None, region=None, timeout=5.0, max_workers=20):
+    def mock_run_s3(target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20) -> Any:
         captured["region"] = region
         return {
             "target": target,
@@ -20040,12 +20042,12 @@ def test_s3_known_region_case_insensitive(monkeypatch) -> None:
     assert captured["region"] == "us-east-1"
 
 
-def test_s3_region_all_option(monkeypatch) -> None:
+def test_s3_region_all_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         captured["region"] = region
         return {
             "target": target,
@@ -20071,10 +20073,10 @@ def test_s3_region_all_option(monkeypatch) -> None:
     assert captured["region"] == "all"
 
 
-def test_s3_out_option_json(tmp_path, monkeypatch) -> None:
+def test_s3_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20114,10 +20116,10 @@ def test_s3_out_option_json(tmp_path, monkeypatch) -> None:
     assert "example.com" in content
 
 
-def test_s3_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_s3_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20157,12 +20159,12 @@ def test_s3_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "S3 Bucket Enumeration Report" in content
 
 
-def test_s3_url_target(monkeypatch) -> None:
+def test_s3_url_target(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         captured["target"] = target
         return {
             "target": target,
@@ -20210,10 +20212,10 @@ def test_s3_ipv6_target_reports_invalid_bucket_names() -> None:
         assert entry["exists"] is False, entry
 
 
-def test_s3_default_format_is_json(monkeypatch) -> None:
+def test_s3_default_format_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20239,10 +20241,10 @@ def test_s3_default_format_is_json(monkeypatch) -> None:
     assert parsed["target"] == "example.com"
 
 
-def test_s3_output_format_csv(monkeypatch) -> None:
+def test_s3_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20315,10 +20317,10 @@ def test_s3_output_format_csv(monkeypatch) -> None:
     assert "True" in result.output
 
 
-def test_s3_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_s3_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20369,10 +20371,10 @@ def test_s3_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,domain,bucket,region,url,status_code,dns_resolved,exists,public,error" in content
 
 
-def test_s3_format_csv_alias(monkeypatch) -> None:
+def test_s3_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     def mock_run_s3(
-        target, wordlist=None, region=None, timeout=5.0, max_workers=20
-    ):
+        target: Any, wordlist: Any=None, region: Any=None, timeout: Any=5.0, max_workers: Any=20
+    ) -> Any:
         return {
             "target": target,
             "domain": "example.com",
@@ -20452,7 +20454,7 @@ def test_geo_help_shows_output_format() -> None:
     assert "--output-format" in result.output
 
 
-def test_geo_output_format_csv(monkeypatch) -> None:
+def test_geo_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20476,7 +20478,7 @@ def test_geo_output_format_csv(monkeypatch) -> None:
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_geo_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20503,7 +20505,7 @@ def test_geo_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,ip,country" in content
 
 
-def test_geo_format_csv_alias(monkeypatch) -> None:
+def test_geo_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20521,7 +20523,7 @@ def test_geo_format_csv_alias(monkeypatch) -> None:
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_default_is_json(monkeypatch) -> None:
+def test_geo_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20535,7 +20537,7 @@ def test_geo_output_format_default_is_json(monkeypatch) -> None:
     assert '"target": "8.8.8.8"' in result.output
 
 
-def test_geo_output_format_precedence_over_format(monkeypatch) -> None:
+def test_geo_output_format_precedence_over_format(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20549,7 +20551,7 @@ def test_geo_output_format_precedence_over_format(monkeypatch) -> None:
     assert "target,ip,country" in result.output
 
 
-def test_geo_output_format_csv_field_escaping(monkeypatch) -> None:
+def test_geo_output_format_csv_field_escaping(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20585,7 +20587,7 @@ def test_geo_output_format_csv_field_escaping(monkeypatch) -> None:
     assert '"Mountain, View"' in result.output
 
 
-def test_geo_output_format_csv_recursive_hops(monkeypatch) -> None:
+def test_geo_output_format_csv_recursive_hops(monkeypatch: pytest.MonkeyPatch) -> None:
     runner = CliRunner()
     mock_results = {
         "target": "8.8.8.8",
@@ -20688,7 +20690,7 @@ def test_geo_output_format_csv_recursive_hops(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_subdomains_output_format_csv(monkeypatch) -> None:
+def test_subdomains_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -20704,7 +20706,7 @@ def test_subdomains_output_format_csv(monkeypatch) -> None:
     assert "www,www.example.com,93.184.216.34,true" in result.output
 
 
-def test_subdomains_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_subdomains_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -20726,7 +20728,7 @@ def test_subdomains_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "subdomain,hostname,ip,resolved" in content
 
 
-def test_subdomains_format_csv_alias(monkeypatch) -> None:
+def test_subdomains_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -20741,9 +20743,9 @@ def test_subdomains_format_csv_alias(monkeypatch) -> None:
     assert "subdomain,hostname,ip,resolved" in result.output
 
 
-def test_whois_output_format_csv(monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -20764,9 +20766,9 @@ def test_whois_output_format_csv(monkeypatch) -> None:
     assert "registrar,Example Registrar" in result.output
 
 
-def test_whois_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -20789,9 +20791,9 @@ def test_whois_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "registrar,Example Registrar" in content
 
 
-def test_whois_format_csv_alias(monkeypatch) -> None:
-    def mock_run_whois(target, server="whois.iana.org", port=43, timeout=5.0,
-                       recursive=False, max_depth=2):
+def test_whois_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_whois(target: Any, server: Any="whois.iana.org", port: Any=43, timeout: Any=5.0,
+                       recursive: Any=False, max_depth: Any=2) -> Any:
         return {
             "target": target,
             "server": server,
@@ -20808,7 +20810,7 @@ def test_whois_format_csv_alias(monkeypatch) -> None:
     assert "registrar,Example Registrar" in result.output
 
 
-def test_ssl_output_format_csv(monkeypatch) -> None:
+def test_ssl_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20838,7 +20840,7 @@ def test_ssl_output_format_csv(monkeypatch) -> None:
     assert "subject,CN=example.com" in result.output
 
 
-def test_ssl_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_ssl_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20862,7 +20864,7 @@ def test_ssl_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "valid,true" in content
 
 
-def test_ssl_format_csv_alias(monkeypatch) -> None:
+def test_ssl_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20880,7 +20882,7 @@ def test_ssl_format_csv_alias(monkeypatch) -> None:
     assert "valid,true" in result.output
 
 
-def test_headers_output_format_csv(monkeypatch) -> None:
+def test_headers_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20904,7 +20906,7 @@ def test_headers_output_format_csv(monkeypatch) -> None:
     assert "Content-Security-Policy,missing" in result.output
 
 
-def test_headers_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_headers_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20932,7 +20934,7 @@ def test_headers_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "X-Frame-Options,present" in content
 
 
-def test_headers_format_csv_alias(monkeypatch) -> None:
+def test_headers_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -20954,7 +20956,7 @@ def test_headers_format_csv_alias(monkeypatch) -> None:
     assert "X-Frame-Options,present" in result.output
 
 
-def test_web_output_format_csv(monkeypatch) -> None:
+def test_web_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -20983,7 +20985,7 @@ def test_web_output_format_csv(monkeypatch) -> None:
     assert "subject,CN=example.com" in result.output
 
 
-def test_web_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_web_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21005,7 +21007,7 @@ def test_web_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "X-Frame-Options,present" in content
 
 
-def test_web_format_csv_alias(monkeypatch) -> None:
+def test_web_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21020,7 +21022,7 @@ def test_web_format_csv_alias(monkeypatch) -> None:
     assert "X-Frame-Options,present" in result.output
 
 
-def test_web_offline_target_json(monkeypatch) -> None:
+def test_web_offline_target_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21044,7 +21046,7 @@ def test_web_offline_target_json(monkeypatch) -> None:
     assert parsed["security_headers"]["present_count"] == 1
 
 
-def test_web_offline_target_markdown(monkeypatch) -> None:
+def test_web_offline_target_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21070,7 +21072,7 @@ def test_web_offline_target_markdown(monkeypatch) -> None:
     assert "X-Frame-Options" in result.output
 
 
-def test_web_out_option_json(tmp_path, monkeypatch) -> None:
+def test_web_out_option_json(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21107,7 +21109,7 @@ def test_web_out_option_json(tmp_path, monkeypatch) -> None:
     assert parsed["target"] == "https://example.com"
 
 
-def test_web_out_option_markdown(tmp_path, monkeypatch) -> None:
+def test_web_out_option_markdown(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21146,7 +21148,7 @@ def test_web_out_option_markdown(tmp_path, monkeypatch) -> None:
     assert "X-Frame-Options" in content
 
 
-def test_web_output_format_precedence_over_format(monkeypatch) -> None:
+def test_web_output_format_precedence_over_format(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21176,7 +21178,7 @@ def test_web_output_format_precedence_over_format(monkeypatch) -> None:
     assert "target,https://example.com" in result.output
 
 
-def test_web_default_format_is_json(monkeypatch) -> None:
+def test_web_default_format_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "host": "example.com",
@@ -21192,7 +21194,7 @@ def test_web_default_format_is_json(monkeypatch) -> None:
     assert parsed["target"] == "https://example.com"
 
 
-def test_wifi_output_format_csv(monkeypatch) -> None:
+def test_wifi_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "platform": "Linux",
         "platform_supported": True,
@@ -21213,7 +21215,7 @@ def test_wifi_output_format_csv(monkeypatch) -> None:
     assert "TestNet" in result.output
 
 
-def test_wifi_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_wifi_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "platform": "Linux",
         "platform_supported": True,
@@ -21234,7 +21236,7 @@ def test_wifi_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "platform,Linux" in content
 
 
-def test_wifi_format_csv_alias(monkeypatch) -> None:
+def test_wifi_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "platform": "Linux",
         "platform_supported": True,
@@ -21259,7 +21261,7 @@ def test_jwt_output_format_csv() -> None:
     assert "algorithm,HS256" in result.output
 
 
-def test_jwt_output_format_csv_out(tmp_path) -> None:
+def test_jwt_output_format_csv_out(tmp_path: pathlib.Path) -> None:
     token = _make_jwt({"alg": "HS256"}, {"sub": "user1", "exp": 1800000000})
     runner = CliRunner()
     out_file = tmp_path / "jwt.csv"
@@ -21300,7 +21302,7 @@ def test_jwt_offline_markdown() -> None:
     assert "- **Subject (sub):** user1" in result.output
 
 
-def test_jwt_out_option_json(tmp_path) -> None:
+def test_jwt_out_option_json(tmp_path: pathlib.Path) -> None:
     token = _make_jwt({"alg": "HS256"}, {"sub": "user1", "exp": 1800000000})
     out_file = tmp_path / "jwt_report.json"
     runner = CliRunner()
@@ -21342,7 +21344,7 @@ def test_config_output_format_csv() -> None:
     assert "section,option,value" in result.output
 
 
-def test_config_output_format_csv_out(tmp_path) -> None:
+def test_config_output_format_csv_out(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\ncommands:\n  scan:\n    ports: common\n")
     runner = CliRunner()
@@ -21355,7 +21357,7 @@ def test_config_output_format_csv_out(tmp_path) -> None:
     assert "defaults,timeout,5.0" in content
 
 
-def test_config_format_csv_alias(tmp_path) -> None:
+def test_config_format_csv_alias(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
     runner = CliRunner()
@@ -21382,7 +21384,7 @@ def test_config_output_format_markdown() -> None:
     assert "# ethscan Configuration" in result.output
 
 
-def test_config_format_json_alias(tmp_path) -> None:
+def test_config_format_json_alias(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
     runner = CliRunner()
@@ -21392,7 +21394,7 @@ def test_config_format_json_alias(tmp_path) -> None:
     assert parsed["defaults"] == {"timeout": 5.0}
 
 
-def test_config_format_markdown_alias(tmp_path) -> None:
+def test_config_format_markdown_alias(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / "ethscan.yaml"
     cfg.write_text("defaults:\n  timeout: 5.0\n")
     runner = CliRunner()
@@ -21411,7 +21413,7 @@ def test_completion_output_format_csv() -> None:
     assert "script" in result.output
 
 
-def test_completion_output_format_csv_out(tmp_path) -> None:
+def test_completion_output_format_csv_out(tmp_path: pathlib.Path) -> None:
     runner = CliRunner()
     out_file = tmp_path / "completion.csv"
     result = runner.invoke(cli, ["completion", "--shell", "bash", "--output-format", "csv", "--out", str(out_file)])
@@ -21433,7 +21435,7 @@ def test_completion_format_csv_alias() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_fuzz_output_format_csv(monkeypatch) -> None:
+def test_fuzz_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "base_url": "https://example.com",
@@ -21453,7 +21455,7 @@ def test_fuzz_output_format_csv(monkeypatch) -> None:
     assert "https://example.com,https://example.com,/login,404,,false" in result.output
 
 
-def test_fuzz_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_fuzz_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "base_url": "https://example.com",
@@ -21471,7 +21473,7 @@ def test_fuzz_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,base_url,path,status_code,error,is_finding" in content
 
 
-def test_fuzz_format_csv_alias(monkeypatch) -> None:
+def test_fuzz_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "base_url": "https://example.com",
@@ -21486,7 +21488,7 @@ def test_fuzz_format_csv_alias(monkeypatch) -> None:
     assert "target,base_url,path,status_code,error,is_finding" in result.output
 
 
-def test_fuzz_output_format_json(monkeypatch) -> None:
+def test_fuzz_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "base_url": "https://example.com",
@@ -21506,7 +21508,7 @@ def test_fuzz_output_format_json(monkeypatch) -> None:
     assert '/admin' in result.output
 
 
-def test_fuzz_output_format_markdown(monkeypatch) -> None:
+def test_fuzz_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "base_url": "https://example.com",
@@ -21529,11 +21531,11 @@ def test_fuzz_output_format_markdown(monkeypatch) -> None:
     assert "| /login | 404 |" in result.output
 
 
-def test_fuzz_workers_option(monkeypatch) -> None:
+def test_fuzz_workers_option(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that --workers option passes workers parameter to run_fuzz."""
     captured = {}
 
-    def mock_run_fuzz(target, wordlist, timeout, workers):
+    def mock_run_fuzz(target: Any, wordlist: Any, timeout: Any, workers: Any) -> Any:
         captured["workers"] = workers
         return {
             "target": target,
@@ -21553,11 +21555,11 @@ def test_fuzz_workers_option(monkeypatch) -> None:
     assert captured.get("workers") == 10
 
 
-def test_fuzz_workers_default(monkeypatch) -> None:
+def test_fuzz_workers_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test that workers defaults to 1 when not specified."""
     captured = {}
 
-    def mock_run_fuzz(target, wordlist, timeout, workers):
+    def mock_run_fuzz(target: Any, wordlist: Any, timeout: Any, workers: Any) -> Any:
         captured["workers"] = workers
         return {
             "target": target,
@@ -21583,7 +21585,7 @@ def test_fuzz_help_shows_workers() -> None:
     assert "concurrent workers" in result.output.lower()
 
 
-def test_resolve_output_format_csv(monkeypatch) -> None:
+def test_resolve_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "normalized": "example.com",
@@ -21601,7 +21603,7 @@ def test_resolve_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,A,93.184.216.34" in result.output
 
 
-def test_resolve_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_resolve_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "normalized": "example.com",
@@ -21617,7 +21619,7 @@ def test_resolve_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,normalized,record_type,record_value" in content
 
 
-def test_resolve_format_csv_alias(monkeypatch) -> None:
+def test_resolve_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "normalized": "example.com",
@@ -21630,7 +21632,7 @@ def test_resolve_format_csv_alias(monkeypatch) -> None:
     assert "target,normalized,record_type,record_value" in result.output
 
 
-def test_dnsbrute_output_format_csv(monkeypatch) -> None:
+def test_dnsbrute_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -21646,7 +21648,7 @@ def test_dnsbrute_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,subdomain,www,www.example.com,93.184.216.34,,true,,,,,," in result.output
 
 
-def test_dnsbrute_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_dnsbrute_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -21664,7 +21666,7 @@ def test_dnsbrute_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,domain,record_type,subdomain,hostname,a_records,aaaa_records,resolved,nameserver,zone,depth,success,error,record" in content
 
 
-def test_dnsbrute_format_csv_alias(monkeypatch) -> None:
+def test_dnsbrute_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -21679,7 +21681,7 @@ def test_dnsbrute_format_csv_alias(monkeypatch) -> None:
     assert "target,domain,record_type,subdomain,hostname,a_records,aaaa_records,resolved,nameserver,zone,depth,success,error,record" in result.output
 
 
-def test_dnsbrute_output_format_csv_axfr_records(monkeypatch) -> None:
+def test_dnsbrute_output_format_csv_axfr_records(monkeypatch: pytest.MonkeyPatch) -> None:
     """Test CLI CSV output includes AXFR zone-transfer records."""
     mock_results = {
         "target": "example.com",
@@ -21727,7 +21729,7 @@ def test_dnsbrute_output_format_csv_axfr_records(monkeypatch) -> None:
     assert "NS" in rows[1][13]
 
 
-def test_tls_output_format_csv(monkeypatch) -> None:
+def test_tls_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21748,7 +21750,7 @@ def test_tls_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,443,cipher,AES128-GCM-SHA256,true,TLSv1.2," in result.output
 
 
-def test_tls_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_tls_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21766,7 +21768,7 @@ def test_tls_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,host,port,probe_type,probe,supported,negotiated,error" in content
 
 
-def test_tls_format_csv_alias(monkeypatch) -> None:
+def test_tls_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21781,7 +21783,7 @@ def test_tls_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,probe_type,probe,supported,negotiated,error" in result.output
 
 
-def test_urlcheck_output_format_csv(monkeypatch) -> None:
+def test_urlcheck_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "normalized_target": "https://example.com",
@@ -21806,7 +21808,7 @@ def test_urlcheck_output_format_csv(monkeypatch) -> None:
     assert "web,header_present,X-Frame-Options" in result.output
 
 
-def test_urlcheck_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_urlcheck_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "normalized_target": "https://example.com",
@@ -21822,7 +21824,7 @@ def test_urlcheck_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "section,key,value" in content
 
 
-def test_urlcheck_format_csv_alias(monkeypatch) -> None:
+def test_urlcheck_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "https://example.com",
         "normalized_target": "https://example.com",
@@ -21835,7 +21837,7 @@ def test_urlcheck_format_csv_alias(monkeypatch) -> None:
     assert "section,key,value" in result.output
 
 
-def test_osdetect_output_format_csv(monkeypatch) -> None:
+def test_osdetect_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21852,7 +21854,7 @@ def test_osdetect_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,80,SYN,true,SYN-ACK,SYN-ACK," in result.output
 
 
-def test_osdetect_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_osdetect_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21869,7 +21871,7 @@ def test_osdetect_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,host,port,probe_type,connected,response,flags_observed,error" in content
 
 
-def test_osdetect_format_csv_alias(monkeypatch) -> None:
+def test_osdetect_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "host": "example.com",
@@ -21883,7 +21885,7 @@ def test_osdetect_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,probe_type,connected,response,flags_observed,error" in result.output
 
 
-def test_trace_output_format_csv(monkeypatch) -> None:
+def test_trace_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "hops": [
@@ -21898,7 +21900,7 @@ def test_trace_output_format_csv(monkeypatch) -> None:
     assert "example.com,1,10.0.0.1,10.0.0.1,ICMP_TTL_EXCEEDED,1.5,false" in result.output
 
 
-def test_trace_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_trace_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "example.com", "hops": []}
     monkeypatch.setattr("ethscan.cli.run_trace", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -21910,7 +21912,7 @@ def test_trace_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,hop,ip,host,response_type,rtt_ms,reached_destination" in content
 
 
-def test_trace_format_csv_alias(monkeypatch) -> None:
+def test_trace_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "example.com", "hops": []}
     monkeypatch.setattr("ethscan.cli.run_trace", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -21919,7 +21921,7 @@ def test_trace_format_csv_alias(monkeypatch) -> None:
     assert "target,hop,ip,host,response_type,rtt_ms,reached_destination" in result.output
 
 
-def test_ping_output_format_csv(monkeypatch) -> None:
+def test_ping_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "probes": [
@@ -21934,7 +21936,7 @@ def test_ping_output_format_csv(monkeypatch) -> None:
     assert "example.com,93.184.216.34,1,10.5,64,ECHO_REPLY," in result.output
 
 
-def test_ping_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_ping_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "example.com", "probes": []}
     monkeypatch.setattr("ethscan.cli.run_ping", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -21946,7 +21948,7 @@ def test_ping_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,ip,sequence,rtt_ms,ttl,response_type,error" in content
 
 
-def test_ping_format_csv_alias(monkeypatch) -> None:
+def test_ping_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "example.com", "probes": []}
     monkeypatch.setattr("ethscan.cli.run_ping", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -21955,7 +21957,7 @@ def test_ping_format_csv_alias(monkeypatch) -> None:
     assert "target,ip,sequence,rtt_ms,ttl,response_type,error" in result.output
 
 
-def test_recon_output_format_csv(monkeypatch) -> None:
+def test_recon_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -21976,7 +21978,7 @@ def test_recon_output_format_csv(monkeypatch) -> None:
     assert "dns,A,93.184.216.34" in result.output
 
 
-def test_recon_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_recon_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -21993,7 +21995,7 @@ def test_recon_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "module,field,value" in content
 
 
-def test_recon_format_csv_alias(monkeypatch) -> None:
+def test_recon_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -22007,7 +22009,7 @@ def test_recon_format_csv_alias(monkeypatch) -> None:
     assert "module,field,value" in result.output
 
 
-def test_cert_output_format_csv(monkeypatch) -> None:
+def test_cert_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -22022,7 +22024,7 @@ def test_cert_output_format_csv(monkeypatch) -> None:
     assert "example.com,example.com,93.184.216.34,www.example.com" in result.output
 
 
-def test_cert_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_cert_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results: dict[str, str | list[str] | None] = {
         "target": "example.com",
         "domain": "example.com",
@@ -22039,7 +22041,7 @@ def test_cert_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,domain,ip,subdomain" in content
 
 
-def test_cert_format_csv_alias(monkeypatch) -> None:
+def test_cert_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results: dict[str, str | list[str] | None] = {
         "target": "example.com",
         "domain": "example.com",
@@ -22060,7 +22062,7 @@ def test_hash_output_format_csv() -> None:
     assert result.exit_code == 0
 
 
-def test_hash_output_format_csv_with_passwords(tmp_path, monkeypatch) -> None:
+def test_hash_output_format_csv_with_passwords(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "algorithm": "md5",
         "results": [
@@ -22078,7 +22080,7 @@ def test_hash_output_format_csv_with_passwords(tmp_path, monkeypatch) -> None:
     assert "password,5f4dcc3b5aa765d61d8327deb882cf99,md5" in result.output
 
 
-def test_hash_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_hash_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "algorithm": "md5",
         "results": [
@@ -22098,7 +22100,7 @@ def test_hash_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "password,hash,algorithm,salt,pepper,iterations,error" in content
 
 
-def test_hash_format_csv_alias(tmp_path, monkeypatch) -> None:
+def test_hash_format_csv_alias(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "algorithm": "md5",
         "results": [
@@ -22115,7 +22117,7 @@ def test_hash_format_csv_alias(tmp_path, monkeypatch) -> None:
     assert "password,hash,algorithm,salt,pepper,iterations,error" in result.output
 
 
-def test_hash_check_output_format_csv(tmp_path, monkeypatch) -> None:
+def test_hash_check_output_format_csv(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_result = {
         "password": "password",
         "digest": "5f4dcc3b5aa765d61d8327deb882cf99",
@@ -22138,7 +22140,7 @@ def test_hash_check_output_format_csv(tmp_path, monkeypatch) -> None:
     assert "password,5f4dcc3b5aa765d61d8327deb882cf99,md5,false,false,,5f4dcc3b5aa765d61d8327deb882cf99,true," in result.output
 
 
-def test_dnssec_output_format_csv(monkeypatch) -> None:
+def test_dnssec_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -22205,7 +22207,7 @@ def test_dnssec_output_format_csv(monkeypatch) -> None:
     assert ds_row[10] == "abcdef123456"
 
 
-def test_dnssec_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_dnssec_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -22231,7 +22233,7 @@ def test_dnssec_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert dnskey_status[13] == "no response"
 
 
-def test_dnssec_format_csv_alias(monkeypatch) -> None:
+def test_dnssec_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "example.com",
         "domain": "example.com",
@@ -22246,7 +22248,7 @@ def test_dnssec_format_csv_alias(monkeypatch) -> None:
     assert "target,domain,validated,record_type,name,flags,protocol,algorithm,key_tag,digest_type,digest,count,success,error" in result.output
 
 
-def test_mac_output_format_csv(monkeypatch) -> None:
+def test_mac_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "00:1A:2B:3C:4D:5E",
         "mac": "00:1a:2b:3c:4d:5e",
@@ -22268,7 +22270,7 @@ def test_mac_output_format_csv(monkeypatch) -> None:
     assert '"Ayecom Technology Co., Ltd.",true,false,' in result.output
 
 
-def test_mac_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_mac_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "00:1A:2B:3C:4D:5E",
         "mac": "00:1a:2b:3c:4d:5e",
@@ -22291,7 +22293,7 @@ def test_mac_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,mac,oui,vendor,cached,offline_fallback,error" in content
 
 
-def test_mac_format_csv_alias(monkeypatch) -> None:
+def test_mac_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "00:1A:2B:3C:4D:5E",
         "mac": "00:1a:2b:3c:4d:5e",
@@ -22338,7 +22340,7 @@ def test_smtp_top_level_help_lists_command() -> None:
     assert "smtp" in result.output
 
 
-def test_smtp_output_format_csv(monkeypatch) -> None:
+def test_smtp_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "mail.example.com",
         "host": "mail.example.com",
@@ -22364,7 +22366,7 @@ def test_smtp_output_format_csv(monkeypatch) -> None:
     assert "admin" in result.output
 
 
-def test_smtp_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_smtp_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "mail.example.com",
         "host": "mail.example.com",
@@ -22384,7 +22386,7 @@ def test_smtp_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "admin" in content
 
 
-def test_smtp_format_csv_alias(monkeypatch) -> None:
+def test_smtp_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "mail.example.com", "host": "mail.example.com", "port": 25, "users": []}
     monkeypatch.setattr("ethscan.cli.run_smtp", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -22393,7 +22395,7 @@ def test_smtp_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,user,found,code,description" in result.output
 
 
-def test_smtp_output_format_default_is_json(monkeypatch) -> None:
+def test_smtp_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "mail.example.com", "host": "mail.example.com", "port": 25, "connected": True}
     monkeypatch.setattr("ethscan.cli.run_smtp", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -22403,7 +22405,7 @@ def test_smtp_output_format_default_is_json(monkeypatch) -> None:
     assert parsed["host"] == "mail.example.com"
 
 
-def test_smtp_output_format_markdown(monkeypatch) -> None:
+def test_smtp_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "mail.example.com",
         "host": "mail.example.com",
@@ -22425,10 +22427,10 @@ def test_smtp_output_format_markdown(monkeypatch) -> None:
     assert "mail.example.com" in result.output
 
 
-def test_smtp_output_format_csv_with_users_option(monkeypatch) -> None:
+def test_smtp_output_format_csv_with_users_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {
             "target": "mail.example.com",
@@ -22450,10 +22452,10 @@ def test_smtp_output_format_csv_with_users_option(monkeypatch) -> None:
     assert "guest" in result.output
 
 
-def test_smtp_no_relay_check_flag(monkeypatch) -> None:
+def test_smtp_no_relay_check_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "mail.example.com", "host": "mail.example.com", "port": 25, "users": []}
 
@@ -22465,10 +22467,10 @@ def test_smtp_no_relay_check_flag(monkeypatch) -> None:
     assert captured["check_starttls"] is False
 
 
-def test_smtp_port_option(monkeypatch) -> None:
+def test_smtp_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "mail.example.com", "host": "mail.example.com", "port": kwargs.get("port", 25), "users": []}
 
@@ -22513,7 +22515,7 @@ def test_ftp_top_level_help_lists_command() -> None:
     assert "ftp" in result.output
 
 
-def test_ftp_output_format_csv(monkeypatch) -> None:
+def test_ftp_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ftp.example.com",
         "host": "ftp.example.com",
@@ -22535,7 +22537,7 @@ def test_ftp_output_format_csv(monkeypatch) -> None:
     assert "true" in result.output
 
 
-def test_ftp_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_ftp_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ftp.example.com",
         "host": "ftp.example.com",
@@ -22556,7 +22558,7 @@ def test_ftp_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "ftp.example.com" in content
 
 
-def test_ftp_format_csv_alias(monkeypatch) -> None:
+def test_ftp_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ftp.example.com",
         "host": "ftp.example.com",
@@ -22573,7 +22575,7 @@ def test_ftp_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,banner,anonymous_login,anonymous_message,error" in result.output
 
 
-def test_ftp_output_format_default_is_json(monkeypatch) -> None:
+def test_ftp_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "ftp.example.com", "host": "ftp.example.com", "port": 21, "connected": True}
     monkeypatch.setattr("ethscan.cli.run_ftp", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -22583,7 +22585,7 @@ def test_ftp_output_format_default_is_json(monkeypatch) -> None:
     assert parsed["host"] == "ftp.example.com"
 
 
-def test_ftp_output_format_markdown(monkeypatch) -> None:
+def test_ftp_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ftp.example.com",
         "host": "ftp.example.com",
@@ -22603,10 +22605,10 @@ def test_ftp_output_format_markdown(monkeypatch) -> None:
     assert "ftp.example.com" in result.output
 
 
-def test_ftp_no_anonymous_check_flag(monkeypatch) -> None:
+def test_ftp_no_anonymous_check_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "ftp.example.com", "host": "ftp.example.com", "port": 21, "connected": True, "error": None}
 
@@ -22617,10 +22619,10 @@ def test_ftp_no_anonymous_check_flag(monkeypatch) -> None:
     assert captured["check_anonymous"] is False
 
 
-def test_ftp_port_option(monkeypatch) -> None:
+def test_ftp_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "ftp.example.com", "host": "ftp.example.com", "port": kwargs.get("port", 21), "connected": True, "error": None}
 
@@ -22665,7 +22667,7 @@ def test_ntp_top_level_help_lists_command() -> None:
     assert "ntp" in result.output
 
 
-def test_ntp_output_format_csv(monkeypatch) -> None:
+def test_ntp_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ntp.example.com",
         "host": "ntp.example.com",
@@ -22697,7 +22699,7 @@ def test_ntp_output_format_csv(monkeypatch) -> None:
     assert "peer" in result.output  # record_type for peer rows
 
 
-def test_ntp_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_ntp_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ntp.example.com",
         "host": "ntp.example.com",
@@ -22728,7 +22730,7 @@ def test_ntp_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "ntp.example.com" in content
 
 
-def test_ntp_format_csv_alias(monkeypatch) -> None:
+def test_ntp_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ntp.example.com",
         "host": "ntp.example.com",
@@ -22755,7 +22757,7 @@ def test_ntp_format_csv_alias(monkeypatch) -> None:
     assert "target,port,version,port_open,peer_count,record_type,peer_address,peer_port,peer_mode,peer_version" in result.output
 
 
-def test_ntp_output_format_default_is_json(monkeypatch) -> None:
+def test_ntp_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "ntp.example.com", "host": "ntp.example.com", "port": 123, "error": None}
     monkeypatch.setattr("ethscan.cli.run_ntp", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -22765,7 +22767,7 @@ def test_ntp_output_format_default_is_json(monkeypatch) -> None:
     assert parsed["host"] == "ntp.example.com"
 
 
-def test_ntp_output_format_markdown(monkeypatch) -> None:
+def test_ntp_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "ntp.example.com",
         "host": "ntp.example.com",
@@ -22817,7 +22819,7 @@ def test_ntp_output_format_markdown(monkeypatch) -> None:
     assert "Peer Count:** 3" in result.output
 
 
-def test_ntp_markdown_out_of_range_timestamp_does_not_crash(monkeypatch) -> None:
+def test_ntp_markdown_out_of_range_timestamp_does_not_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     """CLI markdown output must not crash when NTP response carries unrepresentable timestamps."""
     mock_results = {
         "target": "ntp.example.com",
@@ -22851,10 +22853,10 @@ def test_ntp_markdown_out_of_range_timestamp_does_not_crash(monkeypatch) -> None
     assert "<out-of-range" in result.output
 
 
-def test_ntp_no_monlist_check_flag(monkeypatch) -> None:
+def test_ntp_no_monlist_check_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "ntp.example.com", "host": "ntp.example.com", "port": 123, "error": None}
 
@@ -22865,10 +22867,10 @@ def test_ntp_no_monlist_check_flag(monkeypatch) -> None:
     assert captured["check_monlist"] is False
 
 
-def test_ntp_port_option(monkeypatch) -> None:
+def test_ntp_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "ntp.example.com", "host": "ntp.example.com", "port": kwargs.get("port", 123), "error": None}
 
@@ -22913,7 +22915,7 @@ def test_snmp_top_level_help_lists_command() -> None:
     assert "snmp" in result.output
 
 
-def test_snmp_output_format_csv(monkeypatch) -> None:
+def test_snmp_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "snmp.example.com",
         "host": "snmp.example.com",
@@ -22938,7 +22940,7 @@ def test_snmp_output_format_csv(monkeypatch) -> None:
     assert "Linux router 5.4.0" in result.output
 
 
-def test_snmp_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_snmp_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "snmp.example.com",
         "host": "snmp.example.com",
@@ -22965,7 +22967,7 @@ def test_snmp_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "snmp.example.com" in content
 
 
-def test_snmp_format_csv_alias(monkeypatch) -> None:
+def test_snmp_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "snmp.example.com",
         "host": "snmp.example.com",
@@ -22988,7 +22990,7 @@ def test_snmp_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,snmp_version,sys_descr" in result.output
 
 
-def test_snmp_output_format_default_is_json(monkeypatch) -> None:
+def test_snmp_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "snmp.example.com", "host": "snmp.example.com", "port": 161, "error": None}
     monkeypatch.setattr("ethscan.cli.run_snmp", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -22998,7 +23000,7 @@ def test_snmp_output_format_default_is_json(monkeypatch) -> None:
     assert parsed["host"] == "snmp.example.com"
 
 
-def test_snmp_output_format_markdown(monkeypatch) -> None:
+def test_snmp_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "snmp.example.com",
         "host": "snmp.example.com",
@@ -23026,10 +23028,10 @@ def test_snmp_output_format_markdown(monkeypatch) -> None:
     assert "Misconfiguration" in result.output
 
 
-def test_snmp_communities_option(monkeypatch) -> None:
+def test_snmp_communities_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "snmp.example.com", "host": "snmp.example.com", "port": 161, "error": None}
 
@@ -23040,10 +23042,10 @@ def test_snmp_communities_option(monkeypatch) -> None:
     assert captured["communities"] == ["public", "secret"]
 
 
-def test_snmp_port_option(monkeypatch) -> None:
+def test_snmp_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "snmp.example.com", "host": "snmp.example.com", "port": kwargs.get("port", 161), "error": None}
 
@@ -23089,7 +23091,7 @@ def test_netbios_top_level_help_lists_command() -> None:
     assert "netbios" in result.output
 
 
-def test_netbios_output_format_csv(monkeypatch) -> None:
+def test_netbios_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "192.168.1.100",
         "host": "192.168.1.100",
@@ -23119,7 +23121,7 @@ def test_netbios_output_format_csv(monkeypatch) -> None:
     assert "MYHOST" in result.output
 
 
-def test_netbios_output_format_csv_out(tmp_path, monkeypatch) -> None:
+def test_netbios_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "192.168.1.100",
         "host": "192.168.1.100",
@@ -23146,7 +23148,7 @@ def test_netbios_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "192.168.1.100" in content
 
 
-def test_netbios_format_csv_alias(monkeypatch) -> None:
+def test_netbios_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "192.168.1.100",
         "host": "192.168.1.100",
@@ -23169,7 +23171,7 @@ def test_netbios_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,mac,queried_name,queried_suffix,num_names" in result.output
 
 
-def test_netbios_output_format_default_is_json(monkeypatch) -> None:
+def test_netbios_output_format_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {"target": "192.168.1.100", "host": "192.168.1.100", "port": 137, "error": None}
     monkeypatch.setattr("ethscan.cli.run_netbios", lambda *a, **k: mock_results)
     runner = CliRunner()
@@ -23179,7 +23181,7 @@ def test_netbios_output_format_default_is_json(monkeypatch) -> None:
     assert parsed["host"] == "192.168.1.100"
 
 
-def test_netbios_output_format_markdown(monkeypatch) -> None:
+def test_netbios_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     mock_results = {
         "target": "192.168.1.100",
         "host": "192.168.1.100",
@@ -23213,10 +23215,10 @@ def test_netbios_output_format_markdown(monkeypatch) -> None:
     assert "Server:** YES" in result.output
 
 
-def test_netbios_name_option(monkeypatch) -> None:
+def test_netbios_name_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "192.168.1.100", "host": "192.168.1.100", "port": 137, "error": None}
 
@@ -23227,10 +23229,10 @@ def test_netbios_name_option(monkeypatch) -> None:
     assert captured["name"] == "WORKSTATION"
 
 
-def test_netbios_suffix_option(monkeypatch) -> None:
+def test_netbios_suffix_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "192.168.1.100", "host": "192.168.1.100", "port": 137, "error": None}
 
@@ -23241,10 +23243,10 @@ def test_netbios_suffix_option(monkeypatch) -> None:
     assert captured["suffix"] == 20
 
 
-def test_netbios_port_option(monkeypatch) -> None:
+def test_netbios_port_option(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def fake_run(*args, **kwargs):
+    def fake_run(*args: Any, **kwargs: Any) -> Any:
         captured.update(kwargs)
         return {"target": "192.168.1.100", "host": "192.168.1.100", "port": kwargs.get("port", 137), "error": None}
 
@@ -23280,8 +23282,8 @@ def test_redis_top_level_help() -> None:
     assert "redis" in result.output
 
 
-def test_redis_output_format_csv(monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23301,8 +23303,8 @@ def test_redis_output_format_csv(monkeypatch) -> None:
     assert "target,host,port,accessible" in result.output
 
 
-def test_redis_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23328,8 +23330,8 @@ def test_redis_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,host,port" in content
 
 
-def test_redis_format_csv_alias(monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23349,8 +23351,8 @@ def test_redis_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_redis_default_is_json(monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23373,8 +23375,8 @@ def test_redis_default_is_json(monkeypatch) -> None:
         raise AssertionError("Default should be JSON") from e
 
 
-def test_redis_output_format_precedence(monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23394,8 +23396,8 @@ def test_redis_output_format_precedence(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_redis_output_format_markdown(monkeypatch) -> None:
-    def mock_run_redis(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_redis_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_redis(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return {
             "target": target,
             "host": target,
@@ -23459,8 +23461,8 @@ def test_smb_top_level_help() -> None:
     assert "smb" in result.output
 
 
-def test_smb_output_format_csv(monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23470,8 +23472,8 @@ def test_smb_output_format_csv(monkeypatch) -> None:
     assert "target,host,port,accessible" in result.output
 
 
-def test_smb_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23487,8 +23489,8 @@ def test_smb_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,host,port" in content
 
 
-def test_smb_format_csv_alias(monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23498,8 +23500,8 @@ def test_smb_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_smb_default_is_json(monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23512,8 +23514,8 @@ def test_smb_default_is_json(monkeypatch) -> None:
         raise AssertionError("Default should be JSON") from e
 
 
-def test_smb_output_format_precedence(monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23523,8 +23525,8 @@ def test_smb_output_format_precedence(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_smb_output_format_markdown(monkeypatch) -> None:
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+def test_smb_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         return _smb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_smb", mock_run_smb)
@@ -23541,10 +23543,10 @@ def test_smb_output_format_markdown(monkeypatch) -> None:
     assert "- **Dialect:** NT LM 0.12" in result.output
 
 
-def test_smb_port_passed_through(monkeypatch) -> None:
+def test_smb_port_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         captured["port"] = port
         captured["target"] = target
         return _smb_mock_results(target)
@@ -23564,10 +23566,10 @@ def test_smb_help_shows_smb2() -> None:
     assert "--no-smb2" in result.output
 
 
-def test_smb_smb2_default_false(monkeypatch) -> None:
+def test_smb_smb2_default_false(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         captured["smb2"] = smb2
         return _smb_mock_results(target)
 
@@ -23578,10 +23580,10 @@ def test_smb_smb2_default_false(monkeypatch) -> None:
     assert captured["smb2"] is False
 
 
-def test_smb_smb2_flag_passed_through(monkeypatch) -> None:
+def test_smb_smb2_flag_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         captured["smb2"] = smb2
         return _smb_mock_results(target)
 
@@ -23592,10 +23594,10 @@ def test_smb_smb2_flag_passed_through(monkeypatch) -> None:
     assert captured["smb2"] is True
 
 
-def test_smb_no_smb2_flag_passed_through(monkeypatch) -> None:
+def test_smb_no_smb2_flag_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_smb(target, port=None, timeout=3.0, dialects=None, smb2=False, connector=None):
+    def mock_run_smb(target: Any, port: Any=None, timeout: Any=3.0, dialects: Any=None, smb2: Any=False, connector: Any=None) -> Any:
         captured["smb2"] = smb2
         return _smb_mock_results(target)
 
@@ -23652,8 +23654,8 @@ def test_ldap_top_level_help() -> None:
     assert "ldap" in result.output
 
 
-def test_ldap_output_format_csv(monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23663,8 +23665,8 @@ def test_ldap_output_format_csv(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_ldap_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23680,8 +23682,8 @@ def test_ldap_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "target,host,port" in content
 
 
-def test_ldap_format_csv_alias(monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23691,8 +23693,8 @@ def test_ldap_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_ldap_default_is_json(monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23705,8 +23707,8 @@ def test_ldap_default_is_json(monkeypatch) -> None:
         raise AssertionError("Default should be JSON") from e
 
 
-def test_ldap_output_format_precedence(monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23716,10 +23718,10 @@ def test_ldap_output_format_precedence(monkeypatch) -> None:
     assert "target,host,port" in result.output
 
 
-def test_ldap_port_passed_through(monkeypatch) -> None:
+def test_ldap_port_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         captured["port"] = port
         captured["target"] = target
         return _ldap_mock_results(target)
@@ -23731,10 +23733,10 @@ def test_ldap_port_passed_through(monkeypatch) -> None:
     assert captured["port"] == 10389
 
 
-def test_ldap_ldap_version_passed_through(monkeypatch) -> None:
+def test_ldap_ldap_version_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         captured["ldap_version"] = ldap_version
         return _ldap_mock_results(target)
 
@@ -23745,10 +23747,10 @@ def test_ldap_ldap_version_passed_through(monkeypatch) -> None:
     assert captured["ldap_version"] == 2
 
 
-def test_ldap_ldap_version_default_is_3(monkeypatch) -> None:
+def test_ldap_ldap_version_default_is_3(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         captured["ldap_version"] = ldap_version
         return _ldap_mock_results(target)
 
@@ -23759,10 +23761,10 @@ def test_ldap_ldap_version_default_is_3(monkeypatch) -> None:
     assert captured["ldap_version"] == 3
 
 
-def test_ldap_timeout_passed_through(monkeypatch) -> None:
+def test_ldap_timeout_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         captured["timeout"] = timeout
         return _ldap_mock_results(target)
 
@@ -23773,8 +23775,8 @@ def test_ldap_timeout_passed_through(monkeypatch) -> None:
     assert captured["timeout"] == 1.5
 
 
-def test_ldap_markdown_output(monkeypatch) -> None:
-    def mock_run_ldap(target, port=None, timeout=3.0, ldap_version=3, connector=None):
+def test_ldap_markdown_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_ldap(target: Any, port: Any=None, timeout: Any=3.0, ldap_version: Any=3, connector: Any=None) -> Any:
         return _ldap_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_ldap", mock_run_ldap)
@@ -23785,7 +23787,7 @@ def test_ldap_markdown_output(monkeypatch) -> None:
     assert "## Anonymous Bind" in result.output
 
 
-def _memcached_mock_results(target):
+def _memcached_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -23830,8 +23832,8 @@ def test_memcached_top_level_help() -> None:
     assert "memcached" in result.output
 
 
-def test_memcached_output_format_csv(monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23844,8 +23846,8 @@ def test_memcached_output_format_csv(monkeypatch) -> None:
     assert "1.6.14" in lines[1]
 
 
-def test_memcached_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23861,8 +23863,8 @@ def test_memcached_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert "1.6.14" in content
 
 
-def test_memcached_format_csv_alias(monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_format_csv_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23873,8 +23875,8 @@ def test_memcached_format_csv_alias(monkeypatch) -> None:
     assert "target,host,port,accessible,version,uptime,bytes,curr_connections,cmd_get,cmd_set,get_hits,get_misses,evictions,findings,error" == lines[0].rstrip("\r")
 
 
-def test_memcached_default_is_json(monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_default_is_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23887,8 +23889,8 @@ def test_memcached_default_is_json(monkeypatch) -> None:
     assert "accessible" in result.output
 
 
-def test_memcached_output_format_precedence(monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_output_format_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23900,10 +23902,10 @@ def test_memcached_output_format_precedence(monkeypatch) -> None:
     assert "target,host,port" not in result.output
 
 
-def test_memcached_port_passed_through(monkeypatch) -> None:
+def test_memcached_port_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         called_args["target"] = target
         called_args["port"] = port
         called_args["timeout"] = timeout
@@ -23918,10 +23920,10 @@ def test_memcached_port_passed_through(monkeypatch) -> None:
     assert called_args["timeout"] == 2.0
 
 
-def test_memcached_probes_passed_through(monkeypatch) -> None:
+def test_memcached_probes_passed_through(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         called_args["probes"] = probes
         return _memcached_mock_results(target)
 
@@ -23937,8 +23939,8 @@ def test_memcached_probes_passed_through(monkeypatch) -> None:
     assert called_args["probes"] == ["version", "stats"]
 
 
-def test_memcached_markdown_output(monkeypatch) -> None:
-    def mock_run_memcached(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_memcached_markdown_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_memcached(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _memcached_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_memcached", mock_run_memcached)
@@ -23952,7 +23954,7 @@ def test_memcached_markdown_output(monkeypatch) -> None:
     assert "uptime" in result.output
 
 
-def _mysql_mock_results(target):
+def _mysql_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -23995,8 +23997,8 @@ def test_mysql_top_level_help() -> None:
     assert "mysql" in result.output
 
 
-def test_mysql_output_format_csv(monkeypatch) -> None:
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mysql_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mysql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mysql", mock_run_mysql)
@@ -24009,8 +24011,8 @@ def test_mysql_output_format_csv(monkeypatch) -> None:
     assert "8.0.28" in lines[1]
 
 
-def test_mysql_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mysql_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mysql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mysql", mock_run_mysql)
@@ -24022,8 +24024,8 @@ def test_mysql_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert out_file.read_text().strip().startswith("target,host,port,accessible")
 
 
-def test_mysql_output_format_markdown(monkeypatch) -> None:
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mysql_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mysql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mysql", mock_run_mysql)
@@ -24034,8 +24036,8 @@ def test_mysql_output_format_markdown(monkeypatch) -> None:
     assert "**Target:** example.com" in result.output
 
 
-def test_mysql_output_format_json(monkeypatch) -> None:
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mysql_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mysql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mysql", mock_run_mysql)
@@ -24045,8 +24047,8 @@ def test_mysql_output_format_json(monkeypatch) -> None:
     assert '"version": "8.0.28"' in result.output
 
 
-def test_mysql_format_alias(monkeypatch) -> None:
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mysql_format_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mysql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mysql", mock_run_mysql)
@@ -24057,10 +24059,10 @@ def test_mysql_format_alias(monkeypatch) -> None:
     assert lines[0].rstrip("\r").startswith("target,host,port,accessible")
 
 
-def test_mysql_port_pass_through(monkeypatch) -> None:
+def test_mysql_port_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["port"] = port
         return _mysql_mock_results(target)
 
@@ -24071,10 +24073,10 @@ def test_mysql_port_pass_through(monkeypatch) -> None:
     assert captured["port"] == 3307
 
 
-def test_mysql_probes_pass_through(monkeypatch) -> None:
+def test_mysql_probes_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mysql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mysql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["probes"] = probes
         return _mysql_mock_results(target)
 
@@ -24107,7 +24109,7 @@ def test_mongodb_invalid_target_is_usage_error() -> None:
         assert "Could not parse host from target" in result.output, result.output
 
 
-def _mongodb_mock_results(target):
+def _mongodb_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -24146,8 +24148,8 @@ def test_mongodb_top_level_help() -> None:
     assert "mongodb" in result.output
 
 
-def test_mongodb_output_format_csv(monkeypatch) -> None:
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mongodb_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mongodb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mongodb", mock_run_mongodb)
@@ -24160,8 +24162,8 @@ def test_mongodb_output_format_csv(monkeypatch) -> None:
     assert "5.0.12" in lines[1]
 
 
-def test_mongodb_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mongodb_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mongodb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mongodb", mock_run_mongodb)
@@ -24173,8 +24175,8 @@ def test_mongodb_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert out_file.read_text().strip().startswith("target,host,port,accessible")
 
 
-def test_mongodb_output_format_markdown(monkeypatch) -> None:
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mongodb_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mongodb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mongodb", mock_run_mongodb)
@@ -24186,8 +24188,8 @@ def test_mongodb_output_format_markdown(monkeypatch) -> None:
     assert "5.0.12" in result.output
 
 
-def test_mongodb_output_format_json(monkeypatch) -> None:
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mongodb_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mongodb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mongodb", mock_run_mongodb)
@@ -24197,8 +24199,8 @@ def test_mongodb_output_format_json(monkeypatch) -> None:
     assert '"version": "5.0.12"' in result.output
 
 
-def test_mongodb_format_alias(monkeypatch) -> None:
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mongodb_format_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mongodb_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mongodb", mock_run_mongodb)
@@ -24209,10 +24211,10 @@ def test_mongodb_format_alias(monkeypatch) -> None:
     assert lines[0].rstrip("\r").startswith("target,host,port,accessible")
 
 
-def test_mongodb_port_pass_through(monkeypatch) -> None:
+def test_mongodb_port_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["port"] = port
         return _mongodb_mock_results(target)
 
@@ -24223,10 +24225,10 @@ def test_mongodb_port_pass_through(monkeypatch) -> None:
     assert captured["port"] == 27018
 
 
-def test_mongodb_probes_pass_through(monkeypatch) -> None:
+def test_mongodb_probes_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mongodb(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mongodb(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["probes"] = probes
         return _mongodb_mock_results(target)
 
@@ -24237,7 +24239,7 @@ def test_mongodb_probes_pass_through(monkeypatch) -> None:
     assert captured["probes"] == ["buildinfo"]
 
 
-def _postgresql_mock_results(target):
+def _postgresql_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -24257,7 +24259,7 @@ def _postgresql_mock_results(target):
         "error": None,
     }
 
-def _mssql_mock_results(target):
+def _mssql_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -24280,7 +24282,7 @@ def _mssql_mock_results(target):
     }
 
 
-def _oracle_mock_results(target):
+def _oracle_mock_results(target: Any) -> Any:
     return {
         "target": target,
         "host": "example.com",
@@ -24314,8 +24316,8 @@ def test_postgresql_top_level_help() -> None:
     assert "postgresql" in result.output
 
 
-def test_postgresql_output_format_csv(monkeypatch) -> None:
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_postgresql_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _postgresql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_postgresql", mock_run_postgresql)
@@ -24328,8 +24330,8 @@ def test_postgresql_output_format_csv(monkeypatch) -> None:
     assert "16.2" in lines[1]
 
 
-def test_postgresql_output_format_csv_out(tmp_path, monkeypatch) -> None:
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_postgresql_output_format_csv_out(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _postgresql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_postgresql", mock_run_postgresql)
@@ -24341,8 +24343,8 @@ def test_postgresql_output_format_csv_out(tmp_path, monkeypatch) -> None:
     assert out_file.read_text().strip().startswith("target,host,port,accessible")
 
 
-def test_postgresql_output_format_markdown(monkeypatch) -> None:
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_postgresql_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _postgresql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_postgresql", mock_run_postgresql)
@@ -24354,8 +24356,8 @@ def test_postgresql_output_format_markdown(monkeypatch) -> None:
     assert "16.2" in result.output
 
 
-def test_postgresql_output_format_json(monkeypatch) -> None:
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_postgresql_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _postgresql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_postgresql", mock_run_postgresql)
@@ -24365,8 +24367,8 @@ def test_postgresql_output_format_json(monkeypatch) -> None:
     assert '"version": "16.2"' in result.output
 
 
-def test_postgresql_format_alias(monkeypatch) -> None:
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_postgresql_format_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _postgresql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_postgresql", mock_run_postgresql)
@@ -24377,10 +24379,10 @@ def test_postgresql_format_alias(monkeypatch) -> None:
     assert lines[0].rstrip("\r").startswith("target,host,port,accessible")
 
 
-def test_postgresql_port_pass_through(monkeypatch) -> None:
+def test_postgresql_port_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["port"] = port
         return _postgresql_mock_results(target)
 
@@ -24391,10 +24393,10 @@ def test_postgresql_port_pass_through(monkeypatch) -> None:
     assert captured["port"] == 5433
 
 
-def test_postgresql_probes_pass_through(monkeypatch) -> None:
+def test_postgresql_probes_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_postgresql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_postgresql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["probes"] = probes
         return _postgresql_mock_results(target)
 
@@ -24439,8 +24441,8 @@ def test_mssql_top_level_help() -> None:
     assert "mssql" in result.output
 
 
-def test_mssql_output_format_json(monkeypatch) -> None:
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mssql_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mssql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mssql", mock_run_mssql)
@@ -24458,8 +24460,8 @@ def test_mssql_output_format_json(monkeypatch) -> None:
     assert '"thread_id": 1234' in result.output
 
 
-def test_mssql_output_format_csv(monkeypatch) -> None:
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mssql_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mssql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mssql", mock_run_mssql)
@@ -24472,8 +24474,8 @@ def test_mssql_output_format_csv(monkeypatch) -> None:
     assert "16.0.0" in lines[1]
 
 
-def test_mssql_output_format_markdown(monkeypatch) -> None:
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mssql_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mssql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mssql", mock_run_mssql)
@@ -24498,8 +24500,8 @@ def test_mssql_output_format_markdown(monkeypatch) -> None:
     assert "- Thread ID (SPID): 1234" in result.output
 
 
-def test_mssql_output_file(monkeypatch, tmpdir) -> None:
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_mssql_output_file(monkeypatch: pytest.MonkeyPatch, tmpdir: Any) -> None:
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _mssql_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_mssql", mock_run_mssql)
@@ -24514,10 +24516,10 @@ def test_mssql_output_file(monkeypatch, tmpdir) -> None:
     assert '"target": "example.com"' in content
 
 
-def test_mssql_port_pass_through(monkeypatch) -> None:
+def test_mssql_port_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["port"] = port
         return _mssql_mock_results(target)
 
@@ -24528,10 +24530,10 @@ def test_mssql_port_pass_through(monkeypatch) -> None:
     assert captured["port"] == 1434
 
 
-def test_mssql_probes_pass_through(monkeypatch) -> None:
+def test_mssql_probes_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_mssql(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_mssql(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["probes"] = probes
         return _mssql_mock_results(target)
 
@@ -24575,8 +24577,8 @@ def test_oracle_top_level_help() -> None:
     assert "oracle" in result.output
 
 
-def test_oracle_output_format_json(monkeypatch) -> None:
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_oracle_output_format_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _oracle_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_oracle", mock_run_oracle)
@@ -24591,8 +24593,8 @@ def test_oracle_output_format_json(monkeypatch) -> None:
     assert '"version": "1007"' in result.output
 
 
-def test_oracle_output_format_csv(monkeypatch) -> None:
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_oracle_output_format_csv(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _oracle_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_oracle", mock_run_oracle)
@@ -24605,8 +24607,8 @@ def test_oracle_output_format_csv(monkeypatch) -> None:
     assert "1007" in lines[1]
 
 
-def test_oracle_output_format_markdown(monkeypatch) -> None:
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_oracle_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _oracle_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_oracle", mock_run_oracle)
@@ -24623,8 +24625,8 @@ def test_oracle_output_format_markdown(monkeypatch) -> None:
     assert "- Oracle TNS server version: 1007" in result.output
 
 
-def test_oracle_output_file(monkeypatch, tmpdir) -> None:
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_oracle_output_file(monkeypatch: pytest.MonkeyPatch, tmpdir: Any) -> None:
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _oracle_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_oracle", mock_run_oracle)
@@ -24639,8 +24641,8 @@ def test_oracle_output_file(monkeypatch, tmpdir) -> None:
     assert '"target": "example.com"' in content
 
 
-def test_oracle_format_alias(monkeypatch) -> None:
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+def test_oracle_format_alias(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         return _oracle_mock_results(target)
 
     monkeypatch.setattr("ethscan.cli.run_oracle", mock_run_oracle)
@@ -24651,10 +24653,10 @@ def test_oracle_format_alias(monkeypatch) -> None:
     assert "target,host,port,accessible,version,error" == lines[0].rstrip("\r")
 
 
-def test_oracle_port_pass_through(monkeypatch) -> None:
+def test_oracle_port_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["port"] = port
         return _oracle_mock_results(target)
 
@@ -24665,10 +24667,10 @@ def test_oracle_port_pass_through(monkeypatch) -> None:
     assert captured["port"] == 1522
 
 
-def test_oracle_probes_pass_through(monkeypatch) -> None:
+def test_oracle_probes_pass_through(monkeypatch: pytest.MonkeyPatch) -> None:
     captured = {}
 
-    def mock_run_oracle(target, port=None, timeout=3.0, probes=None, connector=None):
+    def mock_run_oracle(target: Any, port: Any=None, timeout: Any=3.0, probes: Any=None, connector: Any=None) -> Any:
         captured["probes"] = probes
         return _oracle_mock_results(target)
 
@@ -24691,7 +24693,7 @@ def test_oracle_empty_target_is_inband_error() -> None:
         assert data["host"] is None
 
 
-def test_hash_stdin_with_out_csv(tmp_path) -> None:
+def test_hash_stdin_with_out_csv(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "hash.csv"
     runner = CliRunner()
     result = runner.invoke(
@@ -24704,7 +24706,7 @@ def test_hash_stdin_with_out_csv(tmp_path) -> None:
     content = out_file.read_text()
     assert "hash,algorithm" in content
 
-def test_hash_stdin_with_out_markdown(tmp_path) -> None:
+def test_hash_stdin_with_out_markdown(tmp_path: pathlib.Path) -> None:
     out_file = tmp_path / "hash.md"
     runner = CliRunner()
     result = runner.invoke(
@@ -24715,10 +24717,10 @@ def test_hash_stdin_with_out_markdown(tmp_path) -> None:
     assert result.exit_code == 0
     assert out_file.exists()
 
-def test_cve_service_profile_override_ports(monkeypatch) -> None:
+def test_cve_service_profile_override_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["target"] = target
         called.update(kwargs)
         return {"target": target, "services": []}
@@ -24731,10 +24733,10 @@ def test_cve_service_profile_override_ports(monkeypatch) -> None:
     assert called["service_timeout"] == 0.5
     assert called["workers"] == 200
 
-def test_cve_service_profile_override_workers_only(monkeypatch) -> None:
+def test_cve_service_profile_override_workers_only(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["target"] = target
         called.update(kwargs)
         return {"target": target, "services": []}
@@ -24749,10 +24751,10 @@ def test_cve_service_profile_override_workers_only(monkeypatch) -> None:
     assert called["service_timeout"] == 0.5
     assert called["workers"] == 200
 
-def test_cve_service_profile_no_ports(monkeypatch) -> None:
+def test_cve_service_profile_no_ports(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["target"] = target
         called.update(kwargs)
         return {"target": target, "services": []}
@@ -24766,7 +24768,7 @@ def test_cve_service_profile_no_ports(monkeypatch) -> None:
     assert called["workers"] == 200
 
 
-def test_cve_profile_preserves_explicit_service_timeout_equal_to_cli_default(monkeypatch) -> None:
+def test_cve_profile_preserves_explicit_service_timeout_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """An explicit ``--service-timeout`` must survive a profile even when it
     equals the option's built-in default.
 
@@ -24777,7 +24779,7 @@ def test_cve_profile_preserves_explicit_service_timeout_equal_to_cli_default(mon
     """
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["service_timeout"] = kwargs.get("service_timeout")
         called["workers"] = kwargs.get("workers")
         return {"target": target, "services": []}
@@ -24794,11 +24796,11 @@ def test_cve_profile_preserves_explicit_service_timeout_equal_to_cli_default(mon
     assert called["workers"] == 200
 
 
-def test_cve_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch) -> None:
+def test_cve_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same regression applies to ``--workers`` and its sentinel (``50``)."""
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["service_timeout"] = kwargs.get("service_timeout")
         called["workers"] = kwargs.get("workers")
         return {"target": target, "services": []}
@@ -24815,11 +24817,11 @@ def test_cve_profile_preserves_explicit_workers_equal_to_cli_default(monkeypatch
     assert called["service_timeout"] == 0.5
 
 
-def test_cve_profile_full_preserves_explicit_service_timeout_and_workers(monkeypatch) -> None:
+def test_cve_profile_full_preserves_explicit_service_timeout_and_workers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Explicit values must win over a profile whose defaults differ."""
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["service_timeout"] = kwargs.get("service_timeout")
         called["workers"] = kwargs.get("workers")
         return {"target": target, "services": []}
@@ -24845,11 +24847,11 @@ def test_cve_profile_full_preserves_explicit_service_timeout_and_workers(monkeyp
     assert called["workers"] == 50
 
 
-def test_cve_profile_applies_defaults_when_not_explicit(monkeypatch) -> None:
+def test_cve_profile_applies_defaults_when_not_explicit(monkeypatch: pytest.MonkeyPatch) -> None:
     """Without explicit flags the profile still supplies timeout and workers."""
     called = {}
 
-    def mock_run_cve(target, **kwargs):
+    def mock_run_cve(target: Any, **kwargs: Any) -> Any:
         called["service_timeout"] = kwargs.get("service_timeout")
         called["workers"] = kwargs.get("workers")
         return {"target": target, "services": []}
@@ -24862,23 +24864,23 @@ def test_cve_profile_applies_defaults_when_not_explicit(monkeypatch) -> None:
     assert called["workers"] == 200
 
 
-def test_cve_ports_common_keyword(monkeypatch) -> None:
+def test_cve_ports_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -24907,23 +24909,23 @@ def test_cve_ports_common_keyword(monkeypatch) -> None:
     ]
 
 
-def test_cve_ports_all_keyword(monkeypatch) -> None:
+def test_cve_ports_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -24949,23 +24951,23 @@ def test_cve_ports_all_keyword(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_cve_ports_common_keyword_case_insensitive(monkeypatch) -> None:
+def test_cve_ports_common_keyword_case_insensitive(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -24991,23 +24993,23 @@ def test_cve_ports_common_keyword_case_insensitive(monkeypatch) -> None:
     assert called_args["ports"] == list(range(1, 65536))
 
 
-def test_cve_profile_with_common_keyword(monkeypatch) -> None:
+def test_cve_profile_with_common_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -25033,23 +25035,23 @@ def test_cve_profile_with_common_keyword(monkeypatch) -> None:
     assert called_args["ports"] == [21, 22, 23, 25, 53, 80, 110, 139, 143, 443, 445, 993, 995, 3306, 3389, 5432, 8080, 8443]
 
 
-def test_cve_profile_with_all_keyword(monkeypatch) -> None:
+def test_cve_profile_with_all_keyword(monkeypatch: pytest.MonkeyPatch) -> None:
     called_args = {}
 
     def mock_run_cve(
-        target,
-        services_file=None,
-        timeout=10.0,
-        service_timeout=3.0,
-        workers=50,
-        use_cache=True,
-        offline_fallback=True,
-        api_url=None,
-        severity=None,
-        min_severity=None,
-        ports=None,
-        profile=None,
-    ):
+        target: Any,
+        services_file: Any=None,
+        timeout: Any=10.0,
+        service_timeout: Any=3.0,
+        workers: Any=50,
+        use_cache: Any=True,
+        offline_fallback: Any=True,
+        api_url: Any=None,
+        severity: Any=None,
+        min_severity: Any=None,
+        ports: Any=None,
+        profile: Any=None,
+    ) -> Any:
         called_args["ports"] = ports
         return {
             "target": target,
@@ -25082,7 +25084,7 @@ def test_radix_no_cidrs_error() -> None:
     assert "at least one CIDR network is required" in result.output
 
 
-def test_config_csv_parse_error_comments_all_warning_lines(tmp_path) -> None:
+def test_config_csv_parse_error_comments_all_warning_lines(tmp_path: pathlib.Path) -> None:
     """CSV report with a parse error prefixes every warning line as a comment.
 
     YAML parse errors contain newlines; the CLI appends warnings as ``#``
@@ -25110,7 +25112,7 @@ def test_config_csv_parse_error_comments_all_warning_lines(tmp_path) -> None:
             raise AssertionError(f"unprefixed warning continuation: {line!r}")
 
 
-def test_config_init_write_error(tmp_path, monkeypatch) -> None:
+def test_config_init_write_error(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """An unusable ``--init`` path is a usage error (exit code 2).
 
     ``--init`` takes a path just like ``--out``; both delegate to
@@ -25127,7 +25129,7 @@ def test_config_init_write_error(tmp_path, monkeypatch) -> None:
     init_path = str(tmp_path / 'x.yaml')
     original_replace = os.replace
 
-    def mock_replace(src, dst):
+    def mock_replace(src: Any, dst: Any) -> Any:
         if str(dst) == init_path:
             raise OSError('disk full')
         return original_replace(src, dst)
@@ -25139,14 +25141,14 @@ def test_config_init_write_error(tmp_path, monkeypatch) -> None:
     assert "disk full" in result.output
     assert "Traceback (most recent call last)" not in result.output
 
-def test_config_out_write_error(tmp_path, monkeypatch) -> None:
+def test_config_out_write_error(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = tmp_path / 'ethscan.yaml'
     cfg.write_text('defaults:\n  timeout: 5\n')
     out_file = tmp_path / 'out.json'
     runner = CliRunner()
     original_replace = os.replace
 
-    def mock_replace(src, dst):
+    def mock_replace(src: Any, dst: Any) -> Any:
         if str(dst) == str(out_file):
             raise OSError('disk full')
         return original_replace(src, dst)
@@ -25158,7 +25160,7 @@ def test_config_out_write_error(tmp_path, monkeypatch) -> None:
     assert "disk full" in result.output
     assert "Traceback (most recent call last)" not in result.output
 
-def test_config_with_file_markdown(tmp_path) -> None:
+def test_config_with_file_markdown(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / 'ethscan.yaml'
     cfg.write_text('defaults:\n  timeout: 5\ncommands:\n  scan:\n    ports: common\n')
     runner = CliRunner()
@@ -25167,7 +25169,7 @@ def test_config_with_file_markdown(tmp_path) -> None:
     assert '| timeout | 5.0 |' in result.output or '| timeout | 5' in result.output
     assert 'scan' in result.output
 
-def test_config_markdown_command_no_overrides(tmp_path) -> None:
+def test_config_markdown_command_no_overrides(tmp_path: pathlib.Path) -> None:
     cfg = tmp_path / 'ethscan.yaml'
     cfg.write_text('defaults:\n  timeout: 5\ncommands:\n  scan: {}\n')
     runner = CliRunner()
@@ -25175,7 +25177,7 @@ def test_config_markdown_command_no_overrides(tmp_path) -> None:
     assert result.exit_code == 0
     assert 'No overrides' in result.output
 
-def test_config_markdown_includes_notes_section(tmp_path) -> None:
+def test_config_markdown_includes_notes_section(tmp_path: pathlib.Path) -> None:
     """The markdown config report ends with a Notes section explaining precedence.
 
     Regression guard: the refactor that moved formatting into
@@ -25200,8 +25202,8 @@ def test_config_markdown_notes_present_without_file() -> None:
     assert '## Notes' in result.output
     assert 'CLI arguments always take precedence over config values.' in result.output
 
-def test_completion_run_raises_value_error(monkeypatch) -> None:
-    def mock_run(*args, **kwargs):
+def test_completion_run_raises_value_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    def mock_run(*args: Any, **kwargs: Any) -> Any:
         raise ValueError("bad shell")
     monkeypatch.setattr("ethscan.cli.run_completion", mock_run)
     runner = _make_runner()
@@ -25215,7 +25217,7 @@ def test_stale_no_targets() -> None:
     assert result.exit_code == 2
     assert "at least one target must be provided" in result.output
 
-def test_hash_file_out_markdown(tmp_path) -> None:
+def test_hash_file_out_markdown(tmp_path: pathlib.Path) -> None:
     pw = tmp_path / 'p.txt'
     pw.write_text('password\n')
     out = tmp_path / 'h.md'
@@ -25224,7 +25226,7 @@ def test_hash_file_out_markdown(tmp_path) -> None:
     assert result.exit_code == 0
     assert out.exists()
 
-def test_hash_output_format_precedence_out(tmp_path) -> None:
+def test_hash_output_format_precedence_out(tmp_path: pathlib.Path) -> None:
     pw = tmp_path / 'p.txt'
     pw.write_text('password\n')
     out = tmp_path / 'h.json'
@@ -25234,7 +25236,7 @@ def test_hash_output_format_precedence_out(tmp_path) -> None:
     assert out.exists()
     assert '"passwords_hashed"' in out.read_text()
 
-def test_hash_multiple_algorithms_with_out(tmp_path) -> None:
+def test_hash_multiple_algorithms_with_out(tmp_path: pathlib.Path) -> None:
     pw = tmp_path / 'p.txt'
     pw.write_text('password\n')
     out = tmp_path / 'h.json'
@@ -25264,7 +25266,7 @@ INVALID_PORT_SPECS = (
 )
 
 
-def _assert_ports_usage_error(result, command: str) -> None:
+def _assert_ports_usage_error(result: Any, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for --ports."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -25404,11 +25406,11 @@ def test_library_modules_stay_free_of_click() -> None:
         assert "click" not in imported, f"{name} must not import click"
 
 
-def test_invalid_ports_does_not_call_the_scanner(monkeypatch) -> None:
+def test_invalid_ports_does_not_call_the_scanner(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected --ports value must abort before any scanning happens."""
     calls = []
 
-    def mock_scan_ports(*args, **kwargs):
+    def mock_scan_ports(*args: Any, **kwargs: Any) -> Any:
         calls.append((args, kwargs))
         return []
 
@@ -25433,7 +25435,7 @@ INVALID_CIDR_SPECS = (
 )
 
 
-def _assert_cidr_usage_error(result, command: str, param: str) -> None:
+def _assert_cidr_usage_error(result: Any, command: str, param: str) -> None:
     """Assert that ``result`` is a clean click usage error for a CIDR option."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -25515,7 +25517,7 @@ def test_the_four_documented_cidr_crashes_are_usage_errors() -> None:
         _assert_cidr_usage_error(result, " ".join(args), param)
 
 
-def test_invalid_cidr_in_a_cidr_file_is_a_usage_error(tmp_path) -> None:
+def test_invalid_cidr_in_a_cidr_file_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A bad CIDR inside a --cidr-file must name the --cidr-file option."""
     cidr_file = tmp_path / "cidrs.txt"
     cidr_file.write_text("192.168.1.0/24\nbogus\n", encoding="utf-8")
@@ -25580,15 +25582,15 @@ def test_validate_still_reports_invalid_cidrs_inside_its_output() -> None:
     assert "does not appear to be an IPv4 or IPv6 network" in payload["cidrs"][0]["error"]
 
 
-def test_invalid_cidr_does_not_run_the_calculation(monkeypatch) -> None:
+def test_invalid_cidr_does_not_run_the_calculation(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected CIDR value must abort before any calculation happens."""
     calls = []
 
-    def mock_run_cidr(*args, **kwargs):
+    def mock_run_cidr(*args: Any, **kwargs: Any) -> Any:
         calls.append(("cidr", args, kwargs))
         return {}
 
-    def mock_run_radix(*args, **kwargs):
+    def mock_run_radix(*args: Any, **kwargs: Any) -> Any:
         calls.append(("radix", args, kwargs))
         return {}
 
@@ -25665,7 +25667,7 @@ UNUSABLE_TARGETS = (
 )
 
 
-def _assert_target_usage_error(result, command: str) -> None:
+def _assert_target_usage_error(result: Any, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for --target."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -25758,14 +25760,14 @@ def test_probe_failure_commands_still_report_the_error_in_their_output() -> None
         )
 
 
-def test_invalid_target_does_not_start_a_probe(monkeypatch) -> None:
+def test_invalid_target_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected --target must abort before any network access happens."""
     import importlib
 
     calls = []
 
-    def make_tripwire(module_name: str, attribute: str):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(module_name: str, attribute: str) -> Any:
+        def tripwire(*args: Any, **kwargs: Any) -> Any:
             calls.append((module_name, attribute))
             raise AssertionError("a probe was started for an invalid target")
 
@@ -25883,14 +25885,14 @@ def test_a_non_numeric_port_usage_error_is_a_single_line() -> None:
     )
 
 
-def test_a_non_numeric_port_target_does_not_start_a_probe(monkeypatch) -> None:
+def test_a_non_numeric_port_target_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected target must abort before any network access happens."""
     import importlib
 
     calls = []
 
-    def make_tripwire(module_name: str, attribute: str):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(module_name: str, attribute: str) -> Any:
+        def tripwire(*args: Any, **kwargs: Any) -> Any:
             calls.append((module_name, attribute))
             raise AssertionError("a probe was started for an invalid target")
 
@@ -25927,10 +25929,10 @@ def test_probe_failure_commands_still_report_a_non_numeric_port() -> None:
         assert payload["error"] == NON_NUMERIC_PORT_MESSAGE, f"{command}: {result.output}"
 
 
-def test_s3_ignores_a_non_numeric_port(monkeypatch) -> None:
+def test_s3_ignores_a_non_numeric_port(monkeypatch: pytest.MonkeyPatch) -> None:
     """s3 never reads the port of the target, so it is unaffected."""
 
-    def mock_run_s3(*args, **kwargs):
+    def mock_run_s3(*args: Any, **kwargs: Any) -> Any:
         return {"target": "example.com", "buckets": [], "notes": []}
 
     monkeypatch.setattr("ethscan.cli.run_s3", mock_run_s3)
@@ -26052,15 +26054,15 @@ def test_probe_failure_commands_report_a_bare_non_numeric_port() -> None:
 
 
 def test_a_bare_target_with_an_out_of_range_port_does_not_start_a_probe(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A rejected target must abort before any network access happens."""
     import importlib
 
     calls = []
 
-    def make_tripwire(module_name: str, attribute: str):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(module_name: str, attribute: str) -> Any:
+        def tripwire(*args: Any, **kwargs: Any) -> Any:
             calls.append((module_name, attribute))
             raise AssertionError("a probe was started for an invalid target")
 
@@ -26180,14 +26182,14 @@ def test_the_documented_hostile_host_crashes_are_usage_errors() -> None:
         _assert_target_usage_error(result, command)
 
 
-def test_a_hostile_host_target_does_not_start_a_probe(monkeypatch) -> None:
+def test_a_hostile_host_target_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected target must abort before any network access happens."""
     import importlib
 
     calls = []
 
-    def make_tripwire(module_name: str, attribute: str):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(module_name: str, attribute: str) -> Any:
+        def tripwire(*args: Any, **kwargs: Any) -> Any:
             calls.append((module_name, attribute))
             raise AssertionError("a probe was started for an invalid target")
 
@@ -26210,7 +26212,7 @@ def test_a_hostile_host_target_does_not_start_a_probe(monkeypatch) -> None:
     assert calls == [], "no probe may start for an invalid --target value"
 
 
-def test_a_valid_host_target_is_still_accepted(monkeypatch) -> None:
+def test_a_valid_host_target_is_still_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     """A target with a usable host keeps working."""
     monkeypatch.setattr(
         "ethscan.cli.run_s3",
@@ -26316,14 +26318,14 @@ def test_the_documented_hostile_path_crashes_are_usage_errors() -> None:
         _assert_target_usage_error(result, command)
 
 
-def test_a_hostile_path_target_does_not_start_a_probe(monkeypatch) -> None:
+def test_a_hostile_path_target_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected target must abort before any network access happens."""
     import importlib
 
     calls = []
 
-    def make_tripwire(module_name: str, attribute: str):
-        def tripwire(*args, **kwargs):
+    def make_tripwire(module_name: str, attribute: str) -> Any:
+        def tripwire(*args: Any, **kwargs: Any) -> Any:
             calls.append((module_name, attribute))
             raise AssertionError("a probe was started for an invalid target")
 
@@ -26344,7 +26346,7 @@ def test_a_hostile_path_target_does_not_start_a_probe(monkeypatch) -> None:
     assert calls == [], "no probe may start for an invalid --target value"
 
 
-def test_a_valid_path_target_is_still_accepted(monkeypatch) -> None:
+def test_a_valid_path_target_is_still_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
     """A target with a usable path keeps working."""
     import ethscan.headers
     import ethscan.web
@@ -26440,7 +26442,7 @@ def _port_option_pairs() -> list[tuple[str, str]]:
     return pairs
 
 
-def _assert_port_usage_error(result, command: str) -> None:
+def _assert_port_usage_error(result: Any, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for a port option."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -26520,11 +26522,11 @@ def test_an_out_of_range_port_option_is_a_single_line_error() -> None:
         ), f"{command} {option}: {result.output}"
 
 
-def test_an_out_of_range_port_option_does_not_start_a_probe(monkeypatch) -> None:
+def test_an_out_of_range_port_option_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected port must abort before any network access happens."""
     import socket
 
-    def tripwire(*args, **kwargs):
+    def tripwire(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("a connection was started for an invalid port")
 
     monkeypatch.setattr(socket.socket, "connect", tripwire)
@@ -26540,7 +26542,7 @@ def test_an_out_of_range_port_option_does_not_start_a_probe(monkeypatch) -> None
         _assert_port_usage_error(result, f"{command} {option}")
 
 
-def test_an_out_of_range_port_in_the_config_file_is_a_usage_error(tmp_path) -> None:
+def test_an_out_of_range_port_in_the_config_file_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A port that comes from the config file is range-checked as well."""
     runner = CliRunner()
     config = tmp_path / "ethscan.yaml"
@@ -26559,7 +26561,7 @@ def test_an_out_of_range_port_in_the_config_file_is_a_usage_error(tmp_path) -> N
     assert PORT_RANGE_MESSAGE in result.output, result.output
 
 
-def _assert_config_usage_error(result, option: str, message_fragment: str) -> None:
+def _assert_config_usage_error(result: Any, option: str, message_fragment: str) -> None:
     """Assert that ``result`` is a clean click usage error for a config value."""
     assert result.exit_code == 2, (
         f"{option}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -26580,7 +26582,7 @@ def _assert_config_usage_error(result, option: str, message_fragment: str) -> No
 
 
 def test_an_out_of_range_numeric_option_in_the_config_file_is_a_usage_error(
-    tmp_path,
+    tmp_path: pathlib.Path,
 ) -> None:
     """An out-of-range int or float value from the config file is a usage error.
 
@@ -26627,15 +26629,15 @@ def test_a_valid_port_option_is_still_used_for_the_probe() -> None:
         assert payload["port"] == port, f"redis --port {port}: {result.output}"
 
 
-def test_a_valid_port_option_is_handed_to_the_probe(monkeypatch) -> None:
+def test_a_valid_port_option_is_handed_to_the_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """The value of the port option is forwarded to the probe unchanged."""
     captured = {}
 
-    def fake_ping(target, **kwargs):
+    def fake_ping(target: Any, **kwargs: Any) -> Any:
         captured["ping"] = kwargs.get("port")
         return {}
 
-    def fake_recon(target, **kwargs):
+    def fake_recon(target: Any, **kwargs: Any) -> Any:
         captured["recon"] = (kwargs.get("whois_port"), kwargs.get("trace_port"))
         return {}
 
@@ -26726,12 +26728,12 @@ def test_a_target_with_a_percent_encoded_host_is_a_usage_error() -> None:
 
 
 def test_a_target_with_a_percent_encoded_host_does_not_start_a_probe(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A rejected target must abort before any network access happens."""
     import urllib.request
 
-    def tripwire(*args, **kwargs):
+    def tripwire(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("a request was started for an invalid target")
 
     monkeypatch.setattr(urllib.request, "urlopen", tripwire)
@@ -26753,24 +26755,24 @@ def test_a_target_with_a_percent_encoded_host_does_not_start_a_probe(
 USERINFO_TARGET = "http://user:pass@example.com"
 
 
-def test_a_target_with_a_userinfo_is_not_a_traceback(monkeypatch) -> None:
+def test_a_target_with_a_userinfo_is_not_a_traceback(monkeypatch: pytest.MonkeyPatch) -> None:
     """The credentials of the target are dropped, not sent to the host."""
     import urllib.request
 
     requested = []
 
     class FakeResponse:
-        def __init__(self):
+        def __init__(self) -> None:
             self.headers = {"Server": "test"}
             self.status = 200
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             return False
 
-    def fake_urlopen(request, timeout=None):
+    def fake_urlopen(request: Any, timeout: Any=None) -> Any:
         requested.append(request.full_url)
         return FakeResponse()
 
@@ -26789,22 +26791,22 @@ def test_a_target_with_a_userinfo_is_not_a_traceback(monkeypatch) -> None:
         assert "example.com" in url, url
 
 
-def test_a_target_with_a_userinfo_reports_the_host_without_it(monkeypatch) -> None:
+def test_a_target_with_a_userinfo_reports_the_host_without_it(monkeypatch: pytest.MonkeyPatch) -> None:
     """The reported host is the host the request was sent to."""
     import urllib.request
 
     class FakeResponse:
-        def __init__(self):
+        def __init__(self) -> None:
             self.headers = {"Server": "test"}
             self.status = 200
 
-        def __enter__(self):
+        def __enter__(self) -> Any:
             return self
 
-        def __exit__(self, *args):
+        def __exit__(self, *args: Any) -> Any:
             return False
 
-    def fake_urlopen(request, timeout=None):
+    def fake_urlopen(request: Any, timeout: Any=None) -> Any:
         return FakeResponse()
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
@@ -26939,7 +26941,7 @@ def test_every_float_range_option_of_the_cli_is_range_checked() -> None:
     )
 
 
-def _assert_timeout_usage_error(result, command: str) -> None:
+def _assert_timeout_usage_error(result: Any, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for a timeout option."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n"
@@ -27138,13 +27140,13 @@ INT_OPTION_UPPER_BAD = {
 }
 
 
-def _bad_int_value(minimum, maximum):
+def _bad_int_value(minimum: Any, maximum: Any) -> Any:
     if minimum is not None:
         return str(minimum - 1)
     return str(maximum + 1)
 
 
-def _assert_int_usage_error(result, command: str) -> None:
+def _assert_int_usage_error(result: Any, command: str) -> None:
     """Assert that ``result`` is a clean click usage error for an int option."""
     assert result.exit_code == 2, (
         f"{command}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -27231,7 +27233,7 @@ def test_an_out_of_range_int_option_is_a_single_line_error() -> None:
         assert len(error_lines) == 1, f"{command} {option}: {result.output}"
 
 
-def test_an_out_of_range_workers_option_does_not_start_a_probe(monkeypatch) -> None:
+def test_an_out_of_range_workers_option_does_not_start_a_probe(monkeypatch: pytest.MonkeyPatch) -> None:
     """A rejected --workers value must abort before any network access happens.
 
     The --workers option is range-checked like every other int option, so a
@@ -27240,7 +27242,7 @@ def test_an_out_of_range_workers_option_does_not_start_a_probe(monkeypatch) -> N
     """
     import socket
 
-    def tripwire(*args, **kwargs):
+    def tripwire(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("a probe was started for an invalid --workers value")
 
     monkeypatch.setattr(socket.socket, "connect", tripwire)
@@ -27369,12 +27371,12 @@ def test_an_unparseable_url_target_is_a_usage_error_or_a_failed_probe() -> None:
 
 
 def test_a_target_with_an_unparseable_url_does_not_start_a_probe(
-    monkeypatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A refused target must abort before any network access happens."""
     import socket
 
-    def tripwire(*args, **kwargs):
+    def tripwire(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("a connection was started for an invalid target")
 
     monkeypatch.setattr(socket, "create_connection", tripwire)
@@ -27501,11 +27503,11 @@ FILE_OPTIONS = (
 )
 
 
-def _file_option_command(entry) -> tuple:
+def _file_option_command(entry: Any) -> tuple:
     return entry
 
 
-def test_a_file_option_with_a_missing_file_is_a_usage_error(tmp_path) -> None:
+def test_a_file_option_with_a_missing_file_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A file that does not exist must be refused before the command runs."""
     runner = CliRunner()
     missing = str(tmp_path / "does-not-exist.txt")
@@ -27524,7 +27526,7 @@ def test_a_file_option_with_a_missing_file_is_a_usage_error(tmp_path) -> None:
         )
 
 
-def test_a_file_option_with_a_directory_is_a_usage_error(tmp_path) -> None:
+def test_a_file_option_with_a_directory_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A directory is not a file, so it must be refused as well."""
     runner = CliRunner()
     for entry in FILE_OPTIONS:
@@ -27545,20 +27547,20 @@ def test_a_file_option_with_a_directory_is_a_usage_error(tmp_path) -> None:
 # --- A WHOIS server that cannot be reached -----------------------------------
 
 
-def test_an_unreachable_whois_server_is_reported_in_the_output(monkeypatch) -> None:
+def test_an_unreachable_whois_server_is_reported_in_the_output(monkeypatch: pytest.MonkeyPatch) -> None:
     """A syntactically valid server that cannot be reached is a failed lookup, not a crash."""
 
     class _FailingSocket:
-        def __init__(self, *args, **kwargs):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
             pass
 
-        def settimeout(self, *args, **kwargs):
+        def settimeout(self, *args: Any, **kwargs: Any) -> Any:
             pass
 
-        def connect(self, *args, **kwargs):
+        def connect(self, *args: Any, **kwargs: Any) -> Any:
             raise OSError("unreachable")
 
-        def close(self, *args, **kwargs):
+        def close(self, *args: Any, **kwargs: Any) -> Any:
             pass
 
     monkeypatch.setattr("ethscan.whois.socket.socket", _FailingSocket)
@@ -27573,11 +27575,11 @@ def test_an_unreachable_whois_server_is_reported_in_the_output(monkeypatch) -> N
     assert "Connection failed" in result.output, result.output
 
 
-def test_whois_server_rejected_at_cli(monkeypatch) -> None:
+def test_whois_server_rejected_at_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     """A malformed WHOIS --server is rejected at CLI (exit 2) before network work."""
     called = {}
 
-    def mock_run_whois(*args, **kwargs):
+    def mock_run_whois(*args: Any, **kwargs: Any) -> Any:
         called["called"] = True
         return {}
 
@@ -27630,7 +27632,7 @@ def test_an_over_long_nameserver_is_not_a_traceback() -> None:
 # file. Only a path that still cannot be written after that is a usage error.
 
 
-def test_an_unusable_output_path_is_a_usage_error(tmp_path) -> None:
+def test_an_unusable_output_path_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """An output path that cannot be written must be refused cleanly."""
     runner = CliRunner()
     unusable = (
@@ -27655,7 +27657,7 @@ def test_an_unusable_output_path_is_a_usage_error(tmp_path) -> None:
             )
 
 
-def test_an_output_path_with_a_missing_parent_dir_is_created(tmp_path) -> None:
+def test_an_output_path_with_a_missing_parent_dir_is_created(tmp_path: pathlib.Path) -> None:
     """A --out path whose directory does not exist is created, not refused.
 
     This is the same contract ``config --init`` already honours: a path the
@@ -27677,7 +27679,7 @@ def test_an_output_path_with_a_missing_parent_dir_is_created(tmp_path) -> None:
         out_file.unlink()
 
 
-def test_a_writable_output_path_still_writes_the_report(tmp_path) -> None:
+def test_a_writable_output_path_still_writes_the_report(tmp_path: pathlib.Path) -> None:
     """A usable output path keeps working."""
     runner = CliRunner()
     out_file = tmp_path / "report.json"
@@ -27708,7 +27710,7 @@ JSON_FILE_OPTIONS = (
 )
 
 
-def test_a_json_file_that_is_not_json_is_a_usage_error(tmp_path) -> None:
+def test_a_json_file_that_is_not_json_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A JSON file that cannot be parsed must be refused cleanly."""
     runner = CliRunner()
     path = tmp_path / "broken.json"
@@ -27726,7 +27728,7 @@ def test_a_json_file_that_is_not_json_is_a_usage_error(tmp_path) -> None:
         )
 
 
-def test_a_json_file_that_is_not_an_object_is_a_usage_error(tmp_path) -> None:
+def test_a_json_file_that_is_not_an_object_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A JSON file that does not hold an object must be refused cleanly."""
     runner = CliRunner()
     path = tmp_path / "list.json"
@@ -27744,7 +27746,7 @@ def test_a_json_file_that_is_not_an_object_is_a_usage_error(tmp_path) -> None:
         )
 
 
-def test_a_json_file_with_bytes_that_are_not_utf8_is_a_usage_error(tmp_path) -> None:
+def test_a_json_file_with_bytes_that_are_not_utf8_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A JSON file with a stray byte must be refused cleanly."""
     runner = CliRunner()
     path = tmp_path / "binary.json"
@@ -27759,7 +27761,7 @@ def test_a_json_file_with_bytes_that_are_not_utf8_is_a_usage_error(tmp_path) -> 
         )
 
 
-def test_an_xml_file_that_is_not_xml_is_a_usage_error(tmp_path) -> None:
+def test_an_xml_file_that_is_not_xml_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """An Nmap XML file that cannot be parsed must be refused cleanly."""
     runner = CliRunner()
     path = tmp_path / "scan.xml"
@@ -27770,7 +27772,7 @@ def test_an_xml_file_that_is_not_xml_is_a_usage_error(tmp_path) -> None:
     assert "Traceback (most recent call last)" not in result.output, result.output
 
 
-def test_a_credential_file_that_is_not_utf8_is_a_usage_error(tmp_path) -> None:
+def test_a_credential_file_that_is_not_utf8_is_a_usage_error(tmp_path: pathlib.Path) -> None:
     """A credential file that is not UTF-8 must be refused cleanly.
 
     The credentials of such a file cannot be read without changing them, so
@@ -27795,7 +27797,7 @@ def test_a_credential_file_that_is_not_utf8_is_a_usage_error(tmp_path) -> None:
         )
 
 
-def test_a_wordlist_that_is_not_utf8_is_still_read(tmp_path) -> None:
+def test_a_wordlist_that_is_not_utf8_is_still_read(tmp_path: pathlib.Path) -> None:
     """A wordlist with a stray byte is read as far as it can be read."""
     runner = CliRunner()
     path = tmp_path / "wordlist.txt"
@@ -27820,7 +27822,7 @@ def test_a_standard_input_that_is_not_utf8_is_read_leniently() -> None:
         )
 
 
-def test_cli_hash_config_list_passwords(tmp_path) -> None:
+def test_cli_hash_config_list_passwords(tmp_path: pathlib.Path) -> None:
     """A config list value for a multiple option exercises _config_value_text's list branch."""
     config_file = tmp_path / "ethscan.yaml"
     config_file.write_text("defaults:\n  passwords:\n    - foo\n    - bar\n")
@@ -27950,7 +27952,7 @@ def test_every_choice_option_of_the_cli_is_enumerated() -> None:
     assert checked == 128, f"expected 128 Choice options, found {checked}"
 
 
-def _assert_choice_usage_error(result, label: str) -> None:
+def _assert_choice_usage_error(result: Any, label: str) -> None:
     """Assert that ``result`` is a clean Click usage error for a Choice option."""
     assert result.exit_code == 2, (
         f"{label}: expected exit code 2, got {result.exit_code}\n{result.output}"
@@ -27997,11 +27999,11 @@ def test_an_invalid_choice_value_is_a_usage_error() -> None:
         ), (
             f"{label}: wrong option named\n{result.output}"
         )
-def test_redis_unknown_probe_rejected(monkeypatch) -> None:
+def test_redis_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unknown probe is rejected at the CLI boundary (exit 2, no recon)."""
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28013,11 +28015,11 @@ def test_redis_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_redis_mixed_unknown_probe_rejected(monkeypatch) -> None:
+def test_redis_mixed_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mixed known/unknown probes are rejected before any recon work."""
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28029,10 +28031,10 @@ def test_redis_mixed_unknown_probe_rejected(monkeypatch) -> None:
     assert "Unknown probes: bogus" in result.output
     assert called["ran"] is False
 
-def test_memcached_unknown_probe_rejected(monkeypatch) -> None:
+def test_memcached_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28044,10 +28046,10 @@ def test_memcached_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_mysql_unknown_probe_rejected(monkeypatch) -> None:
+def test_mysql_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28059,10 +28061,10 @@ def test_mysql_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_mongodb_unknown_probe_rejected(monkeypatch) -> None:
+def test_mongodb_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28074,10 +28076,10 @@ def test_mongodb_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_postgresql_unknown_probe_rejected(monkeypatch) -> None:
+def test_postgresql_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28089,10 +28091,10 @@ def test_postgresql_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_mssql_unknown_probe_rejected(monkeypatch) -> None:
+def test_mssql_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28104,10 +28106,10 @@ def test_mssql_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_oracle_unknown_probe_rejected(monkeypatch) -> None:
+def test_oracle_unknown_probe_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def _fake(*args, **kwargs):
+    def _fake(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28119,10 +28121,10 @@ def test_oracle_unknown_probe_rejected(monkeypatch) -> None:
     assert called["ran"] is False
 
 
-def test_recon_geo_api_url_rejected(monkeypatch) -> None:
+def test_recon_geo_api_url_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_recon(*args, **kwargs):
+    def mock_run_recon(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28137,10 +28139,10 @@ def test_recon_geo_api_url_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_cve_api_url_rejected(monkeypatch) -> None:
+def test_cve_api_url_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_cve(*args, **kwargs):
+    def mock_run_cve(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28152,10 +28154,10 @@ def test_cve_api_url_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_mac_api_url_rejected(monkeypatch) -> None:
+def test_mac_api_url_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     called = {"ran": False}
 
-    def mock_run_mac(*args, **kwargs):
+    def mock_run_mac(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {}
 
@@ -28167,7 +28169,7 @@ def test_mac_api_url_rejected(monkeypatch) -> None:
     assert not called["ran"]
 
 
-def test_stale_rejects_bad_target_before_reading_file(tmp_path) -> None:
+def test_stale_rejects_bad_target_before_reading_file(tmp_path: pathlib.Path) -> None:
     """An unusable --target is rejected before the domains file is read.
 
     The file is deliberately present but contains bytes that would be read;
@@ -28179,7 +28181,7 @@ def test_stale_rejects_bad_target_before_reading_file(tmp_path) -> None:
     good_file.write_text("good.example\n", encoding="utf-8")
     called = {"ran": False}
 
-    def mock_run_stale(*args, **kwargs):
+    def mock_run_stale(*args: Any, **kwargs: Any) -> Any:
         called["ran"] = True
         return {"targets": [], "total_checked": 0, "stale_count": 0, "fresh_count": 0,
                 "results": [], "stale_results": [], "fresh_results": []}
