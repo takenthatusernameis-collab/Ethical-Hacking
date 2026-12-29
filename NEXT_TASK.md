@@ -8,10 +8,10 @@
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
   - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
   - All 58 `oracle_verify_*.py` scripts exit 0.
-- Independently re-confirmed first-hand this session (baseline not stale): mypy clean, ruff clean, `check_readme.py` 0 drift, all 58 oracles exit 0, focused pytest subset (677 passed), plus empirical `config --config <non-dict-yaml>` probe (in-band parse error, exit 0 — no defect). `git status --porcelain` empty.
-- The incremental `disallow-untyped-defs` batch on the next five test files was reproduced and found already clean (0 errors each):
-  - `tests/test_dns_run_property.py`, `tests/test_mongodb_branch_gaps.py`, `tests/test_osdetect_branch_gaps.py`, `tests/test_cli_cov_gaps.py`, `tests/test_urlcheck.py`.
-- Residual `--disallow-untyped-defs` errors remain only in `tests/test_cli.py` (~1276 errors in 1 file) — too large for one batch; defer. Do not enable `disallow_untyped_defs` globally (project config only enables it for `ethscan.*`).
+  - `python -m coverage report --fail-under=100` → TOTAL 100%.
+  - `python -m mypy --disallow-untyped-defs tests/` → clean (375 files; `tests/test_cli.py` has 0 errors — the optional `disallow-untyped-defs` test migration is COMPLETE, not deferred).
+- Independently re-confirmed first-hand this session (baseline not stale): mypy clean, ruff clean, `check_readme.py` 0 drift, all 58 oracles exit 0, coverage 100%, focused pytest subset (677 passed), plus empirical `config --config <non-dict-yaml>` probe (in-band parse error, exit 0 — no defect). `git status --porcelain` empty.
+- No TODO/FIXME/HACK markers in `ethscan/`; all `pytest.mark.skipif` skips are legitimate (version/POSIX/optional-dependency guarded).
 
 ## Next task
 - None pending. If future work is needed, pick a single bounded, high-value, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
