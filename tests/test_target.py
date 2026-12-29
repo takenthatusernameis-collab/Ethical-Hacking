@@ -35,6 +35,7 @@ from ethscan.target import (
     check_target_host,
     check_target_path,
     check_target_port,
+    ensure_http_url,
     format_host_header,
     normalize_host,
     parse_url,
@@ -1041,6 +1042,34 @@ def test_normalize_host_error_is_still_a_value_error() -> None:
     """Existing ``except ValueError`` handlers keep working."""
     with pytest.raises(ValueError):
         normalize_host("")
+
+
+def test_ensure_http_url_rejects_scheme_less_authority() -> None:
+    """A scheme-less URL with a host (``//example.com``) has a netloc but no
+    scheme, so the scheme check raises TargetSpecError (target.py:411)."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        ensure_http_url("//example.com")
+    assert str(excinfo.value) == "Could not parse host from target '//example.com'"
+
+
+def test_ensure_http_url_error_is_still_a_value_error() -> None:
+    """Existing ``except ValueError`` handlers keep working."""
+    with pytest.raises(ValueError):
+        ensure_http_url("//example.com")
+
+
+@pytest.mark.parametrize(
+    ("url", "expected_scheme"),
+    [
+        ("http://example.com/", "http"),
+        ("https://example.com/path?q=1#frag", "https"),
+    ],
+)
+def test_ensure_http_url_accepts_http_and_https(url: str, expected_scheme: str) -> None:
+    """Well-formed http/https URLs parse and return the parsed URL."""
+    parsed = ensure_http_url(url)
+    assert parsed.scheme == expected_scheme
+    assert parsed.netloc == "example.com"
 
 
 @pytest.mark.parametrize(
