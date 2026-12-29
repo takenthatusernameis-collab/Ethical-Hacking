@@ -382,6 +382,41 @@ def check_target_port(target: str) -> None:
     url_port(parse_url(normalized))
 
 
+def ensure_http_url(url: str) -> ParseResult:
+    """Parse *url* and require an ``http`` or ``https`` scheme.
+
+    The HTTP clients in this package use :mod:`urllib.request`, which also
+    understands non-HTTP schemes such as ``file:``. A web target that is
+    passed as ``file:///etc/passwd`` would otherwise be read as a local file
+    instead of being rejected, so the scheme is constrained here at the
+    boundary where the URL is about to be fetched.
+
+    Args:
+        url: A URL with a scheme (for example ``https://example.com/path``).
+
+    Returns:
+        The parsed URL.
+
+    Raises:
+        TargetSpecError: If ``url`` is not a string, uses a scheme other
+            than ``http`` or ``https``, or has an empty authority.
+    """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    parsed = parse_url(url)
+    if not parsed.netloc:
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    scheme = parsed.scheme.lower()
+    if not scheme:
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    if scheme not in ("http", "https"):
+        raise TargetSpecError(
+            f"Unsupported URL scheme {parsed.scheme!r} in {url!r}; "
+            "only http and https are supported"
+        )
+    return parsed
+
+
 def normalize_host(target: str, default_scheme: str = "https://") -> str:
     """Extract a bare hostname from a target that may be a URL or host.
 

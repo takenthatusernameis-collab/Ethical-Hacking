@@ -25847,8 +25847,14 @@ NON_NUMERIC_PORT_MESSAGE = "Port could not be cast to integer value as 'notaport
 def test_a_non_numeric_port_target_is_a_usage_error() -> None:
     """A target whose port is not a number must be rejected cleanly."""
     runner = CliRunner()
+    http_commands = {"web", "headers", "urlcheck", "fuzz"}
     for command in NON_NUMERIC_PORT_COMMANDS:
-        for target in NON_NUMERIC_PORT_TARGETS:
+        targets = (
+            ("http://host:notaport", "https://host:notaport")
+            if command in http_commands
+            else NON_NUMERIC_PORT_TARGETS
+        )
+        for target in targets:
             result = runner.invoke(cli, [command, "--target", target])
             _assert_target_usage_error(result, f"{command} --target {target!r}")
             assert NON_NUMERIC_PORT_MESSAGE in result.output, result.output

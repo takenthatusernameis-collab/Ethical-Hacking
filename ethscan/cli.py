@@ -330,6 +330,7 @@ from ethscan.target import (
     TargetSpecError,
     check_target_host,
     check_target_port,
+    ensure_http_url,
     normalize_host,
 )
 from ethscan.tls import (
@@ -938,6 +939,31 @@ def _validate_enum_target(target: str) -> None:
         raise
 
 
+def _validate_http_target(target: str) -> None:
+    """Reject a ``--target`` that is not an ``http``/``https`` URL.
+
+    The web, headers, urlcheck and fuzz commands fetch the target over HTTP.
+    ``urllib.request`` also understands other schemes such as ``file:``, so
+    without this guard a target like ``file:///etc/passwd`` would be read
+    locally instead of rejected. A bare host is normalized to ``https://``
+    first, the same way the library normalizes it.
+
+    Raises:
+        TargetSpecError: If the target is not a usable http/https URL. The
+            command's ``_TargetCommand`` wrapper turns it into a click usage
+            error (exit code 2).
+    """
+    normalized = target.strip()
+    if "://" not in normalized:
+        normalized = "https://" + normalized
+    try:
+        ensure_http_url(normalized)
+    except TargetSpecError as exc:
+        if str(exc).startswith("Could not parse host from target"):
+            raise TargetSpecError(f"Could not parse host from target {target!r}") from exc
+        raise
+
+
 def _validate_s3_region(value: str | None) -> str | None:
     """Validate an ``--region`` value for the ``s3`` command.
 
@@ -1539,6 +1565,7 @@ def web(target: str, checks: str, timeout: float, fmt: str, output_fmt: str | No
             "At least one check is required (headers, info_disclosure, ssl)."
         )
 
+    _validate_http_target(target)
     results = run_web_checks(target, check_list, timeout=timeout)
 
     # --output-format takes precedence over the deprecated --format alias
@@ -1603,6 +1630,7 @@ def fuzz(
     out_path: str,
 ) -> None:
     """Run HTTP fuzzing against TARGET using a wordlist of paths."""
+    _validate_http_target(target)
     _validate_enum_target(target)
     wordlist = load_wordlist(wordlist_path) if wordlist_path else None
 
@@ -1917,6 +1945,7 @@ def whois(
 )
 def headers(target: str, timeout: float, fmt: str, output_fmt: str | None, out_path: str) -> None:
     """Run security headers check against TARGET."""
+    _validate_http_target(target)
     results = run_headers(target, timeout=timeout)
 
     # --output-format takes precedence over the deprecated --format alias
@@ -2636,6 +2665,7 @@ def urlcheck(
             "At least one check is required (headers, info_disclosure, ssl)."
         )
 
+    _validate_http_target(target)
     _validate_enum_target(target)
     wordlist = load_fuzz_wordlist(wordlist_path) if wordlist_path else None
 

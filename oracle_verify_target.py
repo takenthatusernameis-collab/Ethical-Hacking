@@ -11,6 +11,7 @@ Functions verified:
 - check_target_port
 - check_target_host
 - check_target_path
+- ensure_http_url
 - strip_userinfo
 - format_host_header
 
@@ -34,6 +35,7 @@ from ethscan.target import (
     check_target_host,
     check_target_path,
     check_target_port,
+    ensure_http_url,
     format_host_header,
     normalize_host,
     parse_url,
@@ -1218,6 +1220,119 @@ def verify_format_host_header() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def oracle_ensure_http_url(url: str) -> str:
+    """Oracle for ensure_http_url using stdlib only.
+
+    Returns "OK" for an http/https URL with a non-empty scheme and authority,
+    otherwise raises TargetSpecError. Port and host-character checks are not
+    part of this helper; the callers perform them.
+    """
+    if not isinstance(url, str):
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        raise TargetSpecError("invalid IPv6 URL") from None
+    if not parsed.netloc:
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    scheme = parsed.scheme.lower()
+    if not scheme:
+        raise TargetSpecError(f"Could not parse host from target {url!r}")
+    if scheme not in ("http", "https"):
+        raise TargetSpecError(
+            f"Unsupported URL scheme {parsed.scheme!r} in {url!r}; "
+            "only http and https are supported"
+        )
+    return "OK"
+
+
+def generate_ensure_http_url_targets() -> list[str]:
+    """Generate a hostile matrix of targets for ensure_http_url."""
+    targets = [
+        "http://example.com",
+        "https://example.com",
+        "HTTP://EXAMPLE.COM",
+        "https://example.com:8443/path?q=1#frag",
+        "http://[::1]:443",
+        "http://user:pass@example.com/path",
+        "ftp://example.com/x",
+        "file:///etc/passwd",
+        "file://localhost/tmp/x",
+        "file://127.0.0.1/tmp/x",
+        "gopher://example.com/_x",
+        "data:text/plain,hi",
+        "redis://",
+        "redis://host:6379",
+        "://no-host",
+        "http://",
+        "https://",
+        "http://[::1",
+        "http://exa mple.com",
+        "http://example.com:notaport",
+    ]
+    rng = random.Random(20261229)
+    schemes = ("http", "https", "HTTP", "ftp", "file", "gopher", "data", "redis", "ws", "")
+    hosts = (
+        "",
+        "localhost",
+        "example.com",
+        "127.0.0.1",
+        "[::1]",
+        "example.com:8080",
+        "user:pass@example.com",
+        "a b",
+        "%00.example.com",
+    )
+    ports = ("", ":80", ":443", ":8080")
+    paths = ("", "/", "/a b", "/%00")
+    for _ in range(2000):
+        scheme = rng.choice(schemes)
+        host = rng.choice(hosts)
+        port = rng.choice(ports)
+        path = rng.choice(paths)
+        if scheme:
+            targets.append(f"{scheme}://{host}{port}{path}")
+        else:
+            targets.append(f"://{host}{port}{path}")
+    return targets
+
+
+def verify_ensure_http_url() -> list[tuple[str, str, str]]:
+    """Verify ensure_http_url against a stdlib oracle.
+
+    Compares whether the helper and the oracle accept (no error) or reject
+    (TargetSpecError) each target. The helper constrains the scheme to
+    http/https and requires a non-empty authority; port and host-character
+    validation belongs to the callers, not to this helper.
+
+    Returns list of mismatches: (target, our_result, oracle_result)
+    """
+    mismatches = []
+    for url in generate_ensure_http_url_targets():
+        try:
+            ensure_http_url(url)
+            our_result = "OK"
+        except TargetSpecError:
+            our_result = "TargetSpecError"
+        except Exception as e:  # noqa: BLE001
+            mismatches.append((url, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
+            continue
+
+        try:
+            oracle_ensure_http_url(url)
+            oracle_result = "OK"
+        except TargetSpecError:
+            oracle_result = "TargetSpecError"
+        except Exception as e:  # noqa: BLE001
+            mismatches.append((url, f"EXCEPTION: {type(e).__name__}: {e}", "ORACLE_N/A"))
+            continue
+
+        if our_result != oracle_result:
+            mismatches.append((url, our_result, oracle_result))
+
+    return mismatches
+
+
 def verify_check_target_port() -> list[tuple[str, str, str]]:
     """Verify check_target_port against oracle over a string matrix.
 
@@ -1348,6 +1463,14 @@ def main() -> int:
     mismatches = verify_check_target_port()
     if mismatches:
         all_mismatches.extend([("check_target_port",) + m for m in mismatches])
+        print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
+    else:
+        print("  OK", file=sys.stderr)
+
+    print("Verifying ensure_http_url...", file=sys.stderr)
+    mismatches = verify_ensure_http_url()
+    if mismatches:
+        all_mismatches.extend([("ensure_http_url",) + m for m in mismatches])
         print(f"  FAIL: {len(mismatches)} mismatches", file=sys.stderr)
     else:
         print("  OK", file=sys.stderr)

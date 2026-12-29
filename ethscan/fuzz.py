@@ -11,7 +11,14 @@ from typing import cast
 from urllib.parse import SplitResult
 
 from ethscan.fileio import read_lines, csv_writer
-from ethscan.target import TargetSpecError, check_target_host, parse_url, strip_userinfo, url_port
+from ethscan.target import (
+    TargetSpecError,
+    check_target_host,
+    ensure_http_url,
+    parse_url,
+    strip_userinfo,
+    url_port,
+)
 
 DEFAULT_WORDLIST = [
     "/admin",
@@ -65,6 +72,7 @@ def _normalize_base_url(target: str) -> str:
     check_target_host(normalized)
     parsed = parse_url(normalized)
     url_port(cast("SplitResult", parsed))
+    ensure_http_url(normalized)
     host = parsed.hostname or ""
     if not host:  # pragma: no branch - defensive guard
         raise TargetSpecError(f"Could not parse host from target {target!r}")
@@ -88,7 +96,11 @@ def fuzz_path(base_url: str, path: str, timeout: float = 5.0) -> dict[str, objec
 
     Returns:
         Dict with path, status_code, and error (if any).
+
+    Raises:
+        TargetSpecError: If ``base_url`` is not an ``http`` or ``https`` URL.
     """
+    ensure_http_url(base_url)
     url = _join_url(base_url, path)
     request = urllib.request.Request(url, method="GET")
     try:

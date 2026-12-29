@@ -18,6 +18,7 @@ from ethscan.target import (
     TargetSpecError,
     check_target_host,
     check_target_path,
+    ensure_http_url,
     parse_url,
     strip_userinfo,
     url_port,
@@ -184,7 +185,13 @@ def fetch_headers(target: str, timeout: float = 5.0) -> FetchedHeaders:
         be reached has no headers; the reason is in ``error``. ``status`` is
         the HTTP status code of the response (on success and on ``HTTPError``)
         and is ``None`` when no response was received.
+
+    Raises:
+        TargetSpecError: If ``target`` is not an ``http`` or ``https`` URL.
+            Other schemes (for example ``file:``) are rejected so a web
+            target cannot be turned into a local file read.
     """
+    ensure_http_url(target)
     try:
         request = urllib.request.Request(strip_userinfo(target), method="HEAD")
         with urllib.request.urlopen(request, timeout=timeout) as response:
