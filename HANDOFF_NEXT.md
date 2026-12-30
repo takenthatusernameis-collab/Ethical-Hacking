@@ -1,36 +1,35 @@
 # Handoff — repository fully green, no pending task
 
 ## State
-- HEAD: `e8ada6d` (Wed Dec 30 2026 — `check_readme.py` refactor + new `tests/test_check_readme_script.py`, committed). Branch `main` up to date with `origin/main`; working tree clean.
-- `--disallow-any-generics`: 0 errors (durably enforced in `pyproject.toml`).
-- `--disallow-subclassing-any`: **0 errors**, durably enforced by `[tool.mypy]` (`disallow_subclassing_any = true`, committed in `daae8a3`).
-- `check_untyped_defs = true` and `strict_equality = true` enabled under `[tool.mypy]`.
-- Full gate verified first-hand at true HEAD `e8ada6d` (this session): all green. The prior HANDOFF_NEXT.md/NEXT_TASK.md referenced a different lineage HEAD (`aaf4da7`/`0fac90f` not present in this repo) — reconciled below.
+- HEAD: `8a851a9` (Wed Dec 30 2026 — handoff/docs-only commit on top of `e8ada6d`, the last substantive commit: `check_readme.py` refactor + new `tests/test_check_readme_script.py`). Branch `main` up to date with `origin/main`.
+- Full gate verified first-hand at this HEAD this session:
+  - `python -m pytest -q` → 75399 passed, 147 skipped, 0 failed (~10m47s, exit 0).
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
+  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 source files (project config: `disallow_untyped_defs`, `check_untyped_defs`, `strict_equality`, `disallow_subclassing_any`, `warn_unused_ignores`).
+  - `python -m mypy --disallow-any-generics ethscan/ tests/ oracle_verify_*.py` → Success, 497 files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+  - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+  - `bash scripts/verify_oracles.sh` → all 58 `oracle_verify_*.py` exit 0 (58/58, no failures).
+  - `python -m pytest tests/test_ping.py -q` → 86 passed, 0 failed (the earlier handoff note about "6 pre-existing env failures" is stale; no failures at this HEAD).
+  - Python 3.10 floor (static): all `ethscan/`+`tests/` sources parse under `feature_version=(3,10)` (0 syntax errors); the only 3.11-only typing import (`typing.NotRequired`) is in guarded try/except blocks with `type: ignore[attr-defined]`; no 3.11+ stdlib imports. Only CPython 3.14 is installed (Ubuntu 26.04; no python3.10 in apt cache, no uv/pyenv), so the floor is not execution-verified.
+- Working tree: no source/test/oracle/README/workflow changes. The only edits are the handoff/docs below, intentionally uncommitted per the controller-commits constraint.
 
-## This session (Wed Dec 30 2026)
-- Independently re-verified the true baseline rather than trusting stale handoff HEAD references.
-- `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success: no issues found in 497 source files (incl. `disallow_subclassing_any`, `check_untyped_defs`, `strict_equality`).
-- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
-- `python3 check_readme.py` → README commands: 54, CLI commands: 54, No drift, exit 0 (the just-committed `check_readme.py` refactor verified green).
-- `python -m pytest tests/test_check_readme_script.py -q` → 12 passed (new tests for the refactored script).
-- Focused pytest subset (`test_version`, `test_cidr`, `test_radix`, `test_validate`, `test_target`, `test_check_readme_script`) → 803 passed, 0 failed.
-- Probed module↔oracle coverage: all 58 non-trivial `ethscan/` modules have a matching `oracle_verify_*.py`; the 3 without (`__init__`, `__main__`, `main`) are trivial CLI delegates; `oracle_verify_netbios_helpers.py` imports `ethscan.netbios` (not an orphan). No gap.
-
-## Verified (first-hand this session)
-- mypy 497 source files clean; ruff all checks passed; check_readme 54/54, 0 drift; focused pytest 803 passed; new script tests 12 passed; all 58 `oracle_verify_*.py` exit 0 (per prior sessions).
-- `git status` clean; `git diff --check` clean.
+## This session
+- Independently re-verified the full gate at true HEAD `8a851a9` instead of trusting the prior handoff's `e8ada6d` (the diff between them is docs-only: HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md).
+- Re-checked the stale "6 pre-existing test_ping.py failures" claim: 86/86 pass.
+- No gap found.
 
 ## Remaining
-- None. Repository is fully green with no demonstrated gap.
+- None demonstrated. Repository is fully green.
 
 ## Known intentional limitations (unchanged)
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract).
 - `ethscan/cli.py:4318` unreachable defensive guard.
 - PBKDF2+NTLM unsupported; `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
-- Pre-existing env failures in `tests/test_ping.py` (6 tests, Python 3.14 `socket.timeout` read-only) — unrelated to this work.
+- Python 3.10 floor is statically consistent but not execution-verified (only 3.14 installed).
 
 ## Constraints
 - Do not modify `.github/workflows/**`.
-- Do not commit manually (controller commits); leave changes in the working tree.
+- Do not commit manually (controller commits); leave handoff/docs changes in the working tree.
 - Preserve the existing architecture and safety controls; smallest reversible change.
-- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not fabricate work or repeat verification-only sessions as progress.
+- Do not fabricate work or repeat verification-only sessions as progress. Resume only on a concrete report: reproduce it concretely, fix one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, then rerun the full gate (pytest/coverage/mypy/ruff/check_readme/oracles), preserving safety.

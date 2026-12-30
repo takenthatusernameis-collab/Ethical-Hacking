@@ -3735,3 +3735,32 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits); handoff/docs changes are left uncommitted in the working tree.
+
+# Session (Wed Dec 30 2026, full-gate re-verification at true HEAD 8a851a9; handoff reconciliation)
+
+## This session
+- No prior concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md said "none pending" but named `e8ada6d` while true HEAD was `8a851a9` (a docs-only commit on top of `e8ada6d`). Independently re-verified the full gate at true HEAD `8a851a9` rather than trusting the stale reference.
+- Re-verified first-hand:
+  - `python -m pytest -q` → 75399 passed, 147 skipped, 0 failed (~10m47s, exit 0).
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` → TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
+  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 source files (full project config incl. `disallow_untyped_defs`, `check_untyped_defs`, `strict_equality`, `disallow_subclassing_any`).
+  - `python -m mypy --disallow-any-generics ethscan/ tests/ oracle_verify_*.py` → Success, 497 files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+  - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+  - `bash scripts/verify_oracles.sh` → all 58 `oracle_verify_*.py` exit 0 (58/58, no failures).
+  - `python -m pytest tests/test_ping.py -q` → 86 passed, 0 failed — corrects the stale "6 pre-existing env failures" note in prior handoffs.
+  - Python 3.10 floor (static): all `ethscan/`+`tests/` sources parse under `feature_version=(3,10)` (0 syntax errors); `typing.NotRequired` is guarded/try-except with `type: ignore[attr-defined]`; no 3.11+ stdlib imports. Only CPython 3.14 is installed (Ubuntu 26.04; no python3.10 in apt cache, no uv/pyenv), so the floor is not execution-verified.
+- Reconciled HANDOFF_NEXT.md and NEXT_TASK.md to HEAD `8a851a9`, the verified gate evidence, and one precise optional task (execute the declared `>=3.10` floor under a real 3.10 interpreter if one can be provisioned; otherwise record the static check and stop). No source/test/oracle/README/workflow modification.
+
+## Verification
+- All gates above green first-hand at `8a851a9`; `git diff --check` clean; the only working-tree changes are the handoff/docs edits (uncommitted per the controller-commits constraint).
+
+## Blockers
+- None. (Execution-level Python 3.10 validation is unverified only because no 3.10 interpreter is installed in this environment; static checks are clean.)
+
+## Approaches already tried / ruled out
+- Another verification-only repetition was unnecessary beyond this full-gate confirmation needed to establish the true HEAD after the docs-only commit.
+- Inventing a code task / fabricating a defect: rejected — the repo is fully green with no demonstrated gap.
+
+## Next task
+- **None pending.** Repository fully green. Precise optional follow-up (only if explicitly requested or a CPython 3.10 interpreter can be provisioned): validate the declared `requires-python >=3.10` floor by execution — obtain CPython 3.10 (`uv python install 3.10`/deadsnakes/conda), install with dev extras, run focused `python3.10 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q`, then the full gate. If provisioning is impossible, do not fabricate a result; record the static 3.10 check as the evidence and stop. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun the full gate after any change.
