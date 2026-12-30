@@ -3764,3 +3764,23 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green. Precise optional follow-up (only if explicitly requested or a CPython 3.10 interpreter can be provisioned): validate the declared `requires-python >=3.10` floor by execution — obtain CPython 3.10 (`uv python install 3.10`/deadsnakes/conda), install with dev extras, run focused `python3.10 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q`, then the full gate. If provisioning is impossible, do not fabricate a result; record the static 3.10 check as the evidence and stop. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun the full gate after any change.
+
+# Session (Wed Dec 30 2026, CPython 3.10 floor + pristine-sdist full suite closed)
+
+## This session
+- Executed the prior handoff's primary task: run the full suite with branch coverage under a real CPython 3.10 interpreter (3.10.22, provisioned from the existing uv-managed interpreter) for floor gate parity. No source/test changes were needed.
+- Closed the last packaging combination: built an sdist from `git archive HEAD` (clean export, no build/ or egg-info), extracted it with nothing copied in, and ran the full suite under 3.10.
+- Verified: in-repo full suite 77884 passed / 153 skipped / 0 failed, coverage 100% (17424 stmts, 6694 branches, 0 missing); pristine-sdist full suite 77884/153/0, coverage 100% (17424/6694/0); mypy 439 files clean; ruff clean; check_readme 54/54 no drift; all 58 oracle_verify_*.py exit 0 under 3.10. The 5-test delta vs the 3.14 run (77889/148) is skip redistribution (same 78037 total), not failures.
+- Recorded results in HANDOFF_NEXT.md/NEXT_TASK.md and marked the next task "none pending." No `ethscan/`, test, oracle, README, or workflow modification. No manual commit (controller commits).
+
+## Verification
+- All gates above green first-hand at HEAD `3680cfe`; `git diff --check` clean; the only working-tree changes are the handoff/doc edits (uncommitted per the controller-commits constraint).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No failing approach; the floor gate passed on the first run. Re-proving already-green paths was avoided beyond the specific sdist+3.10 combination requested.
+
+## Next task
+- **None pending.** Optional: full gate on CPython 3.13 (3.11–3.13 not execution-checked; 3.14 is the dev/ceiling) only if explicitly requested. Otherwise resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
