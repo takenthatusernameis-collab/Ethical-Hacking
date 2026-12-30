@@ -78,7 +78,7 @@ TARGET = "127.0.0.1"
 PER_INVOCATION_TIMEOUT = 5
 
 
-def _input_file_params(cmd: Any) -> list:
+def _input_file_params(cmd: Any) -> list[Any]:
     """Return the options of a command that read a file."""
     return [p for p in cmd.params if p.name in INPUT_FILE_DESTS and p.opts]
 

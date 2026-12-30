@@ -75,7 +75,7 @@ def _run_case(runner: CliRunner, argv: list[str], env: dict[str, str]) -> tuple[
 def test_cli_hostile_sweep_no_problems(sweep_env: dict[str, str]) -> None:
     runner = CliRunner()
     rng = random.Random(99)
-    problems: list[tuple] = []
+    problems: list[tuple[Any, ...]] = []
     count = 0
     for name, cmd in sorted(cli.commands.items()):
         opts = [p for p in cmd.params if p.name != "ctx"]

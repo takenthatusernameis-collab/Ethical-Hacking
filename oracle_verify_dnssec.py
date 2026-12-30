@@ -465,9 +465,9 @@ def generate_ds_responses() -> list[tuple[bytes, str]]:
 # Verification functions
 # ──────────────────────────────────────────────────────────────────────────────
 
-def verify_get_parent_zone() -> list[tuple]:
+def verify_get_parent_zone() -> list[tuple[str, object, object]]:
     """Verify _get_parent_zone against oracle."""
-    mismatches: list[tuple] = []
+    mismatches: list[tuple[str, object, object]] = []
     domains = generate_domains()
 
     rng = random.Random(20261126)
@@ -490,9 +490,9 @@ def verify_get_parent_zone() -> list[tuple]:
     return mismatches
 
 
-def verify_parse_dns_name() -> list[tuple]:
+def verify_parse_dns_name() -> list[tuple[str, object, object]]:
     """Verify _parse_dns_name against oracle."""
-    mismatches: list[tuple] = []
+    mismatches: list[tuple[str, object, object]] = []
     test_cases = generate_dns_name_data()
 
     for data, offset in test_cases:
@@ -510,9 +510,9 @@ def verify_parse_dns_name() -> list[tuple]:
     return mismatches
 
 
-def verify_parse_dnskey_response() -> list[tuple]:
+def verify_parse_dnskey_response() -> list[tuple[str, object, object]]:
     """Verify _parse_dnskey_response against oracle."""
-    mismatches: list[tuple] = []
+    mismatches: list[tuple[str, object, object]] = []
     test_cases = generate_dnskey_responses()
 
     for data, domain in test_cases:
@@ -532,8 +532,8 @@ def verify_parse_dnskey_response() -> list[tuple]:
             mismatches.append((f"data={data!r}, domain={domain!r}", dict(our_result), dict(oracle_result)))
             continue
 
-        our_keys = cast(list, our_result.get("keys") or [])
-        oracle_keys = cast(list, oracle_result.get("keys") or [])
+        our_keys = cast(list[dict[str, object]], our_result.get("keys") or [])
+        oracle_keys = cast(list[dict[str, object]], oracle_result.get("keys") or [])
         if len(our_keys) != len(oracle_keys):
             mismatches.append((f"data={data!r}, domain={domain!r}", dict(our_result), dict(oracle_result)))
             continue
@@ -546,9 +546,9 @@ def verify_parse_dnskey_response() -> list[tuple]:
     return mismatches
 
 
-def verify_parse_ds_response() -> list[tuple]:
+def verify_parse_ds_response() -> list[tuple[str, object, object]]:
     """Verify _parse_ds_response against oracle."""
-    mismatches: list[tuple] = []
+    mismatches: list[tuple[str, object, object]] = []
     test_cases = generate_ds_responses()
 
     for data, domain in test_cases:
@@ -567,8 +567,8 @@ def verify_parse_ds_response() -> list[tuple]:
             mismatches.append((f"data={data!r}, domain={domain!r}", dict(our_result), dict(oracle_result)))
             continue
 
-        our_recs = cast(list, our_result.get("records") or [])
-        oracle_recs = cast(list, oracle_result.get("records") or [])
+        our_recs = cast(list[dict[str, object]], our_result.get("records") or [])
+        oracle_recs = cast(list[dict[str, object]], oracle_result.get("records") or [])
         if len(our_recs) != len(oracle_recs):
             mismatches.append((f"data={data!r}, domain={domain!r}", dict(our_result), dict(oracle_result)))
             continue
@@ -581,9 +581,9 @@ def verify_parse_ds_response() -> list[tuple]:
     return mismatches
 
 
-def verify_build_dns_query() -> list[tuple]:
+def verify_build_dns_query() -> list[tuple[str, object, object]]:
     """Verify _build_dns_query against the independent wire-format oracle."""
-    mismatches: list[tuple] = []
+    mismatches: list[tuple[str, object, object]] = []
     domains = [
         "example.com",
         "EXAMPLE.COM",

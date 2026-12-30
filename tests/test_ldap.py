@@ -896,7 +896,7 @@ def test_run_ldap_send_recv_tls_against_plain_listener() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _mock_results(target: str = "192.168.1.100") -> dict:
+def _mock_results(target: str = "192.168.1.100") -> dict[str, Any]:
     return {
         "target": target,
         "host": "192.168.1.100",
@@ -1105,7 +1105,7 @@ def test_parse_ldap_message_missing_message_id() -> None:
 
     # messageID tag is OCTET_STRING, not INTEGER
     content = _ber_tlv(TAG_OCTET_STRING, b"bad") + _ber_tlv(TAG_INTEGER, b"\x01")
-    result: dict[str, list] = {"entries": []}
+    result: dict[str, list[Any]] = {"entries": []}
     with pytest.raises(ValueError, match="missing messageID"):
         _parse_ldap_message(content, result)
 

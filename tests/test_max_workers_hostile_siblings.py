@@ -61,7 +61,7 @@ class _RecorderExecutor:
         type(self).last_max_workers = max_workers
 
     def submit(self, fn: Any, *args: Any, **kwargs: Any) -> Future[Any]:
-        fut: Future = Future()
+        fut: Future[Any] = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 

@@ -13,7 +13,7 @@ values and rely on this library clamp.
 from __future__ import annotations
 
 from concurrent.futures import Future
-from typing import Callable, Literal, cast
+from typing import Any, Callable, Literal, cast
 from unittest import mock
 
 import pytest
@@ -133,7 +133,7 @@ class _RecorderExecutor:
     def submit(
         self, fn: Callable[..., object], *args: object, **kwargs: object
     ) -> Future[object]:
-        fut: Future = Future()
+        fut: Future[Any] = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 

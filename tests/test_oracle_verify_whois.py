@@ -11,6 +11,8 @@ Functions verified:
 
 from __future__ import annotations
 
+from typing import Any
+
 from oracle_verify_whois import (
     verify_extract_referral_server,
     verify_parse_whois,
@@ -19,7 +21,7 @@ from oracle_verify_whois import (
 import pytest
 
 
-def _fail_on_mismatches(func_name: str, mismatches: list[tuple]) -> None:
+def _fail_on_mismatches(func_name: str, mismatches: list[tuple[Any, ...]]) -> None:
     if mismatches:
         details = "\n".join(
             f"  {func_name}({inp}) => ours={ours!r}, oracle={oracle!r}"

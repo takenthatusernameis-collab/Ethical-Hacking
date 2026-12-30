@@ -71,7 +71,7 @@ DNS_COMMANDS = frozenset({"subdomains", "subtake"})
 DNS_COMMAND_TIMEOUT = 20
 
 
-def _string_params(cmd: Any) -> list:
+def _string_params(cmd: Any) -> list[Any]:
     """Return the string-typed options of a command that have a CLI flag."""
     return [
         p

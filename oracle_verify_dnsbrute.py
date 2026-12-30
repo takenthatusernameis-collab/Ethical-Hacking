@@ -193,7 +193,7 @@ def oracle_extract_ns_records(records: list[object]) -> list[str]:
 
     Extracts NS record target hostnames from AXFR records.
     """
-    ns_names: set = set()
+    ns_names: set[str] = set()
     for record in records:
         if not isinstance(record, str):
             continue

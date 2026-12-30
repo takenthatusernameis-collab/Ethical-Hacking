@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import random
 import struct
+from typing import Any
 
 from ethscan.dnssec import _build_dns_query
 from oracle_verify_dnssec import (
@@ -29,7 +30,7 @@ from oracle_verify_dnssec import (
 import pytest
 
 
-def _fail_on_mismatches(func_name: str, mismatches: list[tuple]) -> None:
+def _fail_on_mismatches(func_name: str, mismatches: list[tuple[Any, ...]]) -> None:
     if mismatches:
         details = "\n".join(
             f"  {func_name}({inp}) => ours={ours!r}, oracle={oracle!r}"

@@ -36,7 +36,7 @@ TARGET = "127.0.0.1"
 PER_INVOCATION_TIMEOUT = 5
 
 
-def _file_params(cmd: Any) -> list:
+def _file_params(cmd: Any) -> list[Any]:
     params = []
     for p in cmd.params:
         t = type(p.type)

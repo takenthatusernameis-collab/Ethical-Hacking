@@ -27,7 +27,7 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _make_token(header: dict, payload: dict, with_sig: bool = True) -> str:
+def _make_token(header: dict[str, Any], payload: dict[str, Any], with_sig: bool = True) -> str:
     token = (
         _b64url(json.dumps(header).encode())
         + "."
