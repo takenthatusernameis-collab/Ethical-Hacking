@@ -268,6 +268,65 @@ def test_formatter_survives_hostile_report_field(
         json.loads(result)
 
 
+#: Report fields that are normally rendered as lists or collections. A hostile
+#: element in any of them (a ``None`` probe result, an ``int``, a nested
+#: container) must be stringified by the CSV formatters rather than raising
+#: ``TypeError`` on ``"; ".join(...)``, and must not crash Markdown/JSON.
+LIST_LIKE_REPORT_FIELDS: tuple[str, ...] = (
+    "target",
+    "port",
+    "hops",
+    "notes",
+    "recursive_traces",
+    "cves",
+    "certificates",
+    "results",
+    "findings",
+    "services",
+    "records",
+    "entries",
+    "items",
+    "data",
+    "error",
+)
+
+HOSTILE_LIST: list[object] = [
+    None,
+    1,
+    "x",
+    ["nested"],
+    {"a": [None, 1]},
+    b"bytes",
+    float("nan"),
+]
+
+
+@pytest.mark.parametrize(
+    "formatter",
+    SINGLE_ARG_FORMATTERS,
+    ids=[_formatter_id(f) for f in SINGLE_ARG_FORMATTERS],
+)
+@pytest.mark.parametrize("field", LIST_LIKE_REPORT_FIELDS)
+def test_formatter_survives_hostile_list_fields(
+    formatter: Formatter, field: str
+) -> None:
+    """A hostile list in any list-like report field must not crash any formatter.
+
+    Generalizes the CSV ``findings`` fix: every CSV formatter joins list
+    elements, and every formatter must tolerate a non-string element anywhere a
+    list is rendered (or re-render it as JSON), not just the ``findings`` key.
+    """
+    data = dict(_VALID_REPORT)
+    data[field] = HOSTILE_LIST
+    result = formatter(data)
+    assert isinstance(result, str), (
+        f"{_formatter_id(formatter)} returned {type(result).__name__}, not str "
+        f"for list-like field {field!r}={HOSTILE_LIST!r}"
+    )
+    if formatter.__name__.endswith("_report_json"):
+        json.loads(result)
+
+
 def test_discovery_finds_expected_formatter_modules() -> None:
     modules = {module for module, _attr, _func in _iter_module_formatters()}
     # Every command module that renders reports must be represented, plus the
