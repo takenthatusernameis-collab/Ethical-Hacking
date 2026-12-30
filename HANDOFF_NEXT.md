@@ -33,3 +33,7 @@
 - Do not commit manually (controller commits); leave handoff/docs changes in the working tree.
 - Preserve the existing architecture and safety controls; smallest reversible change.
 - Do not fabricate work or repeat verification-only sessions as progress. Resume only on a concrete report: reproduce it concretely, fix one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, then rerun the full gate (pytest/coverage/mypy/ruff/check_readme/oracles), preserving safety.
+## Session note (2026-12-30)
+- Provisioning CPython 3.10 attempted: no `uv`, `conda`, `pyenv`, or `python3.10` binary available on PATH; `/usr/bin` only has python3.14. No deadsnakes apt cache available. Provisioning not possible in this environment.
+- Static 3.10-grammar check remains the evidence (0 syntax errors; guarded 3.11-only imports; no 3.11+ stdlib imports).
+- No source/test/oracle/README changes made. Full gate not re-run (no changes since prior verified HEAD).
