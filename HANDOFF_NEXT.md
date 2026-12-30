@@ -1,33 +1,34 @@
-# Handoff — Python 3.10 floor executed green; no pending task
+# Handoff — sdist now ships check_readme.py; pristine-sdist full suite green
 
 ## State
-- HEAD: `9f7344b` (working tree has only the uncommitted handoff/doc edits below; no `ethscan/` or test changes). Controller commits; do not commit manually.
-- 3.14 baseline (verified first-hand by the prior session at `7b3ae6b`; `9f7344b` is docs-only, so no code/test delta): `pytest -q` → 77888 passed, 148 skipped, 0 failed (~7m20s); coverage TOTAL 100% (17424 stmts, 6694 branches, 0 missing); mypy/ruff/check_readme clean; all 58 oracles exit 0.
-- This session executed the declared `requires-python >=3.10` floor under a real CPython 3.10 interpreter (the one optional task left by the prior handoff). It passed; no source change was warranted.
+- HEAD: `9f7344b`; working tree has uncommitted changes to `MANIFEST.in`, `tests/test_packaging.py`, `HANDOFF_NEXT.md`, and `NEXT_TASK.md` (no `ethscan/` runtime changes). Controller commits; do not commit manually.
+- 3.14 baseline (prior session, re-verified this session after the change): `pytest -q` → **77889 passed, 148 skipped, 0 failed** (~7m34s); coverage TOTAL **100%** (17424 stmts, 6694 branches, 0 missing); mypy/ruff/check_readme clean (439 source files; 54 CLI commands, 0 drift).
+- The fix is covered by a new end-to-end packaging test and an extended manifest assertion; the full in-repo suite and a pristine extracted-sdist suite both pass.
 
-## Python 3.10 floor — evidence
-- Environment: CPython 3.10.22 (uv python-build-standalone), venv with pytest 9.2.0, dnspython 2.8.0, click 8.5.1, pyyaml 6.0.5, setuptools 84.2.1, pip 26.3.1.
-- Full suite from the repo source under 3.10: **77883 passed, 153 skipped, 0 failed** (10m26s). The 5 extra skips vs 3.14 are the documented `sys.version_info < (3, 11)` int-to-str digit-limit guards (5 sites in `test_config.py`, `test_jwt.py`, `test_cli.py`).
-- Full suite from the built sdist tree under 3.10: **77879 passed, 157 skipped, 0 failed** (10m20s). 4 extra skips vs the source run are expected in an sdist (no `.git`/root dev files). The run used `check_readme.py` copied into the extracted tree, as the prior full-suite-from-sdist probe documented; the sdist intentionally does not ship that dev script (no `MANIFEST.in` change, prior decision).
-- `tests/test_packaging.py` under 3.10: **13/13 passed** — wheel/sdist build with the declared `setuptools.build_meta`, clean-install probes, console scripts, editable/extras, `py.typed`, offline installs. (The first run showed 3 failures only because the throwaway uv venv lacked `setuptools`/`pip`; after installing them in that venv, all green. Not a project defect.)
-- Clean-wheel smoke on a separate 3.10 venv: built wheel installs and `ethscan version`, `cidr`, `hash`, `config --init`/`--validate`, and `jwt` all run correctly.
-- Static floor guard: all 498 shipped Python files (`ethscan/`, `tests/`, root scripts) parse under `ast.parse(..., feature_version=(3, 10))` with 0 syntax errors; `tests/test_python_version_compat.py` enforces the floor and its API blacklist.
-- No 3.10 runtime incompatibility was found; the `>=3.10` promise is now execution-verified, not just statically guarded.
+## Defect fixed this session (evidence-based)
+- The sdist shipped `tests/test_check_readme_script.py`, which imports the root `check_readme.py`, but `MANIFEST.in` did not include that script. In a clean sdist extraction, collecting that test module failed with:
+  `ModuleNotFoundError: No module named 'check_readme'` (reproduced before the fix).
+- Earlier full-suite-from-sdist probes copied `check_readme.py` into the extracted tree before running, so they reported green while the shipped sdist was still missing a file its own test required. That workaround must not be repeated.
+- Fix: `MANIFEST.in` now has `include check_readme.py`; `tests/test_packaging.py::test_manifest_in_ships_the_root_files_the_tests_read` asserts it is listed, and a new `test_sdist_runs_its_own_readme_drift_test` builds the sdist from a clean copy, extracts it, asserts `check_readme.py` is present, and runs the shipped `tests/test_check_readme_script.py` from the extracted tree with nothing copied in. The module docstring was updated to record the finding.
 
-## Change this session
-- None to `ethscan/` or `tests/`. The floor was already correctly implemented; execution confirmed it, so no fix was fabricated. Only this handoff and `NEXT_TASK.md` were updated (uncommitted, per the controller-commits rule).
+## Verified this session
+- Focused: `pytest tests/test_packaging.py -q` → 14 passed; the two manifest/new tests → 2 passed.
+- Full in-repo suite with branch coverage → 77889 passed, 148 skipped, 0 failed; coverage TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
+- `mypy ethscan/ tests/` → clean (439 files); `ruff check ethscan/ tests/ check_readme.py` → all checks passed; `check_readme.py` → 54/54 commands, no drift.
+- Pristine sdist built from the working tree via `setuptools.build_meta` (no copying of `check_readme.py` in): contains `check_readme.py` and all 378 test modules; extracted full suite → **77889 passed, 148 skipped, 0 failed**, coverage 100% (17424/6694/0), no `.git`, nothing patched in. The new test passes there too (it ran inside that suite).
 
 ## Remaining / intentional (unchanged)
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) — intentionally out of scope.
-- `ethscan/cli.py:4318` unreachable defensive guard — documented known limitation; do not game coverage or remove validation.
+- `ethscan/cli.py` unreachable defensive guard — documented known limitation; do not game coverage or remove validation.
 - PBKDF2+NTLM unsupported; `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
-- sdist intentionally omits `check_readme.py` (dev script); a pristine-sdist full-suite probe adds it (prior decision, no `MANIFEST.in` change).
-
-## Constraints
-- Do not modify `.github/workflows/**`; do not commit manually (controller commits).
-- Preserve architecture and safety controls; smallest reversible change; rerun the full gate after any change.
-- Do not claim a version is verified without running it; do not count control-marker-only commits as project progress.
-- If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety.
+- The prior claim "the sdist intentionally omits check_readme.py" is now obsolete and must not be reverted; the shipped test suite is self-contained again.
 
 ## Next task
-- **None pending.** The repository is fully green on 3.14 and now execution-verified on 3.10. Optional forward work, only if explicitly requested: (a) run the full suite with branch coverage under 3.10 for gate parity on the floor; (b) incremental migration toward `disallow_untyped_defs` for `tests/` (~4108 errors / 81 files, batched by module, never global). Resume only if a concrete issue is reported.
+- **Primary (bounded, verification):** run the full suite with branch coverage under a real CPython 3.10 interpreter for floor gate parity (prior optional item (a)). If a branch is missing only on 3.10 because it is 3.11+ guarded, record that as platform-specific; do not add coverage exemptions just to force 100%.
+- If a concrete behavioral issue is reported instead: reproduce it with a focused failing check, apply the smallest safe fix to one module at a time, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, and rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme). Preserve the packaging fix and safety controls.
+- Do not repeat the old "copy check_readme.py into the extracted sdist" probe, do not commit manually, and do not claim an sdist is green based on a probe that patches in missing shipped files.
+
+## Constraints
+- Do not modify `.github/workflows/**`; controller commits/pushes.
+- Preserve architecture and safety controls; smallest reversible change; rerun the full gate after any change.
+- Do not claim a version is verified without running it; do not count control-marker-only commits as project progress.

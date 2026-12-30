@@ -64,7 +64,7 @@ suite under coverage from the extracted tree in a clean venv) then
 closed the last packaging question: every shipped test ran standalone
 with counts identical to the in-repo gate (70358 passed, 147 skipped),
 and the shipped-file diff against the source tree is only the
-intentionally unshipped docs/``check_readme.py`` plus generated
+dev helper ``check_readme.py`` (now shipped, see below) plus generated
 ``PKG-INFO``/``setup.cfg``/egg-info -- no ``MANIFEST.in`` change. The
 one miss reproduced was environmental, not a shipped-file gap:
 coverage from the extracted tree was 99% with only
@@ -83,9 +83,15 @@ coverage 7.18.0): 70644 passed, 147 skipped -- identical to the in-repo
 gate -- and TOTAL 100% (16604 stmts, 6276 branches, 0 missing) from the
 extracted tree, ``ethscan/version.py`` included, with no ``.git`` present.
 The extracted ``ethscan/`` and ``tests/`` trees are byte-identical to the
-source tree; the only shipped-file differences remain the intentionally
-unshipped docs/``check_readme.py`` plus generated PKG-INFO/``setup.cfg``/
-egg-info. No packaging defect reproduced, so no ``MANIFEST.in`` change.
+source tree; the only shipped-file differences are the dev helper
+``check_readme.py`` (added to ``MANIFEST.in`` because the shipped README
+drift test imports it) plus generated PKG-INFO/``setup.cfg``/egg-info. A
+later pristine extraction, with nothing copied in from the source tree,
+reproduced the resulting collection error
+(``ModuleNotFoundError: No module named 'check_readme'``) because the sdist
+shipped ``tests/test_check_readme_script.py`` without its import target.
+Shipping the script fixes that, and ``test_sdist_runs_its_own_readme_drift_test``
+guards it end to end; no other packaging defect was found.
 
 An automated install/runtime probe now closes the last gap in that
 paragraph: ``test_built_wheel_installs_and_runs_from_outside_repo`` installs
@@ -117,6 +123,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -695,10 +702,12 @@ def test_manifest_in_ships_the_root_files_the_tests_read() -> None:
     Without MANIFEST.in, setuptools' default sdist file list includes the
     ``ethscan`` package (+ ``py.typed``), README, LICENSE, pyproject.toml,
     and the ``test_*.py`` files, but not ``tests/conftest.py``,
-    ``requirements.txt``, or the root ``oracle_verify_*.py`` scripts. An
+    ``requirements.txt``, the root ``check_readme.py`` script, or the root
+    ``oracle_verify_*.py`` scripts. An
     extracted sdist therefore could not run its own tests: the
     ``no_external_network`` fixture was missing, this module's
-    requirements test raised FileNotFoundError, and the oracle-discovery
+    requirements test raised FileNotFoundError, the README drift test could
+    not import its helper, and the oracle-discovery
     guard found zero scripts. The wheel is unaffected (MANIFEST.in only
     shapes the sdist), so no wheel assertion belongs here.
     """
@@ -714,9 +723,47 @@ def test_manifest_in_ships_the_root_files_the_tests_read() -> None:
     assert "requirements.txt" in included, (
         f"MANIFEST.in include patterns {sorted(included)} do not ship requirements.txt"
     )
+    assert "check_readme.py" in included, (
+        f"MANIFEST.in include patterns {sorted(included)} do not ship "
+        "check_readme.py, which the shipped README drift test imports"
+    )
     assert "tests/conftest.py" in included, (
         f"MANIFEST.in include patterns {sorted(included)} do not ship tests/conftest.py"
     )
     assert any(
         fnmatch.fnmatchcase("oracle_verify_ssh.py", pattern) for pattern in included
     ), f"MANIFEST.in include patterns {sorted(included)} do not ship oracle_verify_*.py"
+
+
+def test_sdist_runs_its_own_readme_drift_test(tmp_path: Path) -> None:
+    """A pristine sdist must run its shipped README drift test unmodified.
+
+    ``tests/test_check_readme_script.py`` imports the root ``check_readme.py``
+    and runs it against the shipped README. If the sdist omits that script
+    while still shipping the test, collecting the sdist's own suite dies with
+    ``ModuleNotFoundError`` even though the package installs fine. This builds
+    the sdist from a clean copy, extracts it, and runs the exact shipped test
+    module from the extracted tree with no external files copied in, so the
+    defect cannot hide behind a patched-up probe.
+    """
+    sdist = _build_sdist(tmp_path)
+    extract = tmp_path / "extracted"
+    with tarfile.open(sdist) as archive:
+        archive.extractall(extract)
+    root = extract / "ethscan-0.1.0"
+    assert (root / "check_readme.py").is_file(), (
+        "sdist does not ship check_readme.py, which "
+        "tests/test_check_readme_script.py imports"
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "pytest", "tests/test_check_readme_script.py", "-q"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=300,
+    )
+    assert result.returncode == 0, (
+        "shipped sdist test suite failed to run its own README drift test:\n"
+        f"{result.stdout}\n{result.stderr}"
+    )

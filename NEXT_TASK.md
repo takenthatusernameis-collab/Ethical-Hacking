@@ -1,21 +1,24 @@
-# Next task — none pending (repo fully green on 3.14 and execution-verified on 3.10)
+# Next task — fix shipped sdist missing check_readme.py; now done and fully verified
 
 ## State
-- HEAD `9f7344b`; working tree has only uncommitted handoff/doc edits. No `ethscan/` or test changes. Controller commits; do not commit manually.
-- 3.14: 77888 passed, 148 skipped, 0 failed (~7m20s); coverage 100% (17424 stmts, 6694 branches, 0 missing); mypy/ruff/check_readme clean; 58/58 oracles exit 0 (prior session at `7b3ae6b`; `9f7344b` is docs-only).
-- 3.10 floor (executed this session): CPython 3.10.22 venv (pytest 9.2.0, dnspython 2.8.0, click 8.5.1, pyyaml 6.0.5, setuptools 84.2.1, pip 26.3.1).
-  - Source full suite: 77883 passed, 153 skipped, 0 failed (10m26s); the 5 extra skips are documented <3.11 int-to-str guards.
-  - Sdist-tree full suite: 77879 passed, 157 skipped, 0 failed (10m20s); 4 extra skips expected (no `.git`/root dev files in an sdist).
-  - `tests/test_packaging.py`: 13/13 on 3.10 (wheel/sdist build, clean install, CLI, editable/extras, `py.typed`).
-  - Clean-wheel install + CLI smoke (`version`, `cidr`, `hash`, `config`, `jwt`): pass.
-  - All 498 shipped Python files parse under `feature_version=(3, 10)`; 0 syntax errors.
-- First packaging attempt under 3.10 showed 3 failures only because the throwaway uv venv lacked `setuptools`/`pip` (the tests build/install with `python -m pip`/`build_meta`); after installing them, 13/13. Environmental, not a project defect.
-- No source or test change was needed; the floor was already correct and is now execution-verified.
+- HEAD `9f7344b`; working tree has uncommitted `MANIFEST.in`, `tests/test_packaging.py`, and handoff/doc edits. No `ethscan/` runtime changes. Controller commits; do not commit manually.
+- Defect found and fixed: the sdist shipped `tests/test_check_readme_script.py` but not the root `check_readme.py` it imports, so a pristine sdist's own suite failed at collection with `ModuleNotFoundError`. Earlier probes copied the script in and hid this.
+- Fix: `MANIFEST.in` now includes `check_readme.py`; the manifest test asserts it; a new test builds an sdist from a clean copy, extracts it, asserts the file is present, and runs the shipped README drift test from the extracted tree with no external files.
 
-## Decision: nothing further to implement
-- Every probed angle across prior sessions stands closed, now including real CPython 3.10 execution of the full suite, the sdist suite, packaging, and CLI smoke.
-- `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope; the sdist intentionally omits the `check_readme.py` dev script (prior decision, no `MANIFEST.in` change).
-- Do not fabricate work or repeat verification-only sessions as progress.
+## Verified evidence
+- Before fix: pristine extracted sdist → `pytest tests/test_check_readme_script.py` → collection error `ModuleNotFoundError: No module named 'check_readme'`.
+- After fix:
+  - `pytest tests/test_packaging.py -q` → 14 passed (focused manifest/new tests → 2 passed).
+  - Full in-repo suite with branch coverage → 77889 passed, 148 skipped, 0 failed; coverage 100% (17424 stmts, 6694 branches, 0 missing).
+  - `mypy ethscan/ tests/` clean (439 files); `ruff check ethscan/ tests/ check_readme.py` all passed; `check_readme.py` 54/54 commands, 0 drift.
+  - Pristine sdist built from the working tree (no files copied in) contains `check_readme.py`; extracted full suite → 77889 passed, 148 skipped, 0 failed; coverage 100%; no `.git`.
+
+## Do not do
+- Do not revert the `MANIFEST.in` change or restore the old "omit check_readme.py" decision.
+- Do not rerun a pristine-sdist probe with `check_readme.py` copied in and call it green; that hid the defect.
+- Do not commit manually (controller commits/pushes); do not modify `.github/workflows/**`; do not weaken validation or safety controls.
+- Do not count handoff/doc-only edits as project progress.
 
 ## Next task
-- **None pending.** Optional forward work only if explicitly requested: (a) full suite with branch coverage under 3.10 for gate parity on the floor; (b) incremental `disallow_untyped_defs` migration for `tests/` (~4108 errors / 81 files), batched by module, never enabled globally. Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not commit manually (controller commits).
+- **Primary:** run the full suite with branch coverage under a real CPython 3.10 interpreter for floor gate parity (prior optional item (a)). Treat any 3.10-only missing branch that is genuinely 3.11+ guarded as platform-specific; do not add pragmas merely to force 100%.
+- Only if a concrete issue is reported: reproduce it with a focused failing check, fix one module minimally, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, and rerun focused then the full gate. Keep the packaging fix intact and preserve the 100% coverage/mypy/ruff/check_readme gates.

@@ -1,3 +1,4 @@
 include requirements.txt
+include check_readme.py
 include tests/conftest.py
 include oracle_verify_*.py
