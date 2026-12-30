@@ -229,7 +229,7 @@ def run_jwt(token: str, now: float | None = None) -> dict[str, object]:
             result["algorithm_type"] = "none"
             findings.append("Unsigned token (alg=none): signature verification is impossible")
         elif isinstance(alg, str) and alg in KNOWN_ALGORITHMS:
-            result["algorithm_type"] = KNOWN_ALGORITHMS[cast(str, alg)]
+            result["algorithm_type"] = KNOWN_ALGORITHMS[alg]
         elif alg is None:
             findings.append("Header has no alg claim")
         else:

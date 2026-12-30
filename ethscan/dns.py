@@ -192,7 +192,7 @@ def run_dns(
         if isinstance(rtype, str) and rtype.upper() in all_supported
     ]
 
-    def resolve_type(rtype: str) -> tuple:
+    def resolve_type(rtype: str) -> tuple[str, list[str]]:
         """Resolve a single record type, returning (rtype, results_list)."""
         try:
             if rtype == "A":

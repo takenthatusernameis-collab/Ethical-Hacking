@@ -88,7 +88,7 @@ def run_recon(
 
     # Subdomains enumeration
     if "subdomains" in enabled_modules:
-        cast(list, results["modules_run"]).append("subdomains")
+        cast(list[str], results["modules_run"]).append("subdomains")
         try:
             results["subdomains"] = run_subdomains(
                 target,
@@ -98,7 +98,7 @@ def run_recon(
                 resolver=resolver,
             )
         except Exception as exc:  # noqa: BLE001 - module failures are heterogeneous
-            cast(list, results["notes"]).append(f"subdomains module failed: {exc}")
+            cast(list[str], results["notes"]).append(f"subdomains module failed: {exc}")
 
     # DNS record enumeration
     if "dns" in enabled_modules:
@@ -111,7 +111,7 @@ def run_recon(
                 timeout=timeout,
             )
         except Exception as exc:  # noqa: BLE001 - module failures are heterogeneous
-            cast(list, results["notes"]).append(f"dns module failed: {exc}")
+            cast(list[str], results["notes"]).append(f"dns module failed: {exc}")
 
     # WHOIS lookup
     if "whois" in enabled_modules:
@@ -124,7 +124,7 @@ def run_recon(
                 timeout=timeout,
             )
         except Exception as exc:  # noqa: BLE001 - module failures are heterogeneous
-            cast(list, results["notes"]).append(f"whois module failed: {exc}")
+            cast(list[str], results["notes"]).append(f"whois module failed: {exc}")
 
     # Geolocation lookup
     if "geo" in enabled_modules:
@@ -138,7 +138,7 @@ def run_recon(
                 api_url=geo_api_url,
             )
         except Exception as exc:  # noqa: BLE001 - module failures are heterogeneous
-            cast(list, results["notes"]).append(f"geo module failed: {exc}")
+            cast(list[str], results["notes"]).append(f"geo module failed: {exc}")
 
     # TCP traceroute
     if "trace" in enabled_modules:
@@ -152,7 +152,7 @@ def run_recon(
                 probes_per_hop=trace_probes_per_hop,
             )
         except Exception as exc:  # noqa: BLE001 - module failures are heterogeneous
-            cast(list, results["notes"]).append(f"trace module failed: {exc}")
+            cast(list[str], results["notes"]).append(f"trace module failed: {exc}")
 
     return results
 

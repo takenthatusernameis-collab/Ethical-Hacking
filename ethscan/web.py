@@ -108,7 +108,7 @@ def _assess_web_server_version(server_header: str | None) -> list[str]:
     return findings
 
 
-class FetchedHeaders(dict):
+class FetchedHeaders(dict[str, str]):
     """The headers of a target, and the reason the fetch failed.
 
     The headers stay a plain mapping of lowercase names to values, so every

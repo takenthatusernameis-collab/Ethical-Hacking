@@ -276,7 +276,7 @@ def probe_icmp(
     payload: bytes = b"",
     resolved_ip: str | None = None,
     resolved_family: int | None = None,
-    resolved_sockaddr: tuple | None = None,
+    resolved_sockaddr: tuple[str, int] | tuple[str, int, int, bytes] | None = None,
     port: int = DEFAULT_PORT,
 ) -> _ProbeResult:
     """Send an ICMP Echo Request and wait for a reply.

@@ -34,7 +34,7 @@ def _parse_ports(ports: str) -> list[int]:
     return resolve_port_list(ports)
 
 
-def _as_list(value: object) -> list:
+def _as_list(value: object) -> list[object]:
     """Return ``value`` as a list, or ``[]`` for a hostile non-list value.
 
     The report formatters read list fields (``details``/``open_ports``/
@@ -53,7 +53,7 @@ def _resolve_ports_and_defaults(
     profile: str | None,
     timeout_explicit: bool | None = None,
     workers_explicit: bool | None = None,
-) -> tuple:
+) -> tuple[list[int], float, int]:
     """Resolve the effective port list, timeout, and workers.
 
     Mirrors the profile logic in ``scan``/``service``: a profile overrides
