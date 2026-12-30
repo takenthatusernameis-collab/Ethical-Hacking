@@ -3682,3 +3682,30 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with no demonstrated gap (75305 passed, 0 failed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
+
+# Session (Tue Dec 29 2026, stale-handoff reconciliation with HEAD 0fac90f)
+
+## This session
+- No prior agent assignment with a concrete task existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending; repo fully green" but referenced stale HEAD `b541695`. Independently re-verified the true baseline first-hand at HEAD `0fac90f` (== working tree clean; branch up to date with origin/main) rather than trusting the claim.
+- Found the handoffs to be stale: HEAD `0fac90f` committed a real duplicate-YAML-key detection feature (`ethscan/config.py` `load_config` composes the document and flags duplicate keys via the cycle-safe `_duplicate_keys_in_node`; `ethscan/cli.py` `config --set` allows duplicate-key files — still loadable — while rejecting other parse errors as usage errors exit 2; +42 test lines in `tests/test_config.py`) but the handoff docs still referenced `b541695` and said "none pending". Prior commits `20efd63`/`8056199`/`a339502` were handoff-doc-only; `0fac90f` is the real feature.
+- Re-verified the FULL gate first-hand:
+  - `python -m pytest -q` -> 75387 passed, 147 skipped, 0 failed (~6m22s)
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` -> TOTAL 100% (17420 stmts, 6692 branches, 0 missing)
+  - `python -m mypy ethscan/ tests/` -> Success: no issues found in 438 source files
+  - `python -m ruff check ethscan/ tests/ check_readme.py` -> All checks passed
+  - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0
+  - `bash scripts/verify_oracles.sh` -> all 58 oracle_verify_*.py scripts exit 0
+- No reproducible gap found; every probed angle across prior sessions stands closed. Per reliability rules 6/8, no source or test changes were needed and no work was fabricated — the duplicate-key feature is committed, green, and fully tested.
+- Reconciled HANDOFF_NEXT.md and NEXT_TASK.md to reflect HEAD `0fac90f`, the clean working tree, and the verified green baseline. No `ethscan/`, test, oracle, README, or workflow modification.
+
+## What was actually verified (evidence)
+- All five gates above green first-hand; pytest count 75387/147/0. `git status --porcelain` empty; HEAD == origin/main == `0fac90f`.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Verification-only repetition on a green repo: avoided beyond this single confirmation run needed to confirm the true HEAD state. All prior closed angles stand; none re-probed unchanged.
+
+## Next task
+- **None pending.** Repository fully green with no demonstrated gap (75387 passed, 0 failed, 100% coverage). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`.
