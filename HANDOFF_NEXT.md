@@ -38,8 +38,16 @@ Environments: `/tmp/venv310` … `/tmp/venv314`, each with the project editable 
 - `ethscan/cli.py:4318` unreachable defensive guard.
 - PBKDF2+NTLM unsupported and `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
 
-## Latent for the next task (not changed)
-- `pyproject.toml` declares `click>=8.1` unbounded. With click 8.5.1, mypy reports exactly 2 errors: `tests/test_cli.py:27` and `tests/test_bom_cli_ingestion.py:29`, both `Unexpected keyword argument "mix_stderr" for "CliRunner"` (497 files checked). Runtime still passes. Reproduced in `/tmp/venvclick` (3.14.4, click 8.5.1). All gate venvs use 8.1.8, which is why the gate is clean. See `NEXT_TASK.md`.
+## Click 8.5.1 mypy incompatibility — RESOLVED (committed in e324d01/8c41fdf)
+- `pyproject.toml` keeps `click>=8.1` unbounded. With click 8.5.1 mypy previously reported 2 errors:
+  `tests/test_cli.py:27` and `tests/test_bom_cli_ingestion.py:29`, both
+  `Unexpected keyword argument "mix_stderr" for "CliRunner"`. Both call sites now use
+  `CliRunner(mix_stderr=False)  # type: ignore[call-arg, unused-ignore]` inside a
+  `try/except TypeError` falling back to `CliRunner()`.
+- Verified under click 8.5.1 (/tmp/venvclick2, mypy 2.5.0): pre-fix versions reproduce the 2 errors;
+  committed fix removes them. Runtime preserved (`invoke` exit 0; bom tests 3 passed).
+- Also clean under the gate's `click==8.1.8`.
+
 
 ## Approaches already tried / why not repeated
 - Trusting the prior "no pending task" handoff without first-hand re-verification → re-ran every gate on 3.14 and executed 3.11–3.13 from scratch.
