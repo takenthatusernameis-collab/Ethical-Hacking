@@ -1,15 +1,19 @@
-# Next task — none pending; repo fully green on 3.10 and 3.14
+# Next task — none pending; repo fully green on 3.10, 3.13, and 3.14
 
 ## State
-- HEAD `3680cfe` (== origin/main); working tree clean. The packaging fix is committed: `MANIFEST.in` ships `check_readme.py`, and `tests/test_packaging.py::test_sdist_runs_its_own_readme_drift_test` builds an sdist from a clean copy, extracts it, asserts the script is present, and runs the shipped README drift test with no external files.
-- No `ethscan/` runtime changes; no behavior change. Do not revert the `MANIFEST.in` fix.
+- HEAD `c345ade` (== origin/main); working tree clean. Commit `c345ade` is handoff/doc-only; `3680cfe` carries the packaging fix (`MANIFEST.in` ships `check_readme.py`, plus `tests/test_packaging.py::test_sdist_runs_its_own_readme_drift_test` building an sdist from a clean copy, extracting it, asserting the script is present, and running the shipped README drift test with no external files). `9f7344b`/`d19999d` are doc commits.
+- No `ethscan/` runtime changes in this lineage; no behavior change. Do not revert the `MANIFEST.in` fix.
 
-## Verified this session (CPython 3.10.22, the declared floor)
-- In-repo full suite with branch coverage: 77884 passed, 153 skipped, 0 failed (~15m36s); coverage TOTAL 100% (17424 stmts, 0 miss, 6694 branches, 0 partial).
-- Pristine sdist built from `git archive HEAD`, extracted with nothing copied in: 77884 passed, 153 skipped, 0 failed (~15m37s); coverage 100% (17424/6694/0). Contains `check_readme.py`, 378 test modules, 58 oracle scripts, 60 ethscan modules.
-- `mypy ethscan/ tests/` → clean (439 files); `ruff check ethscan/ tests/ check_readme.py` → all passed; `check_readme.py` → 54/54 commands, 0 drift.
-- `scripts/verify_oracles.sh` under 3.10 → all 58 exit 0 (`SWEEP_DONE`).
-- 3.14 prior baseline: 77889 passed, 148 skipped, 0 failed; coverage 100%. The 5-test delta is skip redistribution (same 78037 total), not failures.
+## Verified this session (CPython 3.13.18, via uv-managed interpreter in a clean venv)
+- `pip install -e ".[dev,dns]"` → click 8.5.1, dnspython 2.9.2, pytest 9.2.0, coverage 7.18.1, mypy 2.5.0, ruff 0.17.8.
+- Focused core tests (`test_version`, `test_cidr`, `test_radix`, `test_validate`, `test_target`) → 791 passed.
+- Full suite with branch coverage (`coverage run --branch --source=ethscan -m pytest -q`) → **77889 passed, 148 skipped, 0 failed** (~11m26s); TOTAL 100% (17424 stmts, 0 missing, 6694 branches, 0 partial).
+- `mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 files.
+- `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `check_readme.py` → 54 commands, 0 drift, exit 0.
+- `scripts/verify_oracles.sh` under 3.13 → all 58 exit 0 (`SWEEP_DONE`).
+- 3.10.22 floor (prior handoff, re-confirmed): in-repo full suite `77884 passed, 153 skipped, 0 failed`, coverage 100% (17424/6694/0); pristine sdist from `git archive HEAD` extracted with nothing copied in: same 77884/153/0; all 58 oracles exit 0.
+- 3.14.4 baseline: 77889/148/0, coverage 100%. The 3.10 vs 3.13/3.14 count delta (5 tests) is skip redistribution (same 78037 total), not failures.
 
 ## Do not do
 - Do not revert the `MANIFEST.in` change or restore the old "omit check_readme.py" decision.
@@ -18,5 +22,5 @@
 - Do not count handoff/doc-only edits as project progress; do not fabricate a defect on a green repo.
 
 ## Next task
-- **None pending.** Resume only with a concrete, reproducible issue: reproduce it with a focused failing check, apply the smallest safe fix to one module at a time, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, and rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter. Preserve the packaging fix and the 100% coverage/mypy/ruff/check_readme gates.
-- Optional forward task only if explicitly requested: run the full gate on CPython 3.13 (the 3.10 floor is verified; 3.11–3.13 are not execution-checked; 3.14 is the dev/ceiling) in a clean venv/container. If green, report pass/skip/coverage and mark none pending; if a real failure appears, fix it with the protocol above. Do not add coverage pragmas/exemptions to force 100%.
+- **None pending.** The full gate is green on the declared floor 3.10 (including the pristine-sdist full suite) and on 3.13 and 3.14. Resume only with a concrete, reproducible issue: reproduce it with a focused failing check, apply the smallest safe fix to one module at a time, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, and rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter. Preserve the packaging fix and the 100% coverage/mypy/ruff/check_readme gates.
+- Optional forward task only if explicitly requested: incremental migration toward `disallow_untyped_defs` for `tests/` (4108 residual errors / 81 files), batched by module, never enabled globally in one step. `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain intentionally out of scope. Do not add coverage pragmas/exemptions to force 100%.

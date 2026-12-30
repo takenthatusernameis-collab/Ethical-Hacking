@@ -3784,3 +3784,25 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Optional: full gate on CPython 3.13 (3.11–3.13 not execution-checked; 3.14 is the dev/ceiling) only if explicitly requested. Otherwise resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
+
+# Session (Wed Dec 30 2026, CPython 3.13 gate closed)
+
+## This session
+- Executed the handoff's optional forward task: run the full gate on CPython 3.13, the last unchecked interpreter (3.10 floor verified; 3.11–3.13 not execution-checked; 3.14 dev/ceiling). `uv python install 3.13` provisioned 3.13.18 (uv was not on PATH; found at `/tmp/uvbin/bin/uv`); a clean venv `/tmp/ethscan-313-venv` was created and `pip install -e ".[dev,dns]"` installed click 8.5.1, dnspython 2.9.2, pytest 9.2.0, coverage 7.18.1, mypy 2.5.0, ruff 0.17.8.
+- Focused core tests under 3.13: `tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py` → 791 passed.
+- Full suite with branch coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` → **77889 passed, 148 skipped, 0 failed** (~11m26s); coverage TOTAL **100%** (17424 stmts, 0 missing, 6694 branches, 0 partial).
+- `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 files (project config incl. `check_untyped_defs`, `strict_equality`, `disallow_untyped_defs` for ethscan).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+- `python check_readme.py` → 54 commands, no drift, exit 0.
+- `bash scripts/verify_oracles.sh` under 3.13 → all 58 exit 0 (`SWEEP_DONE`).
+- 3.14 baseline (77889/148) matches 3.13 exactly; 3.10 floor (77884/153) differs only by skip redistribution (same 78037 total). No failures or missing coverage on any interpreter.
+- HANDOFF_NEXT.md/NEXT_TASK.md updated with the 3.13 results; TASK.md entry added. No `ethscan/`, test, oracle, README, or workflow modification; working tree clean apart from handoff/doc edits (uncommitted per the controller-commits constraint).
+
+## Verification
+- All gates above green first-hand under 3.13.18; `git diff --check` clean; `git status` clean apart from handoff/doc edits.
+
+## Blockers
+- None. 3.11/3.12 remain uninstalled and unverified (3.13 was the last unchecked interpreter; no requirement to check them).
+
+## Next task
+- None pending. Repo fully green on 3.10 (floor, incl. pristine-sdist full suite), 3.13 (closed), and 3.14 (dev/ceiling). Resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
