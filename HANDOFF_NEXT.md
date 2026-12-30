@@ -1,8 +1,8 @@
 # Handoff — Python 3.14 full gate green; no pending task (formatter hostile-list regression guard added)
 
 ## State
-- HEAD: `fdc4290` (single-commit snapshot of the finished project; this repo's git history contains only this commit plus the handoff-only `cb971fb`, so older `be443dd`/`e324d01`/`8c41fdf`/… references in stale handoffs are lineage artifacts that do not exist here).
-- Working tree: one uncommitted test addition in `tests/test_all_formatters_hostile_contract.py` plus this handoff edit. No `ethscan/` source changes. Controller commits commits; do not commit manually.
+- HEAD: `7b3ae6b` (working tree clean; the previously noted uncommitted test addition `tests/test_all_formatters_hostile_contract.py` is committed). Single-commit snapshot lineage; older `be443dd`/`e324d01`/`8c41fdf`/… references in stale handoffs are lineage artifacts that do not exist here.
+- No `ethscan/` source changes. Controller commits; do not commit manually.
 - This session independently re-verified the FULL gate first-hand (did not trust stale handoff numbers):
   - `python -m coverage run --branch --source=ethscan -m pytest -q` → 77888 passed, 148 skipped, 0 failed (7m23s); TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
   - `python -m mypy ethscan/ tests/` → Success: no issues in 439 source files.

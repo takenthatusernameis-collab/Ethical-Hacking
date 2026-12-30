@@ -1,14 +1,12 @@
-# Next task — none pending (repo fully green; formatter hostile-list guard added)
+# Next task — none pending (repo fully green; formatter hostile-list regression guard added)
 
 ## State
-- HEAD `fdc4290`; working tree has one uncommitted test addition (`tests/test_all_formatters_hostile_contract.py`) plus handoff docs. No source changes. Single-commit snapshot project; older handoff commit references (`be443dd`/`e324d01`/`8c41fdf`/…) do not exist here.
-- Verified first-hand this session:
-  - `python -m coverage run --branch --source=ethscan -m pytest -q` → 77888 passed, 148 skipped, 0 failed (~7m23s); TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
+- HEAD `7b3ae6b`; working tree clean. No source changes. Controller commits; do not commit manually.
+- Independently verified this session:
+  - `python -m pytest -q` → 77888 passed, 148 skipped, 0 failed (~7m20s).
   - `python -m mypy ethscan/ tests/` → Success: no issues in 439 source files.
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
   - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
-  - `bash scripts/verify_oracles.sh` → all 58 `oracle_verify_*.py` exit 0.
-  - Plain `pytest -q` before the addition → 75398 passed, 148 skipped, 0 failed.
 - Added `test_formatter_survives_hostile_list_fields` (2490 cases: every single-arg formatter × 15 list-like report fields with a hostile list) to encode the CSV stringification invariant for all fields, not just `findings`. Test-only; no behavior change.
 - Fuzz evidence: temporary harness exercised every formatter with AST-discovered keys set to hostile lists (3663 cases, 0 failures) and every valid-report field set to sets/frozensets/tuples/bytearrays/huge ints/bools/nested lists (~30k cases, 0 failures for realistic inputs). Only contrived exceptions: `__str__` that raises, and `10**10000` ints (Python int-str limit; `json.dumps` also fails).
 
