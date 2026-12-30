@@ -1,22 +1,18 @@
-# Next task — click 8.5.1 mypy incompatibility RESOLVED (committed; docs reconciled)
+# Next task — none pending (repo fully green at HEAD fdc4290)
 
 ## State
-- HEAD `be443dd`; working tree clean except this session's doc updates (left uncommitted for the controller).
-- The click 8.5.1 fix is committed in `e324d01`/`8c41fdf`:
-  - `tests/test_cli.py:27` and `tests/test_bom_cli_ingestion.py:29` now use
-    `CliRunner(mix_stderr=False)  # type: ignore[call-arg, unused-ignore]` inside a
-    `try/except TypeError` falling back to `CliRunner()`.
-- `HANDOFF_NEXT.md` and `NEXT_TASK.md` now mark the click task resolved (this session).
+- HEAD `fdc4290`; working tree clean. Single-commit snapshot of the finished project; older handoff references to `be443dd`/`e324d01`/`8c41fdf`/… do not exist in this repo (stale lineage artifacts — corrected in HANDOFF_NEXT.md).
+- Independently verified at `fdc4290` this session:
+  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` → Success: no issues in 497 source files.
+  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
+  - `python3 check_readme.py` → 54 commands, 0 drift, exit 0.
+  - `python -m coverage run --branch --source=ethscan -m pytest -q` → 75398 passed, 148 skipped, 0 failed; TOTAL 100% (17424 stmts, 6694 branches, 0 missing).
+  - `bash scripts/verify_oracles.sh` → all 58 `oracle_verify_*.py` exit 0.
 
-## Verification
-- `mypy ethscan/ tests/` → Success: no issues found in 439 source files.
-- `ruff check ethscan/ tests/` → All checks passed.
-- Under click 8.5.1 (throwaway `/tmp/venvclick2`, mypy 2.5.0): the 2 `mix_stderr` call-arg errors are gone; runtime preserved (`invoke` exit 0); `tests/test_bom_cli_ingestion.py` → 3 passed.
-- Clean under the gate's `click==8.1.8`.
-
-## Decision: `ethscan/resolve.py:19`
-- `dns = None  # type: ignore[assignment]` is flagged `unused-ignore` only by mypy 2.5.0; clean under gate mypy and this session.
-- Left untouched: not a defect, the `dns = None` binding is required at runtime when dnspython is absent, and changing it risks breaking gate mypy which treats the ignore as used. Documented in HANDOFF_NEXT.md; not a separate task.
+## Decision: nothing to implement
+- Repository is fully green with no demonstrated coding gap. Every probed angle across prior sessions stands closed (formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign, BOM CLI ingestion).
+- Per reliability rules 6/8: do not fabricate work or repeat verification-only sessions as progress. No source or test changes needed.
+- `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error). `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation. Do not modify `.github/workflows/**`.
 
 ## Next task
-- None pending. Repository is fully green (mypy/ruff clean; full 3.10–3.14 gate green per the HANDOFF_NEXT.md table). `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). If future work is needed, pick one bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. Leave changes uncommitted for the controller; do not modify `.github/workflows/**`.
+- None pending. If future work is needed, reproduce a concrete gap first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not commit manually (controller commits); handoff/docs changes are left uncommitted in the working tree.
