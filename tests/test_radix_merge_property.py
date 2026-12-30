@@ -34,10 +34,10 @@ _PROPERTY_SEED = 20261202
 # ---------------------------------------------------------------------------
 
 def _oracle_collapse(
-    networks: list[ipaddress._BaseNetwork],
-) -> list[ipaddress._BaseNetwork]:
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Independent oracle: stdlib collapse per version, sorted by (ver, addr)."""
-    result: list[ipaddress._BaseNetwork] = []
+    result: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
     v4 = [n for n in networks if isinstance(n, ipaddress.IPv4Network)]
     if v4:
         result.extend(ipaddress.collapse_addresses(v4))
@@ -48,8 +48,8 @@ def _oracle_collapse(
 
 
 def _drive_to_fixpoint(
-    networks: list[ipaddress._BaseNetwork],
-) -> list[ipaddress._BaseNetwork]:
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Apply ``_merge_once`` (the unit under test) until the set stops changing."""
     current = _merge_once(networks)
     for _ in range(1000):
@@ -60,11 +60,11 @@ def _drive_to_fixpoint(
     raise AssertionError("_merge_once did not reach a fixpoint within 1000 passes")
 
 
-def _parse(*cidrs: str) -> list[ipaddress._BaseNetwork]:
+def _parse(*cidrs: str) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     return [ipaddress.ip_network(c) for c in cidrs]
 
 
-def _strings(networks: list[ipaddress._BaseNetwork]) -> list[str]:
+def _strings(networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> list[str]:
     return [str(n) for n in networks]
 
 
@@ -207,9 +207,9 @@ def test_merge_once_idempotent_at_fixpoint() -> None:
 # Seeded hostile-shape fuzz + never-raise sweep
 # ---------------------------------------------------------------------------
 
-def _random_networks(rng: random.Random) -> list[ipaddress._BaseNetwork]:
+def _random_networks(rng: random.Random) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     count = rng.randint(0, 6)
-    networks: list[ipaddress._BaseNetwork] = []
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
     for _ in range(count):
         if rng.random() < 0.5:
             address = rng.randint(0, 2**32 - 1)

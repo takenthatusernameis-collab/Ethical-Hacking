@@ -25,7 +25,7 @@ from __future__ import annotations
 import ipaddress
 import random
 import sys
-from typing import Sequence
+from typing import Sequence, cast
 
 from ethscan.radix import (
     _merge_networks,
@@ -45,8 +45,8 @@ from ethscan.radix import (
 # ---- Oracle implementations -------------------------------------------------
 
 def oracle_merge_networks(
-    networks: Sequence[ipaddress._BaseNetwork],
-) -> list[ipaddress._BaseNetwork]:
+    networks: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network],
+) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Oracle: use ipaddress.collapse_addresses to merge networks."""
     # collapse_addresses requires homogeneous network types; we only call
     # with single-version lists, so this is safe.
@@ -54,16 +54,16 @@ def oracle_merge_networks(
 
 
 def oracle_subtract_networks(
-    minuend: Sequence[ipaddress._BaseNetwork],
-    subtrahend: Sequence[ipaddress._BaseNetwork],
-) -> list[ipaddress._BaseNetwork]:
+    minuend: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network],
+    subtrahend: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network],
+) -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Oracle: manual set difference using ipaddress primitives."""
     if not minuend:
         return []
     if not subtrahend:
         return sorted(minuend, key=lambda n: n.network_address)
 
-    result: list[ipaddress._BaseNetwork] = []
+    result: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
     for m_net in sorted(minuend, key=lambda n: n.network_address):
         remaining = [m_net]
         for s_net in sorted(subtrahend, key=lambda n: n.network_address):
@@ -71,13 +71,24 @@ def oracle_subtract_networks(
                 continue
             if not m_net.overlaps(s_net):
                 continue
-            new_remaining = []
+            new_remaining: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
             for r_net in remaining:
                 if not r_net.overlaps(s_net):
                     new_remaining.append(r_net)
                     continue
                 try:
-                    diffs = list(r_net.address_exclude(s_net))
+                    if r_net.version == 4:
+                        diffs: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = list(
+                            cast(ipaddress.IPv4Network, r_net).address_exclude(
+                                cast(ipaddress.IPv4Network, s_net)
+                            )
+                        )
+                    else:
+                        diffs = list(
+                            cast(ipaddress.IPv6Network, r_net).address_exclude(
+                                cast(ipaddress.IPv6Network, s_net)
+                            )
+                        )
                 except (ValueError, TypeError):
                     diffs = []
                 if diffs:
@@ -89,7 +100,7 @@ def oracle_subtract_networks(
     return sorted(result, key=lambda n: n.network_address)
 
 
-def oracle_common_prefix_length(networks: Sequence[ipaddress._BaseNetwork]) -> int:
+def oracle_common_prefix_length(networks: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> int:
     """Oracle: from-scratch bitwise common prefix length."""
     if not networks:
         return 0
@@ -129,7 +140,7 @@ def oracle_nth_bit(addr: ipaddress._IPAddressBase, bit_index: int, is_v4: bool) 
     return (int(addr) >> (max_bits - 1 - bit_index)) & 1  # type: ignore[call-overload]
 
 
-def oracle_format_network_info(network: ipaddress._BaseNetwork) -> dict[str, object]:
+def oracle_format_network_info(network: ipaddress.IPv4Network | ipaddress.IPv6Network) -> dict[str, object]:
     """Oracle: build network info dict using direct ipaddress attributes."""
     is_v4 = network.version == 4
     if is_v4:
@@ -180,7 +191,7 @@ def oracle_format_network_info(network: ipaddress._BaseNetwork) -> dict[str, obj
     }
 
 
-def oracle_contains_ip(network: ipaddress._BaseNetwork, ip: str) -> bool:
+def oracle_contains_ip(network: ipaddress.IPv4Network | ipaddress.IPv6Network, ip: str) -> bool:
     """Oracle: check IP membership using ipaddress."""
     try:
         addr = ipaddress.ip_address(ip)
@@ -190,7 +201,7 @@ def oracle_contains_ip(network: ipaddress._BaseNetwork, ip: str) -> bool:
 
 
 def oracle_contains_in_merged(
-    merged: Sequence[ipaddress._BaseNetwork], ip: str
+    merged: Sequence[ipaddress.IPv4Network | ipaddress.IPv6Network], ip: str
 ) -> tuple[bool, str | None]:
     """Oracle: check IP membership in merged networks."""
     try:
@@ -205,7 +216,7 @@ def oracle_contains_in_merged(
 
 # ---- Test matrix generators -------------------------------------------------
 
-def random_network(v4: bool = True) -> ipaddress._BaseNetwork:
+def random_network(v4: bool = True) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
     """Generate a random IPv4 or IPv6 network."""
     if v4:
         addr_int = random.randint(0, 2**32 - 1)
@@ -221,9 +232,9 @@ def random_network(v4: bool = True) -> ipaddress._BaseNetwork:
         return ipaddress.ip_network(f"{addr6}/{prefix}", strict=False)
 
 
-def generate_hostile_network_matrix() -> list[list[ipaddress._BaseNetwork]]:
+def generate_hostile_network_matrix() -> list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]]:
     """Generate a hostile matrix of network lists for testing."""
-    cases: list[list[ipaddress._BaseNetwork]] = []
+    cases: list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = []
 
     # Empty and single
     cases.append([])
@@ -322,9 +333,9 @@ def generate_hostile_network_matrix() -> list[list[ipaddress._BaseNetwork]]:
     return cases
 
 
-def generate_subtract_matrix() -> list[tuple[list[ipaddress._BaseNetwork], list[ipaddress._BaseNetwork]]]:
+def generate_subtract_matrix() -> list[tuple[list[ipaddress.IPv4Network | ipaddress.IPv6Network], list[ipaddress.IPv4Network | ipaddress.IPv6Network]]]:
     """Generate (minuend, subtrahend) pairs for subtraction testing."""
-    cases: list[tuple[list[ipaddress._BaseNetwork], list[ipaddress._BaseNetwork]]] = []
+    cases: list[tuple[list[ipaddress.IPv4Network | ipaddress.IPv6Network], list[ipaddress.IPv4Network | ipaddress.IPv6Network]]] = []
 
     # Empty cases
     cases.append(([], []))
@@ -391,9 +402,9 @@ def generate_subtract_matrix() -> list[tuple[list[ipaddress._BaseNetwork], list[
     return cases
 
 
-def generate_prefix_cases() -> list[list[ipaddress._BaseNetwork]]:
+def generate_prefix_cases() -> list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]]:
     """Generate network lists for common prefix testing."""
-    cases: list[list[ipaddress._BaseNetwork]] = []
+    cases: list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = []
 
     cases.append([])
     cases.append([ipaddress.ip_network("10.0.0.0/8")])
@@ -483,9 +494,9 @@ def generate_nth_bit_cases() -> list[tuple[ipaddress._IPAddressBase, int, bool]]
     return cases
 
 
-def generate_network_info_cases() -> list[ipaddress._BaseNetwork]:
+def generate_network_info_cases() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     """Generate networks for format_network_info testing."""
-    cases: list[ipaddress._BaseNetwork] = []
+    cases: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
 
     # IPv4
     cases.append(ipaddress.ip_network("10.0.0.0/8"))
@@ -510,9 +521,9 @@ def generate_network_info_cases() -> list[ipaddress._BaseNetwork]:
     return cases
 
 
-def generate_contains_cases() -> list[tuple[ipaddress._BaseNetwork, str]]:
+def generate_contains_cases() -> list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]]:
     """Generate (network, ip_str) for contains testing."""
-    cases: list[tuple[ipaddress._BaseNetwork, str]] = []
+    cases: list[tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, str]] = []
 
     # IPv4
     cases.append((ipaddress.ip_network("10.0.0.0/8"), "10.0.0.1"))
@@ -546,9 +557,9 @@ def generate_contains_cases() -> list[tuple[ipaddress._BaseNetwork, str]]:
     return cases
 
 
-def generate_merged_contains_cases() -> list[tuple[list[ipaddress._BaseNetwork], str]]:
+def generate_merged_contains_cases() -> list[tuple[list[ipaddress.IPv4Network | ipaddress.IPv6Network], str]]:
     """Generate (merged_networks, ip_str) for contains_in_merged testing."""
-    cases: list[tuple[list[ipaddress._BaseNetwork], str]] = []
+    cases: list[tuple[list[ipaddress.IPv4Network | ipaddress.IPv6Network], str]] = []
 
     cases.append(([ipaddress.ip_network("10.0.0.0/8")], "10.0.0.1"))
     cases.append(([ipaddress.ip_network("10.0.0.0/8")], "192.168.1.1"))
@@ -589,9 +600,9 @@ def generate_merged_contains_cases() -> list[tuple[list[ipaddress._BaseNetwork],
     return cases
 
 
-def generate_radix_build_cases() -> list[list[ipaddress._BaseNetwork]]:
+def generate_radix_build_cases() -> list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]]:
     """Generate network lists for _build_radix_node testing."""
-    cases: list[list[ipaddress._BaseNetwork]] = []
+    cases: list[list[ipaddress.IPv4Network | ipaddress.IPv6Network]] = []
 
     cases.append([])
     cases.append([ipaddress.ip_network("10.0.0.0/8")])

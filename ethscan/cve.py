@@ -15,6 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
 from ethscan.service import DEFAULT_WORKERS, MAX_WORKERS
@@ -74,7 +75,7 @@ def _resolve_host(host: str) -> str | None:
         return None
 
 
-def _load_cache() -> dict[str, dict]:
+def _load_cache() -> dict[str, dict[str, Any]]:
     """Load the CVE cache from disk.
 
     The cache is written by the toolkit itself, so a cache file that cannot be
@@ -94,7 +95,7 @@ def _load_cache() -> dict[str, dict]:
     return {key: entry for key, entry in data.items() if isinstance(entry, dict)}
 
 
-def _save_cache(cache: dict[str, dict]) -> None:
+def _save_cache(cache: dict[str, dict[str, Any]]) -> None:
     """Save the CVE cache to disk."""
     try:
         from ethscan.fileio import write_json
@@ -124,7 +125,7 @@ def _is_cache_valid(entry: object, ttl: int = CACHE_TTL) -> bool:
 
 def _fetch_cve_data(
     cve_id: str, timeout: float = DEFAULT_TIMEOUT, api_url: str | None = None
-) -> dict | None:
+) -> dict[str, Any] | None:
     """Fetch CVE details from the public NVD API."""
     base = (api_url or DEFAULT_API_URL).rstrip("/")
     url = f"{base}?cveId={urllib.parse.quote(cve_id)}"

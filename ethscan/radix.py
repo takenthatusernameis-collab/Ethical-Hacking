@@ -21,6 +21,10 @@ from ethscan.cidr import normalize_cidr
 # Backwards-compatible alias for the previous private name.
 _normalize_cidr = normalize_cidr
 
+# Concrete address-family union. ``ipaddress._BaseNetwork`` is private and
+# generic in typeshed, so the public network classes are used in annotations.
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+
 
 class RadixSpecError(ValueError):
     """Raised when a radix tree specification mixes IP address families.
@@ -32,12 +36,12 @@ class RadixSpecError(ValueError):
     """
 
 
-def _is_ipv4(network: ipaddress._BaseNetwork) -> bool:
+def _is_ipv4(network: Network) -> bool:
     """Return True if the network is IPv4."""
     return network.version == 4
 
 
-def parse_cidrs(values: list[str]) -> list[ipaddress._BaseNetwork]:
+def parse_cidrs(values: list[str]) -> list[Network]:
     """Parse and normalize a list of CIDR strings into network objects.
 
     A radix tree is built over a single address family, so a list that mixes
@@ -47,7 +51,7 @@ def parse_cidrs(values: list[str]) -> list[ipaddress._BaseNetwork]:
         CidrSpecError: If a value is not a valid CIDR/network specification.
         RadixSpecError: If the values mix IPv4 and IPv6 networks.
     """
-    networks: list[ipaddress._BaseNetwork] = []
+    networks: list[Network] = []
     for raw in values:
         normalized = normalize_cidr(raw)
         networks.append(ipaddress.ip_network(normalized, strict=False))
@@ -117,7 +121,7 @@ def _nth_bit(
     return (_as_int(addr) >> (max_bits - 1 - bit_index)) & 1
 
 
-def _common_prefix_length(networks: Sequence[ipaddress._BaseNetwork]) -> int:
+def _common_prefix_length(networks: Sequence[Network]) -> int:
     """Return the longest common prefix length shared by all networks."""
     if not networks:
         return 0
@@ -134,7 +138,7 @@ def _common_prefix_length(networks: Sequence[ipaddress._BaseNetwork]) -> int:
     return min(n.prefixlen for n in networks)
 
 
-def _contains_ip(network: ipaddress._BaseNetwork, ip: str) -> bool:
+def _contains_ip(network: Network, ip: str) -> bool:
     """Check whether an IP address belongs to the network."""
     try:
         addr = ipaddress.ip_address(ip)
@@ -143,7 +147,7 @@ def _contains_ip(network: ipaddress._BaseNetwork, ip: str) -> bool:
     return addr in network
 
 
-def _contains_in_merged(merged: Sequence[ipaddress._BaseNetwork], ip: str) -> tuple[bool, str | None]:
+def _contains_in_merged(merged: Sequence[Network], ip: str) -> tuple[bool, str | None]:
     """Check whether an IP address belongs to any of the merged networks.
 
     Returns a tuple of (in_network, matched_network_str_or_None).
@@ -173,9 +177,9 @@ def _collapse_v6_networks(
 
 
 def _subtract_networks(
-    minuend: Sequence[ipaddress._BaseNetwork],
-    subtrahend: Sequence[ipaddress._BaseNetwork],
-) -> list[ipaddress._BaseNetwork]:
+    minuend: Sequence[Network],
+    subtrahend: Sequence[Network],
+) -> list[Network]:
     """Subtract subtrahend networks from minuend networks.
 
     Returns a list of networks representing the address ranges in minuend
@@ -186,7 +190,7 @@ def _subtract_networks(
     if not subtrahend:
         return sorted(minuend, key=lambda n: n.network_address)
 
-    result: list[ipaddress._BaseNetwork] = []
+    result: list[Network] = []
     for m_net in sorted(minuend, key=lambda n: n.network_address):
         remaining = [m_net]
         for s_net in sorted(subtrahend, key=lambda n: n.network_address):
@@ -194,13 +198,24 @@ def _subtract_networks(
                 continue
             if not m_net.overlaps(s_net):
                 continue
-            new_remaining = []
+            new_remaining: list[Network] = []
             for r_net in remaining:
                 if not r_net.overlaps(s_net):
                     new_remaining.append(r_net)
                     continue
                 try:
-                    diffs = list(r_net.address_exclude(s_net))
+                    if r_net.version == 4:
+                        diffs: list[Network] = list(
+                            cast(ipaddress.IPv4Network, r_net).address_exclude(
+                                cast(ipaddress.IPv4Network, s_net)
+                            )
+                        )
+                    else:
+                        diffs = list(
+                            cast(ipaddress.IPv6Network, r_net).address_exclude(
+                                cast(ipaddress.IPv6Network, s_net)
+                            )
+                        )
                 except (ValueError, TypeError):
                     diffs = []
                 if diffs:
@@ -212,7 +227,7 @@ def _subtract_networks(
     return sorted(result, key=lambda n: n.network_address)
 
 
-def _merge_once(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddress._BaseNetwork]:
+def _merge_once(networks: Sequence[Network]) -> list[Network]:
     """Run one left-to-right merge pass over the networks.
 
     Each network is compared with the last entry of the result so far. A
@@ -222,7 +237,7 @@ def _merge_once(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddress._B
     """
     try:
         # group by version to avoid comparing different versions
-        by_ver: dict[int, list[ipaddress._BaseNetwork]] = {}
+        by_ver: dict[int, list[Network]] = {}
         for n in networks:
             by_ver.setdefault(n.version, []).append(n)
         sorted_nets = []
@@ -233,7 +248,7 @@ def _merge_once(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddress._B
             sorted_nets = sorted(networks, key=lambda n: (n.network_address, -n.prefixlen))
         except Exception:  # pragma: no cover - defensive  # noqa: BLE001
             sorted_nets = list(networks)
-    merged: list[ipaddress._BaseNetwork] = []
+    merged: list[Network] = []
     for net in sorted_nets:
         if not merged:
             merged.append(net)
@@ -285,7 +300,7 @@ def _merge_once(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddress._B
     return merged
 
 
-def _merge_networks(networks: Sequence[ipaddress._BaseNetwork]) -> list[ipaddress._BaseNetwork]:
+def _merge_networks(networks: Sequence[Network]) -> list[Network]:
     """Merge overlapping and adjacent (supernettable) networks.
 
     Networks that overlap or can be combined into a single supernet are
@@ -330,7 +345,7 @@ def _common_prefix_of_pair(
 
 
 def _build_radix_node(
-    networks: Sequence[ipaddress._BaseNetwork],
+    networks: Sequence[Network],
     depth: int = 0,
     max_depth: int = 64,
 ) -> dict[str, object] | None:
@@ -351,7 +366,7 @@ def _build_radix_node(
 
     # Keep each network as-is; the common prefix is used only to compute the
     # node's aggregate range and to partition children by the next bit.
-    deduped: list[ipaddress._BaseNetwork] = []
+    deduped: list[Network] = []
     seen = set()
     for net in networks:
         key = (str(net.network_address), net.prefixlen)
@@ -386,8 +401,8 @@ def _build_radix_node(
     # have not reached the host prefix. Partition by the next bit after the
     # common prefix.
     if len(deduped) > 1 and prefix_len < max_bits:
-        left_nets: list[ipaddress._BaseNetwork] = []
-        right_nets: list[ipaddress._BaseNetwork] = []
+        left_nets: list[Network] = []
+        right_nets: list[Network] = []
         for net in networks:
             bit = _nth_bit(net.network_address, prefix_len, is_v4)
             if bit == 0:
@@ -408,7 +423,7 @@ def _build_radix_node(
     return node  # pragma: no cover - defensive
 
 
-def _format_network_info(network: ipaddress._BaseNetwork) -> dict[str, object]:
+def _format_network_info(network: Network) -> dict[str, object]:
     """Build structured network info dict for a single network."""
     is_v4 = _is_ipv4(network)
     if is_v4:
@@ -470,7 +485,7 @@ def build_radix_tree(values: list[str]) -> dict[str, object]:
     Invalid entries are skipped so callers can pass mixed input. Returns an
     empty dict when no valid networks remain.
     """
-    networks: list[ipaddress._BaseNetwork] = []
+    networks: list[Network] = []
     for raw in values:
         try:
             normalized = normalize_cidr(raw)
@@ -483,7 +498,7 @@ def build_radix_tree(values: list[str]) -> dict[str, object]:
         # Fall back to building per family by returning first family only.
         v4 = [n for n in networks if n.version == 4]  # pragma: no cover - defensive
         v6 = [n for n in networks if n.version == 6]  # pragma: no cover - defensive
-        networks = v4 if v4 else v6  # pragma: no cover - defensive
+        networks = cast(list[Network], v4 if v4 else v6)  # pragma: no cover - defensive
     merged = _merge_networks(networks)
     root = _build_radix_node(merged, depth=0, max_depth=64)
     return root if root is not None else {}  # pragma: no cover - defensive

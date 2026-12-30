@@ -82,7 +82,7 @@ def _resolve_host(host: str) -> str | None:
         return None
 
 
-def _load_cache() -> dict[str, dict]:
+def _load_cache() -> dict[str, dict[str, Any]]:
     """Load the MAC cache from disk.
 
     The cache is written by the toolkit itself, so a cache file that cannot be
@@ -102,7 +102,7 @@ def _load_cache() -> dict[str, dict]:
     return {key: entry for key, entry in data.items() if isinstance(entry, dict)}
 
 
-def _save_cache(cache: dict[str, dict]) -> None:
+def _save_cache(cache: dict[str, dict[str, Any]]) -> None:
     """Save the MAC cache to disk."""
     try:
         from ethscan.fileio import write_json
@@ -112,7 +112,7 @@ def _save_cache(cache: dict[str, dict]) -> None:
         pass
 
 
-def _is_cache_valid(entry: dict, ttl: int = CACHE_TTL) -> bool:
+def _is_cache_valid(entry: dict[str, Any], ttl: int = CACHE_TTL) -> bool:
     """Check if a cache entry is still valid.
 
     An entry that is not a mapping, or whose timestamp is not a finite

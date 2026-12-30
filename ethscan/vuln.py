@@ -511,7 +511,7 @@ def _extract_hosts_from_banner(banner: str) -> list[str]:
     import re
 
     hosts: list[str] = []
-    seen: set = set()
+    seen: set[str] = set()
 
     # Pattern for hostnames (including subdomains)
     hostname_pattern = re.compile(
@@ -628,7 +628,7 @@ def _finding(entry: dict[str, object], **extra: object) -> dict[str, object]:
     return finding
 
 
-def _service_document(services: object) -> tuple[dict | None, str | None]:
+def _service_document(services: object) -> tuple[dict[str, Any] | None, str | None]:
     """Return the service document and the reason it cannot be read.
 
     The document is the output of the ``service`` command: an object whose
@@ -657,7 +657,7 @@ def _service_document(services: object) -> tuple[dict | None, str | None]:
     return {"results": entries}, None
 
 
-def _tls_document(tls_data: object) -> tuple[dict | None, str | None]:
+def _tls_document(tls_data: object) -> tuple[dict[str, Any] | None, str | None]:
     """Return the TLS document and the reason it cannot be read.
 
     The document is the output of the ``tls`` command: an object whose
@@ -691,7 +691,7 @@ def _tls_document(tls_data: object) -> tuple[dict | None, str | None]:
     return {"supported_versions": versions, "supported_ciphers": ciphers}, note
 
 
-def _certificate_document(certificate: object) -> tuple[dict | None, str | None]:
+def _certificate_document(certificate: object) -> tuple[dict[str, Any] | None, str | None]:
     """Return the certificate document and the reason it cannot be read.
 
     The document is the output of the ``ssl`` command: an object whose
@@ -924,7 +924,7 @@ def run_vuln(
             all_notes.append(note)
     recursive_hosts_scanned: list[str] = []
     recursive_findings: list[dict[str, object]] = []
-    scanned_hosts: set = set()
+    scanned_hosts: set[str] = set()
     scanned_hosts.add(host)
 
     # Track initial scan results for summary
@@ -934,9 +934,9 @@ def run_vuln(
         current_host: str,
         depth: int,
         current_ports: list[int] | None = None,
-        current_services: dict | None = None,
-        current_tls: dict | None = None,
-        current_certificate: dict | None = None,
+        current_services: dict[str, Any] | None = None,
+        current_tls: dict[str, Any] | None = None,
+        current_certificate: dict[str, Any] | None = None,
     ) -> dict[str, object]:
         """Scan a single host and return its results including banners."""
         # Use provided data only for the initial host; for recursive hosts, run live detection
@@ -957,7 +957,7 @@ def run_vuln(
         findings: list[dict[str, object]] = []
         services_checked = 0
         banners: list[str] = []
-        for entry in cast(list, (svc_data or {}).get("results") or []):
+        for entry in cast(list[Any], (svc_data or {}).get("results") or []):
             if not isinstance(entry, dict):
                 continue
             banner = entry.get("banner")
@@ -1042,7 +1042,7 @@ def run_vuln(
         # Extract hosts from banners for next recursion level
         if depth < max_depth:
             discovered_hosts: list[str] = []
-            for banner in cast(list, result.get("banners", []) or []):
+            for banner in cast(list[Any], result.get("banners", []) or []):
                 discovered_hosts.extend(_extract_hosts_from_banner(banner))
 
             for discovered_host in discovered_hosts:
@@ -1229,7 +1229,7 @@ def format_vuln_report_markdown(data: Mapping[str, object]) -> str:
         lines.append(f"- **{name.capitalize()}:** {severity_counts.get(name, 0)}")
     lines.append("")
 
-    findings = cast(list, data.get("findings") or [])
+    findings = cast(list[Any], data.get("findings") or [])
     if isinstance(findings, (list, tuple)):
         findings = list(findings)
     else:
@@ -1255,7 +1255,7 @@ def format_vuln_report_markdown(data: Mapping[str, object]) -> str:
         lines.append("*No known vulnerabilities matched.*")
         lines.append("")
 
-    notes = cast(list, data.get("notes") or [])
+    notes = cast(list[Any], data.get("notes") or [])
     if isinstance(notes, (list, tuple)):
         notes = list(notes)
     else:

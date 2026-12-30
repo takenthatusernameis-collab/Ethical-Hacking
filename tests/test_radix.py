@@ -1514,7 +1514,7 @@ class TestRadixCliFileErrors:
 _PROPERTY_SEED = 20261125
 
 
-def _common_prefix_length_oracle(networks: list[ipaddress._BaseNetwork]) -> int:
+def _common_prefix_length_oracle(networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> int:
     if not networks:
         return 0
     if len(networks) == 1:
@@ -1532,7 +1532,7 @@ def _common_prefix_length_oracle(networks: list[ipaddress._BaseNetwork]) -> int:
 
 
 def _contains_in_merged_oracle(
-    merged: list[ipaddress._BaseNetwork], ip: str
+    merged: list[ipaddress.IPv4Network | ipaddress.IPv6Network], ip: str
 ) -> tuple[bool, str | None]:
     try:
         addr = ipaddress.ip_address(ip)
@@ -1558,7 +1558,7 @@ def test_common_prefix_length_matches_ipaddress_oracle() -> None:
     for _ in range(4000):
         is_v4 = rng.random() < 0.5
         max_bits = 32 if is_v4 else 128
-        nets: list[ipaddress._BaseNetwork] = []
+        nets: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
         for _ in range(rng.randint(1, 6)):
             addr = ipaddress.IPv4Address(rng.getrandbits(32)) if is_v4 else ipaddress.IPv6Address(rng.getrandbits(128))
             nets.append(ipaddress.ip_network(f"{addr}/{rng.randint(0, max_bits)}", strict=False))
@@ -1575,7 +1575,7 @@ def test_contains_in_merged_matches_oracle() -> None:
     for _ in range(3000):
         is_v4 = rng.random() < 0.5
         max_bits = 32 if is_v4 else 128
-        merged: list[ipaddress._BaseNetwork] = []
+        merged: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
         for _ in range(rng.randint(0, 5)):
             addr = ipaddress.IPv4Address(rng.getrandbits(32)) if is_v4 else ipaddress.IPv6Address(rng.getrandbits(128))
             merged.append(ipaddress.ip_network(f"{addr}/{rng.randint(0, max_bits)}", strict=False))
@@ -1623,7 +1623,7 @@ def test_nth_bit_matches_direct_bit_math() -> None:
 
 
 def _enumerate_addresses_radix(
-    networks: list[ipaddress._BaseNetwork],
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
 ) -> set:
     addresses: set = set()
     for net in networks:
@@ -1633,8 +1633,8 @@ def _enumerate_addresses_radix(
 
 
 def _subtract_networks_oracle(
-    minuend: list[ipaddress._BaseNetwork],
-    subtrahend: list[ipaddress._BaseNetwork],
+    minuend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
+    subtrahend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
 ) -> set:
     """Exact address-set difference computed straight from ipaddress."""
     addresses = _enumerate_addresses_radix(minuend)
@@ -1647,7 +1647,7 @@ def _subtract_networks_oracle(
 
 def _random_network_radix(
     rng: random.Random, version: int
-) -> ipaddress._BaseNetwork:
+) -> ipaddress.IPv4Network | ipaddress.IPv6Network:
     if version == 4:
         prefixlen = rng.randint(24, 32)
         start = rng.randint(0, 255)
@@ -1717,7 +1717,7 @@ def test_merge_networks_matches_collapse_addresses_expanded() -> None:
 
 
 def _format_network_info_oracle(
-    network: ipaddress._BaseNetwork,
+    network: ipaddress.IPv4Network | ipaddress.IPv6Network,
 ) -> tuple[str, str, int]:
     """Radix's documented contract: RFC 3021 /31, RFC 4291 /127, stdlib hosts.
 

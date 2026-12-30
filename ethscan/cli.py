@@ -589,7 +589,7 @@ def _check_config_value(
     return text
 
 
-class _CheckedDefaultMap(dict):
+class _CheckedDefaultMap(dict[str, Any]):
     """The default map of a command, checking the config values it hands out.
 
     Click looks a default up only for the options that the command line did
@@ -5325,7 +5325,7 @@ def nmap(
     help="Output file path (default: stdout)",
 )
 def stale(
-    targets: tuple,
+    targets: tuple[str, ...],
     target_file: str | None,
     timeout: float,
     workers: int,

@@ -102,7 +102,7 @@ def run_recon(
 
     # DNS record enumeration
     if "dns" in enabled_modules:
-        cast(list, results["modules_run"]).append("dns")
+        cast(list[str], results["modules_run"]).append("dns")
         try:
             results["dns"] = run_dns(
                 target,
@@ -115,7 +115,7 @@ def run_recon(
 
     # WHOIS lookup
     if "whois" in enabled_modules:
-        cast(list, results["modules_run"]).append("whois")
+        cast(list[str], results["modules_run"]).append("whois")
         try:
             results["whois"] = run_whois(
                 target,
@@ -128,7 +128,7 @@ def run_recon(
 
     # Geolocation lookup
     if "geo" in enabled_modules:
-        cast(list, results["modules_run"]).append("geo")
+        cast(list[str], results["modules_run"]).append("geo")
         try:
             results["geo"] = run_geo(
                 target,
@@ -142,7 +142,7 @@ def run_recon(
 
     # TCP traceroute
     if "trace" in enabled_modules:
-        cast(list, results["modules_run"]).append("trace")
+        cast(list[str], results["modules_run"]).append("trace")
         try:
             results["trace"] = run_trace(
                 target,

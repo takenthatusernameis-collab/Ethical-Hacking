@@ -301,7 +301,7 @@ def _extract_ns_records(records: Sequence[object]) -> list[str]:
     Returns:
         Sorted list of unique nameserver hostnames found in NS records.
     """
-    ns_names: set = set()
+    ns_names: set[str] = set()
     for record in records:
         if not isinstance(record, str):
             continue
