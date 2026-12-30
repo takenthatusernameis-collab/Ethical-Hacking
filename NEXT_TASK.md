@@ -1,24 +1,22 @@
-# Next task — click 8.5.1 mypy incompatibility RESOLVED (code committed; docs stale)
+# Next task — click 8.5.1 mypy incompatibility RESOLVED (committed; docs reconciled)
 
 ## State
-- HEAD `8c41fdf`; working tree clean. The click fix is already committed in `e324d01`/`8c41fdf`:
+- HEAD `be443dd`; working tree clean except this session's doc updates (left uncommitted for the controller).
+- The click 8.5.1 fix is committed in `e324d01`/`8c41fdf`:
   - `tests/test_cli.py:27` and `tests/test_bom_cli_ingestion.py:29` now use
     `CliRunner(mix_stderr=False)  # type: ignore[call-arg, unused-ignore]` inside a
-    `try/except TypeError` that falls back to `CliRunner()`.
-- `HANDOFF_NEXT.md` and `NEXT_TASK.md` still describe the click issue as latent/pending — that text is stale relative to the committed code.
+    `try/except TypeError` falling back to `CliRunner()`.
+- `HANDOFF_NEXT.md` and `NEXT_TASK.md` now mark the click task resolved (this session).
 
-## Verification (this session, click 8.5.1 in throwaway `/tmp/venvclick2`, mypy 2.5.0)
-- Reproduced the pre-fix failure: checked out the `c324c81` versions of the two files → mypy reported
-  `Unexpected keyword argument "mix_stderr" for "CliRunner"` at `test_cli.py:27` and `test_bom_cli_ingestion.py:29`.
-- Restored the committed fix → under click 8.5.1 those 2 call-arg errors are gone.
-- Runtime preserved: both `_make_runner()`/`_runner()` return a working `CliRunner`; `CliRunner().invoke(cli, ['--help'])` → exit 0; `tests/test_bom_cli_ingestion.py` → 3 passed.
-- `tests/test_cli.py` and `tests/test_bom_cli_ingestion.py` also clean under the gate's `click==8.1.8`.
+## Verification
+- `mypy ethscan/ tests/` → Success: no issues found in 439 source files.
+- `ruff check ethscan/ tests/` → All checks passed.
+- Under click 8.5.1 (throwaway `/tmp/venvclick2`, mypy 2.5.0): the 2 `mix_stderr` call-arg errors are gone; runtime preserved (`invoke` exit 0); `tests/test_bom_cli_ingestion.py` → 3 passed.
+- Clean under the gate's `click==8.1.8`.
 
-## Remaining (not part of this click task)
-- `HANDOFF_NEXT.md`/`NEXT_TASK.md` stale: mark the click task resolved, move the `resolve.py:19` note.
-- Pre-existing, environment-specific: `ethscan/resolve.py:19` `dns = None  # type: ignore[assignment]` is flagged
-  `unused-ignore` by this environment's mypy 2.5.0 (the gate mypy versions treat it as used). Unrelated to click;
-  gate venvs (`click==8.1.8`) report the full mypy gate clean. Do not fold into this task without a separate mypy-version check.
+## Decision: `ethscan/resolve.py:19`
+- `dns = None  # type: ignore[assignment]` is flagged `unused-ignore` only by mypy 2.5.0; clean under gate mypy and this session.
+- Left untouched: not a defect, the `dns = None` binding is required at runtime when dnspython is absent, and changing it risks breaking gate mypy which treats the ignore as used. Documented in HANDOFF_NEXT.md; not a separate task.
 
-## Next task (one precise item)
-Update `HANDOFF_NEXT.md` and `NEXT_TASK.md` to mark the click 8.5.1 fix resolved (evidence above), then decide whether to address `resolve.py:19` under mypy 2.5.0 as a separate, mypy-version-scoped task. Leave changes uncommitted for the controller; do not modify `.github/workflows/**`.
+## Next task
+- None pending. Repository is fully green (mypy/ruff clean; full 3.10–3.14 gate green per the HANDOFF_NEXT.md table). `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error). If future work is needed, pick one bounded, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. Leave changes uncommitted for the controller; do not modify `.github/workflows/**`.

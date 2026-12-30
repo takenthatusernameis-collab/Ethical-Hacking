@@ -1,9 +1,9 @@
 # Handoff — Python 3.10–3.14 full matrix green; one flake-guard test fix pending controller commit
 
 ## State
-- HEAD: `c324c81` (contains the earlier `tests/test_file_content_sweep.py` `PER_INVOCATION_TIMEOUT` 5→10 fix plus the prior handoff docs). Branch `main` up to date with `origin/main`.
-- Working tree: ONE uncommitted change, `tests/test_fuzz.py` (+2 lines): `import time` and `time.sleep(0.02)` in the mock of `test_run_fuzz_workers_actually_concurrent`. This is a flake guard, not a source change. Controller should commit it; do not commit manually.
-- No other source/test/oracle/README/workflow changes. `.coverage` and caches are gitignored.
+- HEAD: `be443dd` (click 8.5.1 mypy fix committed in `e324d01`/`8c41fdf`; fuzz flake guard `tests/test_fuzz.py` `import time` + `time.sleep(0.02)` committed). Branch `main` up to date with `origin/main`.
+- Working tree: clean at HEAD except this session's doc updates (below), left uncommitted for the controller. `.coverage` and caches are gitignored.
+- This session verified: `mypy ethscan/ tests/` → Success: no issues found in 439 source files; `ruff check ethscan/ tests/` → All checks passed.
 
 ## Why the fuzz change
 - The first full 3.11 run after the timeout fix failed `tests/test_fuzz.py::test_run_fuzz_workers_actually_concurrent` (`assert 1 >= 2`) under suite load; it also failed once in isolation, then passed 5/5 isolated. Tracing with an executor subclass showed `ThreadPoolExecutor` was created with `max_workers=4` and did create 4 threads, but the instantaneous mock let one worker drain all 10 items before the remaining threads were scheduled — a racy assertion, not an executor bug.
@@ -37,6 +37,7 @@ Environments: `/tmp/venv310` … `/tmp/venv314`, each with the project editable 
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract).
 - `ethscan/cli.py:4318` unreachable defensive guard.
 - PBKDF2+NTLM unsupported and `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
+- `ethscan/resolve.py:19` `dns = None  # type: ignore[assignment]`: left untouched. Flagged `unused-ignore` only by mypy 2.5.0 in this environment; clean under the gate mypy (click==8.1.8) and in this session's run (439 files). The `dns = None` binding is required at runtime when dnspython is absent. Not a defect; changing it risks breaking gate mypy which treats the ignore as used. Decided: do not change (see NEXT_TASK.md).
 
 ## Click 8.5.1 mypy incompatibility — RESOLVED (committed in e324d01/8c41fdf)
 - `pyproject.toml` keeps `click>=8.1` unbounded. With click 8.5.1 mypy previously reported 2 errors:
@@ -55,6 +56,6 @@ Environments: `/tmp/venv310` … `/tmp/venv314`, each with the project editable 
 - Running coverage on only one interpreter → ran coverage on all five so the matrix claim is evidence-based.
 
 ## Constraints
-- Do not modify `.github/workflows/**`; do not commit manually (controller commits) — leave the fuzz flake guard and doc updates in the working tree.
+- Do not modify `.github/workflows/**`; do not commit manually (controller commits). This session's doc updates are left uncommitted for the controller.
 - Preserve architecture and safety controls; smallest reversible change; rerun the full gate after any change.
 - Do not claim a version is verified without running it; do not count control-marker-only commits as project progress.
