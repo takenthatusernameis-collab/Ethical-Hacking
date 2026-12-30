@@ -1,7 +1,7 @@
 # Handoff — CPython 3.13 interpreter gate closed; repo fully green on 3.10 / 3.13 / 3.14
 
 ## State
-- HEAD: `c345ade` (== origin/main); working tree clean. Commit `c345ade` carries the handoff/doc updates only. `3680cfe` carries the packaging fix (`MANIFEST.in` includes `check_readme.py`); `9f7344b`/`d19999d` are doc commits. No `ethscan/` runtime changes in this lineage.
+- HEAD: `c71aab2` (== origin/main); working tree clean. `c345ade` carries the handoff/doc updates only; `c71aab2` is a docs-only commit on top. `3680cfe` carries the packaging fix (`MANIFEST.in` includes `check_readme.py`); `9f7344b`/`d19999d` are doc commits. No `ethscan/` runtime changes in this lineage. `3680cfe` carries the packaging fix (`MANIFEST.in` includes `check_readme.py`); `9f7344b`/`d19999d` are doc commits. No `ethscan/` runtime changes in this lineage.
 - Prior 3.10.22 floor (verified by the prior handoff, re-confirmed): in-repo full suite with branch coverage `77884 passed, 153 skipped, 0 failed` (~15m36s); coverage TOTAL 100% (17424 stmts, 0 miss, 6694 branches, 0 partial). Pristine sdist from clean HEAD, extracted with nothing copied in: same 77884/153/0. `scripts/verify_oracles.sh` under 3.10 → all 58 exit 0.
 - Prior 3.14.4 baseline: `pytest -q` → 77889 passed, 148 skipped, 0 failed; coverage TOTAL 100% (17424/6694/0); mypy/ruff/check_readme clean (497 files; 54 CLI commands, 0 drift).
 
@@ -25,7 +25,7 @@
 - `disallow_untyped_defs` is not enabled for `tests/` (~4108 residual errors across 81 files); optional forward migration, not a gate failure. Only `/usr/bin/python3.14` and uv-managed 3.10/3.13 exist; 3.11–3.12 not installed (3.13 now closed).
 
 ## Approaches tried / ruled out
-- Verification-only repetition avoided; this session ran the specific 3.13 gate requested by the handoff's optional follow-up.
+- Verification-only repetition avoided; this session independently re-verified the full gate first-hand at true HEAD `c71aab2` rather than trusting the handoff claim: `pytest -q` → 77889 passed, 148 skipped, 0 failed (3.14.4); `mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 source files; `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `python3 check_readme.py` → 54 commands, no drift, exit 0. Baseline confirmed green, not stale.
 - No failing approach to roll back; no retry loop, no speculative source changes; no files modified (handoff/doc edits only, uncommitted for the controller).
 
 ## Next task
