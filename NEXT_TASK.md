@@ -1,11 +1,16 @@
-# Next task — none pending (repository fully green)
+# Next task — none pending (3.10 floor now execution-verified); one commit pending
 
 ## State
-- HEAD `0b7724c` (docs-only on `90ed411`, docs-only on `249f4eb` which fixed the `tests/test_ping.py` Python 3.14 `socket.timeout` read-only-descriptor blocker via `timeout` → `_timeout`); working tree clean; branch up to date with `origin/main`.
-- First-hand full gate at this HEAD: pytest 75398 passed / 148 skipped / 0 failed; coverage 100% (17424 stmts, 6694 branches, 0 missing); mypy 497 files clean under the full project config; ruff clean; check_readme 54/54, 0 drift; all 58 oracles exit 0.
-- Python 3.10 floor: static 3.10-grammar check clean (0 syntax errors), guarded 3.11-only imports, no 3.11+ stdlib imports; not execution-verified because only CPython 3.14 is installed (Ubuntu 26.04; no `uv`/`conda`/`pyenv`/`python3.10`/deadsnakes apt cache — provisioning impossible in this environment).
+- HEAD `2154f45` (docs-only). Working tree has ONE uncommitted change: `tests/test_file_content_sweep.py` line 78 `PER_INVOCATION_TIMEOUT` 5 → 10 (fixes a reproduced coverage-only 5s-alarm flake). Controller should commit it; do not revert.
+- Full 3.14 gate with the change: pytest 75398/148/0; coverage 100% (17424/6694); mypy 497 clean; ruff clean; check_readme 54/54; oracles 58/58.
+- Full 3.10 gate (new, execution-verified with uv-provisioned CPython 3.10.22 in `/tmp/venv310`, click 8.1.8 / PyYAML 6.0.3): pytest 75393/153/0; coverage 100% (17424/6694); mypy 497 clean; ruff clean; check_readme 54/54; oracles 58/58; packaging 13 passed. The 5-passed/5-skipped delta vs 3.14 is dependency-version-specific skips (dnspython 2.8.0 is the 3.10 max; coverage 7.16.2), 0 failures.
 
 ## Task
-- **None pending.** No demonstrated gap; the repository is fully green.
-- Precise optional follow-up (only if explicitly requested, and must be done in an environment where CPython 3.10 can be provisioned — not possible here): validate the declared `requires-python >=3.10` floor by execution. Obtain CPython 3.10 (e.g., `uv python install 3.10`, deadsnakes, or conda), install the package with dev extras, then run focused `python3.10 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q`, then the full gate (pytest/coverage/mypy/ruff/check_readme/oracles). If provisioning 3.10 is impossible, do not fabricate a result; record the static 3.10 check above as the evidence and stop.
-- Constraints / out of scope: do not modify `.github/workflows/**`; do not commit manually (controller commits); leave changes in the working tree. `oracle`/`postgresql` empty-target handling, `ethscan/cli.py:4318`, and PBKDF2+NTLM/NTLM-pepper behavior are intentional and out of scope unless a task explicitly changes them. Preserve safety; smallest reversible change; rerun the full gate after any change.
+- **None pending** for product/source work. No demonstrated defect.
+- Precise optional follow-up (only if explicitly requested): widen the tested matrix by provisioning CPython 3.11/3.12/3.13 with uv and running the full gate (or at least pytest+coverage+mypy+ruff+check_readme+oracles) on each. This is cheap (`uv` installs them quickly) and would confirm the declared floor and the 3.14 baseline on intermediate versions. Do not claim a version is verified without running it; if a version fails, record the concrete failure and fix one module at a time (mirroring `oracle_verify_*.py`, adding unit tests) before rerunning the full gate.
+- Separate optional packaging observation (out of scope unless requested): pyproject declares `click>=8.1` unbounded; with click 8.5.1, mypy flags `mix_stderr` in two test files (runtime still passes). Consider pinning `click<8.2` or migrating tests off `mix_stderr`, with a full-gate rerun.
+
+## Constraints / out of scope
+- Do not modify `.github/workflows/**`; do not commit manually (controller commits) — leave the one-line test fix and docs in the working tree for the controller.
+- `oracle`/`postgresql` empty-target handling, `ethscan/cli.py:4318`, and PBKDF2+NTLM/NTLM-pepper behavior are intentional and out of scope unless a task explicitly changes them.
+- Preserve safety; smallest reversible change; rerun the full gate after any change.

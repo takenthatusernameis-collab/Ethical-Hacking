@@ -75,7 +75,7 @@ HOSTILE_CONTENTS = (
 TARGET = "127.0.0.1"
 
 # Per-invocation timeout, in seconds.
-PER_INVOCATION_TIMEOUT = 5
+PER_INVOCATION_TIMEOUT = 10
 
 
 def _input_file_params(cmd: Any) -> list[Any]:
