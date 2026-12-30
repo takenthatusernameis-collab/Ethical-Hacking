@@ -77,7 +77,7 @@ def test_normalize_security_flags_returns_list_of_str() -> None:
 
 
 def test_normalize_security_flags_accepts_list_subclass() -> None:
-    class MyList(list):
+    class MyList(list[str]):
         pass
 
     value = MyList(["a", "b"])

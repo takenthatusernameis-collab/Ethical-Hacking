@@ -227,7 +227,7 @@ def oracle_severity_rank(level: str | None) -> int | None:
 
 def oracle_extract_hosts_from_banner(banner: str) -> list[str]:
     hosts: list[str] = []
-    seen: set = set()
+    seen: set[str] = set()
 
     hostname_pattern = re.compile(
         r"\b([a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+)\b"

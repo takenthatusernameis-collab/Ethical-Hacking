@@ -343,7 +343,7 @@ def test_format_completion_report_csv_escaping() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _run_completion_cli(args: list) -> Any:
+def _run_completion_cli(args: list[str]) -> Any:
     return CliRunner().invoke(cli, ["completion"] + args)
 
 
@@ -443,7 +443,7 @@ def test_completion_cli_out_with_output_format_writes_report(tmp_path: Path) -> 
 # ---------------------------------------------------------------------------
 
 
-def _run_completion_install_cli(args: list) -> Any:
+def _run_completion_install_cli(args: list[str]) -> Any:
     return CliRunner().invoke(cli, ["completion", "--install"] + args)
 
 
@@ -1300,7 +1300,7 @@ def test_completion_install_no_shell_env(monkeypatch: pytest.MonkeyPatch, tmp_pa
 # ---------------------------------------------------------------------------
 
 
-def _run_completion_uninstall_cli(args: list) -> Any:
+def _run_completion_uninstall_cli(args: list[str]) -> Any:
     return CliRunner().invoke(cli, ["completion", "--uninstall"] + args)
 
 

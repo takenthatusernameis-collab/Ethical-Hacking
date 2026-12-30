@@ -47,7 +47,7 @@ class _RecorderExecutor:
     def submit(
         self, fn: Callable[..., object], *args: object, **kwargs: object
     ) -> Future[object]:
-        fut: Future = Future()
+        fut: Future[object] = Future()
         fut.set_result(fn(*args, **kwargs))
         return fut
 
@@ -188,7 +188,7 @@ _ORDERING_SEED = 20261219
 class _ReverseCompletionExecutor:
     """ThreadPoolExecutor stand-in whose futures complete in reverse order."""
 
-    _submitted: list[Future] = []
+    _submitted: list[Future[object]] = []
 
     def __init__(self, max_workers: int, **kwargs: object) -> None:
         type(self)._submitted = []
@@ -196,7 +196,7 @@ class _ReverseCompletionExecutor:
     def submit(
         self, fn: Callable[..., object], *args: object, **kwargs: object
     ) -> Future[object]:
-        fut: Future = Future()
+        fut: Future[object] = Future()
         fut.set_result(fn(*args, **kwargs))
         type(self)._submitted.append(fut)
         return fut
@@ -212,8 +212,8 @@ class _ReverseCompletionExecutor:
 
 
 def _reverse_as_completed(
-    fs: Iterable[Future], *, timeout: float | None = None
-) -> Iterator[Future]:
+    fs: Iterable[Future[object]], *, timeout: float | None = None
+) -> Iterator[Future[object]]:
     """Yield futures in reverse submission order, not completion order."""
     return reversed(list(fs))
 

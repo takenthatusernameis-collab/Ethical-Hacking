@@ -12,6 +12,8 @@ any ethscan helper.
 """
 import random
 
+from typing import Any
+
 from ethscan.validate import _ports_to_ranges
 
 _SEED = 20261128
@@ -24,7 +26,7 @@ _HOSTILE_ELEMENTS = [
 ]
 
 
-def _oracle(ports: list) -> str:
+def _oracle(ports: list[Any]) -> str:
     """Independent recomputation of the spec (stdlib only, no ethscan calls)."""
     if not ports:
         return ""
@@ -47,7 +49,7 @@ def _oracle(ports: list) -> str:
     return ", ".join(runs)
 
 
-def _gen_ports(rng: random.Random) -> list:
+def _gen_ports(rng: random.Random) -> list[object]:
     n = rng.randint(0, 14)
     return [rng.choice(_HOSTILE_ELEMENTS) for _ in range(n)]
 

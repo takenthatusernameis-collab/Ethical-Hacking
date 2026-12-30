@@ -32,7 +32,7 @@ def test_run_headers_offline_target(monkeypatch: Any) -> None:
 
 def test_run_headers_propagates_fetch_error(monkeypatch: Any) -> None:
     """When fetch_headers returns an object carrying an .error, it is propagated."""
-    class FakeFetch(dict):
+    class FakeFetch(dict[str, Any]):
         error = "connection refused"
 
     def mock_fetch_headers(url: Any, timeout: float = 5.0) -> dict[str, Any]:
@@ -422,7 +422,7 @@ def test_format_headers_report_markdown_with_findings() -> None:
 
 def test_run_headers_records_status_on_success(monkeypatch: Any) -> None:
     """A reachable target reports the HTTP status code."""
-    class FakeFetch(dict):
+    class FakeFetch(dict[str, Any]):
         error = None
         status = 200
 
@@ -439,7 +439,7 @@ def test_run_headers_records_status_on_success(monkeypatch: Any) -> None:
 
 def test_run_headers_records_status_on_http_error(monkeypatch: Any) -> None:
     """A 4xx/5xx response carries a status and headers, no transport error."""
-    class FakeFetch(dict):
+    class FakeFetch(dict[str, Any]):
         error = None
         status = 403
 
@@ -456,7 +456,7 @@ def test_run_headers_records_status_on_http_error(monkeypatch: Any) -> None:
 
 def test_run_headers_status_absent_on_transport_failure(monkeypatch: Any) -> None:
     """A transport failure has no status and an error is reported."""
-    class FakeFetch(dict):
+    class FakeFetch(dict[str, Any]):
         error = "hostile transport"
         status = None
 

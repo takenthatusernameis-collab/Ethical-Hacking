@@ -12,6 +12,8 @@ call the ethscan helpers under test. They cover:
 
 from __future__ import annotations
 
+from typing import Any
+
 import random
 import struct
 import string
@@ -93,7 +95,7 @@ _OWNER_NODE_TYPES = {
 }
 
 
-def oracle_parse_name_flags(flags: int) -> dict:
+def oracle_parse_name_flags(flags: int) -> dict[str, object]:
     """Reference implementation of flag decoding."""
     return {
         "group": bool(flags & NAME_FLAGS_GROUP),
@@ -447,7 +449,7 @@ def build_nbns_response(
     is_response: bool = True,
     rcode: int = 0,
     qdname: bytes | None = None,
-    answers: list[dict] | None = None,
+    answers: list[dict[str, Any]] | None = None,
 ) -> bytes:
     """Build a raw NBNS response packet."""
     if qdname is None:

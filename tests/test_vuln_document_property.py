@@ -38,7 +38,7 @@ _PROPERTY_SEED = 20261202
 # ---------------------------------------------------------------------------
 
 
-def _oracle_service_document(services: Any) -> tuple[dict | None, str | None]:
+def _oracle_service_document(services: Any) -> tuple[dict[str, object] | None, str | None]:
     if services is None:
         return None, None
     if not isinstance(services, dict):
@@ -52,7 +52,7 @@ def _oracle_service_document(services: Any) -> tuple[dict | None, str | None]:
     return {"results": entries}, None
 
 
-def _oracle_tls_document(tls_data: Any) -> tuple[dict | None, str | None]:
+def _oracle_tls_document(tls_data: Any) -> tuple[dict[str, object] | None, str | None]:
     if tls_data is None:
         return None, None
     if not isinstance(tls_data, dict):
@@ -75,7 +75,7 @@ def _oracle_tls_document(tls_data: Any) -> tuple[dict | None, str | None]:
 
 def _oracle_certificate_document(
     certificate: Any,
-) -> tuple[dict | None, str | None]:
+) -> tuple[dict[str, object] | None, str | None]:
     if certificate is None:
         return None, None
     if not isinstance(certificate, dict):
@@ -90,7 +90,7 @@ def _oracle_certificate_document(
 # Spec vectors: service document
 # ---------------------------------------------------------------------------
 
-_SERVICE_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
+_SERVICE_SPEC_VECTORS: list[tuple[Any, tuple[dict[str, object] | None, str | None]]] = [
     (None, (None, None)),
     (1, ({"results": []}, "Service data is not a JSON object")),
     ("x", ({"results": []}, "Service data is not a JSON object")),
@@ -121,7 +121,7 @@ _SERVICE_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
 
 
 @pytest.mark.parametrize(("value", "expected"), _SERVICE_SPEC_VECTORS)
-def test_service_document_spec(value: Any, expected: tuple) -> None:
+def test_service_document_spec(value: Any, expected: tuple[dict[str, object] | None, str | None]) -> None:
     assert _service_document(value) == expected
     assert _service_document(value) == _oracle_service_document(value)
 
@@ -130,7 +130,7 @@ def test_service_document_spec(value: Any, expected: tuple) -> None:
 # Spec vectors: tls document
 # ---------------------------------------------------------------------------
 
-_TLS_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
+_TLS_SPEC_VECTORS: list[tuple[Any, tuple[dict[str, object] | None, str | None]]] = [
     (None, (None, None)),
     (
         1,
@@ -200,7 +200,7 @@ _TLS_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
 
 
 @pytest.mark.parametrize(("value", "expected"), _TLS_SPEC_VECTORS)
-def test_tls_document_spec(value: Any, expected: tuple) -> None:
+def test_tls_document_spec(value: Any, expected: tuple[dict[str, object] | None, str | None]) -> None:
     assert _tls_document(value) == expected
     assert _tls_document(value) == _oracle_tls_document(value)
 
@@ -209,7 +209,7 @@ def test_tls_document_spec(value: Any, expected: tuple) -> None:
 # Spec vectors: certificate document
 # ---------------------------------------------------------------------------
 
-_CERT_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
+_CERT_SPEC_VECTORS: list[tuple[Any, tuple[dict[str, object] | None, str | None]]] = [
     (None, (None, None)),
     (1, ({"cert": {}}, "Certificate data is not a JSON object")),
     ("x", ({"cert": {}}, "Certificate data is not a JSON object")),
@@ -223,7 +223,7 @@ _CERT_SPEC_VECTORS: list[tuple[Any, tuple[dict | None, str | None]]] = [
 
 
 @pytest.mark.parametrize(("value", "expected"), _CERT_SPEC_VECTORS)
-def test_certificate_document_spec(value: Any, expected: tuple) -> None:
+def test_certificate_document_spec(value: Any, expected: tuple[dict[str, object] | None, str | None]) -> None:
     assert _certificate_document(value) == expected
     assert _certificate_document(value) == _oracle_certificate_document(value)
 
@@ -319,7 +319,7 @@ _HOSTILE_SHAPES: list[Any] = [
 ]
 
 
-def _random_document(rng: random.Random) -> dict:
+def _random_document(rng: random.Random) -> dict[str, Any]:
     """Build a random dict whose well-known keys hold hostile values."""
     doc: dict[str, Any] = {}
     for key in ("results", "supported_versions", "supported_ciphers", "cert"):

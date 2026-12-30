@@ -443,11 +443,11 @@ def main() -> int:
     print(f"_geo_csv_row: {row_cases} cases")
 
     # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
-    def deep_lists(n: int) -> list:
-        root: list = []
-        cur: list = root
+    def deep_lists(n: int) -> list[object]:
+        root: list[object] = []
+        cur: list[object] = root
         for _ in range(n - 1):
-            nxt: list = []
+            nxt: list[object] = []
             cur.append(nxt)
             cur = nxt
         return root

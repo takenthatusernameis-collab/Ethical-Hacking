@@ -85,7 +85,7 @@ def _build_nbstat_response(
     return header + question + answer
 
 
-def _system_entries() -> list:
+def _system_entries() -> list[bytes]:
     """A typical NBSTAT name table for a workstation server."""
     return [
         _entry("MYHOST", 0x00, 0x0400),     # unique workstation, active
@@ -544,7 +544,7 @@ def _oracle_nbtstat_entry(name: str, suffix: int, flags: int) -> bytes:
     return raw + bytes([suffix & 0xFF]) + struct.pack("!H", flags & 0xFFFF)
 
 
-def _oracle_nbtstat_flags(flags: int) -> dict:
+def _oracle_nbtstat_flags(flags: int) -> dict[str, object]:
     """Independent decode of the 16-bit NODE_NAME_FLAGS field (RFC 1002)."""
     ont = (flags >> 13) & 0x03
     return {
@@ -723,7 +723,7 @@ _NBNS_RCODE_ORACLE = {
 _NBNS_UNKNOWN_TYPES = [0x0001, 0x0002, 0x000F, 0x0010, 0x0022, 0x00FF]
 
 
-def _oracle_nbstat_name_dict(name: str, suffix: int, flags: int) -> dict:
+def _oracle_nbstat_name_dict(name: str, suffix: int, flags: int) -> dict[str, object]:
     """Independent expected name-entry dict (mirrors the RFC 1002 decode)."""
     return {
         "name": name.upper().rstrip(" ").rstrip("\x00"),
@@ -736,7 +736,7 @@ def _oracle_nbstat_name_dict(name: str, suffix: int, flags: int) -> dict:
     }
 
 
-def _oracle_build_nbns_message(rng: random.Random) -> tuple[bytes, dict]:
+def _oracle_build_nbns_message(rng: random.Random) -> tuple[bytes, dict[str, object]]:
     """Build a random NBNS message from scratch and its expected parse.
 
     Uses only independent oracles (no ethscan helpers, no test ``_entry`` /
@@ -764,9 +764,9 @@ def _oracle_build_nbns_message(rng: random.Random) -> tuple[bytes, dict]:
         "!HHHHHH", transaction_id, flags_raw, qdcount, ancount, 0, 0
     )
 
-    answers: list[dict] = []
+    answers: list[dict[str, object]] = []
     top_mac = None
-    top_names: list[dict] = []
+    top_names: list[dict[str, object]] = []
     for _ in range(ancount):
         # Answer name: a compression pointer to the question (offset 12) when a
         # question exists, otherwise a fresh uncompressed encoded name.
@@ -1283,7 +1283,7 @@ def test_run_netbios_name_table_returned_in_results() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _full_results() -> dict:
+def _full_results() -> dict[str, Any]:
     return {
         "target": "192.168.1.100",
         "host": "192.168.1.100",

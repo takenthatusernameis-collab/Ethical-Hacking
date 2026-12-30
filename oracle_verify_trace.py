@@ -89,7 +89,7 @@ def oracle_fmt_rtt(rtt_ms: object) -> str:
     return "N/A"
 
 
-def _trace_hop_row(h: dict) -> str:
+def _trace_hop_row(h: dict[str, object]) -> str:
     """Render one markdown hop row exactly as the implementation does."""
     hop_no = h.get("hop", h.get("ttl", "?"))
     ip = h.get("ip") or "*"

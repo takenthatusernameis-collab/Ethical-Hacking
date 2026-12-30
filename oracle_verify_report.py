@@ -65,7 +65,7 @@ def _oracle_csv_row(writer: Any, row: list[object]) -> None:
     writer.writerow([oracle_sanitize_csv_cell(cell) for cell in row])
 
 
-def _oracle_as_list(value: object) -> list:
+def _oracle_as_list(value: object) -> list[object]:
     """Coerce a list/tuple to a list, else return [] (mirrors _as_list)."""
     return list(value) if isinstance(value, (list, tuple)) else []
 

@@ -63,7 +63,7 @@ def _build_nbstat_response(
     return header + question + answer
 
 
-def _system_entries() -> list:
+def _system_entries() -> list[bytes]:
     """A typical NBSTAT name table for a workstation server."""
     return [
         _entry("MYHOST", 0x00, 0x0400),     # unique workstation, active

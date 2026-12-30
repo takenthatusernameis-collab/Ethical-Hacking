@@ -1624,8 +1624,8 @@ def test_nth_bit_matches_direct_bit_math() -> None:
 
 def _enumerate_addresses_radix(
     networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
-) -> set:
-    addresses: set = set()
+) -> set[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    addresses: set[ipaddress.IPv4Address | ipaddress.IPv6Address] = set()
     for net in networks:
         for addr in net:
             addresses.add(addr)
@@ -1635,7 +1635,7 @@ def _enumerate_addresses_radix(
 def _subtract_networks_oracle(
     minuend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
     subtrahend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
-) -> set:
+) -> set[ipaddress.IPv4Address | ipaddress.IPv6Address]:
     """Exact address-set difference computed straight from ipaddress."""
     addresses = _enumerate_addresses_radix(minuend)
     for net in subtrahend:

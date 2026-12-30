@@ -703,7 +703,7 @@ def test_run_dnsbrute_empty_nameservers_option(monkeypatch: pytest.MonkeyPatch) 
 # ---------------------------------------------------------------------------
 
 
-def _sample_data() -> dict:
+def _sample_data() -> dict[str, Any]:
     return {
         "target": "example.com",
         "domain": "example.com",
@@ -1856,7 +1856,7 @@ def test_axfr_dnspython_success_path(monkeypatch: pytest.MonkeyPatch) -> None:
                 return self.text
 
         class _Rdataset:
-            def __init__(self, ttl: int, rdtype_name: str, rdatas: list) -> None:
+            def __init__(self, ttl: int, rdtype_name: str, rdatas: list[Any]) -> None:
                 self.ttl = ttl
                 self.rdtype_name = rdtype_name
                 self._rdatas = rdatas
@@ -1865,7 +1865,7 @@ def test_axfr_dnspython_success_path(monkeypatch: pytest.MonkeyPatch) -> None:
                 return iter(self._rdatas)
 
         class _Node:
-            def __init__(self, rdatasets: list) -> None:
+            def __init__(self, rdatasets: list[Any]) -> None:
                 self.rdatasets = rdatasets
 
         class _Zone:

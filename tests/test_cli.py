@@ -33,7 +33,7 @@ def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
 
 
-def _make_jwt(header: dict, payload: dict, with_sig: bool = True) -> str:
+def _make_jwt(header: dict[str, Any], payload: dict[str, Any], with_sig: bool = True) -> str:
     """Build a JWT token string from header/payload dicts for CLI tests."""
     token = (
         _b64url(json.dumps(header).encode())
@@ -17762,7 +17762,7 @@ def test_validate_default_format_is_json() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _mock_resolve_result() -> dict:
+def _mock_resolve_result() -> dict[str, Any]:
     return {
         "target": "example.com",
         "normalized": "example.com",
@@ -23425,7 +23425,7 @@ def test_redis_output_format_markdown(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "## Server Info" in result.output
 
 
-def _smb_mock_results(target: str) -> dict:
+def _smb_mock_results(target: str) -> dict[str, object]:
     return {
         "target": target,
         "host": "192.168.1.100",
@@ -23610,7 +23610,7 @@ def test_smb_no_smb2_flag_passed_through(monkeypatch: pytest.MonkeyPatch) -> Non
     assert captured["smb2"] is False
 
 
-def _ldap_mock_results(target: str) -> dict:
+def _ldap_mock_results(target: str) -> dict[str, object]:
     return {
         "target": target,
         "host": "192.168.1.100",
@@ -27511,7 +27511,7 @@ FILE_OPTIONS = (
 )
 
 
-def _file_option_command(entry: Any) -> tuple:
+def _file_option_command(entry: Any) -> tuple[Any, ...]:
     return entry
 
 

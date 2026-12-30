@@ -939,8 +939,8 @@ def test_format_cidr_report_csv_non_dict_data() -> None:
 _MAX_ADDRS = 4096  # keep address enumeration cheap for the ground truth
 
 
-def _enumerate_addresses(networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> set:
-    addresses: set = set()
+def _enumerate_addresses(networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network]) -> set[ipaddress.IPv4Address | ipaddress.IPv6Address]:
+    addresses: set[ipaddress.IPv4Address | ipaddress.IPv6Address] = set()
     for net in networks:
         for addr in net:
             addresses.add(addr)
@@ -950,7 +950,7 @@ def _enumerate_addresses(networks: list[ipaddress.IPv4Network | ipaddress.IPv6Ne
 def _subtract_networks_oracle(
     minuend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
     subtrahend: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
-) -> set:
+) -> set[ipaddress.IPv4Address | ipaddress.IPv6Address]:
     """Exact address-set difference computed straight from ipaddress."""
     addresses = _enumerate_addresses(minuend)
     for net in subtrahend:

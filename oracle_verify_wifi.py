@@ -243,7 +243,7 @@ def _ap_rows_equal(ours: list[dict[str, Any]], oracle: list[dict[str, Any]]) -> 
 
 @contextmanager
 def _stub_tool_output(output: str) -> Iterator[None]:
-    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(args, 0, output, "")
 
     with patch.object(wifi.subprocess, "run", fake_run):

@@ -23,13 +23,13 @@ _PROPERTY_SEED = 20261203
 # _normalize_communities
 # ---------------------------------------------------------------------------
 
-def _oracle_normalize(communities: object) -> list[dict]:
+def _oracle_normalize(communities: object) -> list[dict[str, object]]:
     if not isinstance(communities, (list, tuple)):
         return []
     return [item for item in communities if isinstance(item, dict)]
 
 
-_NORMALIZE_VECTORS: tuple[tuple[object, list[dict]], ...] = (
+_NORMALIZE_VECTORS: tuple[tuple[object, list[dict[str, object]]], ...] = (
     (None, []),
     (123, []),
     (True, []),

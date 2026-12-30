@@ -683,7 +683,7 @@ def test_run_smb_custom_dialects() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _accessible_results() -> dict:
+def _accessible_results() -> dict[str, object]:
     # 0x07 = user + challenge-response + signing enabled.
     return {
         "target": "smb://192.168.1.100:445",
@@ -706,7 +706,7 @@ def _accessible_results() -> dict:
     }
 
 
-def _inaccessible_results() -> dict:
+def _inaccessible_results() -> dict[str, object]:
     return {
         "target": "192.168.1.100",
         "host": "192.168.1.100",
@@ -1435,7 +1435,7 @@ def test_run_smb_smb2_custom_dialects_passthrough() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _smb2_results() -> dict:
+def _smb2_results() -> dict[str, object]:
     return {
         "target": "smb://192.168.1.100:445",
         "host": "192.168.1.100",

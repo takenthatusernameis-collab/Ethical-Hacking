@@ -25,7 +25,7 @@ from __future__ import annotations
 import ipaddress
 import random
 import sys
-from typing import Sequence, cast
+from typing import Any, Sequence, cast
 
 from ethscan.radix import (
     _merge_networks,
@@ -909,7 +909,7 @@ def verify_build_radix_node() -> list[tuple[str, str, str]]:
     return mismatches
 
 
-def _validate_radix_node_recursive(node: dict) -> list[tuple[str, str]]:
+def _validate_radix_node_recursive(node: dict[str, Any]) -> list[tuple[str, str]]:
     """Recursively validate radix node structure. Returns list of (got, expected)."""
     mismatches = []
     required_keys = {"prefix", "start_address", "end_address", "total_addresses", "networks", "children", "depth"}

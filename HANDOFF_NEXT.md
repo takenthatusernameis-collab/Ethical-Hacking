@@ -1,37 +1,38 @@
-# Handoff — typing gate extended to `ethscan.*` (uncommitted; working tree dirty)
+# Handoff — `disallow_any_generics` extended to `tests/` and `oracle_verify_*.py` (COMPLETE; working tree dirty, uncommitted)
 
 ## State
-- HEAD: `8cb4e74` (unchanged). The working tree is NOT clean: 13 modified files, uncommitted (controller commits).
-- Modified: `ethscan/{radix,vuln,recon,mac,geo,cert,cve,dnsbrute,cli}.py`, `pyproject.toml`, `oracle_verify_radix.py`, `tests/test_radix.py`, `tests/test_radix_merge_property.py`.
+- HEAD: `9a7d040`. Working tree is dirty with typing-gate edits (controller commits; do not commit manually).
+- `ethscan/` was already clean under `--disallow-any-generics` (60 files) and under the project gate (496 files).
+- `tests/` and `oracle_verify_*.py` are NOW clean under `--disallow-any-generics`: **0 errors in 496 source files**.
 
 ## This session (Wed Dec 30 2026)
-- Enforced `disallow_any_generics` for the shipped package with two mypy overrides in `pyproject.toml` (`module = "ethscan"` and `module = "ethscan.*"`), then fixed all 53 missing-generic-type-arguments errors it reported across 9 source files:
-  - `radix.py` (21): replaced the private generic `ipaddress._BaseNetwork` with a concrete `Network = IPv4Network | IPv6Network` alias; `_subtract_networks` and `build_radix_tree` use version-specific `cast`s so the public union type-checks (the casts are runtime no-ops and select the same `address_exclude` call).
-  - `vuln.py` (11), `recon.py` (4), `geo.py` (5), `cert.py` (3), `cve.py` (3), `mac.py` (3), `dnsbrute.py` (1), `cli.py` (2): explicit `dict[str, Any]` / `set[str]` / `list[Any]` / `tuple[str, ...]` annotations.
-- Updated radix test/oracle annotations from `ipaddress._BaseNetwork` to the public union, and fixed `oracle_verify_radix.oracle_subtract_networks` with equivalent version-specific casts plus a `cast` import (the oracle had the same 4 mypy errors after the source change).
-- Approaches tried/ruled out: a union alias initially produced 4 mypy errors in `_subtract_networks`/`build_radix_tree` (overload/invariance); fixed with the version-specific casts above. No behavioral change was intended or observed.
+Extended `--disallow-any-generics` to all of `tests/` and `oracle_verify_*.py` in three annotation-only batches (no runtime/behavior changes):
+
+- Batch 1 (9 files, 9 errors): `oracle_verify_{wifi,trace,radix,report,vuln}.py`, `tests/test_{service,snmp,netbios_branch_gaps,smb_security_normalizers_property}.py`. Fixed `subprocess.CompletedProcess[str]`, `dict[str, Any]/dict[str, object]`, `list[object]`, `set[str]`, `cast(list[Any], ...)`, `list[bytes]`, `class MyList(list[str])`.
+- Batch 2 (17 files, 49 errors): `tests/test_{whois_normalize_property,headers,smb,radix,dnsbrute,completion,cidr,validate_ports_to_ranges_property,snmp_helpers_property,smtp_normalize_users_property,passwords_coercers_property,netbios_encoding_property,dns_run_property,brute_run_property}.py`, `oracle_verify_{whois,geo,cve}.py`. Used `dict[str, Any]`/`list[Any]`/`set[...]`/`tuple[str, object, object]`/`Future[Any]`/`list[bytes]`/`class MyList(list[str])`/`class MyTuple(tuple[...])`. Corrected initial over-narrowing (`dict[str, object]` → `...[Any]` where values are indexed/mutated).
+- Batch 3 (5 files, 32 errors): `tests/test_{vuln_document_property,netbios,fuzz_run_property,cli}.py`, `oracle_verify_cert.py`. Used `dict[str, object] | None`, `dict[str, Any]`, `Future[object]`, `list[tuple[object, int]]`, `tuple[Any, ...]`, plus the same `Any`-correction for deeply-mutated mock dicts (`_mock_resolve_result`, `_full_results`).
+
+Approaches tried/ruled out: narrowing container values to `object` breaks indexing/mutation on mock/oracle dicts; the faithful replacement for a bare generic is `Container[Any]` unless a concrete read-only union is provably safe.
 
 ## Verified (first-hand this session)
-- Full gate with coverage: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **75387 passed, 147 skipped, 0 failed** (~10m27s); `coverage report` -> **TOTAL 100%** (17424 stmts, 6694 branches, 0 missing).
-- `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> **Success: no issues found in 496 source files** (with the new override).
-- `python -m mypy --disallow-any-generics ethscan/` -> **Success** (60 files).
+- `python -m mypy --disallow-any-generics ethscan/ tests/ oracle_verify_*.py` -> **0 errors (496 source files)**.
+- `python -m mypy ethscan/ tests/ oracle_verify_*.py` (project gate) -> **Success: no issues found in 496 source files**.
 - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> **All checks passed**.
 - `python3 check_readme.py` -> **54 commands, 0 drift, exit 0**.
 - `bash scripts/verify_oracles.sh` -> **all 58 `oracle_verify_*.py` exit 0** (`SWEEP_DONE`).
-- Focused regression: `tests/test_radix.py tests/test_radix_merge_property.py tests/test_cve.py tests/test_cert.py tests/test_geo.py tests/test_mac.py tests/test_vuln.py tests/test_dnsbrute.py tests/test_recon.py` -> **829 passed**.
+- Full gate: `python -m coverage run --branch --source=ethscan -m pytest -q` -> **75387 passed, 147 skipped, 0 failed**; `coverage report` -> **TOTAL 100%** (17424 stmts, 6694 branches, 0 missing).
 - `git diff --check` clean.
 
-## Next task (precise)
-- Extend the same `disallow_any_generics` enforcement to `tests/` and `oracle_verify_*.py` in batches. Current residual with that flag: **120 errors in 47 files** (after the `ethscan/*` radix fixes; most are remaining test/oracle annotation gaps). Work one small batch at a time (annotations only; mirror any oracle helper), verifying each with `python -m mypy --disallow-any-generics <file>`, `ruff`, focused pytest, then the full gate. Do not enable it globally in one step.
-- Optional alternative: `--disallow-subclassing-any` has exactly 1 error (`ethscan/config.py:678` `_PreservationDumper(yaml.Dumper)`; PyYAML exposes `Dumper` as `Any` here). Fix only with a justified typed cast/ignore; otherwise leave it.
+## Remaining (optional, out of scope unless explicitly requested)
+- `--disallow-subclassing-any`: exactly 1 error (`ethscan/config.py:678` `_PreservationDumper(yaml.Dumper)`; PyYAML exposes `Dumper` as `Any`). Fix only with a justified typed cast/ignore; otherwise leave it.
 
-## Known intentional limitations (unchanged, out of scope)
+## Known intentional limitations (unchanged)
 - `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract).
 - `ethscan/cli.py:4318` unreachable defensive guard.
 - PBKDF2+NTLM unsupported; `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
-- The old "~1276 `--disallow-untyped-defs` errors in `tests/test_cli.py`" claim is stale: `--disallow-untyped-defs tests/` is clean (378 files).
+- Pre-existing env failures in `tests/test_ping.py` (6 tests, Python 3.14 `socket.timeout` read-only) — unrelated to this typing work; not introduced here.
 
 ## Constraints
 - Do not modify `.github/workflows/**`.
 - Do not commit manually (controller commits); leave changes in the working tree.
-- Preserve the existing architecture and safety controls; make the smallest reversible change.
+- Preserve the existing architecture and safety controls; smallest reversible change.

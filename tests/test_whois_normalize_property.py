@@ -231,7 +231,7 @@ def test_normalize_hops_preserves_dict_elements() -> None:
 # ---------------------------------------------------------------------------
 
 def test_normalize_str_list_accepts_list_subclass() -> None:
-    class MyList(list):
+    class MyList(list[str]):
         pass
 
     value = MyList(["a", "b"])
@@ -240,7 +240,7 @@ def test_normalize_str_list_accepts_list_subclass() -> None:
 
 
 def test_normalize_str_list_accepts_tuple_subclass() -> None:
-    class MyTuple(tuple):
+    class MyTuple(tuple[str, ...]):
         pass
 
     value = MyTuple(("a", "b"))
@@ -249,7 +249,7 @@ def test_normalize_str_list_accepts_tuple_subclass() -> None:
 
 
 def test_normalize_hops_accepts_list_subclass() -> None:
-    class MyList(list):
+    class MyList(list[dict[str, object]]):
         pass
 
     value = MyList([{"a": 1}])
@@ -258,7 +258,7 @@ def test_normalize_hops_accepts_list_subclass() -> None:
 
 
 def test_normalize_hops_accepts_tuple_subclass() -> None:
-    class MyTuple(tuple):
+    class MyTuple(tuple[dict[str, object], ...]):
         pass
 
     value = MyTuple(({"a": 1},))

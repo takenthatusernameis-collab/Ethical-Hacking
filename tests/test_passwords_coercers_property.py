@@ -95,7 +95,7 @@ def test_as_passwords_list_returns_list_of_str() -> None:
 
 
 def test_as_passwords_list_accepts_list_subclass() -> None:
-    class MyList(list):
+    class MyList(list[str]):
         pass
 
     value = MyList(["a", "b"])
@@ -178,7 +178,7 @@ def test_as_audit_rows_pair_shape_and_types() -> None:
 
 
 def test_as_audit_rows_accepts_tuple_subclass() -> None:
-    class MyTuple(tuple):
+    class MyTuple(tuple[tuple[str, dict[str, object]], ...]):
         pass
 
     value = MyTuple([("pwd", _GOOD_EVAL)])

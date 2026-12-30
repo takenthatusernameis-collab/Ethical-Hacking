@@ -39,7 +39,7 @@ def test_service_signatures() -> None:
     assert "ftp" in SERVICE_SIGNATURES
     assert "ssh" in SERVICE_SIGNATURES
     assert "http" in SERVICE_SIGNATURES
-    assert len(cast("list", SERVICE_SIGNATURES["ftp"])) > 0
+    assert len(cast(list[Any], SERVICE_SIGNATURES["ftp"])) > 0
 
 
 def test_grab_banner_connection_refused() -> None:

@@ -16,13 +16,13 @@ from ethscan.smtp import _normalize_users
 _PROPERTY_SEED = 20261203
 
 
-def _oracle(users: object) -> list[dict]:
+def _oracle(users: object) -> list[dict[str, object]]:
     if not isinstance(users, (list, tuple)):
         return []
     return [u for u in users if isinstance(u, dict)]
 
 
-_SPEC_VECTORS: tuple[tuple[object, list[dict]], ...] = (
+_SPEC_VECTORS: tuple[tuple[object, list[dict[str, object]]], ...] = (
     (None, []),
     (123, []),
     (True, []),

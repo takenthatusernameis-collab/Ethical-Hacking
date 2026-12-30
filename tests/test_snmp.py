@@ -737,7 +737,7 @@ def test_run_snmp_response_with_mismatched_community_still_valid() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _full_results() -> dict:
+def _full_results() -> dict[str, object]:
     return {
         "target": "snmp.example.com",
         "host": "snmp.example.com",

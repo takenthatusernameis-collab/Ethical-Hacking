@@ -160,11 +160,11 @@ def main() -> int:
                 print("MISMATCH cache:", repr(e), "ttl", ttl, "impl=", ra, "oracle=", rb)
 
     # fetch depth guard: shallow accepted, 500-deep and 2000-deep rejected
-    def deep_lists(n: int) -> list:
-        root: list = []
-        cur: list = root
+    def deep_lists(n: int) -> list[Any]:
+        root: list[Any] = []
+        cur: list[Any] = root
         for _ in range(n - 1):
-            nxt: list = []
+            nxt: list[Any] = []
             cur.append(nxt)
             cur = nxt
         return root
