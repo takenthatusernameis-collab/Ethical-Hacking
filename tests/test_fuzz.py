@@ -3,6 +3,7 @@
 import csv
 import io
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -369,6 +370,7 @@ def test_run_fuzz_workers_actually_concurrent() -> None:
 
     def mock_fuzz_path(base_url: str, path: str, timeout: float) -> dict[str, Any]:
         seen_threads.append(threading.get_ident())
+        time.sleep(0.02)
         return {"path": path, "status_code": 404, "error": None}
 
     with patch("ethscan.fuzz.fuzz_path", side_effect=mock_fuzz_path):
