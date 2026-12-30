@@ -530,11 +530,11 @@ class _FakeRawSocket:
     def __init__(self, data: bytes = b"", recv_error: Exception | None = None) -> None:
         self._data = data
         self._recv_error = recv_error
-        self.timeout: float | None = None
+        self._timeout: float | None = None
         self.closed = False
 
     def settimeout(self, timeout: float | None) -> None:
-        self.timeout = timeout
+        self._timeout = timeout
 
     def recvfrom(self, bufsize: int, flags: int = 0) -> tuple[bytes, Any]:
         if self._recv_error is not None:
