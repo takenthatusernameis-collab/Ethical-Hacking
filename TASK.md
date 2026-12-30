@@ -3785,6 +3785,27 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 ## Next task
 - **None pending.** Optional: full gate on CPython 3.13 (3.11–3.13 not execution-checked; 3.14 is the dev/ceiling) only if explicitly requested. Otherwise resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
 
+# Session (Wed Dec 30 2026, independent re-verification + 3.11/3.12 full-gate closure)
+
+## This session
+- Re-verified the claimed baseline first-hand at the actual snapshot HEAD `87e9110` (== origin/main; single squashed commit; the prior handoff's `c71aab2` is not an object here, but the tree is content-equivalent — 3.14 counts match exactly). No `ethscan/` runtime changes.
+- 3.14.4 clean venv (`/tmp/ethscan314-venv`, `pip install -e ".[dev,dns]"`): full suite with branch coverage → **77889 passed, 148 skipped, 0 failed** (637.79s); coverage TOTAL 100% (17424 stmts, 0 missing, 6694 branches, 0 partial). `mypy` → Success, 497 files. `ruff` → all passed. `check_readme.py` → 54 commands, 0 drift, exit 0. `scripts/verify_oracles.sh` with explicit exit → **58/58 exit 0, ORACLE_EXIT=0**. Pristine sdist from `git archive HEAD`, extracted with nothing copied in: `tests/test_packaging.py tests/test_check_readme_script.py` → **26 passed** (confirms the `check_readme.py` shipping fix).
+- Closed the last unchecked interpreters: 3.11.18 and 3.12.16 clean venvs with pip seeded (`uv venv --seed`) + `pip install -e ".[dev,dns]"`. Full suite with branch coverage on each → **77889 passed, 148 skipped, 0 failed** (3.11: 1036.19s; 3.12: 907.15s, one benign `DeprecationWarning` at `tests/test_packaging.py:752` about `tarfile.extractall` filtering — not a failure); coverage 100% (17424/6694/0); `PYTEST_EXIT=0`, `COV_EXIT=0` on both.
+- Harness note (not a repo defect): an initial unseeded 3.11 `uv venv` lacked pip and failed 2 packaging tests (`test_built_wheel_installs...`, `test_built_sdist_installs...`) with `No module named pip`. Recreating with `--seed` gave 14/14 packaging passes and a green full 3.11 re-run. No repo code was changed for it.
+- Updated HANDOFF_NEXT.md/NEXT_TASK.md with the 3.11/3.12 results and the corrected HEAD (`87e9110`) and the stale `~4108 mypy residual` note (project mypy is clean). No `ethscan/`, test, oracle, README, or workflow modification; working tree clean apart from handoff/doc edits (uncommitted per the controller-commits constraint).
+
+## Verification
+- 3.14/3.11/3.12 full gates green first-hand at `87e9110`; 3.10/3.13 prior first-hand evidence retained and content-consistent (counts match). `git diff --check` clean; `git status` clean apart from handoff/doc edits.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Independent re-verification rather than trusting the handoff; closed 3.11/3.12 (previously unverified) with full gates. The only red run was the unseeded 3.11 harness venv (missing pip in 2 packaging tests); reseeding the venv fixed it with no code change. Verification-only repetition of the already-verified 3.10/3.13 full gates was avoided (counts match). No source changes, no retry loop, no speculative edits.
+
+## Next task
+- **None pending.** Interpreter matrix 3.10–3.14 fully verified (3.10/3.13 prior, 3.11/3.12/3.14 this session), full suite 0 failures and 100% branch coverage on every interpreter, plus mypy/ruff/check_readme/oracle sweeps green. Resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Optional only if a concrete gap is reported: re-run 3.10/3.13 full gates at the exact snapshot `87e9110` for first-hand parity (prior evidence is content-equivalent and counts match). Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
+
 # Session (Wed Dec 30 2026, CPython 3.13 gate closed)
 
 ## This session
