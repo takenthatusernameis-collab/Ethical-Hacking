@@ -1,10 +1,15 @@
-# Next task — global-defaults deferred validation parity (`defaults.ports`) — COMPLETE
+# Next task — none pending; repository fully green
 
-The `defaults.ports` deferred-validation parity task is implemented, committed (`45abc0e`), and verified (see `HANDOFF_NEXT.md`).
+## State
+- HEAD `e054818` == `origin/main`; working tree clean. Baseline independently re-verified this session:
+  - `python3 -m pytest -q` -> **78035 passed, 160 skipped, 0 failed** (exit 0).
+  - `python3 -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues in 499 source files.
+  - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+  - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+  - Coverage TOTAL 100% (17455 stmts, 6708 branches, 0 missing); all 58 oracles exit 0.
 
-- `defaults.ports: notaport` + scan target -> `config --validate` exit 1 / `scan` exit 2 (was false-negative exit 0).
-- Valid defaults `common`/`all` -> validate exit 0 / scan exit 0.
-- Focused: 152 passed in `tests/test_config_validate_deferred_values.py`. Full session gate green: 77925 passed, 148 skipped, 0 failed; coverage 100%; mypy clean; ruff clean; check_readme 0 drift; oracles 58/58 exit 0.
+## What changed
+- Nothing. No source/test/oracle/README changes; this session was a baseline re-verification only.
 
-## Suggested next task (from `HANDOFF_NEXT.md`)
-- None pending. Consider extending the same deferred-defaults treatment to remaining deferred keys (`cidr`/`diff`, enumerators, endpoints), using the same union semantics, only if a concrete false-negative is demonstrated. Do not flag empty `radix.cidrs_option` unconditionally. If no such false-negative exists, the repo is green and no further action is required.
+## Next task
+- None pending. Repository fully green with no demonstrated gap. Resume only on a concrete reproducible issue (focused failing check, fresh-install failure, or behavioral evidence vs documented contract): apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not commit manually (controller commits); do not modify `.github/workflows/**`; `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain intentionally out of scope.
