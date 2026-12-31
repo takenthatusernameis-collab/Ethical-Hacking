@@ -3878,3 +3878,26 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repo fully green with all gates green (77925/148/0, 100% coverage, mypy 499 files, ruff clean, check_readme 54/54, oracles 58/58). Resume only on a concrete reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate on the affected interpreter(s). Preserve the packaging fix, the 100% gates, and all safety controls. Do not commit manually (controller commits); do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%.
+
+# Session (Thu Dec 31 2026, final baseline re-verification + pristine-sdist full suite)
+
+## This session
+- No concrete assignment existed (HANDOFF_NEXT/NEXT_TASK said none pending; HEAD had advanced to aaea4eb, then docs-only dc7cf1d/66ec79a). Re-verified the true baseline first-hand instead of trusting the handoff.
+- Full in-repo suite with branch coverage: **78068 passed, 148 skipped, 0 failed** (653.68s); coverage **100%** (17627 stmts, 6788 branches, 0 missing). mypy 499 files clean; ruff clean; check_readme 54/54; git diff --check clean.
+- Built a pristine sdist from `git archive HEAD` via `setuptools.build_meta`; confirmed it ships the full tests tree (incl. `tests/test_config_validate_deferred_values.py`, `tests/test_oracle_verify_cli.py`), `oracle_verify_cli.py`, `ethscan/py.typed`, README/LICENSE/requirements/check_readme; no shipped-file gaps.
+- Full suite from the extracted pristine sdist in a clean venv (after installing setuptools, which the first throwaway venv lacked): **78068/148/0** (656.78s), coverage 100%. The first venv's 4 `tests/test_packaging.py` failures were `ModuleNotFoundError: No module named 'setuptools'` inside `build_meta` (harness/venv issue); with setuptools, packaging tests 14/14 pass.
+
+## What changed
+- No `ethscan/` or test changes; handoff/docs only. The last two commits (`dc7cf1d`, `66ec79a`) are docs-only and are **not** counted as project progress; the substantive prior fixes remain committed.
+
+## Verification
+- As above; `git status` clean apart from handoff/docs edits; `git diff --check` clean.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the repo was already green and every previously identified gap was closed or intentionally out of scope. Verification-only repetition was limited to closing the one evidence gap (pristine-sdist full suite at the exact final HEAD); no fabricated work, no retry loop.
+
+## Next task
+- **None pending.** Optional precise follow-up only if the controller wants the last interpreter/sdist cell closed: run the pristine-sdist full suite under CPython 3.10 at exact HEAD `66ec79a` (prior 3.10 sdist evidence predates `4c5a09d`/`aaea4eb`/the deferred config fix). Provision 3.10, build the sdist from `git archive HEAD`, extract, and run the full suite with coverage in a clean venv (pytest/coverage/click/PyYAML/dnspython/setuptools). Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun focused then full gate after any change; do not fabricate work or repeat verification-only sessions as progress.
