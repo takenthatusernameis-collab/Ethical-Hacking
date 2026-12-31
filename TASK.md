@@ -3901,3 +3901,28 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Optional precise follow-up only if the controller wants the last interpreter/sdist cell closed: run the pristine-sdist full suite under CPython 3.10 at exact HEAD `66ec79a` (prior 3.10 sdist evidence predates `4c5a09d`/`aaea4eb`/the deferred config fix). Provision 3.10, build the sdist from `git archive HEAD`, extract, and run the full suite with coverage in a clean venv (pytest/coverage/click/PyYAML/dnspython/setuptools). Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun focused then full gate after any change; do not fabricate work or repeat verification-only sessions as progress.
+
+# Session (Thu Dec 31 2026, CPython 3.10 pristine-sdist full gate at true HEAD c6647e8)
+
+## This session
+- No pending assignment beyond the prior handoff's optional 3.10 sdist cell. Reconciled stale HEAD first-hand: `66ec79a` was stale; true HEAD was `c6647e8` (docs-only on top of `66ec79a`: NEXT_TASK/HANDOFF/TASK updates, not project progress).
+- Provisioned CPython 3.10.22 via `uv python install 3.10` (uv 0.14.0; network available; no 3.10 was installed previously). Built a pristine sdist from `git archive HEAD` (`c6647e8`) via `uv build --sdist`, extracted it, and ran the full suite with branch coverage in a clean venv (`/tmp/ethscan310/venv`, Python 3.10.22) with pytest/coverage/click/PyYAML/dnspython/setuptools/pip.
+- First venv lacked pip, causing 2 `tests/test_packaging.py` failures (`No module named 'pip'` in the install subprocess) — harness/venv issue, not a repo defect. After installing pip, the full re-run was clean.
+
+## What was actually verified (evidence)
+- Pristine-sdist full suite under 3.10.22: **78063 passed, 153 skipped, 0 failed** (1403.72s), `pytest_exit=0`; coverage TOTAL **100%** (17627 stmts, 6788 branches, 0 missing).
+- The 5-skip delta vs the 3.14 run (78068/148) is exactly the five intentional `sys.version_info < (3, 11)` skips for the 3.11+ int-to-str digit limit: `test_cli.py::test_config_with_huge_int_value_is_parse_error_not_crash`, `test_cli.py::test_jwt_huge_int_claim_does_not_crash`, `test_config.py::test_load_config_huge_int_value_is_parse_error`, `test_config.py::test_parse_set_value_huge_int_falls_back_to_string`, `test_jwt.py::test_parse_jwt_segment_with_huge_int_claim`. Confirmed individually under 3.10 (5 skipped, correct reason) and under 3.14 (5 passed). Same total test count; only skip redistribution.
+- Sdist contents: full tests tree (incl. `test_config_validate_deferred_values.py`, `test_oracle_verify_cli.py`), all `oracle_verify_*.py`, `ethscan/py.typed`, README/LICENSE/requirements/check_readme, pyproject/setup.cfg; no shipped-file gaps.
+- Quick gates at `c6647e8` first-hand: mypy 499 files clean; ruff all checks passed; check_readme 54/54 no drift; `git diff --check` clean; working tree clean before doc edits.
+
+## What changed
+- No `ethscan/` or test changes this session. Only HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md doc updates. The substantive prior fixes remain committed. Docs-only commits are not counted as project progress.
+
+## Blockers
+- None. The 3.10 floor is now execution-verified at exact HEAD from the packaged sdist.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the repo was green and the 3.10 cell was the only unverified packaging/interpreter combination at the true HEAD. The initial venv lacked pip; installing pip fixed the 2 packaging failures with no code change. Did not fabricate work or repeat verification-only sessions beyond the assigned 3.10 cell.
+
+## Next task
+- **Close the last interpreter cell: full gate on CPython 3.15.3 at exact HEAD `c6647e8`.** Provision 3.15.3 (`uv python install 3.15`; `/opt/hostedtoolcache/Python/3.15.3` exists), build the sdist from `git archive HEAD`, extract, and run the full suite with branch coverage in a clean venv (pytest/coverage/click/PyYAML/dnspython/setuptools/pip). Also run mypy/ruff/check_readme at the same commit. Expected parity: ~78063+ passed / ~153 skipped / 0 failed, coverage 100% (17627/6788/0); the five 3.11+-only skips should still skip, and any new 3.15-specific skip/failure must be investigated rather than assumed. If it passes, record it and the next task becomes "none pending"; do not fabricate work. If it fails, reproduce minimally, fix one module minimally, mirror affected oracle tests, and rerun focused then the full gate. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun focused then full gate after any change; do not add coverage pragmas/exemptions to force 100%. Optional secondary: re-run 3.11–3.13 full gates at exact `c6647e8` if full interpreter parity is wanted (prior green evidence is from `87e9110`, absent from this truncated clone).
