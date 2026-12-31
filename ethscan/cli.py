@@ -943,17 +943,27 @@ def _config_value_warnings(config: dict[str, Any]) -> list[str]:
                 continue
             dest = "fmt" if key == "format" else key
             params = [
-                param
-                for command in cli.commands.values()
-                for param in command.params
+                (cmd, param)
+                for cmd in cli.commands.values()
+                if cmd.name != "validate"
+                for param in cmd.params
                 if param.name == dest
             ]
             if not params:
                 continue
             detail: str | None = None
-            for param in params:
+            for cmd, param in params:
                 param_detail = _config_value_detail(param, value, path)
                 if param_detail is None:
+                    # The option's type check passes; the command body may still
+                    # refuse the value (e.g. ``--ports``), so apply the deferred
+                    # check the same way the per-command path does.
+                    param_detail = _deferred_config_value_detail(
+                        cmd, param, value
+                    )
+                if param_detail is None:
+                    # At least one command accepts the value: per the documented
+                    # union rule, a default another command can use is not flagged.
                     detail = None
                     break
                 if detail is None:

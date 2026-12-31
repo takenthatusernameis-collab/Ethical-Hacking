@@ -758,6 +758,58 @@ def test_validate_hash_defaults_matches_command(
     assert command.exit_code == expected_command, command.output
 
 
+DEFAULTS_PORTS_CASES = [
+    pytest.param(
+        "defaults:\n  ports: notaport\ncommands:\n  scan:\n    target: 127.0.0.1\n",
+        1,
+        2,
+        id="defaults-ports-notaport",
+    ),
+    pytest.param(
+        "defaults:\n  ports: common\ncommands:\n  scan:\n    target: 127.0.0.1\n",
+        0,
+        0,
+        id="defaults-ports-common",
+    ),
+    pytest.param(
+        "defaults:\n  ports: all\ncommands:\n  scan:\n    target: 127.0.0.1\n",
+        0,
+        0,
+        id="defaults-ports-all",
+    ),
+]
+
+
+@pytest.mark.parametrize("body,expected_validate,expected_command", DEFAULTS_PORTS_CASES)
+def test_validate_ports_defaults_matches_command(
+    body: str,
+    expected_validate: int,
+    expected_command: int,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    validate = _validate(monkeypatch, tmp_path, body)
+    assert validate.exit_code == expected_validate, validate.output
+    if expected_validate == 1:
+        assert "Invalid value for 'ports' in global defaults" in validate.output
+    command = _run_command(
+        monkeypatch, tmp_path, body, "scan", "--target", "127.0.0.1"
+    )
+    assert command.exit_code == expected_command, command.output
+
+
+def test_validate_flags_defaults_value_failing_option_type_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # ``workers`` is an IntRange(min=1); ``0`` is rejected at option type-check
+    # time by every command that has it, so the deferred check is not reached
+    # and the value must still be flagged by ``--validate``.
+    body = "defaults:\n  workers: 0\ncommands:\n  scan:\n    target: 127.0.0.1\n"
+    validate = _validate(monkeypatch, tmp_path, body)
+    assert validate.exit_code == 1, validate.output
+    assert "Invalid value for 'workers' in global defaults" in validate.output
+
+
 @pytest.mark.parametrize(
     "opts,defaults,expected",
     [
