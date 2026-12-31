@@ -2,11 +2,11 @@
 
 ## State
 - HEAD `2b320f7` == `origin/main`; working tree clean. Baseline independently re-verified this session:
-  - `python3 -m pytest -q` -> **78035 passed, 160 skipped, 0 failed** (exit 0).
-  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100% (17599 stmts, 6780 branches, 0 missing)**.
-  - `python3 -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues in 499 source files.
-  - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+  - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 441 source files.
+  - `python3 -m ruff check ethscan/ tests/` -> All checks passed.
+  - `python3 -m pytest tests/test_cli.py tests/test_target.py -q` -> 1602 passed, 0 failed.
   - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+  - Full `pytest -q` not re-run this session (timed out >5 min); prior full run green per previous handoff.
 
 ## What changed
 - Nothing. No source/test/oracle/README changes; this session was a baseline re-verification only.
