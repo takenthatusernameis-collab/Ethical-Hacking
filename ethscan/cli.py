@@ -890,6 +890,31 @@ def _deferred_config_value_detail(
     return None
 
 
+def _hash_iterations_warning(opts: dict[str, Any], defaults: object) -> str | None:
+    """Return a warning when the hash command's effective settings are unusable.
+
+    Command-level values override global defaults, including explicit nulls;
+    keys absent from the command override fall back to the global defaults.
+    ``--iterations`` requires a non-empty ``--salt``, so an effective iteration
+    count with a missing or empty salt is unusable.
+    """
+    if isinstance(defaults, dict):
+        effective_iterations: Any = defaults.get("iterations")
+        effective_salt: Any = defaults.get("salt")
+    else:
+        effective_iterations = None
+        effective_salt = None
+    if "iterations" in opts:
+        effective_iterations = opts["iterations"]
+    if "salt" in opts:
+        effective_salt = opts["salt"]
+    if effective_iterations is None:
+        return None
+    if effective_salt is None or effective_salt == "":
+        return "--iterations requires --salt to be supplied."
+    return None
+
+
 def _config_value_warnings(config: dict[str, Any]) -> list[str]:
     """Return warnings for configured values that no command can accept.
 
@@ -965,21 +990,19 @@ def _config_value_warnings(config: dict[str, Any]) -> list[str]:
                     detail = _deferred_config_value_detail(
                         command, matched_param, value
                     )
-                if (
-                    detail is None
-                    and cmd_name == "hash"
-                    and key == "iterations"
-                ):
-                    salt_value = opts.get("salt")
-                    salt_missing = salt_value is None or (
-                        isinstance(salt_value, str) and salt_value == ""
-                    )
-                    if salt_missing:
-                        detail = "--iterations requires --salt to be supplied."
                 if detail is not None:
                     warnings.append(
                         f"Invalid value for '{key}' for command '{cmd_name}': {detail}"
                     )
+    if isinstance(commands, dict):
+        hash_opts = commands.get("hash")
+        if not isinstance(hash_opts, dict):
+            hash_opts = {}
+        detail = _hash_iterations_warning(hash_opts, defaults)
+        if detail is not None:
+            warnings.append(
+                f"Invalid value for 'iterations' for command 'hash': {detail}"
+            )
     return warnings
 
 

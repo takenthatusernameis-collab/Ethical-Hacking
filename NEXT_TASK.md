@@ -1,29 +1,28 @@
-# Next task — none pending; deferred config `--validate` gap fixed, repo green
+# Next task — global-defaults deferred validation parity (starts with `defaults.ports`)
 
-## State
-- True HEAD was `2898464` (== `origin/main`) at session start (the prior handoff named stale `a6b57dc`); `2898464` had added `tests/test_config_set_permissive_contract.py` (6 tests) but the handoff was not updated.
-- Uncommitted working-tree changes (controller commits): `ethscan/cli.py` (fix), `tests/test_config_validate_deferred_values.py` (new), annotation-only fix in `tests/test_config_set_permissive_contract.py`. No other changes.
+See `HANDOFF_NEXT.md` for the full state, what changed, verified evidence, intentional residuals, and constraints.
 
-## What changed
-- Fixed a real `config --validate` gap: it exited 0 for configs their commands reject with exit 2, because `--ports`/CIDR options are plain strings validated only in command bodies. Added `_deferred_config_value_detail` (`ethscan/cli.py:688`) and wired it into `_config_value_warnings`; it reuses the same parsers/exception types and mirrors body semantics (skips `validate` command's in-band ports, optional-empty ports for service/vuln/cve/osdetect, and empty radix cidrs/diff when a `--cidr-file` can supply).
-- Added 30 regression tests in `tests/test_config_validate_deferred_values.py`, including parity cases asserting the underlying command still exits 2.
-- Fixed a pre-existing full-mypy gap in the `2898464` test file (annotated `_invoke`, imported `Result`).
+## Reproduction (currently broken)
+```
+defaults:
+  ports: notaport
+commands:
+  scan:
+    target: 127.0.0.1
+```
+- `python -m ethscan config --config cfg --validate` -> exit 0 (incorrect; reports valid).
+- `python -m ethscan --config cfg scan --format json` -> exit 2 with `Invalid value for '--ports': Invalid port number 'notaport'`.
 
-## Verified
-- Pre-fix: `--validate` exited 0 on invalid scan/cidr/radix configs while the commands exited 2. Post-fix: `--validate` exits 1 with the option-specific warning; valid/optional-empty/file-supplied cases exit 0.
-- Full suite with branch coverage after all edits: **77925 passed, 148 skipped, 0 failed** (570.53s); coverage **100%** (17455 stmts, 6708 branches, 0 missing); exits 0.
-- mypy full: Success, 499 files, 0 issues. ruff full: All checks passed. `check_readme.py`: 54/54, no drift, exit 0. `scripts/verify_oracles.sh`: ORACLE_EXIT=0, SWEEP_DONE (58/58 exit 0).
-- Focused: 289 passed/3 skipped (config suites incl. new), new file 30 passed, broader CLI 1214 passed; changed files parse under 3.10 syntax.
+## Task
+- Extend the `defaults` loop in `_config_value_warnings` (`ethscan/cli.py:941-967`) so global defaults also get `_deferred_config_value_detail` checks, using the same union semantics as the existing default checks: warn only if every command that has the parameter rejects the value; do not warn when at least one accepts. This preserves the documented no-false-positive union rule while catching values no command accepts.
+- Add regression tests for the false negative (`defaults.ports: notaport` + scan target -> validate 1 / scan exit 2) and valid defaults (`common`, `all` -> validate 0 and not a usage error). Keep the union tradeoff explicit; do not add a rule that flags values some commands accept.
+- After `ports` is green and branch coverage is 100%, consider the same treatment for other deferred keys (cidr/diff, enumerators, endpoints), but do not bundle them into the first change.
+- Preserve 100% branch coverage: cover new branches in the defaults-deferred helper/tests.
+- Rerun focused then the full gate: `pytest tests/` with coverage (expect 100%), full `mypy ethscan/ tests/ oracle_verify_*.py`, full `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `python3 check_readme.py`, and `bash scripts/verify_oracles.sh`.
 
-## Remaining / intentional
-- `--set` stays permissive by design (exit 0, writes invalid values); `--validate` is the gate.
-- Deliberate residual: empty `radix.cidrs_option` with no `cidr_file` is not flagged (missing input, not invalid value); flagging it would false-positive legitimate file-supplied configs.
-- `validate` command's `--ports` and `--contains` are intentionally not flagged. `oracle`/`postgresql` empty-target handling and the `cli.py:4318` guard remain out of scope.
-
-## Do not do
-- Do not revert the `MANIFEST.in` fix or the permissive `--set` contract.
+## Constraints
 - Do not flag empty `radix.cidrs_option` unconditionally (false positives for valid `--cidr-file` configs).
-- Do not commit manually (controller commits); do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%; do not fabricate defects on a green repo; do not reopen the stale ~4108 mypy residual.
-
-## Next task
-- **None pending.** Repo fully green with all gates green (77925/148/0, 100% coverage, mypy 499, ruff, check_readme 54/54, oracles 58/58). Resume only on a concrete reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter(s). Preserve the packaging fix, the 100% gates, and all safety controls.
+- Do not change the permissive `--set` contract; `--validate` remains the gate.
+- Do not reopen intentional residuals (`validate` command `--ports`/`--contains`, `oracle`/`postgresql` empty targets, unreachable guards).
+- Do not modify `.github/workflows/**`, do not commit manually (controller commits), and do not add coverage pragmas/exemptions to force 100%.
+- Prefer the smallest change that fixes the demonstrated `defaults.ports` case; do not fabricate defects on a green repo.

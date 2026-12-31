@@ -7,6 +7,7 @@ its own command refuses with exit 2 as valid.
 """
 
 from pathlib import Path
+from typing import Any
 
 import click
 import pytest
@@ -705,6 +706,75 @@ def test_validate_accepts_extended_valid_deferred_values(
 ) -> None:
     result = _validate(monkeypatch, tmp_path, body)
     assert result.exit_code == 0, result.output
+
+
+DEFAULTS_HASH_CASES = [
+    pytest.param(
+        "defaults:\n  salt: abc\ncommands:\n  hash:\n    iterations: 10\n",
+        0,
+        0,
+        id="iterations-in-command-salt-in-defaults",
+    ),
+    pytest.param(
+        "defaults:\n  salt: abc\n  iterations: 10\ncommands:\n  hash: {}\n",
+        0,
+        0,
+        id="iterations-and-salt-in-defaults",
+    ),
+    pytest.param(
+        "defaults:\n  iterations: 10\ncommands:\n  hash: {}\n",
+        1,
+        2,
+        id="iterations-in-defaults-no-salt",
+    ),
+    pytest.param(
+        "defaults:\n  salt: abc\n  iterations: 10\ncommands:\n  hash:\n    salt: \"\"\n",
+        1,
+        2,
+        id="empty-command-salt-overrides-defaults",
+    ),
+    pytest.param(
+        "defaults:\n  salt: abc\n  iterations: 10\ncommands:\n  hash:\n    iterations: null\n",
+        0,
+        0,
+        id="null-command-iterations-overrides-defaults",
+    ),
+]
+
+
+@pytest.mark.parametrize("body,expected_validate,expected_command", DEFAULTS_HASH_CASES)
+def test_validate_hash_defaults_matches_command(
+    body: str,
+    expected_validate: int,
+    expected_command: int,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    validate = _validate(monkeypatch, tmp_path, body)
+    assert validate.exit_code == expected_validate, validate.output
+    if expected_validate == 1:
+        assert "Invalid value for 'iterations' for command 'hash'" in validate.output
+    command = _run_command(monkeypatch, tmp_path, body, "hash", "--password", "x")
+    assert command.exit_code == expected_command, command.output
+
+
+@pytest.mark.parametrize(
+    "opts,defaults,expected",
+    [
+        (
+            {"iterations": 10},
+            "not-a-mapping",
+            "--iterations requires --salt to be supplied.",
+        ),
+        ({}, "not-a-mapping", None),
+    ],
+)
+def test_hash_iterations_warning_non_mapping_defaults(
+    opts: dict[str, Any],
+    defaults: object,
+    expected: str | None,
+) -> None:
+    assert cli._hash_iterations_warning(opts, defaults) == expected
 
 
 def test_usage_error_detail_falls_back_to_message() -> None:
