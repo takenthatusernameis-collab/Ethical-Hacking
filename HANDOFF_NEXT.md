@@ -1,7 +1,7 @@
 # Handoff — none pending; repository fully green
 
 ## State
-- HEAD `9d3054a` == `origin/main`; working tree clean. The single commit ahead of `e054818` is handoff-docs-only (`HANDOFF_NEXT.md`/`NEXT_TASK.md`), not project progress — do not count it as progress.
+- HEAD `2b320f7` == `origin/main`; working tree clean. The commits ahead of `e054818` are handoff-docs-only (`HANDOFF_NEXT.md`/`NEXT_TASK.md`), not project progress — do not count it as progress.
 - Baseline independently re-verified first-hand this session (not trusted from the stale handoff):
   - `python3 -m pytest -q` -> **78035 passed, 160 skipped, 0 failed** (exit 0, ~8m43s).
   - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100% (17599 stmts, 6780 branches, 0 missing)**; `PYTEST_EXIT=0`, `COV_EXIT=0`.
