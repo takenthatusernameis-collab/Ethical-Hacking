@@ -1,26 +1,33 @@
-# Handoff — --contains IP validation on cidr/radix + config --validate parity
+# Handoff — --contains IP validation on cidr/radix + config --validate parity (COMPLETE)
 
 ## State
-- HEAD `8ff798f` == `origin/main`; working tree has uncommitted changes (this task; do not commit manually — controller commits).
-- Baseline re-verified first-hand:
-  - `python -m pytest -q` -> 78061 passed, 148 skipped, 0 failed (baseline 78051 passed).
-  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success, 0 issues (499 files).
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-  - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
-  - Coverage under `pytest` -> TOTAL 100% (17627 stmts, 6788 branches, 0 missing).
+- HEAD `c9784e1` == `origin/main`; tree was clean before this handoff update. The controller commits/pushes at session end; do not commit manually.
+- Full suite (first-hand this session): `python -m pytest -q` -> **78061 passed, 148 skipped, 0 failed** (656.69s).
+- Focused: `tests/test_cli.py` + `tests/test_config_validate_deferred_values.py` -> **1378 passed**.
+- `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success, 0 issues (499 files).
+- `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+- `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
+- `bash scripts/verify_oracles.sh` -> **58/58 exit 0**, SWEEP_DONE.
+- Coverage re-verified first-hand this session with `coverage run --branch -m pytest -q` + `coverage report -m`: **TOTAL 100% (17627 stmts, 6788 branches, 0 missing)**; full suite 78061 passed / 148 skipped / 0 failed (641.11s).
 
-## What changed
-- `ethscan/cli.py`:
-  - Added `_check_ip(value, param)`: strips the value, validates via `ipaddress.ip_address`, returns the stripped value, raises `click.BadParameter` (exit 2) on invalid input.
-  - `cidr` command: `--contains` validated as an IP before `run_cidr` (`cli.py:4108`).
-  - `radix` command: `--contains` validated as an IP before `run_radix` (`cli.py:4396`).
-  - `_deferred_config_value_detail`: `contains` for `cidr`/`radix` commands validated the same way so `config --validate` exits 1 for configs whose command would refuse with exit 2.
-- `tests/test_cli.py`: `test_an_invalid_contains_value_is_a_usage_error` (was `..._is_not_a_usage_error`, old behavior) now expects exit 2; added `test_contains_valid_ip_exits_zero` and `test_contains_empty_value_is_a_usage_error`.
-- `tests/test_config_validate_deferred_values.py`: +8 cases (invalid cidr/radix contains incl. empty, valid cidr/IPv6-radix contains, validate-vs-command exit parity).
-- Pure helpers `ethscan/cidr.py`, `ethscan/radix.py` and all `oracle_verify_*.py` scripts left unchanged (invalid contains still yields `in_network: false` at the helper/oracle level by design).
+## What changed (committed in c9784e1)
+- `ethscan/cli.py`: `_check_ip` strips and validates via `ipaddress.ip_address`, raising `click.BadParameter` (exit 2); `cidr`/`radix` validate `--contains`; `_deferred_config_value_detail` mirrors it so `config --validate` exits 1 for configs their command would reject.
+- `tests/test_cli.py`: invalid `--contains` flipped to expect exit 2; added valid IPv4/IPv6/whitespace and empty/whitespace cases.
+- `tests/test_config_validate_deferred_values.py`: + invalid cidr/radix contains (incl. empty), valid IPv4/IPv6, and validate-vs-command exit parity.
+- Pure helpers (`ethscan/cidr.py`, `ethscan/radix.py`) and oracles intentionally unchanged: invalid contains at helper level still yields `in_network: false` by design.
 
-## What remains unresolved
-- `cidr`/`radix` with no base input at all (`--cidrs`/`--diff`/`--cidr_file` empty or absent) is still accepted by `--validate`; required-input absence may be supplied at runtime, mirroring the established convention for other required options. Left as-is.
+## Verified edge cases (this session)
+- `fe80::1%eth0` accepted by CLI and helper; `010.0.0.1`, `192.168.1.50/24` rejected exit 2; surrounding whitespace stripped and accepted.
+- Config null/blank `contains`, `diff`, `diff_option`, `cidrs_option` -> validate exit 0 and run exit 0 (loader treats them as not supplied).
+- Invalid radix `--cidr-file` (bad CIDR, mixed IPv4/IPv6) -> validate exit 1, run exit 2; valid file -> 0/0; empty file with no `--cidrs` -> validate 0 / run 2, but CLI `--cidrs` overrides config and exits 0, so the missing-input gap is benign per convention.
+- `config --validate` exits 1 with the option-specific warning; valid values still exit 0.
 
-## Next task
-- Commit the uncommitted changes (controller commits; see `.github/workflows` conventions) and verify persistence (`git status` clean, CI green). No further bounded feature task remains — repo is fully green.
+## Unresolved / intentionally out of scope
+- `config --validate` does not flag a cidr/radix command with no base input when the config omits it (runtime exit 2 unless CLI supplies it). CLI overrides config, so recoverable; left as-is per the established convention.
+- `oracle`/`postgresql` empty-target handling intentionally unchanged.
+
+## Next task (one bounded task)
+**Regression-hardening for the new --contains contract.**
+1. Add `VALID_CASES` entries for null/blank `contains` on `cidr`/`radix` (must validate exit 0) and an invalid radix `--cidr-file` parity case (validate exit 1, command exit 2) in `tests/test_config_validate_deferred_values.py`.
+2. Add an independent `_check_ip` oracle section to `oracle_verify_cli.py` using a stdlib `ipaddress` oracle: valid IPv4/IPv6 (including scoped IPv6), surrounding whitespace, invalid/empty/CIDR-form values, comparing success/strip and rejection message shape.
+3. Rerun focused tests, then the full gate: pytest, coverage (must stay 100%), mypy, ruff, check_readme, oracle sweep. Do not change production behavior; do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions.

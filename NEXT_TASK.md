@@ -1,14 +1,16 @@
-# Next task — --contains IP validation on cidr/radix + config --validate parity
+# Next task — regression-harden the --contains validation contract (repo otherwise fully green)
 
 ## State
-- HEAD `8ff798f` == `origin/main`; working tree has uncommitted changes (this task; do not commit manually — controller commits).
-- Baseline: pytest 78061 passed / 148 skipped / 0 failed; mypy 0 issues (499 files); ruff clean; check_readme 54/54 no drift; coverage TOTAL 100%.
+- HEAD `c9784e1` == `origin/main`; tree clean before handoff update (controller commits/pushes).
+- Baseline this session: full pytest **78061 passed, 148 skipped, 0 failed**; focused 1378 passed; mypy 499 files clean; ruff clean; check_readme 54/54; oracles 58/58.
+- The --contains CLI/config parity task is implemented and committed: `ethscan/cli.py` `_check_ip` + cidr/radix checks + deferred config validation; tests in `tests/test_cli.py` and `tests/test_config_validate_deferred_values.py`.
 
-## What changed
-- `ethscan/cli.py`: `_check_ip` helper; `cidr` and `radix` validate `--contains` as an IP (CLI exit 2 on invalid); `_deferred_config_value_detail` mirrors the check for `config --validate`.
-- Pure helpers (`ethscan/cidr.py`, `ethscan/radix.py`) and oracles intentionally unchanged (invalid contains -> `in_network: false`).
-- `tests/test_cli.py` / `tests/test_config_validate_deferred_values.py`: old `is_not_a_usage_error` test flipped to expect exit 2; + CLI unit tests; + deferred-config invalid/valid/parity cases.
+## Next task (bounded)
+1. In `tests/test_config_validate_deferred_values.py`: add valid null/blank `contains` cases for cidr/radix (expect validate exit 0) and an invalid radix `--cidr-file` parity case (validate exit 1, command exit 2).
+2. In `oracle_verify_cli.py`: add a `_check_ip` oracle using stdlib `ipaddress` (valid IPv4/IPv6 incl. scoped IPv6, whitespace, invalid/empty/CIDR-form; compare stripped result or rejection).
+3. Run focused tests, then full gate: pytest, coverage 100%, mypy, ruff, check_readme, oracle sweep.
 
-## Next task
-- Commit the changes (controller commits) and verify persistence (`git status` clean, CI green). Repo is fully green; no further bounded feature task.
-- Constraint: do not modify `.github/workflows/**`.
+## Constraints
+- Do not change production behavior for this hardening task; the existing CLI/config contract is correct.
+- Do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions; do not commit manually (controller commits).
+- Preserve all safety controls and the existing oracle/pure-helper design (invalid contains at helper level remains `in_network: false`).
