@@ -30,7 +30,7 @@ def oracle_b64url_decode(segment: str) -> bytes | None:
         return None
     padded = segment + "=" * (-len(segment) % 4)
     try:
-        return base64.urlsafe_b64decode(padded)
+        return base64.b64decode(padded, altchars=b"-_", validate=True)
     except (ValueError, TypeError):
         return None
 

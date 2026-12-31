@@ -1,25 +1,13 @@
-# Next task — CPython 3.15.3 full gate at exact HEAD c6647e8
+# Next task — none pending (CPython 3.15.3 full gate closed)
 
-## Why this task
-- 3.10 floor and 3.14 are green at/around the true HEAD (`c6647e8`, docs-only on `66ec79a`): 3.10 pristine-sdist full suite 78063/153/0 with 100% branch coverage (17627/6788/0); the 5-skip delta vs 3.14 (78068/148) is exactly the five intentional 3.11+ int-to-str digit-limit skips, confirmed individually.
-- 3.15.3 has never been gated. `requires-python = ">=3.10"` has no upper bound, so 3.15 is in scope; it is the newest interpreter and the highest-risk untested cell (possible stdlib removals/deprecations). Prior 3.11–3.13 evidence references commit `87e9110`, absent from this truncated 10-commit clone, so current-HEAD parity for those is also not established; 3.15 is the primary next cell.
+## Status
+- The last interpreter cell is complete: CPython 3.15.3 full gate is **green at exact HEAD `c6647e8`**.
+- Result: `78068 passed, 148 skipped, 0 failed` (800.25s), coverage **100% (17627 stmts, 6788 branches, 0 missing)** — matches CPython 3.14 exactly; quick gates (mypy 499 files, ruff, check_readme 54/54, git diff --check) all clean.
+- One 3.15-specific defect was found and fixed (uncommitted, controller commits): `ethscan.jwt::_b64url_decode` and `oracle_verify_jwt.py::oracle_b64url_decode` now use strict base64url decoding (`base64.b64decode(..., altchars=b"-_", validate=True)`) so invalid input returns `None` on CPython 3.15, where `urlsafe_b64decode` no longer rejects non-alphabet characters.
 
-## Task
-1. Provision CPython 3.15.3 if needed: `uv python install 3.15` (`/opt/hostedtoolcache/Python/3.15.3` exists).
-2. Build a pristine sdist from `git archive HEAD` (`c6647e8`) and extract it to a clean directory.
-3. Create a clean venv with Python 3.15.3; install pytest, coverage, click, PyYAML, dnspython, setuptools, pip (include pip — uv venvs omit it and `tests/test_packaging.py` needs it).
-4. Run from the extracted sdist: `python -m coverage run --branch --source=ethscan -m pytest -q`, then `coverage report -m`. Expect ~78063+ passed / ~153 skipped / 0 failed and 100% coverage (17627/6788/0); the five 3.11+-only skips should still skip. Investigate any new 3.15 skip/failure rather than assuming.
-5. Run `python -m mypy ethscan/ tests/ oracle_verify_*.py`, `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py`, `python3 check_readme.py`, and `git diff --check` at the same commit.
+## Remaining out of scope
+- 3.11–3.13 full gates at exact `c6647e8` are not re-verified (prior evidence commit `87e9110` is absent from this truncated clone).
+- `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error contract).
 
-## Constraints
-- Do not modify `.github/workflows/**`.
-- Do not commit manually (controller commits).
-- Smallest reversible change; reproduce before fixing; one module at a time; mirror affected `oracle_verify_*.py`/tests; rerun focused then full gate after any change.
-- Do not add coverage pragmas/exemptions to force 100%.
-- If 3.15 provisioning or a full run is impossible, record the blocker and stop; do not fabricate a pass.
-- If a fix is needed, after 5 consecutive failures with the same approach, record evidence and choose a materially different approach.
-- Optional secondary: re-run 3.11–3.13 full gates at exact `c6647e8` if full interpreter parity is wanted.
-
-## Expected result / handoff
-- Green: 3.15 full gate 0 failures, 100% coverage, quick gates clean → next task becomes "none pending"; record exact counts/skips in HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md.
-- Red: minimal fix + full re-gate; if a real 3.15 incompatibility exists, decide whether to raise `requires-python`/add compatibility shim (smallest reversible change) or document the supported ceiling — do not silently weaken tests.
+## If future work is needed
+Pick a single bounded, high-value, verifiable improvement; reproduce it first; do not speculate or weaken safety controls.
