@@ -283,17 +283,20 @@ def test_check_ssl_configuration_success(mock_ssl_context: Any, mock_socket: Any
     mock_ssock = MagicMock()
     mock_ctx.wrap_socket.return_value.__enter__.return_value = mock_ssock
     mock_ssock.get_verified_chain.return_value = []
+    not_after = (datetime.now(timezone.utc) + timedelta(days=730)).strftime(
+        "%b %d %H:%M:%S %Y GMT"
+    )
     mock_ssock.getpeercert.return_value = {
         "subject": ((("commonName", "example.com"), ("organizationName", "Test")),),
         "issuer": ((("commonName", "Let's Encrypt"), ("organizationUnitName", "Cert")),),
-        "notAfter": "Jan  1 00:00:00 2030 GMT",
+        "notAfter": not_after,
     }
 
     result = check_ssl_configuration("example.com", timeout=5.0)
     assert result["valid"] is True
     assert result["subject"] == "example.com"
     assert result["issuer"] == "Let's Encrypt"
-    assert result["not_after"] == "Jan  1 00:00:00 2030 GMT"
+    assert result["not_after"] == not_after
     assert cast(int, result["days_remaining"]) > 0
     assert result["chain_length"] == 0
     assert result["error"] is None
