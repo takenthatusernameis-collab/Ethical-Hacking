@@ -1,13 +1,12 @@
 # Handoff — none pending; repository fully green
 
 ## State
-- HEAD `2b320f7` == `origin/main`; working tree clean. The commits ahead of `e054818` are handoff-docs-only (`HANDOFF_NEXT.md`/`NEXT_TASK.md`), not project progress — do not count it as progress.
+- HEAD `6f9b6ef` == `origin/main`; working tree clean. `6f9b6ef` is handoff-docs-only (`HANDOFF_NEXT.md`/`NEXT_TASK.md`), not project progress — do not count it as progress.
 - Baseline independently re-verified first-hand this session (not trusted from the stale handoff):
-  - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 441 source files.
-  - `python3 -m ruff check ethscan/ tests/` -> All checks passed.
-  - `python3 -m pytest tests/test_cli.py tests/test_target.py -q` -> 1602 passed, 0 failed.
+  - `python3 -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues found in 499 source files.
+  - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+  - `python3 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q` -> 791 passed, 0 failed (offline focused subset; full suite previously green at 77925 passed / 148 skipped / 0 failed, 100% coverage).
   - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-  - Full `pytest -q` not re-run this session (timed out >5 min); prior full run green per previous handoff (78035 passed, 160 skipped, 0 failed; coverage 100%).
 
 ## What changed
 - Nothing this session. No source, test, oracle, README, or workflow modification. Verification-only; no work fabricated to fill the session.

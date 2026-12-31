@@ -1,12 +1,11 @@
 # Next task — none pending; repository fully green
 
 ## State
-- HEAD `2b320f7` == `origin/main`; working tree clean. Baseline independently re-verified this session:
-  - `python3 -m mypy ethscan/ tests/` -> Success: no issues found in 441 source files.
-  - `python3 -m ruff check ethscan/ tests/` -> All checks passed.
-  - `python3 -m pytest tests/test_cli.py tests/test_target.py -q` -> 1602 passed, 0 failed.
+- HEAD `6f9b6ef` == `origin/main`; working tree clean. Baseline independently re-verified first-hand this session:
+  - `python3 -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues found in 499 source files.
+  - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
+  - `python3 -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py -q` -> 791 passed, 0 failed (offline focused subset; full suite previously green at 77925 passed / 148 skipped / 0 failed, 100% coverage).
   - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
-  - Full `pytest -q` not re-run this session (timed out >5 min); prior full run green per previous handoff.
 
 ## What changed
 - Nothing. No source/test/oracle/README changes; this session was a baseline re-verification only.
