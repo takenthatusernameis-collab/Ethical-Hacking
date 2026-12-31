@@ -1,14 +1,13 @@
-# Next task — none pending; repository fully green
+# Next task — config --validate parity: radix cidr_file content closed
 
 ## State
-- HEAD `d07a0f7` == `origin/main`; working tree clean. Baseline independently re-verified first-hand this session:
-  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues found in 499 source files.
-  - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-  - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
-  - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py tests/test_ping.py -q` -> 877 passed, 0 failed (focused offline subset; full suite not re-run this session).
+- HEAD `8ff798f` == `origin/main`; working tree has uncommitted changes (controller commits).
+- Baseline re-verified first-hand: pytest 78051 passed / 148 skipped / 0 failed; mypy 0 issues; ruff clean; check_readme 54/54 no drift.
 
 ## What changed
-- Nothing. No source/test/oracle/README changes; this session was a baseline re-verification plus stale-handoff reconciliation only.
+- `ethscan/cli.py`: deferred `config --validate` now validates radix `--cidr-file` content (invalid CIDRs, mixed IPv4/IPv6 family).
+- `ethscan/resolve.py`: restored `# type: ignore[assignment]` on `dns = None`.
+- `tests/test_config_validate_deferred_values.py`: +6 tests (invalid/mixed/valid cidr_file content, valid cidr_file + option, read-error branch).
 
 ## Next task
-- None pending. Repository fully green with no demonstrated gap. Resume only on a concrete reproducible issue (focused failing check, fresh-install failure, or behavioral evidence vs documented contract): apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Do not commit manually (controller commits); do not modify `.github/workflows/**`; `oracle`/`postgresql` empty-target handling and the `ethscan/cli.py` unreachable guard remain intentionally out of scope.
+- Add `--contains` IP validation to the `cidr` and `radix` commands (CLI exit 2 on invalid) and mirror it in `_deferred_config_value_detail` for `config --validate` parity, plus unit + CLI tests. Do not change the pure helpers (`ethscan/cidr.py`, `ethscan/radix.py`) or the oracles, which intentionally treat an invalid contains as `in_network: false`. Preserve safety; rerun focused then full gate (pytest/coverage/mypy/ruff/check_readme); do not commit manually; do not modify `.github/workflows/**`.

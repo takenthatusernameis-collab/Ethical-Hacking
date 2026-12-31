@@ -835,3 +835,87 @@ def test_usage_error_detail_falls_back_to_message() -> None:
         cli._usage_error_detail(click.UsageError("Invalid value for 'broken"))
         == "Invalid value for 'broken"
     )
+
+
+RADIX_CIDR_FILE_CONTENT_CASES = [
+    pytest.param(
+        "bogus\n",
+        "does not appear to be an IPv4 or IPv6 network",
+        id="radix-cidr-file-invalid-content",
+    ),
+    pytest.param(
+        "10.0.0.0/8\n2001:db8::/32\n",
+        "Cannot mix IPv4 and IPv6",
+        id="radix-cidr-file-mixed-family",
+    ),
+]
+
+
+@pytest.mark.parametrize("content,detail", RADIX_CIDR_FILE_CONTENT_CASES)
+def test_validate_flags_invalid_radix_cidr_file_content(
+    content: str,
+    detail: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cidr_file = tmp_path / "cidrs.txt"
+    cidr_file.write_text(content)
+    body = (
+        'commands:\n  radix:\n    cidrs_option: "10.0.0.0/8"\n'
+        f'    cidr_file: "{cidr_file}"\n'
+    )
+    result = _validate(monkeypatch, tmp_path, body)
+    assert result.exit_code == 1, result.output
+    assert "Invalid value for 'cidr_file' for command 'radix'" in result.output
+    assert detail in result.output
+    command = _run_command(monkeypatch, tmp_path, body, "radix")
+    assert command.exit_code == 2, command.output
+
+
+def test_validate_accepts_valid_radix_cidr_file_content(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cidr_file = tmp_path / "cidrs.txt"
+    cidr_file.write_text("# comment\n10.0.0.0/8\n\n  # indented\n192.168.1.0/24\n")
+    body = (
+        'commands:\n  radix:\n    cidrs_option: ""\n    diff_option: ""\n'
+        f'    cidr_file: "{cidr_file}"\n'
+    )
+    result = _validate(monkeypatch, tmp_path, body)
+    assert result.exit_code == 0, result.output
+    command = _run_command(monkeypatch, tmp_path, body, "radix")
+    assert command.exit_code == 0, command.output
+
+
+def test_validate_accepts_radix_cidr_file_with_valid_option(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cidr_file = tmp_path / "cidrs.txt"
+    cidr_file.write_text("10.0.0.0/8\n")
+    body = (
+        'commands:\n  radix:\n    cidrs_option: "192.168.1.0/24"\n'
+        f'    cidr_file: "{cidr_file}"\n    diff_option: "10.0.0.0/24"\n'
+    )
+    result = _validate(monkeypatch, tmp_path, body)
+    assert result.exit_code == 0, result.output
+
+
+def test_deferred_cidr_file_handles_read_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cidr_file = tmp_path / "cidrs.txt"
+    cidr_file.write_text("10.0.0.0/8\n")
+
+    def _raise(*args: Any, **kwargs: Any) -> list[str]:
+        raise OSError("boom")
+
+    monkeypatch.setattr("ethscan.fileio.read_lines", _raise)
+    body = (
+        'commands:\n  radix:\n    cidrs_option: "10.0.0.0/8"\n'
+        f'    cidr_file: "{cidr_file}"\n'
+    )
+    result = _validate(monkeypatch, tmp_path, body)
+    # The read failure is treated as "not statically checkable" rather than
+    # a hard validation error; the value is accepted (the command may still
+    # surface the read error at runtime).
+    assert result.exit_code == 0, result.output

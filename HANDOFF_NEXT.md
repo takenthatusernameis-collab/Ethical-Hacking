@@ -1,22 +1,21 @@
-# Handoff — none pending; repository fully green
+# Handoff — config --validate parity: radix cidr_file content closed
 
 ## State
-- HEAD `d07a0f7` == `origin/main`; working tree clean. Baseline independently re-verified first-hand this session (not trusted from the stale handoff):
-  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues found in 499 source files (`check_untyped_defs`, `strict_equality`, `disallow_untyped_defs` for ethscan).
+- HEAD `8ff798f` == `origin/main`; working tree has uncommitted changes (controller commits).
+- Baseline re-verified first-hand:
+  - `python -m pytest -q` -> 78051 passed, 148 skipped, 0 failed.
+  - `python -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success, 0 issues.
   - `python -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
-  - `python3 check_readme.py` -> 54 commands, 0 drift both directions, exit 0.
-  - `python -m pytest tests/test_version.py tests/test_cidr.py tests/test_radix.py tests/test_validate.py tests/test_target.py tests/test_ping.py -q` -> 877 passed, 0 failed (focused offline subset; full suite not re-run this session, ~10 min; last recorded 77925/148/0 at the prior lineage HEAD).
+  - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
 
 ## What changed
-- Nothing this session. No source, test, oracle, README, or workflow modification. Verification only; no work fabricated to fill the session. Reconciled stale HEAD/count references in HANDOFF_NEXT.md and NEXT_TASK.md to actual HEAD `d07a0f7`.
+- `ethscan/cli.py`: `_deferred_config_value_detail` now reads and validates `--cidr-file` content for the `radix` command (invalid CIDRs and mixed IPv4/IPv6 families) so `config --validate` exits 1 for configs whose radix command would reject the file with exit 2. File read failures are treated as not-statically-checkable (exit 0) to avoid false positives.
+- `ethscan/resolve.py`: restored the `# type: ignore[assignment]` annotation on the `dns = None` fallback that the control commit had stripped, restoring full-project mypy cleanliness.
+- `tests/test_config_validate_deferred_values.py`: +6 tests covering invalid/mixed-family cidr_file content (with CLI parity), valid cidr_file content (comments/blanks), valid cidr_file combined with a valid `--cidrs`/`--diff`, and the read-error defensive branch.
 
-## Fresh-angle probes (all correct — no gap reproduced)
-- Prior sessions' closed angles all stand: formatter/assessor/CLI hostile sweeps, nested-field fuzz, radix/target/hash/passwords/jwt/scanner/cidr wrong-output, deep/cyclic nesting, CLI numeric bounds, strict-JSON, huge-int, packaging wheel/sdist/editable/extras/full-suite-from-sdist, config --validate/output_fmt, completion install/prog-name, Click 8.5.1, protocol-parser fixed-length/NUL class, IPv6 CLI e2e guards, Python 3.10 floor guard, oracle verification campaign (58/58 exit 0), BOM CLI ingestion.
-
-## Remaining / intentional
-- `defaults.ports` green and fully covered. `--set` stays permissive by design; `--validate` is the gate.
-- Deliberate residuals: `oracle`/`postgresql` empty-target handling stays in-band (exit 0) per documented contract — out of scope; `ethscan/cli.py:4318` unreachable defensive guard remains a documented known limitation.
-- Do not modify `.github/workflows/**`. Do not commit manually. Do not add coverage pragmas/exemptions. Do not fabricate defects on a green repo.
+## What remains unresolved
+- `cidr`/`radix` `--contains` silently accepts a non-IP string and reports `in_network: false` (exit 0) instead of a usage error. The pure helpers `_contains_ip`/`_contains_in_merged` (and the oracle) intentionally return false for invalid input, so this is a CLI-boundary validation gap, not a pure-helper defect. Should be fixed at the CLI layer (`--contains` validated as an IP) with matching `config --validate` deferred handling, without changing the pure helpers or oracles.
+- Radix with no base input (`cidrs_option`/`diff_option` empty and no `cidr_file`) is still accepted by `--validate` because required-input absence may be supplied at runtime; this mirrors the established convention for other required options and is left as-is.
 
 ## Next task
-- None pending. Repository fully green with no demonstrated gap. Resume only on a concrete reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. Only if a concrete false-negative is demonstrated, consider extending a deferred treatment using established union semantics; do not flag existing documented residuals unconditionally. If no such false-negative exists, no further action is required.
+- Add `--contains` IP validation to the `cidr` and `radix` commands (CLI exit 2 on invalid) and mirror it in `_deferred_config_value_detail` for config `--validate` parity, plus unit + CLI tests. Do not change `ethscan/cidr.py`/`ethscan/radix.py` pure helpers or the oracles. Rerun focused then full gate.

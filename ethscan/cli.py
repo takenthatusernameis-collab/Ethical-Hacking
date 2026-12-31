@@ -755,6 +755,16 @@ def _deferred_config_value_detail(
         except (CidrSpecError, RadixSpecError) as exc:
             return str(exc)
         return None
+    if command.name == "radix" and name == "cidr_file":
+        try:
+            file_cidrs = ethscan.fileio.read_lines(str(value))
+        except (OSError, UnicodeError):
+            return None
+        try:
+            parse_cidrs(file_cidrs)
+        except (CidrSpecError, RadixSpecError) as exc:
+            return str(exc)
+        return None
     if name == "checks" and command.name == "web":
         parts = _csv_parts(str(value))
         if not parts:
