@@ -1,7 +1,7 @@
 # Next task — none pending; repo fully green on 3.10 / 3.11 / 3.12 / 3.13 / 3.14
 
 ## State
-- HEAD `87e9110` (== `origin/main`); working tree clean except for one test fix below. This is a single squashed snapshot commit; the prior handoff's `c71aab2` is not an object here, but the tree is content-equivalent (3.14 counts match exactly: 77889/148/0). No `ethscan/` runtime changes in this lineage.
+- HEAD `03453fc` (== `origin/main`); working tree clean. This is a single squashed snapshot commit; the tree is content-equivalent with the prior baseline (full-gate counts match exactly: 77889/148/0). The only change vs the earlier baseline is the `tests/test_web.py` date-fixture fix (`notAfter` `2027` → `2030`), committed in `03453fc` and now independently re-verified green.
 - `MANIFEST.in` ships `check_readme.py` (packaging fix). Do not revert it.
 
 ## Verified this session (CPython 3.14.4, clean venv)
@@ -16,6 +16,13 @@
 - Verified: focused test passes; full gate re-green (77889/148/0; mypy/ruff/check_readme clean).
 - `scripts/verify_oracles.sh` with explicit exit code → **58/58 exit 0, ORACLE_EXIT=0**.
 - Pristine sdist from `git archive HEAD`, extracted with nothing copied in: `tests/test_packaging.py tests/test_check_readme_script.py` → **26 passed** (confirms the `check_readme.py` shipping fix).
+
+## Independent re-verification at current HEAD `03453fc` (this session)
+- No code changes made; repo is fully green with no pending task, so no defect was fabricated.
+- `python -m pytest -q -p no:cacheprovider` → **77889 passed, 148 skipped, 0 failed** (566.93s), matches the 3.14 baseline exactly.
+- `mypy ethscan/ tests/ oracle_verify_*.py` → **Success: no issues found in 497 source files**.
+- `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → **All checks passed**.
+- `python check_readme.py` → **54 commands, no drift, exit 0**.
 
 ## CPython 3.11.18 / 3.12.16 — full gates closed this session
 - Clean venvs with pip seeded (`uv venv --seed`) + `pip install -e ".[dev,dns]"`.
