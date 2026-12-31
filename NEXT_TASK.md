@@ -1,16 +1,25 @@
-# Next task — regression-harden the --contains validation contract (repo otherwise fully green)
+# Next task — oracle coverage for the `_check_cidr` / `_check_cidrs` CLI wrappers (repo otherwise fully green)
 
 ## State
-- HEAD `c9784e1` == `origin/main`; tree clean before handoff update (controller commits/pushes).
-- Baseline this session: full pytest **78061 passed, 148 skipped, 0 failed**; focused 1378 passed; mypy 499 files clean; ruff clean; check_readme 54/54; oracles 58/58.
-- The --contains CLI/config parity task is implemented and committed: `ethscan/cli.py` `_check_ip` + cidr/radix checks + deferred config validation; tests in `tests/test_cli.py` and `tests/test_config_validate_deferred_values.py`.
+- HEAD `d125222`; this session's implementation changes are uncommitted in `oracle_verify_cli.py` and `tests/test_config_validate_deferred_values.py` (controller commits/pushes).
+- Baseline after the completed `--contains` hardening: full pytest **78066 passed, 148 skipped, 0 failed**; coverage **100%** (17627 stmts / 6788 branches / 0 missing); mypy 499 files clean; ruff clean; check_readme 54/54; oracle sweep 58/58 (`oracle_verify_cli.py`: 5 validators, 0 mismatches).
+- Completed this session: null `contains` VALID_CASES + null-contains validate/command parity for cidr/radix, an invalid radix `--cidr-file` parity case (`10.0.0.0/33`), and an independent `_check_ip` stdlib-`ipaddress` oracle with a ~160-case matrix.
+- Important correction: YAML null `contains:` is valid (validate 0 / command 0), but empty string and whitespace `contains:` are **invalid** (validate 1). Keep that distinction.
 
 ## Next task (bounded)
-1. In `tests/test_config_validate_deferred_values.py`: add valid null/blank `contains` cases for cidr/radix (expect validate exit 0) and an invalid radix `--cidr-file` parity case (validate exit 1, command exit 2).
-2. In `oracle_verify_cli.py`: add a `_check_ip` oracle using stdlib `ipaddress` (valid IPv4/IPv6 incl. scoped IPv6, whitespace, invalid/empty/CIDR-form; compare stripped result or rejection).
-3. Run focused tests, then full gate: pytest, coverage 100%, mypy, ruff, check_readme, oracle sweep.
+1. In `oracle_verify_cli.py`: add `oracle_check_cidr` / `oracle_check_cidrs` (stdlib `ipaddress`), generators, `verify_*`, and wire them into `checks` in `main` plus the module docstring. Cover bare IPs, host-bit CIDRs (accepted), out-of-range prefixes, invalid tokens, mixed-family lists, and the exact `/128` bare-token rejection shape.
+2. Add CLI-level regression cases for scoped IPv6 `--contains` (`fe80::1%eth0`, `fe80::1%1`) and whitespace/tab/newline if not already covered: exit 0, JSON `contains.ip` stripped; invalid/empty remains exit 2.
+3. Run focused tests, then the full gate: pytest, coverage (must stay 100%), mypy, ruff, check_readme, oracle sweep.
+
+## Evidence for the next agent (do not redo exploration)
+- `_check_cidr("notacidr", "--cidr")` -> `"'notacidr/128' does not appear to be an IPv4 or IPv6 network"`.
+- `_check_cidr("10.0.0.0/33", "--cidr")` -> `"'10.0.0.0/33' does not appear to be an IPv4 or IPv6 network"`.
+- `_check_cidrs(["10.0.0.0/8", "2001:db8::/32"], "--cidrs")` -> `"Cannot mix IPv4 and IPv6 networks in a single radix tree"`.
+- `_check_cidrs(["10.0.0.0/8", "bogus"], "--cidrs")` -> `"'bogus/128' does not appear to be an IPv4 or IPv6 network"`.
+- `_check_cidr("10.0.0.1/24", "--cidr")` is **accepted** (host bits normalized).
+- `oracle_verify_cidr.py` already covers pure `normalize_cidr`/`parse_cidrs`; target the Click wrappers/messages, not duplicate the pure helpers.
 
 ## Constraints
-- Do not change production behavior for this hardening task; the existing CLI/config contract is correct.
+- Do not change production behavior; the existing CLI/config contract is correct.
 - Do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions; do not commit manually (controller commits).
-- Preserve all safety controls and the existing oracle/pure-helper design (invalid contains at helper level remains `in_network: false`).
+- Preserve existing oracle/pure-helper design and safety controls.

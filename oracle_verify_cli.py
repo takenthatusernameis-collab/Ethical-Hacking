@@ -5,6 +5,7 @@ This script verifies the pure helpers in ethscan.cli against stdlib-only
 oracles over a hostile input matrix.
 
 Functions verified:
+- _check_ip
 - _validate_s3_region
 - _validate_dns_resolver
 - _validate_api_url
@@ -27,6 +28,7 @@ from urllib.parse import urlparse
 import click
 
 from ethscan.cli import (
+    _check_ip,
     _validate_api_url,
     _validate_dns_resolver,
     _validate_s3_region,
@@ -117,6 +119,18 @@ def oracle_validate_api_url(value: Any, option_name: str = "--api-url") -> str |
             f"Invalid value for '{option_name}': {value!r} is not a valid http/https URL."
         )
     return value
+
+
+def oracle_check_ip(value: Any, param: str = "--contains") -> str | None:
+    """Oracle for _check_ip: strip, validate as IPv4/IPv6, return stripped value."""
+    stripped = value.strip()
+    try:
+        ipaddress.ip_address(stripped)
+    except ValueError:
+        raise _UsageError(
+            f"{stripped!r} does not appear to be an IPv4 or IPv6 address"
+        ) from None
+    return stripped
 
 
 def oracle_validate_whois_server(value: Any, option_name: str = "--server") -> str:
@@ -304,6 +318,69 @@ def generate_api_url_inputs() -> list[tuple[Any, str, str]]:
     return cases
 
 
+def generate_check_ip_inputs() -> list[tuple[Any, str, str]]:
+    """Generate inputs for _check_ip: (value, param, desc)."""
+    cases: list[tuple[Any, str, str]] = []
+    param = "'--contains'"
+
+    # Valid IPv4
+    cases.append(("0.0.0.0", param, "ipv4_unspecified"))
+    cases.append(("127.0.0.1", param, "ipv4_loopback"))
+    cases.append(("255.255.255.255", param, "ipv4_broadcast"))
+    cases.append(("8.8.8.8", param, "ipv4_google"))
+
+    # Valid IPv6, including scoped and mapped forms
+    cases.append(("::", param, "ipv6_unspecified"))
+    cases.append(("::1", param, "ipv6_loopback"))
+    cases.append(("2001:db8::1", param, "ipv6_documentation"))
+    cases.append(("fe80::1%eth0", param, "ipv6_scope_name"))
+    cases.append(("fe80::1%1", param, "ipv6_scope_index"))
+    cases.append(("::ffff:192.0.2.1", param, "ipv6_mapped_ipv4"))
+
+    # Whitespace around valid values is stripped before validation
+    cases.append((" 10.0.0.1 ", param, "ipv4_padded"))
+    cases.append(("\t::1\n", param, "ipv6_padded_tab_newline"))
+    cases.append(("  fe80::1%eth0  ", param, "ipv6_scoped_padded"))
+
+    # Invalid, empty, and CIDR-form values
+    cases.append(("", param, "empty"))
+    cases.append(("   ", param, "whitespace"))
+    cases.append(("\t\n", param, "whitespace_tab_newline"))
+    cases.append(("bogus", param, "not_an_ip"))
+    cases.append(("999.999.999.999", param, "ipv4_octet_overflow"))
+    cases.append(("1.2.3", param, "ipv4_short"))
+    cases.append(("1.2.3.4.5", param, "ipv4_long"))
+    cases.append(("010.0.0.1", param, "ipv4_leading_zero"))
+    cases.append(("1.2.3.4.", param, "ipv4_trailing_dot"))
+    cases.append(("0x7f.0.0.1", param, "ipv4_hex_octet"))
+    cases.append(("10.0.0.0/8", param, "ipv4_cidr"))
+    cases.append(("10.0.0.1/24", param, "ipv4_cidr_host_bits"))
+    cases.append(("192.168.1.50/24", param, "ipv4_cidr_private"))
+    cases.append(("2001:db8::/32", param, "ipv6_cidr"))
+    cases.append(("fe80::1%eth0/64", param, "ipv6_scoped_cidr"))
+    cases.append(("fe80::1%", param, "ipv6_empty_scope"))
+    cases.append(("1.2.3.4/024", param, "ipv4_cidr_leading_zero_prefix"))
+    cases.append(("1.2.3.4/24/8", param, "ipv4_cidr_extra_prefix"))
+    cases.append(("1.2.3.4/24\n", param, "ipv4_cidr_padded_newline"))
+    cases.append(("1.2.3.4\x00", param, "ipv4_null_byte"))
+    cases.append(("1.2.3.4\x7f", param, "ipv4_del"))
+    cases.append(("１２７.０.０.１", param, "ipv4_fullwidth_digits"))
+    cases.append(("9", param, "single_digit"))
+    cases.append(("3", param, "single_digit_3"))
+    cases.append(("Z.659", param, "single_label"))
+    cases.append(("example.com", param, "hostname"))
+    cases.append(("localhost", param, "localhost"))
+    cases.append(("0x1", param, "hex_number"))
+
+    rng = random.Random(20261218)
+    alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:/%_\t\n "
+    for i in range(100):
+        s = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        cases.append((s, param, f"random_{i}"))
+
+    return cases
+
+
 def generate_whois_server_inputs() -> list[tuple[Any, str, str]]:
     """Generate inputs for _validate_whois_server: (value, option_name, desc)."""
     cases: list[tuple[Any, str, str]] = []
@@ -385,6 +462,21 @@ def _run_oracle(func: Any, *args: Any) -> tuple[str, Any]:
         return ("error", f"EXCEPTION {type(exc).__name__}: {exc}")
 
 
+def verify_check_ip() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    for value, param, desc in generate_check_ip_inputs():
+        label = f"_check_ip({desc})"
+        impl_status, impl_result = _run_impl(_check_ip, value, param)
+        oracle_status, oracle_result = _run_oracle(oracle_check_ip, value, param)
+        if impl_status != oracle_status:
+            mismatches.append((label, f"impl={impl_status}({impl_result!r})", f"oracle={oracle_status}({oracle_result!r})"))
+        elif impl_status == "ok" and impl_result != oracle_result:
+            mismatches.append((label, repr(impl_result), repr(oracle_result)))
+        elif impl_status == "error" and impl_result != oracle_result:
+            mismatches.append((label, impl_result, oracle_result))
+    return mismatches
+
+
 def verify_validate_s3_region() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
     for value, desc in generate_s3_region_inputs():
@@ -453,6 +545,7 @@ def main() -> int:
     all_mismatches: list[tuple[str, str, str, str]] = []
 
     checks = [
+        ("_check_ip", verify_check_ip()),
         ("_validate_s3_region", verify_validate_s3_region()),
         ("_validate_dns_resolver", verify_validate_dns_resolver()),
         ("_validate_api_url", verify_validate_api_url()),

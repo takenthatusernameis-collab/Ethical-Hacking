@@ -210,6 +210,14 @@ VALID_CASES = [
         "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains: 2001:db8::1\n",
         id="radix-contains-valid-ipv6",
     ),
+    pytest.param(
+        "commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains:\n",
+        id="cidr-contains-null",
+    ),
+    pytest.param(
+        "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains:\n",
+        id="radix-contains-null",
+    ),
 ]
 
 
@@ -281,6 +289,33 @@ def test_validate_exit_matches_command_rejection(
     assert validate.exit_code == 1, validate.output
     command = _run_command(monkeypatch, tmp_path, body, *args)
     assert command.exit_code == 2, command.output
+
+
+NULL_CONTAINS_PARITY_CASES = [
+    pytest.param(
+        "commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains:\n",
+        "cidr",
+        id="cidr-contains-null",
+    ),
+    pytest.param(
+        "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains:\n",
+        "radix",
+        id="radix-contains-null",
+    ),
+]
+
+
+@pytest.mark.parametrize("body,command", NULL_CONTAINS_PARITY_CASES)
+def test_null_contains_validate_and_command_both_accept(
+    body: str,
+    command: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    validate = _validate(monkeypatch, tmp_path, body)
+    assert validate.exit_code == 0, validate.output
+    result = _run_command(monkeypatch, tmp_path, body, command)
+    assert result.exit_code == 0, result.output
 
 
 EXTENSION_INVALID_CASES = [
@@ -886,6 +921,11 @@ RADIX_CIDR_FILE_CONTENT_CASES = [
         "10.0.0.0/8\n2001:db8::/32\n",
         "Cannot mix IPv4 and IPv6",
         id="radix-cidr-file-mixed-family",
+    ),
+    pytest.param(
+        "10.0.0.0/33\n",
+        "does not appear to be an IPv4 or IPv6 network",
+        id="radix-cidr-file-prefix-out-of-range",
     ),
 ]
 
