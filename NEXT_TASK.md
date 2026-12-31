@@ -1,12 +1,12 @@
 # Next task — none pending; repository fully green
 
 ## State
-- HEAD `e054818` == `origin/main`; working tree clean. Baseline independently re-verified this session:
+- HEAD `9d3054a` == `origin/main`; working tree clean. Baseline independently re-verified this session:
   - `python3 -m pytest -q` -> **78035 passed, 160 skipped, 0 failed** (exit 0).
+  - `python3 -m coverage run --branch --source=ethscan -m pytest -q` -> **TOTAL 100% (17599 stmts, 6780 branches, 0 missing)**.
   - `python3 -m mypy ethscan/ tests/ oracle_verify_*.py` -> Success: no issues in 499 source files.
   - `python3 -m ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` -> All checks passed.
   - `python3 check_readme.py` -> 54 commands, 0 drift, exit 0.
-  - Coverage TOTAL 100% (17455 stmts, 6708 branches, 0 missing); all 58 oracles exit 0.
 
 ## What changed
 - Nothing. No source/test/oracle/README changes; this session was a baseline re-verification only.
