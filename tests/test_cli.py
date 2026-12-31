@@ -25601,6 +25601,50 @@ def test_contains_empty_value_is_a_usage_error() -> None:
     assert result.exit_code == 2, result.output
 
 
+def test_cidr_cli_scoped_ipv6_contains_and_cidr_errors() -> None:
+    """Scoped IPv6 --contains is accepted and stripped; bad CIDRs exit 2."""
+    runner = CliRunner()
+    cidr_base = ["cidr", "--cidr", "2001:db8::/32", "--format", "json"]
+    for contains in ("fe80::1%eth0", "fe80::1%1", "  fe80::1%eth0  ", "\tfe80::1%1\n"):
+        result = runner.invoke(cli, cidr_base + ["--contains", contains])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.output)["contains"]["ip"] == contains.strip()
+
+    radix_base = ["radix", "--cidrs", "2001:db8::/32,fe80::1%1/64", "--format", "json"]
+    for contains in ("fe80::1%eth0", "fe80::1%1", " fe80::1%eth0\t", "\nfe80::1%1 "):
+        result = runner.invoke(cli, radix_base + ["--contains", contains])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.output)["contains"]["ip"] == contains.strip()
+
+    result = runner.invoke(cli, ["cidr", "--cidr", "notacidr"])
+    assert result.exit_code == 2, result.output
+    assert "'notacidr/128' does not appear to be an IPv4 or IPv6 network" in result.output
+
+    result = runner.invoke(cli, ["cidr", "--cidr", "10.0.0.0/33"])
+    assert result.exit_code == 2, result.output
+    assert "10.0.0.0/33' does not appear to be an IPv4 or IPv6 network" in result.output
+
+    result = runner.invoke(cli, ["cidr", "--cidr", ""])
+    assert result.exit_code == 2, result.output
+    assert "Empty CIDR value" in result.output
+
+    result = runner.invoke(cli, ["radix", "--cidrs", "10.0.0.0/8,2001:db8::/32"])
+    assert result.exit_code == 2, result.output
+    assert "Cannot mix IPv4 and IPv6 networks in a single radix tree" in result.output
+
+    result = runner.invoke(cli, ["radix", "--cidrs", "10.0.0.0/8,bogus"])
+    assert result.exit_code == 2, result.output
+    assert "'bogus/128' does not appear to be an IPv4 or IPv6 network" in result.output
+
+    result = runner.invoke(cli, ["radix", "--cidrs", "10.0.0.1/24,10.0.0.0/8"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["network_count"] == 2
+
+    result = runner.invoke(cli, ["radix", "--cidrs", ""])
+    assert result.exit_code == 2, result.output
+    assert "at least one CIDR network is required" in result.output
+
+
 def test_validate_still_reports_invalid_cidrs_inside_its_output() -> None:
     """The validate command keeps reporting bad CIDRs in its own output."""
     runner = CliRunner()

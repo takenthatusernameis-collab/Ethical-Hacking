@@ -6,6 +6,8 @@ oracles over a hostile input matrix.
 
 Functions verified:
 - _check_ip
+- _check_cidr
+- _check_cidrs
 - _validate_s3_region
 - _validate_dns_resolver
 - _validate_api_url
@@ -28,6 +30,8 @@ from urllib.parse import urlparse
 import click
 
 from ethscan.cli import (
+    _check_cidr,
+    _check_cidrs,
     _check_ip,
     _validate_api_url,
     _validate_dns_resolver,
@@ -131,6 +135,41 @@ def oracle_check_ip(value: Any, param: str = "--contains") -> str | None:
             f"{stripped!r} does not appear to be an IPv4 or IPv6 address"
         ) from None
     return stripped
+
+
+def oracle_normalize_cidr(value: Any) -> str:
+    """Oracle for the CIDR normalization contract used by _check_cidr."""
+    if not isinstance(value, str):
+        raise _UsageError(f"Invalid CIDR value: expected a string, got {type(value).__name__}")
+    stripped = value.strip()
+    if not stripped:
+        raise _UsageError("Empty CIDR value")
+    candidate = stripped
+    if "/" not in candidate:
+        try:
+            addr = ipaddress.ip_address(candidate)
+        except (ValueError, OSError):
+            candidate = f"{candidate}/128"
+        else:
+            candidate = f"{candidate}/32" if addr.version == 4 else f"{candidate}/128"
+    try:
+        return str(ipaddress.ip_network(candidate, strict=False))
+    except ValueError as exc:
+        raise _UsageError(str(exc)) from None
+
+
+def oracle_check_cidr(value: Any, param: str = "'--cidr'") -> None:
+    """Oracle for _check_cidr: validate a single CIDR via stdlib ipaddress."""
+    oracle_normalize_cidr(value)
+
+
+def oracle_check_cidrs(values: Any, param: str = "'--cidrs'") -> None:
+    """Oracle for _check_cidrs: validate a list, rejecting mixed address families."""
+    networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network] = []
+    for raw in values:
+        networks.append(ipaddress.ip_network(oracle_normalize_cidr(raw), strict=False))
+    if len({net.version for net in networks}) > 1:
+        raise _UsageError("Cannot mix IPv4 and IPv6 networks in a single radix tree")
 
 
 def oracle_validate_whois_server(value: Any, option_name: str = "--server") -> str:
@@ -381,6 +420,113 @@ def generate_check_ip_inputs() -> list[tuple[Any, str, str]]:
     return cases
 
 
+def generate_check_cidr_inputs() -> list[tuple[Any, str, str]]:
+    """Generate inputs for _check_cidr: (value, param, desc)."""
+    cases: list[tuple[Any, str, str]] = []
+
+    # Valid bare addresses are normalized to /32 or /128.
+    cases.append(("0.0.0.0", "'--cidr'", "ipv4_unspecified_bare"))
+    cases.append(("255.255.255.255", "'--cidr'", "ipv4_broadcast_bare"))
+    cases.append(("::", "'--cidr'", "ipv6_unspecified_bare"))
+    cases.append(("::1", "'--cidr'", "ipv6_loopback_bare"))
+    cases.append(("2001:db8::1", "'--cidr'", "ipv6_documentation_bare"))
+    cases.append(("fe80::1%eth0", "'--cidr'", "ipv6_scope_name_bare"))
+    cases.append(("fe80::1%1", "'--cidr'", "ipv6_scope_index_bare"))
+
+    # Valid networks, including host-bit and scoped forms.
+    cases.append(("10.0.0.1/24", "'--cidr'", "ipv4_host_bits"))
+    cases.append(("10.0.0.0/8", "'--cidr'", "ipv4_network"))
+    cases.append(("0.0.0.0/0", "'--cidr'", "ipv4_default_route"))
+    cases.append(("2001:db8::/32", "'--cidr'", "ipv6_network"))
+    cases.append(("::/0", "'--cidr'", "ipv6_default_route"))
+    cases.append(("10.0.0.0/024", "'--cidr'", "ipv4_leading_zero_prefix"))
+    cases.append(("fe80::1%eth0/64", "'--cidr'", "ipv6_scope_name_network"))
+    cases.append(("fe80::1%1/64", "'--cidr'", "ipv6_scope_index_network"))
+    cases.append(("::ffff:192.0.2.1/120", "'--cidr'", "ipv6_mapped_network"))
+
+    # Surrounding whitespace is stripped before parsing.
+    cases.append((" 10.0.0.1 ", "'--cidr'", "ipv4_padded"))
+    cases.append(("\t::1\n", "'--cidr'", "ipv6_padded_tab_newline"))
+    cases.append(("  fe80::1%eth0  ", "'--diff'", "ipv6_scoped_padded_diff"))
+    cases.append(("1.2.3.4/24\n", "'--cidr-file'", "ipv4_padded_newline_file"))
+
+    # Invalid bare tokens get /128 appended before the rejection message.
+    cases.append(("notacidr", "'--cidr'", "not_an_address"))
+    cases.append(("010.0.0.1", "'--cidr'", "ipv4_leading_zero_bare"))
+    cases.append(("1.2.3.4\x00", "'--cidr'", "ipv4_null_byte"))
+    cases.append(("1.2.3.4\x7f", "'--cidr'", "ipv4_del"))
+    cases.append(("１２７.０.０.１", "'--cidr'", "ipv4_fullwidth"))
+    cases.append(("9", "'--cidr'", "single_digit"))
+    cases.append(("Z.659", "'--cidr'", "single_label"))
+    cases.append(("example.com", "'--diff'", "hostname_diff"))
+    cases.append(("localhost", "'--cidr-file'", "localhost_file"))
+    cases.append(("0x1", "'--cidr'", "hex_number"))
+
+    # Invalid prefixes and malformed CIDR text.
+    cases.append(("10.0.0.0/33", "'--cidr'", "ipv4_prefix_too_large"))
+    cases.append(("2001:db8::/129", "'--cidr'", "ipv6_prefix_too_large"))
+    cases.append(("10.0.0.0/+24", "'--cidr'", "ipv4_signed_prefix"))
+    cases.append(("10.0.0.0/-1", "'--cidr'", "ipv4_negative_prefix"))
+    cases.append(("10.0.0.0/ 24", "'--cidr'", "ipv4_spaced_prefix"))
+    cases.append(("1.2.3.4/24/8", "'--cidr'", "ipv4_extra_prefix"))
+    cases.append(("fe80::1%/64", "'--cidr'", "ipv6_empty_scope_network"))
+
+    # Empty and whitespace-only values.
+    cases.append(("", "'--cidr'", "empty"))
+    cases.append(("   ", "'--diff'", "whitespace_diff"))
+    cases.append(("\t\n", "'--cidr-file'", "whitespace_tab_newline_file"))
+
+    # Non-string values exercise the type guard.
+    cases.append((None, "'--cidr'", "none"))
+    cases.append((123, "'--cidr'", "int"))
+    cases.append((b"1.2.3.4/24", "'--cidr'", "bytes"))
+
+    rng = random.Random(20261219)
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789.:/%_\t\n "
+    for i in range(100):
+        s = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 40)))
+        cases.append((s, "'--cidr'", f"random_{i}"))
+
+    return cases
+
+
+def generate_check_cidrs_inputs() -> list[tuple[Any, str, str]]:
+    """Generate inputs for _check_cidrs: (values, param, desc)."""
+    cases: list[tuple[Any, str, str]] = []
+
+    # Valid same-family lists, including bare addresses and host bits.
+    cases.append((["10.0.0.0/8", "10.0.1.0/24"], "'--cidrs'", "ipv4_same_family"))
+    cases.append((["10.0.0.1/24", "10.0.0.0/8"], "'--cidrs'", "ipv4_host_bits"))
+    cases.append((["::1", "2001:db8::/32"], "'--cidrs'", "ipv6_bare_and_network"))
+    cases.append((["fe80::1%eth0/64", "fe80::1%1/64"], "'--cidrs'", "ipv6_scoped"))
+    cases.append(([" 10.0.0.0/8 ", "10.0.0.1/24"], "--diff", "ipv4_padded"))
+    cases.append((["10.0.0.0/024"], "'--cidr-file'", "ipv4_leading_zero_prefix"))
+    cases.append(([], "'--cidrs'", "empty_list_current_behavior"))
+
+    # Mixed families are rejected after all values parse.
+    cases.append((["10.0.0.0/8", "2001:db8::/32"], "'--cidrs'", "ipv4_ipv6_mix"))
+    cases.append((["2001:db8::/32", "10.0.0.0/8"], "--diff", "ipv6_ipv4_mix"))
+    cases.append((["10.0.0.0/8", "2001:db8::/32", "10.0.2.0/24"], "'--cidr-file'", "ipv4_ipv6_mix_three"))
+
+    # Invalid values are reported before the family check.
+    cases.append((["10.0.0.0/8", "bogus"], "'--cidrs'", "invalid_second"))
+    cases.append((["bogus", "10.0.0.0/8"], "--diff", "invalid_first"))
+    cases.append((["10.0.0.0/8", "2001:db8::/32", "bogus"], "'--cidr-file'", "invalid_after_mix"))
+    cases.append((["10.0.0.0/33"], "'--cidrs'", "ipv4_prefix_too_large"))
+    cases.append((["2001:db8::/129"], "--diff", "ipv6_prefix_too_large"))
+    cases.append((["fe80::1%/64"], "'--cidrs'", "ipv6_empty_scope"))
+    cases.append(([""], "'--cidrs'", "empty_string"))
+    cases.append((["10.0.0.0/8", ""], "--diff", "empty_string_second"))
+
+    # Non-string entries are rejected.
+    cases.append(([None], "'--cidrs'", "none_entry"))
+    cases.append(([123], "--diff", "int_entry"))
+    cases.append(([b"10.0.0.0/8"], "'--cidr-file'", "bytes_entry"))
+    cases.append((["10.0.0.0/8", None], "'--cidrs'", "none_after_valid"))
+
+    return cases
+
+
 def generate_whois_server_inputs() -> list[tuple[Any, str, str]]:
     """Generate inputs for _validate_whois_server: (value, option_name, desc)."""
     cases: list[tuple[Any, str, str]] = []
@@ -477,6 +623,36 @@ def verify_check_ip() -> list[tuple[str, str, str]]:
     return mismatches
 
 
+def verify_check_cidr() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    for value, param, desc in generate_check_cidr_inputs():
+        label = f"_check_cidr({desc})"
+        impl_status, impl_result = _run_impl(_check_cidr, value, param)
+        oracle_status, oracle_result = _run_oracle(oracle_check_cidr, value, param)
+        if impl_status != oracle_status:
+            mismatches.append((label, f"impl={impl_status}({impl_result!r})", f"oracle={oracle_status}({oracle_result!r})"))
+        elif impl_status == "ok" and impl_result != oracle_result:
+            mismatches.append((label, repr(impl_result), repr(oracle_result)))
+        elif impl_status == "error" and impl_result != oracle_result:
+            mismatches.append((label, impl_result, oracle_result))
+    return mismatches
+
+
+def verify_check_cidrs() -> list[tuple[str, str, str]]:
+    mismatches: list[tuple[str, str, str]] = []
+    for values, param, desc in generate_check_cidrs_inputs():
+        label = f"_check_cidrs({desc})"
+        impl_status, impl_result = _run_impl(_check_cidrs, values, param)
+        oracle_status, oracle_result = _run_oracle(oracle_check_cidrs, values, param)
+        if impl_status != oracle_status:
+            mismatches.append((label, f"impl={impl_status}({impl_result!r})", f"oracle={oracle_status}({oracle_result!r})"))
+        elif impl_status == "ok" and impl_result != oracle_result:
+            mismatches.append((label, repr(impl_result), repr(oracle_result)))
+        elif impl_status == "error" and impl_result != oracle_result:
+            mismatches.append((label, impl_result, oracle_result))
+    return mismatches
+
+
 def verify_validate_s3_region() -> list[tuple[str, str, str]]:
     mismatches: list[tuple[str, str, str]] = []
     for value, desc in generate_s3_region_inputs():
@@ -546,6 +722,8 @@ def main() -> int:
 
     checks = [
         ("_check_ip", verify_check_ip()),
+        ("_check_cidr", verify_check_cidr()),
+        ("_check_cidrs", verify_check_cidrs()),
         ("_validate_s3_region", verify_validate_s3_region()),
         ("_validate_dns_resolver", verify_validate_dns_resolver()),
         ("_validate_api_url", verify_validate_api_url()),
