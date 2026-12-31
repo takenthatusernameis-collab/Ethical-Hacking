@@ -765,6 +765,13 @@ def _deferred_config_value_detail(
         except (CidrSpecError, RadixSpecError) as exc:
             return str(exc)
         return None
+    if command.name in {"cidr", "radix"} and name == "contains":
+        text = str(value).strip()
+        try:
+            ipaddress.ip_address(text)
+        except ValueError as exc:
+            return str(exc)
+        return None
     if name == "checks" and command.name == "web":
         parts = _csv_parts(str(value))
         if not parts:
@@ -1073,6 +1080,22 @@ def _check_cidrs(values: list[str], param: str) -> None:
         parse_cidrs(values)
     except (CidrSpecError, RadixSpecError) as exc:
         raise _invalid_cidr(exc, param) from exc
+
+
+def _check_ip(value: str, param: str) -> str:
+    """Validate an ``--contains`` IP address, reporting failures as usage errors.
+
+    The value is stripped first, matching how the command bodies use it; the
+    stripped value is returned so callers can pass it straight through. An
+    invalid IP is reported as a click usage error (exit code 2) instead of
+    silently reporting ``in_network: false``.
+    """
+    stripped = value.strip()
+    try:
+        ipaddress.ip_address(stripped)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint=param) from exc
+    return stripped
 
 
 def _invalid_target(exc: ValueError) -> click.BadParameter:
@@ -4082,6 +4105,8 @@ def cidr(cidr: str, contains: str | None, diff: str | None, fmt: str, output_fmt
     _check_cidr(cidr, "'--cidr'")
     if diff is not None:
         _check_cidr(diff, "'--diff'")
+    if contains is not None:
+        contains = _check_ip(contains, "'--contains'")
 
     results = run_cidr(cidr, contains=contains, diff=diff)
 
@@ -4368,6 +4393,8 @@ def radix(
     if diff_option is not None:
         diff_cidrs = [c.strip() for c in diff_option.split(",") if c.strip()]
         _check_cidrs(diff_cidrs, "'--diff'")
+    if contains is not None:
+        contains = _check_ip(contains, "'--contains'")
 
     results = run_radix(
         cidrs,

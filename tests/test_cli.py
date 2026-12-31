@@ -25561,17 +25561,44 @@ def test_a_diff_from_the_other_address_family_is_accepted() -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_an_invalid_contains_value_is_not_a_usage_error() -> None:
-    """--contains answers 'not a member'; it is not an error."""
+def test_an_invalid_contains_value_is_a_usage_error() -> None:
+    """--contains must be a valid IP; an invalid value aborts with exit 2."""
     runner = CliRunner()
     result = runner.invoke(
         cli, ["cidr", "--cidr", "192.168.1.0/24", "--contains", "bogus"]
     )
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == 2, result.output
+    assert "Invalid value for '--contains'" in result.output
     result = runner.invoke(
         cli, ["radix", "--cidrs", "192.168.1.0/24", "--contains", "bogus"]
     )
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == 2, result.output
+    assert "Invalid value for '--contains'" in result.output
+
+
+def test_contains_valid_ip_exits_zero() -> None:
+    """Valid IPv4/IPv6 --contains values still run with exit 0."""
+    runner = CliRunner()
+    for command, base in (
+        ("cidr", ["cidr", "--cidr", "192.168.1.0/24"]),
+        ("radix", ["radix", "--cidrs", "192.168.1.0/24"]),
+    ):
+        result = runner.invoke(cli, base + ["--contains", "192.168.1.50", "--format", "json"])
+        assert result.exit_code == 0, f"{command}: {result.output}"
+        result = runner.invoke(cli, base + ["--contains", "2001:db8::1", "--format", "json"])
+        assert result.exit_code == 0, f"{command}: {result.output}"
+        # Surrounding whitespace is stripped, mirroring the command body.
+        result = runner.invoke(cli, base + ["--contains", "  192.168.1.50  ", "--format", "json"])
+        assert result.exit_code == 0, f"{command}: {result.output}"
+
+
+def test_contains_empty_value_is_a_usage_error() -> None:
+    """An empty --contains value is not a valid IP."""
+    runner = CliRunner()
+    result = runner.invoke(cli, ["cidr", "--cidr", "192.168.1.0/24", "--contains", ""])
+    assert result.exit_code == 2, result.output
+    result = runner.invoke(cli, ["radix", "--cidrs", "192.168.1.0/24", "--contains", "   "])
+    assert result.exit_code == 2, result.output
 
 
 def test_validate_still_reports_invalid_cidrs_inside_its_output() -> None:

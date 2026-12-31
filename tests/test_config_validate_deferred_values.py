@@ -139,6 +139,27 @@ INVALID_CASES = [
         "Cannot mix IPv4 and IPv6",
         id="radix-mixed-family",
     ),
+    pytest.param(
+        "commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains: bogus\n",
+        "contains",
+        "cidr",
+        "does not appear to be an IPv4 or IPv6 address",
+        id="cidr-contains-invalid",
+    ),
+    pytest.param(
+        "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains: bogus\n",
+        "contains",
+        "radix",
+        "does not appear to be an IPv4 or IPv6 address",
+        id="radix-contains-invalid",
+    ),
+    pytest.param(
+        'commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains: ""\n',
+        "contains",
+        "cidr",
+        "does not appear to be an IPv4 or IPv6 address",
+        id="cidr-contains-empty",
+    ),
 ]
 
 
@@ -180,6 +201,14 @@ VALID_CASES = [
     pytest.param(
         'commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    diff_option: ""\n',
         id="radix-empty-diff",
+    ),
+    pytest.param(
+        "commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains: 10.0.0.1\n",
+        id="cidr-contains-valid",
+    ),
+    pytest.param(
+        "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains: 2001:db8::1\n",
+        id="radix-contains-valid-ipv6",
     ),
 ]
 
@@ -229,6 +258,16 @@ def test_validate_does_not_flag_validate_command_ports(
             "commands:\n  radix:\n    cidrs_option: notacidr\n",
             ("radix",),
             id="radix-cidrs",
+        ),
+        pytest.param(
+            "commands:\n  cidr:\n    cidr: 10.0.0.0/8\n    contains: bogus\n",
+            ("cidr",),
+            id="cidr-contains",
+        ),
+        pytest.param(
+            "commands:\n  radix:\n    cidrs_option: 10.0.0.0/8\n    contains: bogus\n",
+            ("radix",),
+            id="radix-contains",
         ),
     ],
 )
