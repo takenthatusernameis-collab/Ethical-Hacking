@@ -8,6 +8,7 @@ its own command refuses with exit 2 as valid.
 
 from pathlib import Path
 
+import click
 import pytest
 from click.testing import CliRunner, Result
 
@@ -240,3 +241,475 @@ def test_validate_exit_matches_command_rejection(
     assert validate.exit_code == 1, validate.output
     command = _run_command(monkeypatch, tmp_path, body, *args)
     assert command.exit_code == 2, command.output
+
+
+EXTENSION_INVALID_CASES = [
+    pytest.param(
+        'commands:\n  web:\n    checks: "bogus"\n',
+        "checks",
+        "web",
+        ("web", "--target", "127.0.0.1"),
+        "Unknown checks: bogus",
+        id="web-checks-unknown",
+    ),
+    pytest.param(
+        'commands:\n  web:\n    checks: ""\n',
+        "checks",
+        "web",
+        ("web", "--target", "127.0.0.1"),
+        "At least one check is required",
+        id="web-checks-empty",
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    record_types: "bogus"\n',
+        "record_types",
+        "dns",
+        ("dns", "--target", "127.0.0.1"),
+        "Unknown record types: BOGUS",
+        id="dns-record-types-unknown",
+    ),
+    pytest.param(
+        'commands:\n  resolve:\n    record_types: "bogus"\n',
+        "record_types",
+        "resolve",
+        ("resolve", "--target", "127.0.0.1"),
+        "Unknown record types: BOGUS",
+        id="resolve-record-types-unknown",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_record_types: "bogus"\n',
+        "dns_record_types",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "Unknown record types: BOGUS",
+        id="recon-dns-record-types-unknown",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    modules: "bogus"\n',
+        "modules",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "Unknown modules: bogus",
+        id="recon-modules-unknown",
+    ),
+    pytest.param(
+        'commands:\n  redis:\n    probes: "bogus"\n',
+        "probes",
+        "redis",
+        ("redis", "--target", "127.0.0.1"),
+        "Unknown probes: bogus",
+        id="redis-probes-unknown",
+    ),
+    pytest.param(
+        'commands:\n  mssql:\n    probes: "bogus"\n',
+        "probes",
+        "mssql",
+        ("mssql", "--target", "127.0.0.1"),
+        "Unknown probes: bogus",
+        id="mssql-probes-unknown",
+    ),
+    pytest.param(
+        'commands:\n  oracle:\n    probes: "bogus"\n',
+        "probes",
+        "oracle",
+        ("oracle", "--target", "127.0.0.1"),
+        "Unknown probes: bogus",
+        id="oracle-probes-unknown",
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    versions: "bogus"\n',
+        "versions",
+        "tls",
+        ("tls", "--target", "127.0.0.1"),
+        "Unknown TLS versions: bogus",
+        id="tls-versions-unknown",
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    cipher_option: "bogus"\n',
+        "cipher_option",
+        "tls",
+        ("tls", "--target", "127.0.0.1"),
+        "Unknown ciphers: bogus",
+        id="tls-ciphers-unknown",
+    ),
+    pytest.param(
+        'commands:\n  dnsbrute:\n    nameservers_option: "bad_host"\n',
+        "nameservers_option",
+        "dnsbrute",
+        ("dnsbrute", "--target", "127.0.0.1"),
+        "not a valid WHOIS server hostname",
+        id="dnsbrute-nameservers-invalid",
+    ),
+    pytest.param(
+        'commands:\n  s3:\n    region: "bogus"\n',
+        "region",
+        "s3",
+        ("s3", "--target", "127.0.0.1"),
+        "is not a known AWS region",
+        id="s3-region-unknown",
+    ),
+    pytest.param(
+        'commands:\n  whois:\n    server: "bad_host"\n',
+        "server",
+        "whois",
+        ("whois", "--target", "127.0.0.1"),
+        "not a valid WHOIS server hostname",
+        id="whois-server-invalid-host",
+    ),
+    pytest.param(
+        'commands:\n  whois:\n    server: ""\n',
+        "server",
+        "whois",
+        ("whois", "--target", "127.0.0.1"),
+        "not a valid WHOIS server hostname",
+        id="whois-server-empty",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    whois_server: "bad_host"\n',
+        "whois_server",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "not a valid WHOIS server hostname",
+        id="recon-whois-server-invalid-host",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    whois_server: ""\n',
+        "whois_server",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "not a valid WHOIS server hostname",
+        id="recon-whois-server-empty",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_server: "bogus"\n',
+        "dns_server",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="recon-dns-server-invalid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    resolver: "bogus"\n',
+        "resolver",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="recon-resolver-invalid",
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    server: "bogus"\n',
+        "server",
+        "dns",
+        ("dns", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="dns-server-invalid",
+    ),
+    pytest.param(
+        'commands:\n  resolve:\n    server: "bogus"\n',
+        "server",
+        "resolve",
+        ("resolve", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="resolve-server-invalid",
+    ),
+    pytest.param(
+        'commands:\n  dnssec:\n    server: "bogus"\n',
+        "server",
+        "dnssec",
+        ("dnssec", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="dnssec-server-invalid",
+    ),
+    pytest.param(
+        'commands:\n  dnsbrute:\n    resolver: "bogus"\n',
+        "resolver",
+        "dnsbrute",
+        ("dnsbrute", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="dnsbrute-resolver-invalid",
+    ),
+    pytest.param(
+        'commands:\n  subdomains:\n    resolver: "bogus"\n',
+        "resolver",
+        "subdomains",
+        ("subdomains", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="subdomains-resolver-invalid",
+    ),
+    pytest.param(
+        'commands:\n  subtake:\n    resolver: "bogus"\n',
+        "resolver",
+        "subtake",
+        ("subtake", "--target", "127.0.0.1"),
+        "not a valid IP address or https:// resolver URL",
+        id="subtake-resolver-invalid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    geo_api_url: "bogus"\n',
+        "geo_api_url",
+        "recon",
+        ("recon", "--target", "127.0.0.1"),
+        "not a valid http/https URL",
+        id="recon-geo-api-url-invalid",
+    ),
+    pytest.param(
+        'commands:\n  cert:\n    api_url: "bogus"\n',
+        "api_url",
+        "cert",
+        ("cert", "--target", "127.0.0.1"),
+        "not a valid http/https URL",
+        id="cert-api-url-invalid",
+    ),
+    pytest.param(
+        'commands:\n  cve:\n    api_url: "bogus"\n',
+        "api_url",
+        "cve",
+        ("cve", "--target", "127.0.0.1"),
+        "not a valid http/https URL",
+        id="cve-api-url-invalid",
+    ),
+    pytest.param(
+        'commands:\n  mac:\n    api_url: "bogus"\n',
+        "api_url",
+        "mac",
+        ("mac", "--target", "127.0.0.1"),
+        "not a valid http/https URL",
+        id="mac-api-url-invalid",
+    ),
+    pytest.param(
+        'commands:\n  geo:\n    api_url: "bogus"\n',
+        "api_url",
+        "geo",
+        ("geo", "--target", "127.0.0.1"),
+        "not a valid http/https URL",
+        id="geo-api-url-invalid",
+    ),
+    pytest.param(
+        "commands:\n  hash:\n    iterations: 10\n",
+        "iterations",
+        "hash",
+        ("hash",),
+        "--iterations requires --salt to be supplied.",
+        id="hash-iterations-no-salt",
+    ),
+    pytest.param(
+        "commands:\n  hash:\n    iterations: 10\n    salt: \"\"\n",
+        "iterations",
+        "hash",
+        ("hash",),
+        "--iterations requires --salt to be supplied.",
+        id="hash-iterations-empty-salt",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "body,option,command,args,detail", EXTENSION_INVALID_CASES
+)
+def test_validate_flags_extended_deferred_values(
+    body: str,
+    option: str,
+    command: str,
+    args: tuple[str, ...],
+    detail: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    result = _validate(monkeypatch, tmp_path, body)
+    assert result.exit_code == 1, result.output
+    assert f"Invalid value for '{option}' for command '{command}'" in result.output
+    assert detail in result.output
+
+
+@pytest.mark.parametrize("body,option,command,args,detail", EXTENSION_INVALID_CASES)
+def test_extended_rejection_matches_command_rejection(
+    body: str,
+    option: str,
+    command: str,
+    args: tuple[str, ...],
+    detail: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    validate = _validate(monkeypatch, tmp_path, body)
+    assert validate.exit_code == 1, validate.output
+    command_result = _run_command(monkeypatch, tmp_path, body, *args)
+    assert command_result.exit_code == 2, command_result.output
+
+
+EXTENSION_VALID_CASES = [
+    pytest.param(
+        'commands:\n  web:\n    checks: "headers,ssl"\n', id="web-checks-valid"
+    ),
+    pytest.param(
+        'commands:\n  web:\n    checks: " headers , ssl "\n',
+        id="web-checks-stripped-valid",
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    record_types: ""\n', id="dns-record-types-empty"
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    record_types: "a,aaaa"\n',
+        id="dns-record-types-lowercase-valid",
+    ),
+    pytest.param(
+        'commands:\n  resolve:\n    record_types: ""\n',
+        id="resolve-record-types-empty",
+    ),
+    pytest.param(
+        'commands:\n  resolve:\n    record_types: "a,aaaa,ptr"\n',
+        id="resolve-record-types-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_record_types: ""\n',
+        id="recon-dns-record-types-empty",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_record_types: "a,mx"\n',
+        id="recon-dns-record-types-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    modules: ""\n', id="recon-modules-empty"
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    modules: "dns,geo"\n', id="recon-modules-valid"
+    ),
+    pytest.param(
+        'commands:\n  redis:\n    probes: ""\n', id="redis-probes-empty"
+    ),
+    pytest.param(
+        'commands:\n  mssql:\n    probes: ""\n', id="mssql-probes-empty"
+    ),
+    pytest.param(
+        'commands:\n  oracle:\n    probes: ""\n', id="oracle-probes-empty"
+    ),
+    pytest.param(
+        'commands:\n  redis:\n    probes: "ping,info"\n', id="redis-probes-valid"
+    ),
+    pytest.param(
+        'commands:\n  mssql:\n    probes: "prelogin"\n', id="mssql-probes-valid"
+    ),
+    pytest.param(
+        'commands:\n  oracle:\n    probes: "version"\n', id="oracle-probes-valid"
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    versions: ""\n', id="tls-versions-empty"
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    versions: "TLSv1_2,TLSv1_3"\n',
+        id="tls-versions-valid",
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    versions: "tls1.2"\n', id="tls-versions-alias-valid"
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    cipher_option: ""\n', id="tls-ciphers-empty"
+    ),
+    pytest.param(
+        'commands:\n  tls:\n    cipher_option: "AES128-GCM-SHA256"\n',
+        id="tls-ciphers-valid",
+    ),
+    pytest.param(
+        'commands:\n  dnsbrute:\n    nameservers_option: ""\n',
+        id="dnsbrute-nameservers-empty",
+    ),
+    pytest.param(
+        'commands:\n  dnsbrute:\n    nameservers_option: "1.1.1.1,example.com"\n',
+        id="dnsbrute-nameservers-valid",
+    ),
+    pytest.param(
+        'commands:\n  s3:\n    region: ""\n', id="s3-region-empty"
+    ),
+    pytest.param(
+        'commands:\n  s3:\n    region: "us-east-1"\n', id="s3-region-valid"
+    ),
+    pytest.param(
+        'commands:\n  s3:\n    region: "all"\n', id="s3-region-all-valid"
+    ),
+    pytest.param(
+        'commands:\n  whois:\n    server: "1.1.1.1"\n', id="whois-server-ip-valid"
+    ),
+    pytest.param(
+        'commands:\n  whois:\n    server: "example.com"\n',
+        id="whois-server-host-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    whois_server: "1.1.1.1"\n',
+        id="recon-whois-server-ip-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    whois_server: "example.com"\n',
+        id="recon-whois-server-host-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_server: ""\n', id="recon-dns-server-empty"
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    dns_server: "1.1.1.1"\n',
+        id="recon-dns-server-ip-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    resolver: "1.1.1.1"\n',
+        id="recon-resolver-ip-valid",
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    server: ""\n', id="dns-server-empty"
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    server: "1.1.1.1"\n', id="dns-server-ip-valid"
+    ),
+    pytest.param(
+        'commands:\n  dns:\n    server: "https://dns.example.com"\n',
+        id="dns-server-doh-valid",
+    ),
+    pytest.param(
+        'commands:\n  dnssec:\n    server: ""\n', id="dnssec-server-empty"
+    ),
+    pytest.param(
+        'commands:\n  dnssec:\n    server: "1.1.1.1"\n',
+        id="dnssec-server-ip-valid",
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    geo_api_url: ""\n', id="recon-geo-api-url-empty"
+    ),
+    pytest.param(
+        'commands:\n  recon:\n    geo_api_url: "https://example.com"\n',
+        id="recon-geo-api-url-valid",
+    ),
+    pytest.param(
+        'commands:\n  cert:\n    api_url: ""\n', id="cert-api-url-empty"
+    ),
+    pytest.param(
+        'commands:\n  cert:\n    api_url: "https://example.com"\n',
+        id="cert-api-url-valid",
+    ),
+    pytest.param(
+        'commands:\n  cve:\n    api_url: ""\n', id="cve-api-url-empty"
+    ),
+    pytest.param(
+        'commands:\n  mac:\n    api_url: ""\n', id="mac-api-url-empty"
+    ),
+    pytest.param(
+        'commands:\n  geo:\n    api_url: ""\n', id="geo-api-url-empty"
+    ),
+    pytest.param(
+        "commands:\n  hash:\n    iterations: 10\n    salt: abc\n",
+        id="hash-iterations-with-salt",
+    ),
+]
+
+
+@pytest.mark.parametrize("body", EXTENSION_VALID_CASES)
+def test_validate_accepts_extended_valid_deferred_values(
+    body: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    result = _validate(monkeypatch, tmp_path, body)
+    assert result.exit_code == 0, result.output
+
+
+def test_usage_error_detail_falls_back_to_message() -> None:
+    assert cli._usage_error_detail(click.UsageError("Unknown thing")) == "Unknown thing"
+    assert (
+        cli._usage_error_detail(click.UsageError("Invalid value for 'broken"))
+        == "Invalid value for 'broken"
+    )

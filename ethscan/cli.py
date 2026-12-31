@@ -335,6 +335,8 @@ from ethscan.target import (
 )
 from ethscan.tls import (
     VersionSpec,
+    _resolve_versions,
+    _validate_ciphers,
     format_tls_report_csv,
     format_tls_report_json,
     format_tls_report_markdown,
@@ -685,20 +687,46 @@ def _config_value_detail(
     return None
 
 
+_WEB_CHECKS = frozenset({"headers", "info_disclosure", "ssl"})
+_DNS_RECORD_TYPES = frozenset({"A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA"})
+_RESOLVE_RECORD_TYPES = frozenset({"A", "AAAA", "CNAME", "PTR"})
+_RECON_MODULES = frozenset({"subdomains", "dns", "whois", "geo", "trace"})
+
+
+def _csv_parts(value: str) -> list[str]:
+    """Return the non-empty, stripped comma-separated parts of ``value``."""
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _usage_error_detail(exc: click.ClickException) -> str:
+    """Return a usage error's detail without its option-name prefix."""
+    message = getattr(exc, "message", str(exc))
+    prefix = "Invalid value for '"
+    if message.startswith(prefix):
+        end = message.find("': ", len(prefix))
+        if end != -1:
+            return message[end + 3 :]
+    return message
+
+
 def _deferred_config_value_detail(
     command: click.Command, param: click.Parameter, value: Any
 ) -> str | None:
     """Validate values a command only checks in its body, not at Click parse time.
 
-    ``--ports`` and the CIDR options are plain strings, so Click cannot tell a
-    valid specification from an invalid one; the command bodies run the real
-    check later. ``config --validate`` must apply those same checks so it exits
-    1 for a config that a command would refuse with exit 2.
+    ``--ports``, the CIDR options, and several comma-separated enumerators
+    (web checks, DNS record types, recon modules/probes, TLS versions/ciphers)
+    and endpoint options (DNS resolvers, WHOIS servers, API URLs, S3 regions)
+    are plain strings or unchecked at Click parse time; the command bodies run
+    the real check later. ``config --validate`` must apply those same checks so
+    it exits 1 for a config that a command would refuse with exit 2.
 
     A few options are intentionally not validated here: the ``validate``
     command reports bad ports in-band and still exits 0, and an empty
-    ``--ports``/``--cidrs`` value means "not supplied" for commands whose body
-    falls back to defaults or to a CIDR file, so it is not itself an error.
+    ``--ports``/``--cidrs``/enumerator value means "not supplied" for commands
+    whose body falls back to defaults or to a CIDR file, so it is not itself an
+    error. An empty WHOIS server is different: the body rejects it, so it is
+    flagged.
     """
     name = param.name
     if name == "ports":
@@ -726,6 +754,138 @@ def _deferred_config_value_detail(
             parse_cidrs(parts)
         except (CidrSpecError, RadixSpecError) as exc:
             return str(exc)
+        return None
+    if name == "checks" and command.name == "web":
+        parts = _csv_parts(str(value))
+        if not parts:
+            return "At least one check is required (headers, info_disclosure, ssl)."
+        unknown = [part for part in parts if part not in _WEB_CHECKS]
+        if unknown:
+            return (
+                f"Unknown checks: {', '.join(unknown)}. "
+                f"Valid checks: {', '.join(sorted(_WEB_CHECKS))}"
+            )
+        return None
+    if name == "record_types" and command.name in {"dns", "resolve"}:
+        valid_types = (
+            _DNS_RECORD_TYPES if command.name == "dns" else _RESOLVE_RECORD_TYPES
+        )
+        parts = [part.strip().upper() for part in str(value).split(",") if part.strip()]
+        unknown = [part for part in parts if part not in valid_types]
+        if unknown:
+            return (
+                f"Unknown record types: {', '.join(unknown)}. "
+                f"Valid types: {', '.join(sorted(valid_types))}"
+            )
+        return None
+    if name == "dns_record_types" and command.name == "recon":
+        parts = [part.strip().upper() for part in str(value).split(",") if part.strip()]
+        unknown = [part for part in parts if part not in _DNS_RECORD_TYPES]
+        if unknown:
+            return (
+                f"Unknown record types: {', '.join(unknown)}. "
+                f"Valid types: {', '.join(sorted(_DNS_RECORD_TYPES))}"
+            )
+        return None
+    if name == "modules" and command.name == "recon":
+        parts = _csv_parts(str(value))
+        if not parts:
+            return None
+        unknown = [part for part in parts if part not in _RECON_MODULES]
+        if unknown:
+            return (
+                f"Unknown modules: {', '.join(unknown)}. "
+                f"Valid modules: {', '.join(sorted(_RECON_MODULES))}"
+            )
+        return None
+    if name == "probes" and command.name in {"redis", "mssql", "oracle"}:
+        valid_probes = {
+            "redis": DEFAULT_PROBES,
+            "mssql": DEFAULT_MSSQL_PROBES,
+            "oracle": DEFAULT_ORACLE_PROBES,
+        }[command.name]
+        parts = [part.strip().lower() for part in str(value).split(",") if part.strip()]
+        if not parts:
+            return None
+        valid = {probe.lower() for probe in valid_probes}
+        unknown = [part for part in parts if part not in valid]
+        if unknown:
+            return (
+                f"Unknown probes: {', '.join(unknown)}. "
+                f"Valid probes: {', '.join(valid_probes)}"
+            )
+        return None
+    if name == "versions" and command.name == "tls":
+        try:
+            _resolve_versions(_csv_parts(str(value)))
+        except ValueError as exc:
+            return str(exc)
+        return None
+    if name == "cipher_option" and command.name == "tls":
+        try:
+            _validate_ciphers(_csv_parts(str(value)))
+        except ValueError as exc:
+            return str(exc)
+        return None
+    if name == "nameservers_option" and command.name == "dnsbrute":
+        for nameserver in _csv_parts(str(value)):
+            try:
+                _validate_whois_server(nameserver, "--ns")
+            except click.UsageError as exc:
+                return _usage_error_detail(exc)
+        return None
+    if name == "region" and command.name == "s3":
+        try:
+            _validate_s3_region(str(value))
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "server" and command.name == "whois":
+        try:
+            _validate_whois_server(str(value), "--server")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "whois_server" and command.name == "recon":
+        try:
+            _validate_whois_server(str(value), "--whois-server")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "dns_server" and command.name == "recon":
+        try:
+            _validate_dns_resolver(str(value), "--dns-server")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "resolver" and command.name in {
+        "recon",
+        "dnsbrute",
+        "subdomains",
+        "subtake",
+    }:
+        try:
+            _validate_dns_resolver(str(value), "--resolver")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "server" and command.name in {"dns", "resolve", "dnssec"}:
+        try:
+            _validate_dns_resolver(str(value), "--server")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "geo_api_url" and command.name == "recon":
+        try:
+            _validate_api_url(str(value), "--geo-api-url")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
+        return None
+    if name == "api_url" and command.name in {"cert", "cve", "mac", "geo"}:
+        try:
+            _validate_api_url(str(value), "--api-url")
+        except click.UsageError as exc:
+            return _usage_error_detail(exc)
         return None
     return None
 
@@ -805,6 +965,17 @@ def _config_value_warnings(config: dict[str, Any]) -> list[str]:
                     detail = _deferred_config_value_detail(
                         command, matched_param, value
                     )
+                if (
+                    detail is None
+                    and cmd_name == "hash"
+                    and key == "iterations"
+                ):
+                    salt_value = opts.get("salt")
+                    salt_missing = salt_value is None or (
+                        isinstance(salt_value, str) and salt_value == ""
+                    )
+                    if salt_missing:
+                        detail = "--iterations requires --salt to be supplied."
                 if detail is not None:
                     warnings.append(
                         f"Invalid value for '{key}' for command '{cmd_name}': {detail}"
