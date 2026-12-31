@@ -1,25 +1,9 @@
-# Next task — oracle coverage for the `_check_cidr` / `_check_cidrs` CLI wrappers (repo otherwise fully green)
+# Next task — none pending (oracle_verify_cli.py CIDR work already committed)
 
 ## State
-- HEAD `d125222`; this session's implementation changes are uncommitted in `oracle_verify_cli.py` and `tests/test_config_validate_deferred_values.py` (controller commits/pushes).
-- Baseline after the completed `--contains` hardening: full pytest **78066 passed, 148 skipped, 0 failed**; coverage **100%** (17627 stmts / 6788 branches / 0 missing); mypy 499 files clean; ruff clean; check_readme 54/54; oracle sweep 58/58 (`oracle_verify_cli.py`: 5 validators, 0 mismatches).
-- Completed this session: null `contains` VALID_CASES + null-contains validate/command parity for cidr/radix, an invalid radix `--cidr-file` parity case (`10.0.0.0/33`), and an independent `_check_ip` stdlib-`ipaddress` oracle with a ~160-case matrix.
-- Important correction: YAML null `contains:` is valid (validate 0 / command 0), but empty string and whitespace `contains:` are **invalid** (validate 1). Keep that distinction.
+- HEAD `aaea4eb` (== `origin/main`); working tree clean; nothing uncommitted.
+- Baseline green: full pytest **78068 passed, 148 skipped, 0 failed**; coverage **100%** (17627 stmts / 6788 branches / 0 missing); mypy **499 files clean**; ruff clean; check_readme **54/54**; oracle sweep **58/58 SWEEP_DONE** (`oracle_verify_cli.py`: validators incl. `_check_ip`, `_check_cidr`, `_check_cidrs`, 0 mismatches).
+- The prior handoff's assigned task — extend `oracle_verify_cli.py` with independent oracles for the `_check_cidr`/`_check_cidrs` CLI wrappers, wire into `checks`/`main` + docstring, cover bare IPs/host-bit CIDRs/out-of-range/invalid tokens/mixed-family/`/128` shape, add CLI-level scoped-IPv6 `--contains` regression cases, rerun the full gate — is **already complete** (committed in `4c5a09d` and `aaea4eb`; verified this session).
 
-## Next task (bounded)
-1. In `oracle_verify_cli.py`: add `oracle_check_cidr` / `oracle_check_cidrs` (stdlib `ipaddress`), generators, `verify_*`, and wire them into `checks` in `main` plus the module docstring. Cover bare IPs, host-bit CIDRs (accepted), out-of-range prefixes, invalid tokens, mixed-family lists, and the exact `/128` bare-token rejection shape.
-2. Add CLI-level regression cases for scoped IPv6 `--contains` (`fe80::1%eth0`, `fe80::1%1`) and whitespace/tab/newline if not already covered: exit 0, JSON `contains.ip` stripped; invalid/empty remains exit 2.
-3. Run focused tests, then the full gate: pytest, coverage (must stay 100%), mypy, ruff, check_readme, oracle sweep.
-
-## Evidence for the next agent (do not redo exploration)
-- `_check_cidr("notacidr", "--cidr")` -> `"'notacidr/128' does not appear to be an IPv4 or IPv6 network"`.
-- `_check_cidr("10.0.0.0/33", "--cidr")` -> `"'10.0.0.0/33' does not appear to be an IPv4 or IPv6 network"`.
-- `_check_cidrs(["10.0.0.0/8", "2001:db8::/32"], "--cidrs")` -> `"Cannot mix IPv4 and IPv6 networks in a single radix tree"`.
-- `_check_cidrs(["10.0.0.0/8", "bogus"], "--cidrs")` -> `"'bogus/128' does not appear to be an IPv4 or IPv6 network"`.
-- `_check_cidr("10.0.0.1/24", "--cidr")` is **accepted** (host bits normalized).
-- `oracle_verify_cidr.py` already covers pure `normalize_cidr`/`parse_cidrs`; target the Click wrappers/messages, not duplicate the pure helpers.
-
-## Constraints
-- Do not change production behavior; the existing CLI/config contract is correct.
-- Do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions; do not commit manually (controller commits).
-- Preserve existing oracle/pure-helper design and safety controls.
+## Next task
+**None pending.** The repo is fully green with no demonstrated gap. Resume only if a concrete issue is reported; reproduce it concretely first (focused failing check, fresh-install failure, or behavioral evidence vs documented contract), apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
