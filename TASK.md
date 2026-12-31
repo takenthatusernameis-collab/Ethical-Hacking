@@ -3827,3 +3827,26 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - None pending. Repo fully green on 3.10 (floor, incl. pristine-sdist full suite), 3.13 (closed), and 3.14 (dev/ceiling). Resume only on a concrete reproducible issue with the standard fix/test/gate protocol. Constraints: do not modify `.github/workflows/**`; do not commit manually; do not add coverage pragmas/exemptions to force 100%.
+
+
+# Session (Thu Dec 31 2026, stale SSL date fixture fixed)
+
+## This session
+- No prior agent assignment existed; HANDOFF_NEXT.md/NEXT_TASK.md both said "None pending". Independently re-verified the true baseline first-hand rather than trusting the claim (dev deps were not installed): installed `pip install -e ".[dev,dns]"`, then ran the full gate.
+- Full gate at first-hand baseline: `pytest -q` → **77888 passed, 148 skipped, 1 failed**; the single failure was `tests/test_web.py::test_check_ssl_configuration_success` (`assert days_remaining > 0` got `0`). mypy (497 files), ruff, and check_readme all passed.
+- Reproduced the defect: `ethscan/web.py:check_ssl_configuration` computes `days_remaining = (expiry_tz - now_utc).days` (web.py:348) and is correct; the test fixture `notAfter = "Jan  1 00:00:00 2027 GMT"` leaves < 24h on Dec 31 2026, so `.days` = 0. Production code is correct; the date fixture is stale/time-dependent.
+- Fixed `tests/test_web.py` only: `notAfter` → `"Jan  1 00:00:00 2030 GMT"` plus the matching `not_after` assertion. No production/behavior change; fully reversible; test still asserts `days_remaining > 0`.
+
+## What was actually verified (evidence)
+- Focused test `tests/test_web.py::test_check_ssl_configuration_success` → passes after fix (failed before).
+- Full gate after fix: `python -m pytest -q` → **77889 passed, 148 skipped, 0 failed** (567.52s); coverage TOTAL **100%** (17424 stmts, 0 missing, 6694 branches, 0 partial); `mypy ethscan/ tests/ oracle_verify_*.py` → Success (497 files); `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed; `python3 check_readme.py` → 54 commands, no drift, exit 0; `git diff --check` clean.
+- Working-tree changes: `tests/test_web.py` (2 lines) + handoff/doc updates only. Not committed (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No alternative approach needed: the single reproduced failure had a clear root cause (stale date fixture) and a minimal safe fix. Did not touch `ethscan/web.py` production code (correct) and did not weaken the `days_remaining > 0` assertion.
+
+## Next task
+- **None pending.** Repository fully green with 100% coverage (77889 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).

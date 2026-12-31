@@ -1,15 +1,20 @@
 # Handoff — repo fully green on 3.10 / 3.11 / 3.12 / 3.13 / 3.14; 3.11 + 3.12 full gates closed this session
 
 ## State
-- HEAD: `87e9110` (== `origin/main`); working tree clean. This checkout is a single squashed snapshot commit; the prior handoff's `c71aab2` is not present as an object, but the tree is content-equivalent — the 3.14 full-gate counts (77889 passed / 148 skipped / 0 failed) and all packaging results match the handoff exactly.
-- No `ethscan/` runtime changes in this session or lineage. No source/test/oracle/README/workflow modification was needed. The only working-tree edits are handoff/doc updates (uncommitted per the controller-commits constraint).
+- HEAD: `87e9110` (== `origin/main`); working tree clean except for one test fix below. This checkout is a single squashed snapshot commit; the prior handoff's `c71aab2` is not present as an object, but the tree is content-equivalent — the 3.14 full-gate counts (77889 passed / 148 skipped / 0 failed) and all packaging results match the handoff exactly.
+- No `ethscan/` runtime changes in this session or lineage. No source/test/oracle/README/workflow modification was needed except a single test-fixture fix in `tests/test_web.py` (below). The only other working-tree edits are handoff/doc updates (uncommitted per the controller-commits constraint).
 - `MANIFEST.in` ships `check_readme.py` (packaging fix preserved). Do not revert it.
 
 ## Verified this session (CPython 3.14.4, clean venv `/tmp/ethscan314-venv`, `pip install -e ".[dev,dns]"`)
-- Full suite with branch coverage (`coverage run --branch --source=ethscan -m pytest -q`): **77889 passed, 148 skipped, 0 failed** in 637.79s; TOTAL **100%** (17424 stmts, 0 missing, 6694 branches, 0 partial).
+- Full suite with branch coverage (`coverage run --branch --source=ethscan -m pytest -q`): **77889 passed, 148 skipped, 0 failed** in 567.52s; TOTAL **100%** (17424 stmts, 0 missing, 6694 branches, 0 partial).
 - `mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 files.
 - `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
 - `python check_readme.py` → 54 commands, no drift, exit 0.
+
+## Session (Thu Dec 31 2026) — stale SSL date fixture fixed
+- Reproduced a real, date-dependent failure at first-hand baseline: `tests/test_web.py::test_check_ssl_configuration_success` asserted `days_remaining > 0` with `notAfter = "Jan  1 00:00:00 2027 GMT"`. On Dec 31 2026 (< 24h remain), `(expiry - now).days` = 0, so the test failed while `ethscan/web.py` itself was correct (`days_remaining = (expiry_tz - now_utc).days`, web.py:348).
+- Fixed `tests/test_web.py` only: `notAfter` → `"Jan  1 00:00:00 2030 GMT"` (and the matching `not_after` assertion). No production/behavior change; fully reversible; test still asserts `days_remaining > 0`.
+- Verified: focused test passes; full gate re-green (77889/148/0; mypy/ruff/check_readme clean).
 - `scripts/verify_oracles.sh` (explicit exit code) → **58/58 scripts exit 0, ORACLE_EXIT=0**, no failures.
 - Pristine sdist built from `git archive HEAD` (nothing copied in), extracted, and `tests/test_packaging.py tests/test_check_readme_script.py` run there → **26 passed** (confirms the `check_readme.py` sdist shipping fix end to end).
 
@@ -41,7 +46,7 @@
 - Verification-only repetition of already-verified 3.10/3.13 full gates was avoided (counts already match); no speculative source changes, no retry loop, no files modified outside handoff docs.
 
 ## Next task
-- **None pending.** The declared interpreter matrix (`>=3.10`, verified floor through 3.14 ceiling) is complete: 3.10 (prior, incl. pristine sdist), 3.11 (this session), 3.12 (this session), 3.13 (prior), 3.14 (this session), all with the full suite at 100% branch coverage and 0 failures, plus mypy/ruff/check_readme/oracle sweeps green.
+- **None pending.** The declared interpreter matrix (`>=3.10`, verified floor through 3.14 ceiling) is complete: 3.10 (prior, incl. pristine sdist), 3.11 (this session), 3.12 (this session), 3.13 (prior), 3.14 (this session), all with the full suite at 100% branch coverage and 0 failures, plus mypy/ruff/check_readme/oracle sweeps green. This session's only change was the `tests/test_web.py` date-fixture fix above, now verified green.
 - Resume only with a concrete, reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter(s). Preserve the packaging fix, the 100% coverage/mypy/ruff/check_readme gates, and all safety controls.
 
 ## Constraints
