@@ -3850,3 +3850,31 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repository fully green with 100% coverage (77889 passed). Resume only if a concrete issue is reported; reproduce it concretely before fixing, apply the smallest safe fix for one module at a time, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme), preserve safety. `oracle`/`postgresql` empty-target handling and `ethscan/cli.py:4318` remain intentionally out of scope. Do not modify `.github/workflows/**`. Do not commit manually (controller commits).
+
+# Session (Thu Dec 31 2026, deferred config `--validate` gap fixed)
+
+## This session
+- No prior concrete assignment existed; HANDOFF_NEXT/NEXT_TASK said "none pending" but named stale HEAD `a6b57dc`. True HEAD was `2898464` (== origin/main), which added `tests/test_config_set_permissive_contract.py` (6 tests) after that handoff. Reconciled the stale HEAD first-hand.
+- Reproduced a real gate gap: `config --validate` exited **0** for configs their own commands reject with exit 2. Cause: `_config_value_warnings` applied only Click type conversion, but `--ports` and CIDR options are plain strings checked in command bodies. Cases: `scan`/`report` ports (incl. empty), `service`/`vuln`/`cve`/`osdetect` non-empty ports, `cidr` `cidr`/`diff` (incl. empty diff), `radix` `cidrs_option`/`diff_option` (incl. mixed IPv4/IPv6).
+- Fix (`ethscan/cli.py:688`): added `_deferred_config_value_detail` and wired it into `_config_value_warnings` when the Click-level check passes. Reuses the same parsers/exception types (`resolve_port_list`/`PortSpecError`, `normalize_cidr`/`CidrSpecError`, `parse_cidrs`/`CidrSpecError`/`RadixSpecError`) and mirrors body semantics: skips the `validate` command's in-band ports (exit 0), skips empty ports for `service`/`vuln`/`cve`/`osdetect` (default), and skips empty `radix.cidrs_option`/`diff_option` (a valid `--cidr-file` can supply networks; the radix body accepts an empty diff).
+- Added `tests/test_config_validate_deferred_values.py` (30 tests: 14 invalid, 11 valid, radix-with-cidr-file, validate-command no-flag, 3 parity cases asserting the command still exits 2).
+- Fixed a pre-existing full-mypy gap at true HEAD: `tests/test_config_set_permissive_contract.py` lacked annotations on `_invoke` (added `Result` import + annotations); without it full mypy failed at `2898464` (499 files, 2 errors).
+
+## What was actually verified (evidence)
+- Pre-fix repro: `--validate` exited 0 on invalid scan/cidr/radix configs while the commands exited 2. Post-fix: `--validate` exits 1 with the option-specific warning; valid values, optional-empty ports, radix empty diff, and radix empty cidrs with a valid `--cidr-file` still exit 0.
+- Full suite with branch coverage after all edits: **77925 passed, 148 skipped, 0 failed** (570.53s); coverage TOTAL **100%** (17455 stmts, 6708 branches, 0 missing); `PYTEST_EXIT=0`, `COV_EXIT=0`.
+- `mypy ethscan/ tests/ oracle_verify_*.py` → Success, 499 files, 0 issues. `ruff check` full → All checks passed. `check_readme.py` → 54/54, no drift, exit 0. `scripts/verify_oracles.sh` → ORACLE_EXIT=0, SWEEP_DONE (58/58 exit 0).
+- Focused: 289 passed/3 skipped (config suites incl. new file); new file 30 passed; broader `test_cli.py`+`test_cli_fuzz.py` 1214 passed; changed files parse under `feature_version=(3,10)` (static).
+- Working tree: `M ethscan/cli.py`, `M tests/test_config_set_permissive_contract.py` (annotations), `?? tests/test_config_validate_deferred_values.py`. No commits (controller commits).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- Inline per-command body validation rejected in favor of one dispatcher reusing the same parsers/exception types (avoid drift).
+- Converting `--ports`/CIDR to validating Click types rejected (would touch every command definition/help and risk behavior/help drift).
+- Full `ruff format --check` on `cli.py` is not a gate and shows pre-existing repo-wide formatting drift under the installed ruff; only `ruff check` is enforced. The new test file is ruff-formatted.
+- No speculative source changes; no retry loop; no files modified outside the fix, its tests, the mypy annotation repair, and handoff/docs.
+
+## Next task
+- **None pending.** Repo fully green with all gates green (77925/148/0, 100% coverage, mypy 499 files, ruff clean, check_readme 54/54, oracles 58/58). Resume only on a concrete reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate on the affected interpreter(s). Preserve the packaging fix, the 100% gates, and all safety controls. Do not commit manually (controller commits); do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%.

@@ -1,68 +1,40 @@
-# Handoff — repo fully green on 3.10 / 3.11 / 3.12 / 3.13 / 3.14; all full gates closed
+# Handoff — deferred config `--validate` gap fixed; repo green
 
 ## State
-- HEAD: `a6b57dc` (== `origin/main`); working tree clean. This checkout is a single squashed snapshot commit; the prior handoff's `c71aab2` is not present as an object, but the tree is content-equivalent — the full-gate counts (77889 passed / 148 skipped / 0 failed) and all packaging results match the handoff exactly. This session first-hand re-ran the full suite at `a6b57dc` → 77889/148/0 (see Session below).
-- No `ethscan/` runtime changes in this session or lineage. The only change vs the `87e9110` baseline is the `tests/test_web.py` date-fixture fix committed in `a6b57dc` (`notAfter` `2027` → `2030`), now verified green by this session.
-- No `ethscan/` runtime changes in this session or lineage. No source/test/oracle/README/workflow modification was needed except a single test-fixture fix in `tests/test_web.py` (below). The only other working-tree edits are handoff/doc updates (uncommitted per the controller-commits constraint).
-- `MANIFEST.in` ships `check_readme.py` (packaging fix preserved). Do not revert it.
+- True HEAD at session start was `2898464` (== `origin/main`), not the `a6b57dc` named in the prior handoff. Commit `2898464` added `tests/test_config_set_permissive_contract.py` (6 tests) after the prior handoff was written, so the handoff's HEAD/count were stale. This session first reconciled that.
+- Working tree now contains (uncommitted; the controller commits): `ethscan/cli.py` fix, new `tests/test_config_validate_deferred_values.py`, and an annotation-only fix in `tests/test_config_set_permissive_contract.py`. No other source/test/oracle/README/workflow changes. `.coverage`/caches are ignored.
+- Prior interpreter matrix (3.10–3.14) and the `MANIFEST.in` packaging fix remain valid. This change is CLI/config-only and is covered by the full suite on 3.14 (dev/ceiling) with all gates green; the changed files also parse under `feature_version=(3,10)` (static check). The full suite count is 77925 passed / 148 skipped / 0 failed (prior 77889 + 6 from `2898464` + 30 new tests).
 
-## Verified this session (CPython 3.14.4, clean venv `/tmp/ethscan314-venv`, `pip install -e ".[dev,dns]"`)
-- Full suite with branch coverage (`coverage run --branch --source=ethscan -m pytest -q`): **77889 passed, 148 skipped, 0 failed** in 567.52s; TOTAL **100%** (17424 stmts, 0 missing, 6694 branches, 0 partial).
-- `mypy ethscan/ tests/ oracle_verify_*.py` → Success, no issues in 497 files.
+## What changed (this session)
+- Reproduced a real gate gap: `config --validate` exited **0** for configs that their own commands reject with exit 2. Cause: `_config_value_warnings` only applied Click type conversion, but `--ports` and the CIDR options are plain strings whose validity is checked in command bodies (`_resolve_ports`/`_check_cidr`/`_check_cidrs`). Affected: `scan`/`report` ports (incl. empty), `service`/`vuln`/`cve`/`osdetect` non-empty ports, `cidr` `cidr`/`diff` (incl. empty diff), `radix` `cidrs_option`/`diff_option` (incl. mixed IPv4/IPv6).
+- Fix (`ethscan/cli.py:688`): added `_deferred_config_value_detail` and call it from `_config_value_warnings` when the Click-level check passes. It reuses the same parsers/exception types (`resolve_port_list` + `PortSpecError`, `normalize_cidr` + `CidrSpecError`, `parse_cidrs` + `CidrSpecError`/`RadixSpecError`) and mirrors body semantics: skips the `validate` command's in-band ports (exit 0), skips empty ports for `service`/`vuln`/`cve`/`osdetect` (default), and skips empty `radix.cidrs_option`/`diff_option` (a valid `--cidr-file` can supply networks; the radix body accepts an empty diff).
+- Tests: new `tests/test_config_validate_deferred_values.py` (30 tests: 14 invalid, 11 valid, radix-with-cidr-file, validate-command no-flag, 3 parity cases asserting the command still exits 2).
+- Fixed a pre-existing full-mypy gap at true HEAD: `tests/test_config_set_permissive_contract.py` lacked annotations on `_invoke` (added `Result` import + annotations). Without it the full mypy gate failed (499 files, 2 errors) even though the prior handoff claimed clean at the older `a6b57dc`.
+
+## What was actually verified
+- Pre-fix repro: `--validate` exited 0 on `commands.scan.ports=notaport`, `commands.cidr.cidr=notacidr`, and `commands.radix.cidrs_option=notacidr`; the corresponding commands exited 2. Post-fix: `--validate` exits 1 with the option-specific warning; valid values, optional-empty ports, radix empty diff, and radix empty cidrs with a valid `--cidr-file` still exit 0.
+- Full suite with branch coverage after all edits: **77925 passed, 148 skipped, 0 failed** (570.53s); coverage TOTAL **100%** (17455 stmts, 6708 branches, 0 missing); `PYTEST_EXIT=0`, `COV_EXIT=0`.
+- `mypy ethscan/ tests/ oracle_verify_*.py` → Success, **499 files, 0 issues**.
 - `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → All checks passed.
 - `python check_readme.py` → 54 commands, no drift, exit 0.
-
-## Session (Thu Dec 31 2026) — stale SSL date fixture fixed
-- Reproduced a real, date-dependent failure at first-hand baseline: `tests/test_web.py::test_check_ssl_configuration_success` asserted `days_remaining > 0` with `notAfter = "Jan  1 00:00:00 2027 GMT"`. On Dec 31 2026 (< 24h remain), `(expiry - now).days` = 0, so the test failed while `ethscan/web.py` itself was correct (`days_remaining = (expiry_tz - now_utc).days`, web.py:348).
-- Fixed `tests/test_web.py` only: `notAfter` → `"Jan  1 00:00:00 2030 GMT"` (and the matching `not_after` assertion). No production/behavior change; fully reversible; test still asserts `days_remaining > 0`.
-- Verified: focused test passes; full gate re-green (77889/148/0; mypy/ruff/check_readme clean).
-- `scripts/verify_oracles.sh` (explicit exit code) → **58/58 scripts exit 0, ORACLE_EXIT=0**, no failures.
-- Pristine sdist built from `git archive HEAD` (nothing copied in), extracted, and `tests/test_packaging.py tests/test_check_readme_script.py` run there → **26 passed** (confirms the `check_readme.py` sdist shipping fix end to end).
-
-## Independent re-verification at current HEAD `a6b57dc` (this session)
-- No code changes made; repo is fully green with no pending task, so no defect was fabricated.
-- `python -m pytest -q -p no:cacheprovider` → **77889 passed, 148 skipped, 0 failed** (566.93s), matches the 3.14 baseline exactly.
-- `mypy ethscan/ tests/ oracle_verify_*.py` → **Success: no issues found in 497 source files**.
-- `ruff check ethscan/ tests/ check_readme.py oracle_verify_*.py` → **All checks passed**.
-- `python check_readme.py` → **54 commands, no drift, exit 0**.
-
-## Session (this one) — exhaustive verification, no pending task, no fabricated defect
-- No source/test/README changes; working tree clean; HEAD `a6b57dc` (== `origin/main`).
-- First-hand full gate at `a6b57dc`: `python -m pytest -q -p no:cacheprovider` → **77889 passed, 148 skipped, 0 failed** (569.96s); `python -m mypy ethscan/ tests/` → Success (439 source files); `python -m ruff check ethscan/ tests/ check_readme.py` → All checks passed; `python check_readme.py` → 54 commands, no drift, exit 0; `pytest tests/test_target.py tests/test_config.py -q` → 588 passed.
-- Exhaustive search for a concrete defect found none: no TODO/FIXME/NotImplemented in `ethscan/`; empty-target behavior is consistent across all 54 commands (only the intentional `oracle`/`postgresql` exit 0; the other 52 exit 2); every formatter is hostile-shape guarded (100% branch coverage); all 58 `oracle_verify_*.py` scripts pass via `tests/test_oracle_verify_scripts.py`; `config --validate` is implemented and tested. No defect was fabricated and no code change was made because there is no reproducible issue to fix.
-
-## CPython 3.11.18 and 3.12.16 — full gates closed this session
-- Clean venvs recreated with pip seeded (`uv venv --seed`) and `pip install -e ".[dev,dns]"`.
-- 3.11.18: full suite with branch coverage → **77889 passed, 148 skipped, 0 failed** in 1036.19s; TOTAL **100%** (17424/6694/0); `PYTEST_EXIT=0`, `COV_EXIT=0`.
-- 3.12.16: full suite with branch coverage → **77889 passed, 148 skipped, 0 failed** in 907.15s (1 benign `DeprecationWarning` from `tests/test_packaging.py:752` about `tarfile.extractall` filtering; not a failure, no gate impact); TOTAL **100%** (17424/6694/0); `PYTEST_EXIT=0`, `COV_EXIT=0`.
-- Harness note (not a repo defect): an initial 3.11 run used a `uv venv` without pip and failed 2 packaging tests (`test_built_wheel_installs...`, `test_built_sdist_installs...`) with `No module named pip`. Recreating the venv with `--seed` fixed it: packaging tests 14/14 pass and the full 3.11 re-run is green. The 2 failures were harness-environment only, never a code defect.
-- The full suites include `tests/test_oracle_verify_*.py`, so the oracle matrix is covered under 3.11/3.12 as part of the green gate.
-
-## CPython 3.10.22 and 3.13.18 — prior first-hand evidence (retained)
-- 3.10 floor (prior handoff, re-confirmed): in-repo full suite **77884 passed, 153 skipped, 0 failed**, coverage 100% (17424/6694/0); pristine sdist from clean HEAD extracted with nothing copied in: same 77884/153/0; all 58 oracles exit 0. The 5-test delta vs 3.13/3.14 is skip redistribution (same 78037 total), not failures.
-- 3.13.18 (prior handoff): full suite **77889 passed, 148 skipped, 0 failed**, coverage 100% (17424/6694/0); mypy/ruff/check_readme clean; all 58 oracles exit 0.
-- 3.11–3.12 were the last unchecked interpreters in the declared `>=3.10` range; they are now closed first-hand above.
-
-## Defect fixed / evidence (already committed)
-- The sdist shipped `tests/test_check_readme_script.py` without root `check_readme.py`; a pristine extraction failed collection. Fixed by shipping the script and adding end-to-end sdist tests. Do not copy `check_readme.py` into an extracted sdist before running its suite; that hid the original defect. Re-verified above from a pristine sdist.
+- `bash scripts/verify_oracles.sh` → **ORACLE_EXIT=0**, `SWEEP_DONE` (all 58 scripts exit 0).
+- Focused: 289 passed / 3 skipped (config suites incl. new file); new file 30 passed; broader `test_cli.py`+`test_cli_fuzz.py` 1214 passed; changed files parse under 3.10 syntax.
 
 ## Remaining / intentional (unchanged)
-- `oracle`/`postgresql` empty-target handling (exit 0, in-band error per documented contract) — intentionally out of scope.
-- `ethscan/cli.py` unreachable defensive guard — documented known limitation; do not game coverage or remove validation.
-- PBKDF2+NTLM unsupported; `--pepper ntlm` reports a per-result error with exit 0 (deliberate, covered by tests).
-- `disallow_untyped_defs` for `tests/` is effectively moot: project mypy is clean across 497 files (0 issues), so the ~4108-error residual cited in older handoffs is stale. Optional forward migration is not a gate failure and should not be reopened without a concrete error.
-- 3.11/3.12 emit one benign `DeprecationWarning` (`tarfile.extractall` filter) on 3.12; it is not a failure and does not affect the 100% coverage or exit 0.
+- `--set` remains permissive by design (accepts/writes invalid values, exit 0); `--validate` is the gate. Pinned by the permissive-contract tests.
+- Residual (deliberate, documented): `radix.cidrs_option` empty/whitespace-only with **no** `cidr_file` is not flagged by `--validate` (exit 0) although `radix` then exits 2 — the empty value means "not supplied" and a valid `--cidr-file` can supply the networks, so it is treated as missing input, not an invalid value. Do not "fix" this without deciding that semantics; flagging it unconditionally would false-positive legitimate file-supplied configs.
+- The `validate` command's own `--ports` is intentionally not flagged (in-band report, exit 0). `--contains` is intentionally not validated (cidr/radix exit 0 for a bad contains).
+- `oracle`/`postgresql` empty-target handling and the `cli.py:4318` unreachable defensive guard remain intentionally out of scope. No fabricated defects.
 
 ## Approaches tried / ruled out
-- Independent re-verification of the claimed baseline first-hand at true snapshot `87e9110` rather than trusting it: 3.14 full gate, 3.11/3.12 full gates, mypy/ruff/check_readme, oracle sweep, and pristine-sdist packaging tests all green.
-- The only red run was the initial unseeded 3.11 harness venv (missing pip in two packaging tests); reseeding the venv fixed it. No repo code was changed for it, and no failing approach was repeated unchanged.
-- Verification-only repetition of already-verified 3.10/3.13 full gates was avoided (counts already match); no speculative source changes, no retry loop, no files modified outside handoff docs.
+- Inline per-command body validation was rejected in favor of one dispatcher reusing the same parsers/exception types, to avoid drift.
+- Converting `--ports`/CIDR options to validating Click types was rejected (would touch every command definition/help and risk behavior/help drift).
+- Full `ruff format --check` on `cli.py` is not a gate and shows pre-existing repo-wide formatting drift under the installed ruff; only `ruff check` is enforced. The new test file is ruff-formatted.
 
 ## Next task
-- **None pending.** The declared interpreter matrix (`>=3.10`, verified floor through 3.14 ceiling) is complete: 3.10 (prior, incl. pristine sdist), 3.11 (this session), 3.12 (this session), 3.13 (prior), 3.14 (this session), all with the full suite at 100% branch coverage and 0 failures, plus mypy/ruff/check_readme/oracle sweeps green. This session's only change was the `tests/test_web.py` date-fixture fix above, now verified green.
-- Resume only with a concrete, reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror the affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter(s). Preserve the packaging fix, the 100% coverage/mypy/ruff/check_readme gates, and all safety controls.
+- **None pending.** Repo fully green with all gates green (77925/148/0, 100% coverage, mypy 499 files, ruff clean, check_readme 54/54, oracles 58/58). Resume only on a concrete reproducible issue: reproduce with a focused failing check, fix one module minimally, mirror any affected `oracle_verify_*.py`, add unit (+CLI if reachable) tests, rerun focused then the full gate (pytest/coverage/mypy/ruff/check_readme) on the affected interpreter(s). Preserve the packaging fix, the 100% coverage/mypy/ruff/check_readme gates, and all safety controls. Do not commit manually (controller commits); do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%.
 
 ## Constraints
-- Do not modify `.github/workflows/**`; controller commits/pushes; do not commit manually.
-- Preserve architecture and safety controls; smallest reversible change; rerun the full gate after any change.
-- Do not claim a version is verified without running it; do not count handoff/doc-only edits as project progress; do not fabricate a defect on a green repo.
+- Do not revert the `MANIFEST.in` shipping fix or restore the old "omit check_readme.py" decision. Do not copy `check_readme.py` into an extracted sdist before running its suite.
+- Do not count handoff/doc-only edits as project progress; do not fabricate a defect on a green repo. The older "~4108 mypy residual errors in tests/" claim is stale — project mypy is clean (499 files, 0 issues).
+- Keep the smallest reversible change; preserve architecture and safety controls.

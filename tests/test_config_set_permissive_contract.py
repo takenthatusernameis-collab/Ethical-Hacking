@@ -11,7 +11,7 @@ value it currently rejects.
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
+from click.testing import CliRunner, Result
 
 from ethscan import cli
 
@@ -22,7 +22,11 @@ def _isolate_config_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
     monkeypatch.setenv("XDG_CONFIG_HOME", "")
 
 
-def _invoke(monkeypatch, tmp_path, *args: str):
+def _invoke(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *args: str,
+) -> Result:
     _isolate_config_home(monkeypatch, tmp_path)
     return CliRunner().invoke(
         cli.cli, ["config", "--config", str(tmp_path / "cfg.yaml"), *args]

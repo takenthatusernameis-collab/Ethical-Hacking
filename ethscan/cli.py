@@ -685,6 +685,51 @@ def _config_value_detail(
     return None
 
 
+def _deferred_config_value_detail(
+    command: click.Command, param: click.Parameter, value: Any
+) -> str | None:
+    """Validate values a command only checks in its body, not at Click parse time.
+
+    ``--ports`` and the CIDR options are plain strings, so Click cannot tell a
+    valid specification from an invalid one; the command bodies run the real
+    check later. ``config --validate`` must apply those same checks so it exits
+    1 for a config that a command would refuse with exit 2.
+
+    A few options are intentionally not validated here: the ``validate``
+    command reports bad ports in-band and still exits 0, and an empty
+    ``--ports``/``--cidrs`` value means "not supplied" for commands whose body
+    falls back to defaults or to a CIDR file, so it is not itself an error.
+    """
+    name = param.name
+    if name == "ports":
+        if command.name == "validate":
+            return None
+        text = str(value)
+        if text == "" and command.name in {"service", "vuln", "cve", "osdetect"}:
+            return None
+        try:
+            resolve_port_list(text)
+        except PortSpecError as exc:
+            return str(exc)
+        return None
+    if command.name == "cidr" and name in {"cidr", "diff"}:
+        try:
+            normalize_cidr(str(value))
+        except CidrSpecError as exc:
+            return str(exc)
+        return None
+    if command.name == "radix" and name in {"cidrs_option", "diff_option"}:
+        parts = [part.strip() for part in str(value).split(",") if part.strip()]
+        if not parts:
+            return None
+        try:
+            parse_cidrs(parts)
+        except (CidrSpecError, RadixSpecError) as exc:
+            return str(exc)
+        return None
+    return None
+
+
 def _config_value_warnings(config: dict[str, Any]) -> list[str]:
     """Return warnings for configured values that no command can accept.
 
@@ -756,6 +801,10 @@ def _config_value_warnings(config: dict[str, Any]) -> list[str]:
                 if matched_param is None:
                     continue
                 detail = _config_value_detail(matched_param, value, path)
+                if detail is None:
+                    detail = _deferred_config_value_detail(
+                        command, matched_param, value
+                    )
                 if detail is not None:
                     warnings.append(
                         f"Invalid value for '{key}' for command '{cmd_name}': {detail}"
