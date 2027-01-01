@@ -45,8 +45,15 @@ def _normalize_target(target: str) -> str:
             # with the port stripped is a valid MAC exactly when the authority
             # is a MAC with an appended port; ``parsed.hostname`` is always a
             # MAC when the netloc itself is one, so the port-stripped form is
-            # the only candidate that can differ from the hostname.
-            candidate = _strip_mac_port(parsed.netloc)
+            # the only candidate that can differ from the hostname. The
+            # authority may also carry userinfo, which ``parsed.hostname``
+            # drops but which stays in ``parsed.netloc``; strip it so the
+            # candidate is the host (not ``user:pass@host``), otherwise a MAC
+            # authority with credentials is truncated to its first octet.
+            authority = parsed.netloc
+            if "@" in authority:
+                authority = authority.rpartition("@")[2]
+            candidate = _strip_mac_port(authority)
             if _is_mac_address(candidate):
                 host = candidate
         normalized = host

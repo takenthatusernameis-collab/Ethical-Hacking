@@ -122,3 +122,24 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - **None pending.** All gates green including strict mypy. Resume only on a concrete reproducible issue.
+
+# Session (Fri Jan 01 2027, mac URL userinfo silent-wrong-result fix)
+
+## This session
+- Found a reproducible silent-wrong-result defect in `ethscan/mac.py::_normalize_target`: a URL whose authority is a colon-separated MAC carrying userinfo (e.g. `https://user:pass@00:1A:2B:3C:4D:5E:8080/`) was reduced to the first octet `00`, because `urllib.parse` truncates the ambiguous authority at the last colon (`hostname == "00"`) and the existing netloc candidate kept the userinfo, so `_strip_mac_port` never saw a MAC. End-to-end, the MAC was reported as unresolvable (`00` -> `0.0.0.0`, "not a MAC").
+- Fixed `ethscan/mac.py`: in the URL branch, strip userinfo from `parsed.netloc` before computing the MAC candidate (`authority = parsed.netloc.rpartition("@")[2]` when `@` present), so the port-stripped authority is a valid MAC. Non-MAC hosts, IPv6 literals, and userinfo-free URLs are unaffected (candidate not a MAC -> fall back to `parsed.hostname`).
+- Added regression tests in `tests/test_mac.py`: `test_normalize_target_url_with_userinfo_and_colon_mac` (unit, including non-MAC host and IPv6 userinfo cases) and `test_run_mac_url_with_userinfo_and_colon_mac` (`run_mac` resolves to the full MAC).
+
+## Verified
+- `pytest tests/test_mac.py -q`: 92 passed.
+- `pytest tests/test_cli.py -q -k mac`: 25 passed.
+- `mypy --no-incremental ethscan/mac.py tests/test_mac.py`: Success, no issues.
+- `ruff check ethscan/mac.py tests/test_mac.py`: clean.
+- `check_readme.py`: 54 commands, 0 drift, exit 0.
+- End-to-end repro (fake API on 127.0.0.1): `https://user:pass@00:1A:2B:3C:4D:5E:8080/` now requests `/001a2b3c4d5e` and returns the vendor instead of resolving `00` to `0.0.0.0`.
+
+## Blockers
+- None.
+
+## Next task
+- None pending. Repository green after the mac userinfo fix. If future work is needed, reproduce one concrete defect first (e.g., probe other URL-authority userinfo paths in modules that parse URLs), then implement the smallest safe change + regression test + full gate; no pragmas/exemptions; no `.github/workflows/**` changes; controller commits.
