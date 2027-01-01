@@ -83,3 +83,26 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - None pending. Repository fully green at `aee17eb` with 100% branch coverage and all gates current. If future work is required, reproduce one concrete issue first and implement the smallest safe change + regression test + full gate; do not re-run the completed sdist matrix or the resolved AF_INET/PBKF2NLM/missing-base items.
+
+# Session (Fri Jan 01 2027, post-handoff full-gate re-verification at HEAD dc2eb68)
+## This session
+- No pending assignment; prior handoff/NEXT_TASK said "none pending". Executed the assigned task (precedence regression test) is already committed in `aee17eb` (test) on top of `28d5bd1` (rename/fallback) and `5fcf349` (source fix); this session re-verified first-hand rather than trusting the handoff.
+- Reconciled first-hand: true HEAD is `dc2eb68` (docs-only handoff commit on `aee17eb`; code identical to `aee17eb`/`28d5bd1`/`5fcf349`). `git status` clean before edits; no `ethscan/` or `tests/` changes.
+- Full gate at `dc2eb68`: `pytest -q --cov=ethscan --cov-branch` -> 78102 passed, 148 skipped, 0 failed (734.27s); coverage TOTAL 17662/0/6804/0 = 100% (`COV_EXIT=0`); `mypy --no-incremental ethscan/` -> Success, 60 files; `mypy --no-incremental ethscan/ tests/` -> Success, 441 files; ruff clean; `check_readme.py` -> 54 commands, 0 drift; `scripts/verify_oracles.sh` -> ORACLE_EXIT=0 (58/58).
+- Packaging currency check (bounded, no full matrix redo): built pristine sdist+wheel from HEAD via `setuptools.build_meta`/`pip wheel`; clean venv install of the sdist resolves to `site-packages/ethscan`; `tests/test_version.py` run against the installed artifact (not the repo) -> 27 passed. Confirms the sdist includes the version fix and is installable. No source/test changes.
+- Inspected `ethscan/config.py::load_config`: non-mapping `defaults`/`commands` already surface `_parse_error` and are covered by `tests/test_config.py::test_load_config_non_mapping_*`; no change warranted.
+
+## What changed
+- No `ethscan/` or test changes. Only `HANDOFF_NEXT.md` doc update (uncommitted; controller commits). Working tree was clean before this edit.
+
+## Verified
+- As above. `git diff --check` clean before doc edit; `git status` clean before doc edit.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: repo fully green at HEAD; every remaining "limitation" from prior handoffs is stale or by-design (AF_INET transports, PBKDF2+NTLM, missing-base ambiguity, mac 6-hex OUI, load_config non-mapping signaling) with evidence recorded in earlier sessions. Did not fabricate work or repeat the completed sdist matrix; only ran the bounded sdist install + focused version test above to confirm packaging currency.
+
+## Next task
+- **None pending.** Repository fully green at `dc2eb68` (code `5fcf349`/`28d5bd1`/`aee17eb`) with 100% branch coverage and all gates current, including a pristine sdist install + focused version suite. Do not re-run the completed sdist matrix or verification-only sessions. If future work is required, only act on a concrete reproducible issue: reproduce first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no `.github/workflows/**` changes; no manual commits (controller commits).
