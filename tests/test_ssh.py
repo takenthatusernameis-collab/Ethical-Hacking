@@ -935,6 +935,7 @@ def test_run_ssh_success(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: "SSH-2.0-OpenSSH_8.9")
     monkeypatch.setattr("ethscan.ssh._send_kexinit", lambda s: None)
     monkeypatch.setattr("ethscan.ssh._read_packet", lambda s: response)
+    monkeypatch.setattr("ethscan.ssh.PARAMIKO_AVAILABLE", False)
 
     result = run_ssh("example.com", port=22, timeout=1.0)
 
@@ -969,6 +970,7 @@ def test_run_ssh_no_kexinit_response(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: "SSH-2.0-OpenSSH_8.9")
     monkeypatch.setattr("ethscan.ssh._send_kexinit", lambda s: None)
     monkeypatch.setattr("ethscan.ssh._read_packet", lambda s: None)
+    monkeypatch.setattr("ethscan.ssh.PARAMIKO_AVAILABLE", False)
 
     result = run_ssh("example.com", port=22, timeout=1.0)
 
@@ -984,6 +986,7 @@ def test_run_ssh_non_kexinit_response(monkeypatch: Any) -> None:
     monkeypatch.setattr("ethscan.ssh._ssh_banner_exchange", lambda s, t: "SSH-2.0-OpenSSH_8.9")
     monkeypatch.setattr("ethscan.ssh._send_kexinit", lambda s: None)
     monkeypatch.setattr("ethscan.ssh._read_packet", lambda s: b"\x99something")
+    monkeypatch.setattr("ethscan.ssh.PARAMIKO_AVAILABLE", False)
 
     result = run_ssh("example.com", port=22, timeout=1.0)
 
