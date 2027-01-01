@@ -1,22 +1,22 @@
-# Next task — none pending (true HEAD `3a29078`, docs-only on `0272da7`; full gate re-verified first-hand)
+# Next task — none pending; repo green after the `load_config` section-type fix (working tree, uncommitted)
 
 ## Status
-- True HEAD `3a29078` (docs-only on `0272da7`); code identical to `0272da7`.
-- Full in-repo suite with branch coverage at `3a29078`: **78073 passed, 148 skipped, 0 failed** (500.15s); coverage **100%** (17642/6796/0), `COV_EXIT=0`.
-- Quick gates clean: mypy 499 files, ruff all checks, `check_readme.py` 54/54 no drift, `git diff --check` clean; oracle sweep 58/58 exit 0.
-- Interpreter matrix 3.10–3.15 in-repo green at `0272da7` (100% coverage each); pristine sdist cells current (3.10 and 3.15.3; the 3.15 sdist is code-identical to `3a29078`).
-- No `ethscan/` or test changes this session; only handoff/docs updates (uncommitted; controller commits).
+- Prior candidate resolved: `load_config` silently coerced a present non-mapping `defaults`/`commands` section to `{}` (dropping the scalar). It now emits `_parse_error` (`... config 'defaults'/'commands' must be a mapping`), preserves the other valid section, and appends any duplicate-key error. `config --validate` exits 1 with the warning; `config --set` refuses (exit 2) without truncating.
+- Repro before: `defaults: "oops"` + `commands: {}` -> `--validate` exit 0 and empty `{}` output. After: exit 1 with `parse_error`/warning.
+- Changes (working tree, uncommitted; controller commits): `ethscan/config.py` (`load_config` validation + docstring), `tests/test_config.py` (3 load-time regression tests, 1 CLI `--validate` test, 1 direct `save_config` no-truncation/coverage test; updated one old CLI assertion).
+- True committed HEAD is still `3a29078` (docs-only on `0272da7`); the fix is uncommitted in the working tree.
 
-## Fresh probes this session (no defects reproduced)
-- Radix merge/contains/diff vs ipaddress oracles: 20,000 merge + 8,000 diff cases, 0 mismatches (after replacing a flawed "any common supernet" oracle with the correct sibling/containment invariants).
-- CIDR `run_cidr` diff/contains vs ipaddress: 30,000 cases, 0 mismatches.
-- `_set_nested` atomicity on refusal: 20,000 cases, 0 partial mutations.
-- PBKDF2/HMAC/`_infer_algorithm` vs stdlib: 3,000 cases, 0 mismatches (modulo the intentional empty-password drop/strip and excluding md4 PBKDF2 from that probe).
-- Config note: `load_config` coerces non-mapping `defaults`/`commands` to `{}`, so the `_set_nested` len==2 section replacement is not reachable via the CLI; the `0272da7` deep refusal is intact.
+## Verified this session (first-hand, working tree)
+- Full suite with branch coverage: **78078 passed, 148 skipped in 510.25s**; coverage **100% (17652/0/6800/0)**, `COV_EXIT=0`.
+- Quick gates clean: `ruff check .`; `mypy ethscan/ tests/ oracle_verify_*.py` Success 499 files; `check_readme.py` 54/54 no drift; `git diff --check` clean; `scripts/verify_oracles.sh` exit 0 (58/58).
+- Targeted `tests/test_config.py` alone: 208 passed; `ethscan/config.py` 100% (0 miss/0 partial), so all new branches including duplicate+section are covered.
+- Manual before/after reproduction and JSON report showing `parse_error`/warnings.
+- Interpreter matrix at the new code NOT re-run: only `python3.14` installed here; prior matrix was green at `0272da7` before this fix.
 
-## Remaining out of scope / optional
-- No optional evidence gap remains. Documented intentional limitations: `config --validate` missing-base ambiguity, `oracle`/`postgresql` empty-target in-band exit 0, `ethscan/cli.py:4318`, PBKDF2+NTLM unsupported.
+## Unresolved / intentionally out of scope
+- No functional gap. Intentional/known: `config --validate` missing-base ambiguity; `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported.
+- The old TASK.md note that `mac._extract_oui` returns 8 hex chars is stale (it returns 6; docstring/tests agree).
 
-## If future work is needed
-- Highest-value candidate: decide whether `load_config` should emit a non-silent signal when a present `defaults`/`commands` section is not a mapping (it currently coerces to `{}` and drops the scalar). Reproduce first; only implement the smallest safe change if it can be added without changing the public return contract or breaking `oracle_verify_config.py`, then add a regression test and rerun focused then full gates.
-- Otherwise pick a single bounded, high-value, reproducible improvement; reproduce it first; apply the smallest reversible change; mirror affected `oracle_verify_*.py`; add unit (+CLI if reachable) tests; rerun focused then full gate. Do not fabricate work, repeat verification-only sessions, or weaken safety controls. Do not commit manually (controller commits); leave handoff/docs edits uncommitted. Do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%.
+## Next task
+- **Rerun the in-repo interpreter matrix (3.10–3.15) at the new commit**, plus pristine sdist cells for 3.10 and 3.15, to confirm the new `load_config` behavior and new tests under each interpreter. Then resume only on a concrete reproducible issue.
+- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% branch coverage and safety controls; mirror affected oracles; no coverage pragmas/exemptions; do not fabricate work or repeat verification-only sessions.

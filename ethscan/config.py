@@ -182,7 +182,9 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
         A dict with ``defaults`` and ``commands`` keys. Missing keys are
         filled in with empty dicts so callers can safely index into them.
         A ``_parse_error`` key is set to a human-readable message when the
-        file exists but could not be parsed; it is absent otherwise.
+        file exists but could not be parsed (including when a present
+        ``defaults``/``commands`` section is not a mapping); it is absent
+        otherwise.
     """
     path = find_config_file(explicit)
     if path is None:
@@ -266,13 +268,37 @@ def load_config(explicit: str | None = None) -> dict[str, Any]:
             "_parse_error": f"Config root must be a mapping in {path}",
         }
 
-    defaults = data.get("defaults") or {}
-    commands = data.get("commands") or {}
+    defaults = data.get("defaults")
+    commands = data.get("commands")
 
-    if not isinstance(defaults, dict):
+    # A present section that is not a mapping would otherwise be silently
+    # coerced to {} and its value dropped. Surface it as a parse error so
+    # ``config --validate`` reports it instead of silently losing the value.
+    section_errors: list[str] = []
+    if defaults is not None and not isinstance(defaults, dict):
+        section_errors.append("'defaults' must be a mapping")
         defaults = {}
-    if not isinstance(commands, dict):
+    if commands is not None and not isinstance(commands, dict):
+        section_errors.append("'commands' must be a mapping")
         commands = {}
+    if section_errors:
+        message = (
+            "Failed to parse "
+            + str(path)
+            + ": config "
+            + " and ".join(section_errors)
+        )
+        if duplicate_error is not None:
+            message = duplicate_error + "; " + message
+        return {
+            "defaults": defaults,
+            "commands": commands,
+            "_path": str(path),
+            "_parse_error": message,
+        }
+
+    defaults = defaults or {}
+    commands = commands or {}
 
     # A self-referential structure from YAML anchors/aliases has no finite
     # rendering (the JSON formatter recurses into it until RecursionError),

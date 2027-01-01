@@ -150,6 +150,37 @@ def test_load_config_circular_reference_in_commands_is_parse_error(tmp_path: Pat
     assert "circular reference" in config["_parse_error"]
 
 
+def test_load_config_non_mapping_defaults_is_parse_error(tmp_path: Path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text('defaults: "oops"\ncommands:\n  scan:\n    ports: common\n')
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {"scan": {"ports": "common"}}
+    assert "_parse_error" in config
+    assert "'defaults' must be a mapping" in config["_parse_error"]
+
+
+def test_load_config_non_mapping_commands_is_parse_error(tmp_path: Path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults:\n  timeout: 5.0\ncommands: oops\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {"timeout": 5.0}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "'commands' must be a mapping" in config["_parse_error"]
+
+
+def test_load_config_both_non_mapping_sections_is_parse_error(tmp_path: Path) -> None:
+    path = tmp_path / "ethscan.yaml"
+    path.write_text("defaults: oops\ncommands: [1, 2]\n")
+    config = load_config(str(path))
+    assert config["defaults"] == {}
+    assert config["commands"] == {}
+    assert "_parse_error" in config
+    assert "'defaults' must be a mapping" in config["_parse_error"]
+    assert "'commands' must be a mapping" in config["_parse_error"]
+
+
 def test_load_config_shared_alias_is_not_circular(tmp_path: Path) -> None:
     """A shared alias reused in sibling positions is a DAG, not a cycle."""
     path = tmp_path / "ethscan.yaml"
@@ -1369,6 +1400,21 @@ def test_config_cli_set_invalid_no_equals(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert result.exit_code == 2, result.output
     assert "expected KEY=VALUE format" in result.output
     assert not (tmp_path / "ethscan.yaml").exists()
+
+
+def test_config_cli_validate_non_mapping_section(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A non-mapping defaults/commands section is reported, not silently dropped."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg = tmp_path / "cfg.yaml"
+    cfg.write_text('defaults: "oops"\ncommands: {}\n')
+    result = CliRunner().invoke(
+        cli.cli, ["config", "--config", str(cfg), "--validate"]
+    )
+    assert result.exit_code == 1
+    assert "'defaults' must be a mapping" in result.output
+    assert "parse_error" in result.output
 
 
 def test_config_cli_set_invalid_section(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -2623,10 +2669,27 @@ def test_save_config_unknown_tag_raw_refused(tmp_path: Path) -> None:
     assert path.read_text() == raw
 
 
+def test_save_config_refuses_non_dict_section_with_comments(tmp_path: Path) -> None:
+    """A structural rewrite over a non-mapping section with comments refuses."""
+    path = tmp_path / "ethscan.yaml"
+    original = "defaults: # keep\n  - a\ncommands:\n  scan:\n    ports: common\n"
+    path.write_text(original)
+    with pytest.raises(ConfigRewriteRefused):
+        save_config(
+            {
+                "defaults": {"timeout": 9.0},
+                "commands": {"scan": {"ports": "common"}},
+            },
+            path,
+            raw_text=original,
+        )
+    assert path.read_text() == original
+
+
 def test_config_cli_set_refuses_non_dict_section_with_comment(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """A non-mapping managed section with comments is refused, not truncated."""
+    """A non-mapping managed section with comments is reported, not truncated."""
     _isolate_config_home(monkeypatch, tmp_path)
     cfg_path = tmp_path / "ethscan.yaml"
     original = "defaults: # keep\n  - a\ncommands:\n  scan:\n    ports: common\n"
@@ -2636,7 +2699,7 @@ def test_config_cli_set_refuses_non_dict_section_with_comment(
         ["config", "--config", str(cfg_path), "--set", "defaults.timeout=9.0"],
     )
     assert result.exit_code == 2, result.output
-    assert "comments" in result.output
+    assert "must be a mapping" in result.output
     assert cfg_path.read_text() == original
 
 
