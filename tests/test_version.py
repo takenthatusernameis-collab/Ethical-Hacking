@@ -258,13 +258,29 @@ def test_collect_version_data_dns_not_installed(monkeypatch: pytest.MonkeyPatch)
     assert data["dependencies"]["dnspython"] == "not installed"
 
 
-def test_collect_version_data_dns_attribute_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    """dns without __version__ falls back to 'not installed'."""
-    module = MagicMock(spec=[])  # no __version__ attribute
+def test_collect_version_data_dns_no_version_info(monkeypatch: pytest.MonkeyPatch) -> None:
+    """dns with no version information falls back to 'not installed'."""
+    module = MagicMock(spec=[])  # no __version__ and no version submodule
     monkeypatch.setitem(sys.modules, "dns", module)
     monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
     data = _collect_version_data()
     assert data["dependencies"]["dnspython"] == "not installed"
+
+
+def test_collect_version_data_dns_version_module_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """dnspython exposes its version via dns.version.version, not dns.__version__."""
+    fake_version = MagicMock()
+    fake_version.version = "2.9.2"
+    fake_dns = MagicMock(spec=["version"])
+    fake_dns.version = fake_version
+    monkeypatch.setitem(sys.modules, "dns", fake_dns)
+    monkeypatch.setitem(sys.modules, "dns.version", fake_version)
+    monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
+    data = _collect_version_data()
+    assert data["dependencies"]["dnspython"] == "2.9.2"
+    assert not hasattr(fake_dns, "__version__")
 
 
 def test_format_version_report_json_handles_empty_git() -> None:

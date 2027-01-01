@@ -1,24 +1,28 @@
-# Next task — correct the stale dnspython version test and add a regression test (test-only)
+# Next task — add a dnspython version precedence regression test (test-only)
 
 ## Why
-The source fix in `ethscan/version.py` now reads `dns.version.version` instead of `dns.__version__`. `tests/test_version.py:261-267` still uses `MagicMock(spec=[])` and asserts `"not installed"`; it passes but exercises the total fallback, not the new path, so it does not guard the change. Verified: a fake dns exposing `version.version` but no `__version__` yields `"2.9.2"`; `spec=[]` yields `"not installed"`.
+The assigned stale-test fix is complete: `tests/test_version.py` now has a total-fallback test (`dns` with no version info -> "not installed") and a regression test (fake `dns`/`dns.version` exposing `version.version = "2.9.2"` and no `__version__` -> "2.9.2"). The regression test was proven to fail on the pre-fix source (`git show 5fcf349^:ethscan/version.py` -> `AssertionError: assert 'not installed' == '2.9.2'`) and passes on the fixed source in either order.
+
+The remaining gap: the current fake has **no** `__version__`, so it proves the source reads `dns.version.version` when `__version__` is absent, not that it ignores a stale/incorrect `__version__` when both exist.
 
 ## Task
-1. Update `tests/test_version.py`:
-   - Keep/rename the existing test so its docstring accurately says "dns with no version information falls back to 'not installed'".
-   - Add a regression test that installs a fake `dns` module with `version.version` but no `__version__` (and a fake `dns.version`) and asserts `_collect_version_data()["dependencies"]["dnspython"]` equals the fake version.
-   - Use `monkeypatch.setitem` for `sys.modules["dns"]` and `sys.modules["dns.version"]`; ensure cleanup.
-2. No source changes expected. Do not revert the version fix or weaken coverage.
+1. Add a test (e.g. `test_collect_version_data_dns_version_precedence`) that installs a fake `dns` module exposing both `__version__ = "9.9.9"` and `version.version = "2.9.2"` (plus a fake `dns.version` with `version = "2.9.2"`) and asserts `_collect_version_data()["dependencies"]["dnspython"] == "2.9.2"` (not "9.9.9").
+2. Use `types.ModuleType` fake modules with `monkeypatch.setitem(sys.modules, "dns"/"dns.version", ...)`; cleanup is automatic and the fake must be type-clean under the configured mypy.
+3. No source changes expected. Do not revert the version fix or weaken coverage.
 
 ## Verify
-- `pytest tests/test_version.py -q`
-- `mypy --no-incremental ethscan/ tests/` (configured; must stay clean)
+- `pytest tests/test_version.py -q` (expect 27 passed)
+- `mypy --no-incremental ethscan/ tests/` (must stay clean)
+- `mypy --no-incremental --strict ethscan/` (must stay clean)
 - `ruff check .`
 - `check_readme.py`
-- Full suite + coverage if the test change affects the count/coverage: expect 100% and 0 failures; the pass count may increase by the new test(s).
-- `bash scripts/verify_oracles.sh` (expected exit 0; test-only, should stay green).
+- `bash scripts/verify_oracles.sh` (expected exit 0)
+- Full suite + branch coverage if the count changes: expect 78102 passed, 148 skipped, 100%, 0 failed.
 
 ## Constraints
-- Smallest reversible change; no pragmas/exemptions; no source edits unless a test proves the source fix wrong (then report with evidence).
-- No `.github/workflows/**` changes; controller commits.
-- If the fake-module approach is brittle or cannot be made type-clean under the configured mypy, stop and report rather than weakening coverage.
+- Smallest reversible change; test-only; no pragmas/exemptions; no `.github/workflows/**` changes; controller commits.
+- If the fake-module approach is brittle or cannot be made type-clean, stop and report rather than weakening coverage.
+
+## Baseline / evidence
+- Current tree: only `tests/test_version.py` modified (+19/-3), uncommitted (controller commits).
+- Full gate previously green: 78101 passed, 148 skipped, 0 failed; coverage TOTAL 100%; mypy 2.5.0 clean on 441 files and 1.15.0 strict clean on 60 source files; ruff clean; README 54/54 no drift; oracles exit 0.
