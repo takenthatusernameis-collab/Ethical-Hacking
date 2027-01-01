@@ -1,13 +1,13 @@
-# Next task — none pending (CPython 3.15.3 full gate closed)
+# Next task — none pending (full matrix green at exact HEAD 0272da7; optional 3.15 pristine-sdist cell)
 
 ## Status
-- The last interpreter cell is complete: CPython 3.15.3 full gate is **green at exact HEAD `c6647e8`**.
-- Result: `78068 passed, 148 skipped, 0 failed` (800.25s), coverage **100% (17627 stmts, 6788 branches, 0 missing)** — matches CPython 3.14 exactly; quick gates (mypy 499 files, ruff, check_readme 54/54, git diff --check) all clean.
-- One 3.15-specific defect was found and fixed (uncommitted, controller commits): `ethscan.jwt::_b64url_decode` and `oracle_verify_jwt.py::oracle_b64url_decode` now use strict base64url decoding (`base64.b64decode(..., altchars=b"-_", validate=True)`) so invalid input returns `None` on CPython 3.15, where `urlsafe_b64decode` no longer rejects non-alphabet characters.
+- True HEAD `0272da7` (the prior handoff's `c6647e8` was stale by this commit). Full interpreter matrix 3.10–3.15 at exact HEAD is green in-repo and (3.10) from the pristine sdist, with 100% branch coverage (17642/6796/0) and 0 failures.
+- Quick gates clean: mypy 499 files (under 3.14 and 3.15), ruff all checks, `check_readme.py` 54/54 no drift, `git diff --check` clean; `scripts/verify_oracles.sh` 58/58 exit 0 under 3.14 and 3.15.
+- `0272da7` (already committed): `ethscan/config.py::_set_nested` refuses to replace an existing scalar intermediate on deeper paths (prevents silent data loss on `config --set`); adds 5 tests in `tests/test_config.py`; existing intentional replacement tests still pass.
 
-## Remaining out of scope
-- 3.11–3.13 full gates at exact `c6647e8` are not re-verified (prior evidence commit `87e9110` is absent from this truncated clone).
-- `oracle`/`postgresql` empty-target handling remains intentionally out of scope (exit 0, in-band error contract).
+## Remaining out of scope / optional
+- Optional: pristine 3.15.3 sdist full gate at exact HEAD `0272da7` (~13 min; clean venv; coverage) — the only sdist cell not at current HEAD. The 3.10 pristine sdist is closed (78068/153/0, 100% coverage).
+- `config --validate` missing-base ambiguity, `oracle`/`postgresql` empty-target handling, `ethscan/cli.py:4318`, and PBKDF2+NTLM remain as previously documented/intentionally out of scope.
 
 ## If future work is needed
-Pick a single bounded, high-value, verifiable improvement; reproduce it first; do not speculate or weaken safety controls.
+Pick a single bounded, high-value, verifiable improvement; reproduce it first; do not speculate or weaken safety controls. Do not commit manually (controller commits); leave handoff/docs edits uncommitted.

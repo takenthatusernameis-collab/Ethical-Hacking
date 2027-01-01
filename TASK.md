@@ -3956,3 +3956,27 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** The last interpreter cell (CPython 3.15.3) is gated green at exact HEAD `c6647e8` with the jwt strict-decode fix; all quick gates clean and coverage at 100%. If future work is needed, pick a single bounded, high-value, verifiable improvement and reproduce it first — do not speculate or weaken safety controls. `oracle`/`postgresql` empty-target handling remains intentionally out of scope per their documented contract (exit 0, in-band error).
+
+# Session (Fri Jan 01 2027, stale-handoff reconciliation + full matrix at true HEAD 0272da7)
+
+## This session
+- No pending assignment; HANDOFF_NEXT/NEXT_TASK were stale (named `c6647e8`, but true HEAD was `0272da7`, already committed before this session; its commit message is empty in this clone). Reconciled first-hand instead of trusting the handoff.
+- `0272da7` content: `ethscan/config.py::_set_nested` refuses to replace an existing scalar intermediate when the requested path is deeper than the last `commands.<name>` placeholder (prevents silent data loss on `config --set`); adds 5 tests in `tests/test_config.py`. Existing intentional replacement tests (2-part section scalar, 3-part command placeholder) preserved. Fully reversible.
+- Verified the fix first-hand: `tests/test_config.py` 203 passed under 3.10 and 3.15; focused config/deferred/CLI suite 1583 passed, 4 skipped under 3.10; mypy 499 files clean (3.14 and 3.15); ruff clean; check_readme 54/54; 58/58 oracle scripts under 3.14 and 3.15.
+- Full interpreter matrix at exact HEAD `0272da7`, in-repo with branch coverage: 3.10.22 78068/153/0 (1382.96s); 3.11.18 78073/148/0 (1463.20s); 3.12.16 78073/148/0 + 1 benign tarfile warning (1403.59s); 3.13.18 78073/148/0 + same warning (1436.08s); 3.14.4 78073/148/0 (502.29s; coverage run also exit 0); 3.15.3 78073/148/0 (659.85s). Coverage 100% (17642 stmts, 6796 branches, 0 missing) on every interpreter. The 5-skip 3.10 delta is exactly the intentional int-to-str digit-limit skips (same total 78221).
+- Pristine 3.10 sdist from `git archive HEAD` (`0272da7`) extracted to `/tmp/ethscan310sdist/src`, clean venv with pytest/coverage/click/PyYAML/dnspython/setuptools/pip: full suite 78068/153/0 (1152.38s), coverage 100% (17642/6796/0). Closes the last 3.10 sdist cell at current HEAD.
+
+## What changed
+- No `ethscan/` or test changes this session; verification only. The only repo delta vs the prior handoff is the already-committed `0272da7` (not mentioned in it). This session updated HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md (uncommitted; controller commits).
+
+## Verification
+- As above; `git diff --check` clean before doc edits; working tree clean apart from doc edits at session end. The 3.12/3.13 warning is the pre-existing benign tarfile filter DeprecationWarning, not a failure.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the repo was green and `0272da7` was already committed. Verification-only repetition was limited to closing the stale-HEAD matrix cells (3.10–3.15 in-repo + 3.10 sdist) and re-running quick gates/oracles. Did not fabricate work or repeat verification-only sessions as progress.
+
+## Next task
+- **None pending.** Optional precise follow-up only if the controller wants the last sdist cell current: run the pristine 3.15.3 sdist full suite at exact HEAD `0272da7` (prior 3.15 sdist evidence predates `0272da7`; in-repo 3.15 is green). ~13 min, clean venv, coverage. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun focused then full gate after any change; do not fabricate work or repeat verification-only sessions as progress.
