@@ -1034,6 +1034,40 @@ def test_set_nested_preserves_existing_dict_intermediate() -> None:
     assert config["commands"]["scan"] == {"existing": 1, "ports": "common"}
 
 
+def test_set_nested_refuses_scalar_defaults_intermediate() -> None:
+    """A scalar option cannot be traversed by a deeper path (no data loss)."""
+    config: dict[str, Any] = {"defaults": {"timeout": 5.0}, "commands": {}}
+    with pytest.raises(ValueError, match="'timeout' is not a mapping"):
+        _set_nested(config, "defaults.timeout.foo", 1)
+    assert config["defaults"] == {"timeout": 5.0}
+
+
+def test_set_nested_refuses_scalar_command_option_intermediate() -> None:
+    """A scalar command option cannot be traversed by a deeper path."""
+    config: dict[str, Any] = {
+        "defaults": {},
+        "commands": {"scan": {"ports": "common"}},
+    }
+    with pytest.raises(ValueError, match="'ports' is not a mapping"):
+        _set_nested(config, "commands.scan.ports.foo", 1)
+    assert config["commands"] == {"scan": {"ports": "common"}}
+
+
+def test_set_nested_creates_missing_section() -> None:
+    """A missing section is created instead of being refused."""
+    config: dict[str, Any] = {"commands": {}}
+    _set_nested(config, "defaults.timeout", 3)
+    assert config == {"defaults": {"timeout": 3}, "commands": {}}
+
+
+def test_set_nested_refuses_deep_path_through_non_dict_section() -> None:
+    """A deep path through a non-mapping section refuses instead of replacing it."""
+    config: dict[str, Any] = {"defaults": 5}
+    with pytest.raises(ValueError, match="section 'defaults' is not a mapping"):
+        _set_nested(config, "defaults.timeout.foo", 1)
+    assert config == {"defaults": 5}
+
+
 def test_save_config_roundtrip(tmp_path: Path) -> None:
     """A config saved with ``save_config`` loads back identically."""
     path = tmp_path / "out.yaml"
@@ -1290,6 +1324,28 @@ def test_config_cli_set_updates_existing_preserves_other_keys(
     loaded = load_config(str(cfg_path))
     assert loaded["defaults"]["timeout"] == 9
     assert loaded["defaults"]["workers"] == 10
+
+
+def test_config_cli_set_refuses_scalar_intermediate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``--set`` refuses to overwrite a scalar with a nested mapping."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    cfg_path.write_text(
+        "defaults:\n  timeout: 5.0\n  workers: 50\n"
+        "commands:\n  scan:\n    ports: common\n"
+    )
+    before = cfg_path.read_text()
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "defaults.timeout.foo=1"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Traceback" not in result.output
+    assert "not a mapping" in result.output
+    assert cfg_path.read_text() == before
+    assert load_config(str(cfg_path))["defaults"] == {"timeout": 5.0, "workers": 50}
 
 
 def test_config_cli_set_multiple_values(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

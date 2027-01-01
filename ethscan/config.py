@@ -637,8 +637,9 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
         value: The value to set.
 
     Raises:
-        ValueError: If ``key`` is not in ``section.option`` form or names a
-            section other than ``defaults`` or ``commands``.
+        ValueError: If ``key`` is not in ``section.option`` form, names a
+            section other than ``defaults`` or ``commands``, or traverses an
+            existing non-mapping value that would otherwise be overwritten.
     """
     parts = key.split(".")
     if len(parts) < 2:
@@ -647,20 +648,39 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
     if section not in ("defaults", "commands"):
         raise ValueError(f"Config section must be 'defaults' or 'commands', got '{section}'")
 
-    target = config.setdefault(section, {})
-    if not isinstance(target, dict):
+    if section not in config:
+        target: dict[str, Any] = {}
+        config[section] = target
+    elif isinstance(config[section], dict):
+        target = config[section]
+    elif len(parts) == 2:
         target = {}
         config[section] = target
+    else:
+        raise ValueError(
+            f"cannot set '{key}': section '{section}' is not a mapping; "
+            "refusing to overwrite it"
+        )
 
-    # Navigate to the parent of the final key, replacing any non-dict
-    # intermediate value with a fresh dict so the assignment is not silently
-    # dropped (a scalar where a mapping is expected cannot hold the key).
-    for part in parts[1:-1]:
-        child = target.get(part)
-        if not isinstance(child, dict):
+    for index, part in enumerate(parts[1:-1], start=1):
+        if part not in target:
+            child: dict[str, Any] = {}
+            target[part] = child
+            target = child
+            continue
+        child = target[part]
+        if isinstance(child, dict):
+            target = child
+            continue
+        if index == 1 and section == "commands" and len(parts) == 3:
             child = {}
             target[part] = child
-        target = child
+            target = child
+            continue
+        raise ValueError(
+            f"cannot set '{key}': '{part}' is not a mapping; "
+            "refusing to overwrite it"
+        )
 
     target[parts[-1]] = value
 
