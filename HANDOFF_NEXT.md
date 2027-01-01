@@ -106,3 +106,19 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - **None pending.** Repository fully green at `dc2eb68` (code `5fcf349`/`28d5bd1`/`aee17eb`) with 100% branch coverage and all gates current, including a pristine sdist install + focused version suite. Do not re-run the completed sdist matrix or verification-only sessions. If future work is required, only act on a concrete reproducible issue: reproduce first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no `.github/workflows/**` changes; no manual commits (controller commits).
+## Session (Fri Jan 01 2027, strict mypy re-verification)
+
+## This session
+- Re-ran `mypy --strict ethscan/` using `/tmp/mypy_clean_venv` (mypy 1.15.0 + types-PyYAML + types-paramiko + click + dnspython + paramiko): Success, no issues in 60 source files. The prior closure already achieved this; no code change required.
+
+## What changed
+- No `ethscan/` or test changes. Docs only.
+
+## Verification
+- `/tmp/mypy_clean_venv/bin/mypy --strict ethscan/` -> Success, 60 source files.
+
+## Blockers
+- None.
+
+## Next task
+- **None pending.** All gates green including strict mypy. Resume only on a concrete reproducible issue.
