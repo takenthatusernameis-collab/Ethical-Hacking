@@ -416,7 +416,7 @@ def _install_fake_dns(monkeypatch: pytest.MonkeyPatch, resolver_resolve: Any, dn
     class DNSException(Exception):
         pass
 
-    fake_dns.exception.DNSException = dns_exception or DNSException
+    cast(Any, fake_dns.exception).DNSException = dns_exception or DNSException
 
     class FakeResolver:
         def __init__(self) -> None:
@@ -427,7 +427,7 @@ def _install_fake_dns(monkeypatch: pytest.MonkeyPatch, resolver_resolve: Any, dn
         def resolve(self, domain: Any, rdtype: Any) -> Any:
             return resolver_resolve(domain, rdtype, self)
 
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     monkeypatch.setattr(dns_mod, "dns", fake_dns, raising=False)
     monkeypatch.setattr(dns_mod, "DNS_AVAILABLE", True)
 

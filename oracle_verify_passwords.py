@@ -181,6 +181,7 @@ def oracle_sort_pairs(
 ) -> list[tuple[str, dict[str, object]]]:
     if sort_by not in VALID_SORT_KEYS:
         return list(results)
+    sort_by = cast(str, sort_by)
     defaults = {"score": 0.0, "verdict": "", "length": 0}
 
     def key(item: tuple[str, dict[str, object]]) -> Any:

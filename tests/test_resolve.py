@@ -1074,12 +1074,12 @@ def _install_fake_dns(monkeypatch: pytest.MonkeyPatch, resolver_resolve: Any) ->
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
     fake_dns.exception = types.ModuleType("dns.exception")  # type: ignore[attr-defined]
     fake_dns.reversename = types.ModuleType("dns.reversename")  # type: ignore[attr-defined]
-    fake_dns.reversename.from_address = lambda ip: ip
+    cast(Any, fake_dns.reversename).from_address = lambda ip: ip
 
     class DNSException(Exception):
         pass
 
-    fake_dns.exception.DNSException = DNSException
+    cast(Any, fake_dns.exception).DNSException = DNSException
 
     class FakeResolver:
         def __init__(self) -> None:
@@ -1090,7 +1090,7 @@ def _install_fake_dns(monkeypatch: pytest.MonkeyPatch, resolver_resolve: Any) ->
         def resolve(self, domain: Any, rdtype: Any) -> Any:
             return resolver_resolve(domain, rdtype, self)
 
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     monkeypatch.setattr(resolve_mod, "dns", fake_dns, raising=False)
     monkeypatch.setattr(resolve_mod, "DNS_AVAILABLE", True)
 

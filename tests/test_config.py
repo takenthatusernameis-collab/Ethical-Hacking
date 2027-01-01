@@ -2714,6 +2714,7 @@ def test_duplicate_keys_in_node_skips_non_string_keys() -> None:
         "  workers: 2\n"
         "  workers: 7\n"
     )
+    assert root is not None
     assert _duplicate_keys_in_node(root.value[0][1]) == ["workers"]
 
 

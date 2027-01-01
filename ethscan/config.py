@@ -37,14 +37,14 @@ import copy
 import os
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ethscan.fileio import read_text, write_text, csv_writer, _sanitize_nonfinite
 
 try:
     import yaml
 except ImportError:  # pragma: no cover - pyyaml is a declared dependency
-    yaml = None
+    yaml = cast(Any, None)
 
 # Candidate locations searched in order. The first existing file wins.
 # Evaluated lazily (see ``_candidate_paths``) so that ``Path.home()`` reflects

@@ -697,7 +697,7 @@ def test_resolve_subdomain_with_resolver_success(monkeypatch: Any) -> None:
 
     fake_exc.DNSException = DNSException  # type: ignore[attr-defined]
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     fake_dns.exception = fake_exc  # type: ignore[attr-defined]
 
     monkeypatch.setattr(sub, "dns", fake_dns)
@@ -732,7 +732,7 @@ def test_resolve_subdomain_with_resolver_dns_exception(monkeypatch: Any) -> None
 
     fake_exc.DNSException = DNSException  # type: ignore[attr-defined]
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     fake_dns.exception = fake_exc  # type: ignore[attr-defined]
 
     monkeypatch.setattr(sub, "dns", fake_dns)
@@ -761,13 +761,13 @@ def test_resolve_subdomain_with_resolver_oserror(monkeypatch: Any) -> None:
 
     fake_dns = types.ModuleType("dns")
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     fake_dns.exception = types.ModuleType("dns.exception")  # type: ignore[attr-defined]
 
     class _DNSException(Exception):
         pass
 
-    fake_dns.exception.DNSException = _DNSException
+    cast(Any, fake_dns.exception).DNSException = _DNSException
 
     monkeypatch.setattr(sub, "dns", fake_dns)
     monkeypatch.setattr(sub, "DNS_AVAILABLE", True)
@@ -795,13 +795,13 @@ def test_resolve_subdomain_with_resolver_valueerror(monkeypatch: Any) -> None:
 
     fake_dns = types.ModuleType("dns")
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     fake_dns.exception = types.ModuleType("dns.exception")  # type: ignore[attr-defined]
 
     class _DNSException2(Exception):
         pass
 
-    fake_dns.exception.DNSException = _DNSException2
+    cast(Any, fake_dns.exception).DNSException = _DNSException2
 
     monkeypatch.setattr(sub, "dns", fake_dns)
     monkeypatch.setattr(sub, "DNS_AVAILABLE", True)
@@ -836,13 +836,13 @@ def test_resolve_subdomain_with_resolver_empty_answer_set(monkeypatch: Any) -> N
 
     fake_dns = types.ModuleType("dns")
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = FakeResolver
+    cast(Any, fake_dns.resolver).Resolver = FakeResolver
     fake_dns.exception = types.ModuleType("dns.exception")  # type: ignore[attr-defined]
 
     class _DNSException(Exception):
         pass
 
-    fake_dns.exception.DNSException = _DNSException
+    cast(Any, fake_dns.exception).DNSException = _DNSException
 
     monkeypatch.setattr(sub, "dns", fake_dns)
     monkeypatch.setattr(sub, "DNS_AVAILABLE", True)
@@ -882,13 +882,13 @@ def test_resolve_subdomain_swallows_unlisted_exceptions(monkeypatch: Any, exc: A
 
     fake_dns = types.ModuleType("dns")
     fake_dns.resolver = types.ModuleType("dns.resolver")  # type: ignore[attr-defined]
-    fake_dns.resolver.Resolver = _make_raising_resolver(exc)
+    cast(Any, fake_dns.resolver).Resolver = _make_raising_resolver(exc)
     fake_dns.exception = types.ModuleType("dns.exception")  # type: ignore[attr-defined]
 
     class _DNSException(Exception):
         pass
 
-    fake_dns.exception.DNSException = _DNSException
+    cast(Any, fake_dns.exception).DNSException = _DNSException
 
     monkeypatch.setattr(sub, "dns", fake_dns)
     monkeypatch.setattr(sub, "DNS_AVAILABLE", True)

@@ -104,6 +104,7 @@ def test_formatters_tolerate_hostile_secondary_container(
     key = SECONDARY_KEYS[FORMATTERS.index(formatter)]
     if key is None:
         pytest.skip("formatter has no secondary container")
+    assert key is not None
     output = formatter({key: container})
     assert isinstance(output, str)
 

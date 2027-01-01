@@ -1483,7 +1483,7 @@ def test_run_ping_defaults() -> None:
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("example.com")
         assert result["count"] == DEFAULT_COUNT
@@ -1530,7 +1530,7 @@ def test_run_ping_custom_params_passed() -> None:
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         run_ping("example.com", count=2, timeout=5.0, ttl=128, port=443)
         assert called[0][0] == 5.0
@@ -1569,7 +1569,7 @@ def test_run_ping_successful_probes_rtt_stats() -> None:
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("example.com", count=3, timeout=1.0)
         assert result["successful"] == 3
@@ -1619,7 +1619,7 @@ def test_run_ping_mixed_results() -> None:
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("example.com", count=4, timeout=1.0)
         assert result["successful"] == 2
@@ -1661,7 +1661,7 @@ def test_run_ping_unresolvable_host() -> None:
     orig_raw = ping_mod._try_create_raw_socket
     orig_resolve = ping_mod._resolve_host
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     ping_mod._resolve_host = lambda h: (None, None, None)  # type: ignore[assignment]
     try:
         result = run_ping("nonexistent.invalid.domain.tld", count=1, timeout=1.0)
@@ -1696,7 +1696,7 @@ def test_run_ping_unresolvable_host_reports_failure() -> None:
     import ethscan.ping as ping_mod
 
     orig_raw = ping_mod._try_create_raw_socket
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("no-such-host.invalid.example.tld", count=2, timeout=1.0)
     finally:
@@ -1786,7 +1786,7 @@ def test_run_ping_url_target() -> None:
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("https://example.com", count=1)
         assert result["host"] == "example.com"
@@ -2186,7 +2186,7 @@ def test_run_ping_probe_icmp_exception_caught(monkeypatch: pytest.MonkeyPatch) -
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = raise_exc
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("example.com", count=2, timeout=1.0, ttl=64)
         assert len(result["probes"]) == 2
@@ -2370,7 +2370,7 @@ def test_run_ping_successful_probe_with_non_numeric_rtt_excluded_from_stats(monk
     orig_probe = ping_mod.probe_icmp
     orig_raw = ping_mod._try_create_raw_socket
     ping_mod.probe_icmp = mock_probe
-    ping_mod._try_create_raw_socket = lambda family=None: None
+    ping_mod._try_create_raw_socket = cast(Any, lambda family=None: None)
     try:
         result = run_ping("example.com", count=2, timeout=1.0)
         assert result["successful"] == 2

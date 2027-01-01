@@ -683,7 +683,7 @@ def verify_validate_config() -> list[_MISMATCH]:
 
 def verify_formatters() -> list[_MISMATCH]:
     mismatches: list[_MISMATCH] = []
-    spec = [
+    spec: list[tuple[str, Callable[..., Any], Callable[..., Any]]] = [
         ("format_config_report_json", format_config_report_json, oracle_format_config_report_json),
         ("format_config_report_markdown", format_config_report_markdown, oracle_format_config_report_markdown),
         ("format_config_report_csv", format_config_report_csv, oracle_format_config_report_csv),
