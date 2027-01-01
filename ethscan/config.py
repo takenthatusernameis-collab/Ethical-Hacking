@@ -663,15 +663,22 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
         value: The value to set.
 
     Raises:
-        ValueError: If ``key`` is not in ``section.option`` form, names a
-            section other than ``defaults`` or ``commands``, traverses an
-            existing non-mapping value that would otherwise be overwritten,
-            or replaces a ``commands.<name>`` mapping with a non-mapping
-            value (which would drop the command's options).
+        ValueError: If ``key`` is not in ``section.option`` form, contains an
+            empty or whitespace-padded path segment, names a section other
+            than ``defaults`` or ``commands``, traverses an existing
+            non-mapping value that would otherwise be overwritten, or
+            replaces a ``commands.<name>`` mapping with a non-mapping value
+            (which would drop the command's options).
     """
     parts = key.split(".")
     if len(parts) < 2:
         raise ValueError(f"Config key must be in 'section.option' form, got '{key}'")
+    if any(not part.strip() or part != part.strip() for part in parts):
+        raise ValueError(
+            "Config key must not contain empty or whitespace-padded "
+            f"path segments: '{key}'"
+        )
+
     section = parts[0]
     if section not in ("defaults", "commands"):
         raise ValueError(f"Config section must be 'defaults' or 'commands', got '{section}'")

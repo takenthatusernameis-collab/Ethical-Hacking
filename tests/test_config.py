@@ -1044,6 +1044,33 @@ def test_set_nested_requires_two_segments() -> None:
         _set_nested(config, "defaults", 99)
 
 
+@pytest.mark.parametrize(
+    "key",
+    [
+        "commands..ports",
+        "defaults..timeout",
+        "commands.scan..ports",
+        "commands.scan.",
+        "commands.",
+        "commands. .ports",
+        "commands. scan.ports",
+        "defaults. timeout",
+    ],
+)
+def test_set_nested_refuses_empty_path_segments(key: str) -> None:
+    """An empty or padded segment would create an invalid command/option name."""
+    config: dict[str, Any] = {
+        "defaults": {"timeout": 5.0},
+        "commands": {"scan": {"ports": "common"}},
+    }
+    with pytest.raises(ValueError, match="path segments"):
+        _set_nested(config, key, 80)
+    assert config == {
+        "defaults": {"timeout": 5.0},
+        "commands": {"scan": {"ports": "common"}},
+    }
+
+
 def test_set_nested_replaces_non_dict_section() -> None:
     """A non-dict value in the section slot is replaced by a fresh dict."""
     config: dict[str, Any] = {"defaults": 5, "commands": {}}
@@ -1417,6 +1444,43 @@ def test_config_cli_set_refuses_scalar_intermediate(
     assert "not a mapping" in result.output
     assert cfg_path.read_text() == before
     assert load_config(str(cfg_path))["defaults"] == {"timeout": 5.0, "workers": 50}
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "commands..ports",
+        "defaults..timeout",
+        "commands.scan..ports",
+        "commands.scan.",
+        "commands.",
+        "commands. .ports",
+        "commands. scan.ports",
+        "defaults. timeout",
+    ],
+)
+def test_config_cli_set_refuses_empty_path_segments(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, key: str
+) -> None:
+    """``--set`` refuses empty/padded path segments instead of writing bad names."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", f"{key}=80"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "Traceback" not in result.output
+    assert "path segments" in result.output
+    assert cfg_path.read_text() == original
 
 
 def test_config_cli_set_multiple_values(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

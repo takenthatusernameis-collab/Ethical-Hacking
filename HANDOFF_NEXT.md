@@ -1,30 +1,29 @@
-# Next task — none pending; repo green at HEAD `36ca6f9` (all interpreter/sdist cells current)
+# Next task — pristine sdist/interpreter matrix at the new HEAD after the config path-segment fix
 
-## Status
-- Resolved the prior handoff's highest-value candidate: `load_config` silently coerced a present non-mapping `defaults`/`commands` section to `{}`, dropping the scalar with no signal. It now returns `_parse_error` (`... config 'defaults' must be a mapping`) and preserves the other valid section; a duplicate-key error is appended if also present. `config --validate` exits 1 and reports `parse_error`; `config --set` refuses with exit 2 and leaves the file intact (no truncation).
-- Repro before: `defaults: "oops"` + `commands: {}` -> `config --validate` exit 0, JSON `{}`/no warning. After: exit 1 with `parse_error` and a warning.
-- Changes are committed at HEAD `36ca6f9` (the only commit in this checkout; `git status` clean, `git diff --check` clean). Code diff: `ethscan/config.py` (`load_config` section validation + docstring), `tests/test_config.py` (3 `load_config` regression tests, 1 CLI `--validate` test, 1 direct `save_config` refusal test preserving the no-truncation guard/coverage; updated one old CLI assertion to the new load-time message).
-- The handoff's referenced commits `3a29078`/`0272da7` do not exist in this clone (history is a single squashed commit `36ca6f9`); the fix is present in that commit and verified first-hand.
+## Current state
+- Actual HEAD is `b0c5b5b`, not the stale `36ca6f9` in the prior handoff: that commit contains the non-mapping `defaults`/`commands` `load_config` fix and the `resolve.py` mypy `cast` change. The prior handoff's `3a29078`/`0272da7` do not exist in this clone.
+- The working tree now contains one additional **uncommitted** fix (see below). The controller should commit it before the next sdist matrix run.
+
+## What changed (working tree, uncommitted)
+- `ethscan/config.py`, `_set_nested`: before mutating, reject any key path containing an empty or whitespace-padded path segment (`commands..ports`, `commands. .ports`, `defaults. timeout`, trailing/leading empty segments), with a clear `ValueError`. Previously these exited 0 and wrote invalid empty command/option names (e.g. command `""`, option `" timeout"`), emitting only warnings.
+- `tests/test_config.py`: parametrized direct `_set_nested` test (8 keys) asserting `ValueError` and no partial mutation, plus a parametrized CLI `config --set` test (8 keys) asserting exit 2, no traceback, and a byte-identical config file.
+- Repro before: `config --set 'commands..ports=80'` exit 0, added command `""` with `ports: 80` plus `Unknown command ''`; `commands. .ports` created command `" "`; `defaults. timeout` created option `" timeout"`.
+- After: those keys exit 2 with `Invalid --set key ...: Config key must not contain empty or whitespace-padded path segments`, and the file is unchanged. Valid keys still work.
 
 ## Verified this session (first-hand, working tree)
-- Full suite with branch coverage: **78078 passed, 148 skipped in 510.25s**; `coverage report` TOTAL **17652/0/6800/0, 100%**, `COV_EXIT=0`.
-- Quick gates: `ruff check .` clean; `mypy ethscan/ tests/ oracle_verify_*.py` Success 499 files; `check_readme.py` 54/54 no drift; `git diff --check` clean; `scripts/verify_oracles.sh` exit 0 (58/58, each prints `0 <oracle>` = pass).
-- Manual before/after reproduction (above) plus `config --format json` showing `parse_error`/warnings.
-- New tests: `test_load_config_non_mapping_defaults_is_parse_error`, `..._commands_...`, `..._both_non_mapping_sections_...`, `test_config_cli_validate_non_mapping_section`, `test_save_config_refuses_non_dict_section_with_comments`.
-- Coverage targeted run on `tests/test_config.py` alone: 208 passed (206 on 3.10, 2 skipped); `ethscan/config.py` 100% (0 miss/0 partial), so all new branches including duplicate+section are covered.
-- Manual before/after reproduction and JSON report showing `parse_error`/warnings.
-- Interpreter matrix re-run at the new code: in-repo full suite green on **3.11, 3.12, 3.13, 3.14, 3.15** (78078 passed, 148 skipped each; ~512-555s) and **3.10** (78057 passed, 169 skipped, exit 0; 169 skips vs 148 because the snap interpreter lacks dnspython, not a code gap). The 3.10 run needed two environment fixes only: upgrade snap setuptools from 59.6.0 to >=61 (59.x ignores the pyproject `[project]` table, causing 4 packaging failures) and expose click/yaml to the fuzz test's isolated-HOME subprocess via `PYTHONPATH=.../python3.10/site-packages` (the test overrides HOME, so user-site deps are invisible; with that path the fuzz tests pass).
-- Pristine sdist cells: **3.15** built from the working tree and tested in a clean venv -> **78066 passed, 160 skipped** (first run needed `setuptools` in the venv for the sdist build; second run green). **3.10** built with the snap interpreter and tested from the extracted sdist in a clean 3.10 environment -> 78055 passed, 169 skipped; the only 2 failures are the same isolated-HOME/click harness artifact, and `tests/test_cli_fuzz.py` passes 2/2 with the PYTHONPATH workaround. The 3.10 sdist correctly ships `check_readme.py` and carries version `0.1.0`.
-- Quick gates clean on the current tree: `ruff check .` passes; `check_readme.py` 54/54 no drift; `git diff --check` clean. `mypy` under the very new mypy 2.5.0 reports one pre-existing unused-ignore at `ethscan/resolve.py:19` (`dns = None  # type: ignore[assignment]`), unrelated to the change (no edits there); the prior green used a different mypy version.
-
-## What changed (substantive)
-- `ethscan/config.py`: `load_config` now reads `defaults`/`commands` before coercion, reports a present non-mapping section via `_parse_error` (keeping the valid section and appending any duplicate-key message), and only then falls back to `{}` for absent/null sections. Valid configs and absent sections are unchanged.
-- `tests/test_config.py`: regression tests for defaults/commands/both non-mapping, CLI `--validate` exit 1, and a direct `save_config` refusal test for a non-mapping section with comments (keeps the old "never truncate comments on rewrite" guard and restores full coverage now that the CLI path refuses at load).
+- Focused: `tests/test_config.py` 229 passed; CLI config set/validate 26 passed; new path-segment tests 16 passed.
+- Mutation: replacing the guard with `if False:` -> 16/16 new tests fail; restoring -> 16/16 pass.
+- Coverage: `ethscan/config.py` 100% (630 stmts, 332 branches, 0 miss/partial) with `tests/test_config.py`. Full suite with branch coverage: **78099 passed, 148 skipped in 471.69s**; TOTAL **17657/0/6804/0, 100%**; `COV_EXIT=0`.
+- Quick gates: `ruff check .` clean; `mypy ethscan/ tests/` clean (441 files); `check_readme.py` 54/54 no drift; `scripts/verify_oracles.sh` exit 0 (58/58); `git diff --check` clean.
+- Packaging spot check: built an sdist from the working tree (including the fix) with 3.15.3; extracted it and ran `tests/test_config.py` -> 229 passed under 3.15.3. The sdist ships the fix and the new tests. This is a spot check, not the full sdist suite.
 
 ## Unresolved / intentionally out of scope
-- No functional gap. Intentional/known: `config --validate` missing-base ambiguity; `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable defensive guard; PBKDF2+NTLM intentionally unsupported.
-- The old TASK.md note that `mac._extract_oui` returns 8 hex chars is stale: it returns 6 and the docstring/tests agree.
+- Pristine sdist full suites at the new committed HEAD (3.15.3 and 3.10.22) have not been run; the prior matrix predates the path-segment fix. The working-tree sdist spot check is not a full-suite substitute.
+- Intentional/known: `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable defensive guard; PBKDF2+NTLM intentionally unsupported.
+- The old TASK.md note that `mac._extract_oui` returns 8 hex chars is stale (returns 6; docstring/tests agree).
+- `config --validate` missing-base ambiguity remains a documented/known ambiguity, not a crash.
 
 ## Next task
-- **None pending.** Interpreter/sdist matrix is complete at HEAD `36ca6f9`: in-repo green on 3.10-3.15 (3.10 with the two documented harness fixes), pristine sdist green on 3.15 and effectively green on 3.10 (2 known isolated-HOME/click harness failures, both passing with PYTHONPATH). Then resume only on a concrete reproducible issue.
-- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% branch coverage and safety controls; mirror any affected oracle; do not add coverage pragmas/exemptions to force 100%; do not fabricate work or repeat verification-only sessions.
+- After the controller commits the working-tree fix (new HEAD), build pristine sdists from that HEAD and run the FULL suites with branch coverage in clean venvs on **3.15.3** and **3.10.22** (the two cells the prior matrix last ran). Classify any failure as a shipped-file gap (minimal `MANIFEST.in` fix) or environment artifact; fix only on reproduction. Then re-run the in-repo full gate on 3.14 and the new config tests on 3.10/3.15 if not already covered by the sdist runs.
+- Build outside the repo via the declared `setuptools.build_meta` backend (`python -m build` or the throwaway-venv fallback) in a `/tmp` copy; install from the extracted sdist into clean venvs with pytest/coverage/click/PyYAML/dnspython; run `coverage run --branch --source=ethscan -m pytest -q` and require 100%.
+- Do not re-probe wheel/editable/extras unchanged; do not modify `.github/workflows/**`; do not commit manually; smallest reversible change; preserve 100% branch coverage and safety controls; no coverage pragmas/exemptions; mirror affected oracles (formatter output is unchanged, so no oracle mirror is expected); do not fabricate work or repeat verification-only sessions.
