@@ -1,13 +1,12 @@
-# Next task — none pending (full matrix green at exact HEAD 0272da7; optional 3.15 pristine-sdist cell)
+# Next task — none pending (full matrix and sdist matrix current at HEAD 5d07c72; code 0272da7)
 
 ## Status
-- True HEAD `0272da7` (the prior handoff's `c6647e8` was stale by this commit). Full interpreter matrix 3.10–3.15 at exact HEAD is green in-repo and (3.10) from the pristine sdist, with 100% branch coverage (17642/6796/0) and 0 failures.
-- Quick gates clean: mypy 499 files (under 3.14 and 3.15), ruff all checks, `check_readme.py` 54/54 no drift, `git diff --check` clean; `scripts/verify_oracles.sh` 58/58 exit 0 under 3.14 and 3.15.
-- `0272da7` (already committed): `ethscan/config.py::_set_nested` refuses to replace an existing scalar intermediate on deeper paths (prevents silent data loss on `config --set`); adds 5 tests in `tests/test_config.py`; existing intentional replacement tests still pass.
+- True HEAD `5d07c72` (docs-only on `0272da7`). Full in-repo matrix 3.10–3.15 at `0272da7` green with 100% branch coverage (17642/6796/0) and 0 failures; pristine 3.10 sdist closed (78068/153/0); pristine 3.15 sdist now closed at `5d07c72` (78073/148/0, 605.65s, 100% coverage).
+- Quick gates clean: mypy 499 files, ruff all checks, `check_readme.py` 54/54 no drift, `git diff --check` clean; oracle sweep 58/58 under 3.14/3.15.
+- No `ethscan/` or test changes this session; only handoff/docs edits (uncommitted; controller commits).
 
 ## Remaining out of scope / optional
-- Optional: pristine 3.15.3 sdist full gate at exact HEAD `0272da7` (~13 min; clean venv; coverage) — the only sdist cell not at current HEAD. The 3.10 pristine sdist is closed (78068/153/0, 100% coverage).
-- `config --validate` missing-base ambiguity, `oracle`/`postgresql` empty-target handling, `ethscan/cli.py:4318`, and PBKDF2+NTLM remain as previously documented/intentionally out of scope.
+- No optional evidence gap remains. Documented intentional limitations: `config --validate` missing-base ambiguity, `oracle`/`postgresql` empty-target in-band exit 0, `ethscan/cli.py:4318`, PBKDF2+NTLM unsupported.
 
 ## If future work is needed
-Pick a single bounded, high-value, verifiable improvement; reproduce it first; do not speculate or weaken safety controls. Do not commit manually (controller commits); leave handoff/docs edits uncommitted.
+- Pick a single bounded, high-value, reproducible improvement; reproduce it first; apply the smallest reversible change; mirror affected `oracle_verify_*.py`; add unit (+CLI if reachable) tests; rerun focused then full gate on affected interpreters. Do not fabricate work, repeat verification-only sessions, or weaken safety controls. Do not commit manually (controller commits); leave handoff/docs edits uncommitted. Do not modify `.github/workflows/**`; do not add coverage pragmas/exemptions to force 100%.

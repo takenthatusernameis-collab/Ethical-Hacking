@@ -3980,3 +3980,26 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Optional precise follow-up only if the controller wants the last sdist cell current: run the pristine 3.15.3 sdist full suite at exact HEAD `0272da7` (prior 3.15 sdist evidence predates `0272da7`; in-repo 3.15 is green). ~13 min, clean venv, coverage. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; rerun focused then full gate after any change; do not fabricate work or repeat verification-only sessions as progress.
+
+# Session (Fri Jan 01 2027, pristine 3.15.3 sdist full gate at HEAD 5d07c72)
+
+## This session
+- No pending assignment beyond the prior handoff's optional 3.15 sdist cell. Reconciled stale HEAD first-hand: true HEAD is `5d07c72` (docs-only on `0272da7`; code identical). Built a pristine sdist from `git archive HEAD` (`5d07c72`) via setuptools `build_meta.build_sdist`, extracted to `/tmp/ethscan315sdist/extracted`, clean venv `/tmp/ethscan315sdist-venv` (Python 3.15.3) with pytest/coverage/click/PyYAML/dnspython/setuptools 84.2.1/pip.
+- Full suite from the extracted pristine sdist: `78073 passed, 148 skipped, 0 failed` (605.65s), `PYTEST_EXIT=0`; coverage TOTAL 100% (17642 stmts, 6796 branches, 0 missing), `COV_EXIT=0`.
+- Installed-from-sdist smoke: `import ethscan` resolves to site-packages; `ethscan --version` -> 0.1.0. Quick gates at `5d07c72`: mypy Success 499 files; ruff All checks passed; check_readme 54/54 no drift; `git diff --check` clean.
+- The 4 initial `tests/test_packaging.py` failures were `ModuleNotFoundError: No module named 'setuptools'` in the test's isolated build subprocess - a harness prerequisite (the venv lacked setuptools). Installing setuptools 84.2.1 (declared build requirement; in the dev extra) fixed them with no code change; the packaging tests then pass.
+
+## What changed
+- No `ethscan/` or test changes. Only HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md doc edits (uncommitted; controller commits).
+
+## Verification
+- As above. `git diff --stat 0272da7 5d07c72` confirms docs-only; `git status` clean before doc edits.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the repo was green and the 3.15 sdist cell was the only open evidence gap. The initial venv lacked setuptools; installing it fixed the 4 packaging failures with no code change. Did not fabricate work or repeat verification-only sessions beyond the assigned cell.
+
+## Next task
+- **None pending.** The sdist matrix is fully current (3.10 in-repo+sdist, 3.11-3.15 in-repo, 3.15 sdist). If future work is needed, pick a single bounded, high-value, reproducible improvement and reproduce it first - do not speculate or weaken safety controls.
