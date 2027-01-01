@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import subprocess
+import types
 import sys
 from importlib import metadata
-from typing import Any
+from typing import Any, cast
 
 from unittest.mock import MagicMock
 
@@ -336,3 +337,20 @@ def test_format_version_report_markdown_handles_empty_git() -> None:
     data.pop("git", None)
     output = format_version_report_markdown(data)
     assert "## Git" not in output
+
+
+def test_collect_version_data_dns_version_precedence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """dns.version.version takes precedence over a stale dns.__version__."""
+    fake_version = cast(Any, types.ModuleType("dns.version"))
+    fake_version.version = "2.9.2"
+    fake_dns = cast(Any, types.ModuleType("dns"))
+    fake_dns.__version__ = "9.9.9"
+    fake_dns.version = fake_version
+    monkeypatch.setitem(sys.modules, "dns", fake_dns)
+    monkeypatch.setitem(sys.modules, "dns.version", fake_version)
+    monkeypatch.setattr("ethscan.version._get_git_info", lambda: {})
+    data = _collect_version_data()
+    assert data["dependencies"]["dnspython"] == "2.9.2"
+    assert fake_dns.__version__ == "9.9.9"

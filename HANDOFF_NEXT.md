@@ -33,3 +33,27 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 - `/tmp/test_venv` mypy 2.5.0 strict `config.py:923` was a missing-`types-PyYAML` artifact; `/tmp/mypy25_venv`/current `/tmp/test_venv` with stubs is clean. Don't chase it as a code defect.
 - The old formatter hostile-shape gap and sdist/wheel matrices are stale/completed; don't redo.
 - A parallel temporary swap of `ethscan/version.py` to the old source caused one spurious test failure while the swap was active; the file was restored and re-verified byte-identical. Don't run source swaps in parallel with test runs.
+# Session (Sun Jan 01 2027, session 42)
+## This session
+- Executed the assigned test-only dnspython version precedence regression test.
+- Added `test_collect_version_data_dns_version_precedence` to `tests/test_version.py`: fake `dns` (`types.ModuleType`) with `__version__ = "9.9.9"` plus fake `dns.version` with `version = "2.9.2"`; asserts `_collect_version_data()["dependencies"]["dnspython"] == "2.9.2"` and that the fake's `__version__` is still "9.9.9".
+- The fake is `cast(Any, types.ModuleType(...))` so it is type-clean under mypy without pragmas/exemptions.
+- Regression validity proven against the pre-fix source (`git show 5fcf349^:ethscan/version.py`): the new test fails with `AssertionError: assert '9.9.9' == '2.9.2'`; restored fixed source and it passes. Sequential swap, no parallel test runs.
+- No source edits.
+
+## Verification (this session)
+- `pytest tests/test_version.py -q`: 27 passed.
+- `mypy --no-incremental ethscan/ tests/` (mypy 2.5.0, /tmp/test_venv): Success, 441 files.
+- `mypy --no-incremental --strict ethscan/` (mypy 1.15.0, /tmp/mypy_clean_venv): Success, 60 files. (/tmp/test_venv 2.5.0 strict has the known missing-types-PyYAML artifact at ethscan/config.py:923, not a defect.)
+- `ruff check .`: clean.
+- `check_readme.py`: 54 commands, 0 drift, exit 0.
+- `bash scripts/verify_oracles.sh`: exit 0, all 58 scripts 0.
+- Full suite + branch coverage (/tmp/mypy1venv, paramiko installed): 78102 passed, 148 skipped, 0 failed; TOTAL 17662/0/6804/0 = 100%; COV_EXIT=0.
+- `git diff` shows only `tests/test_version.py` (+19/-1); `ethscan/version.py` restored byte-identical after the old-source check.
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+
+## Next task
+- None pending. Repository is fully green. If future work is needed, pick one high-value, verifiable improvement and reproduce it first; do not speculate or weaken safety controls.
