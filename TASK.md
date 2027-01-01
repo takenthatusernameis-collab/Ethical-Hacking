@@ -4003,3 +4003,27 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** The sdist matrix is fully current (3.10 in-repo+sdist, 3.11-3.15 in-repo, 3.15 sdist). If future work is needed, pick a single bounded, high-value, reproducible improvement and reproduce it first - do not speculate or weaken safety controls.
+
+# Session (Fri Jan 01 2027, full-gate re-verification at true HEAD 3a29078 + fresh differential probes)
+
+## This session
+- No pending assignment; HANDOFF_NEXT/NEXT_TASK said "none pending" but referenced stale HEAD `5d07c72`. Reconciled first-hand: true HEAD is `3a29078` (docs-only on `0272da7`; `git diff --stat 0272da7 3a29078` -> only HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md). Code identical to `0272da7`.
+- Re-ran the FULL gate first-hand at `3a29078`: in-repo suite with branch coverage `78073 passed, 148 skipped, 0 failed` (500.15s); `coverage report --fail-under=100` -> TOTAL 17642/0/6796/0/100% (`COV_EXIT=0`); mypy Success 499 files; ruff All checks passed; check_readme 54/54 no drift; `git diff --check` clean; `scripts/verify_oracles.sh` ORACLE_EXIT=0 (58/58).
+- Fresh differential probes (temporary /tmp scripts, not committed): radix `_merge_networks`/`run_radix` contains/diff vs ipaddress oracles - 20,000 merge cases (coverage + maximal-sibling-merge invariants) and 8,000 diff cases, 0 mismatches. Note: an initial naive "any common supernet" oracle was wrong (it flagged non-union supernets such as 70/8 + 71.105.93.0/24 -> 70/7); it was replaced with the correct sibling/containment invariants before concluding. CIDR `run_cidr` diff/contains vs ipaddress - 30,000 cases, 0 mismatches. `_set_nested` atomicity on refusal - 20,000 random configs/paths, 0 partial mutations. PBKDF2/HMAC/`_infer_algorithm` vs stdlib - 3,000 cases, 0 mismatches (modulo the intentional, tested empty-password drop/strip; md4 PBKDF2 excluded from that probe).
+- Config note: `load_config` coerces a present non-mapping `defaults`/`commands` to `{}`, and `test_set_nested_replaces_non_dict_section` asserts the direct `_set_nested` len==2 replacement. Consequently that replacement is unreachable via the CLI and is not a live data-loss path; the `0272da7` deep refusal works and is covered.
+- Confirmed the old TASK.md note that `mac._extract_oui` returns 8 hex chars is stale: it returns 6 and the docstring/tests agree.
+
+## What changed
+- No `ethscan/` or test changes. Only HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md handoff updates (uncommitted; controller commits).
+
+## Verification
+- As above; `git status` clean before doc edits; `git diff --check` clean.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the repo was green at the true HEAD and every probed gap was closed or intentional. The fresh probes used corrected oracles (the first radix "mergeable" oracle was invalid and was fixed before concluding). Did not fabricate work or repeat verification-only sessions beyond the full-gate re-verification needed to establish the true HEAD after the docs-only commit.
+
+## Next task
+- **None pending.** Repo fully green at `3a29078` (code `0272da7`) with 100% branch coverage and all gates/sdist cells current. If future work is required, the highest-value candidate is a contract decision on `load_config` silently coercing a non-mapping `defaults`/`commands` section to `{}` (malformed config loses the scalar with no signal): reproduce it, decide whether a non-silent signal can be added without changing the public return contract or breaking `oracle_verify_config.py`, and only then implement the smallest safe change + regression test + full gate. Otherwise resume only on a concrete reproducible issue. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% coverage and safety controls; mirror any affected oracle; do not add coverage pragmas/exemptions to force 100%.
