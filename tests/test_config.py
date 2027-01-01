@@ -1099,6 +1099,46 @@ def test_set_nested_refuses_deep_path_through_non_dict_section() -> None:
     assert config == {"defaults": 5}
 
 
+def test_set_nested_refuses_replacing_command_mapping_with_non_mapping() -> None:
+    """Replacing a command block with a scalar would drop all of its options."""
+    config: dict[str, Any] = {
+        "defaults": {},
+        "commands": {"scan": {"ports": "common", "profile": "normal"}},
+    }
+    with pytest.raises(
+        ValueError, match="refusing to replace it with a non-mapping value"
+    ):
+        _set_nested(config, "commands.scan", 1)
+    assert config["commands"]["scan"] == {"ports": "common", "profile": "normal"}
+
+
+def test_set_nested_allows_setting_option_under_command_mapping() -> None:
+    """A scalar option under a command mapping is still updated in place."""
+    config: dict[str, Any] = {
+        "defaults": {},
+        "commands": {"scan": {"ports": "common", "profile": "normal"}},
+    }
+    _set_nested(config, "commands.scan.ports", "high")
+    assert config["commands"]["scan"] == {"ports": "high", "profile": "normal"}
+
+
+def test_set_nested_allows_replacing_command_mapping_with_mapping() -> None:
+    """An explicit mapping replacement of a command block is allowed."""
+    config: dict[str, Any] = {
+        "defaults": {},
+        "commands": {"scan": {"ports": "common", "profile": "normal"}},
+    }
+    _set_nested(config, "commands.scan", {"timeout": 2})
+    assert config["commands"]["scan"] == {"timeout": 2}
+
+
+def test_set_nested_allows_creating_new_command_with_non_mapping() -> None:
+    """Only replacing an existing command mapping is refused; creation still works."""
+    config: dict[str, Any] = {"defaults": {}, "commands": {}}
+    _set_nested(config, "commands.scan", 1)
+    assert config["commands"]["scan"] == 1
+
+
 def test_save_config_roundtrip(tmp_path: Path) -> None:
     """A config saved with ``save_config`` loads back identically."""
     path = tmp_path / "out.yaml"
@@ -1423,6 +1463,32 @@ def test_config_cli_set_invalid_section(monkeypatch: pytest.MonkeyPatch, tmp_pat
     result = CliRunner().invoke(cli.cli, ["config", "--set", "other.x=1"])
     assert result.exit_code == 2, result.output
     assert "must be 'defaults' or 'commands'" in result.output
+
+
+def test_config_cli_set_refuses_replacing_command_mapping_with_scalar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``--set commands.scan=1`` cannot silently drop the command's options."""
+    _isolate_config_home(monkeypatch, tmp_path)
+    cfg_path = tmp_path / "ethscan.yaml"
+    original = (
+        "defaults:\n"
+        "  timeout: 5.0\n"
+        "commands:\n"
+        "  scan:\n"
+        "    ports: common\n"
+        "    profile: normal\n"
+        "  subdomains:\n"
+        "    timeout: 3\n"
+    )
+    cfg_path.write_text(original)
+    result = CliRunner().invoke(
+        cli.cli,
+        ["config", "--config", str(cfg_path), "--set", "commands.scan=1"],
+    )
+    assert result.exit_code == 2, result.output
+    assert "refusing to replace it with a non-mapping value" in result.output
+    assert cfg_path.read_text() == original
 
 
 def test_config_cli_set_empty_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

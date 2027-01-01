@@ -5,7 +5,7 @@ from ethscan.fileio import csv_writer
 import io
 import ipaddress
 import socket
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 from collections.abc import Mapping
 
 from ethscan.target import normalize_host
@@ -16,7 +16,7 @@ try:
     import dns.reversename
     DNS_AVAILABLE = True
 except Exception:  # noqa: BLE001
-    dns = None
+    dns = cast(Any, None)
     DNS_AVAILABLE = False
 
 

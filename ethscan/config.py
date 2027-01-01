@@ -664,8 +664,10 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
 
     Raises:
         ValueError: If ``key`` is not in ``section.option`` form, names a
-            section other than ``defaults`` or ``commands``, or traverses an
-            existing non-mapping value that would otherwise be overwritten.
+            section other than ``defaults`` or ``commands``, traverses an
+            existing non-mapping value that would otherwise be overwritten,
+            or replaces a ``commands.<name>`` mapping with a non-mapping
+            value (which would drop the command's options).
     """
     parts = key.split(".")
     if len(parts) < 2:
@@ -706,6 +708,18 @@ def _set_nested(config: dict[str, Any], key: str, value: Any) -> None:
         raise ValueError(
             f"cannot set '{key}': '{part}' is not a mapping; "
             "refusing to overwrite it"
+        )
+
+    leaf = parts[-1]
+    if (
+        section == "commands"
+        and len(parts) == 2
+        and isinstance(target.get(leaf), dict)
+        and not isinstance(value, dict)
+    ):
+        raise ValueError(
+            f"cannot set '{key}': command '{leaf}' is a mapping; "
+            "refusing to replace it with a non-mapping value"
         )
 
     target[parts[-1]] = value
