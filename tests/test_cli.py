@@ -15147,9 +15147,80 @@ def test_mac_hostname_unresolvable_json(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_mac_invalid_target_is_usage_error() -> None:
     runner = CliRunner()
-    result = runner.invoke(cli, ["mac", "--target", ""])
-    assert result.exit_code == 2
-    assert "Could not parse host from target" in result.output
+    for bad in ("", "   ", "https://", ":6379", ":"):
+        result = runner.invoke(cli, ["mac", "--target", bad])
+        assert result.exit_code == 2, f"Expected exit code 2 for {bad!r}, got {result.exit_code}: {result.output}"
+        assert "Could not parse host from target" in result.output
+
+
+# Commands that take a ``--target`` host and reject an unusable one as a
+# usage error. ``oracle`` and ``postgresql`` intentionally report unusable
+# targets in-band (exit 0 with an error field) and are excluded.
+_TARGET_COMMANDS_WITHOUT_HOST = (
+    "scan",
+    "report",
+    "web",
+    "fuzz",
+    "subdomains",
+    "subtake",
+    "whois",
+    "headers",
+    "dns",
+    "resolve",
+    "dnsbrute",
+    "ssl",
+    "tls",
+    "service",
+    "vuln",
+    "urlcheck",
+    "brute",
+    "osdetect",
+    "trace",
+    "ping",
+    "geo",
+    "recon",
+    "cert",
+    "cve",
+    "dnssec",
+    "mac",
+    "memcached",
+    "mysql",
+    "mongodb",
+    "ssh",
+    "s3",
+    "smtp",
+    "ftp",
+    "ntp",
+    "snmp",
+    "netbios",
+    "smb",
+    "redis",
+    "ldap",
+    "mssql",
+)
+
+
+@pytest.mark.parametrize("command", _TARGET_COMMANDS_WITHOUT_HOST)
+@pytest.mark.parametrize(
+    "bad_target",
+    ("", "   ", "https://", "://no-host", "redis://", ":6379", ":"),
+)
+def test_target_without_host_is_usage_error_for_every_command(
+    command: str, bad_target: str
+) -> None:
+    """Every host-taking command rejects a target with no usable host.
+
+    An empty/whitespace target, a scheme without a host, a port-only target,
+    and a bare colon all carry no host, so the CLI must report a usage error
+    (exit 2) instead of starting a probe or reporting an in-band failure.
+    """
+    runner = CliRunner()
+    result = runner.invoke(cli, [command, "--target", bad_target])
+    assert result.exit_code == 2, (
+        f"Expected exit code 2 for {command} --target {bad_target!r}, "
+        f"got {result.exit_code}: {result.output}"
+    )
+    assert "Invalid value for '--target'" in result.output
 
 
 def test_mac_cli_strips_bare_host_suffix(monkeypatch: pytest.MonkeyPatch) -> None:

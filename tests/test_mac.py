@@ -93,8 +93,14 @@ def test_normalize_target_strips_bare_host_suffix() -> None:
     assert _normalize_target("00:1A:2B:3C:4D:5E:8080") == "00:1a:2b:3c:4d:5e"
     # A bracketed IPv6 with a port keeps its form (not a single-colon host).
     assert _normalize_target("[fd00::1]:8443") == "[fd00::1]:8443"
-    # An empty head (``:suffix``) has no host to keep and is not stripped.
-    assert _normalize_target(":notaport") == ":notaport"
+    # A port-only suffix (``:port``) has no host to keep; it is a usage
+    # error rather than a host that can be resolved.
+    with pytest.raises(Exception, match="Could not parse host from target"):
+        _normalize_target(":notaport")
+    with pytest.raises(Exception, match="Could not parse host from target"):
+        _normalize_target(":6379")
+    with pytest.raises(Exception, match="Could not parse host from target"):
+        _normalize_target(":")
 
 
 def test_normalize_target_rejects_empty_target() -> None:
@@ -104,6 +110,10 @@ def test_normalize_target_rejects_empty_target() -> None:
         _normalize_target("   ")
     with pytest.raises(Exception, match="Could not parse host from target"):
         _normalize_target("https://")
+    with pytest.raises(Exception, match="Could not parse host from target"):
+        _normalize_target(":6379")
+    with pytest.raises(Exception, match="Could not parse host from target"):
+        _normalize_target(":")
 
 
 def test_normalize_target_url_with_colon_mac() -> None:

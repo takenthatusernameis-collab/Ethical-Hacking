@@ -62,8 +62,11 @@ def _normalize_target(target: str) -> str:
     # preserved whole.
     if normalized.count(":") == 1 and not _is_mac_address(normalized):
         head, _, _ = normalized.rpartition(":")
-        if head:
-            normalized = head
+        if not head:
+            # ``:port`` has no host part, so there is nothing to resolve;
+            # raise instead of leaving the port-only string as a fake host.
+            raise TargetSpecError(f"Could not parse host from target {target!r}")
+        normalized = head
     if not normalized:
         raise TargetSpecError(f"Could not parse host from target {target!r}")
     return normalized
