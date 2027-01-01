@@ -65,7 +65,8 @@ def _collect_version_data() -> dict[str, Any]:
 
     try:
         import dns
-        dns_version = str(dns.__version__)
+        import dns.version
+        dns_version = str(dns.version.version)
     except (ImportError, AttributeError):
         dns_version = "not installed"
 

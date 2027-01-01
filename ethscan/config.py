@@ -854,7 +854,7 @@ def _values_equal(old_data: Any, new_data: Any) -> bool:
         if len(old_data) != len(new_data):
             return False
         return all(_values_equal(a, b) for a, b in zip(old_data, new_data, strict=False))
-    return old_data == new_data
+    return cast(bool, old_data == new_data)
 
 
 def _collect_scalar_changes(

@@ -43,7 +43,7 @@ def _expand_path(path: str) -> Path:
     return Path(os.path.expanduser(path))
 
 
-def _available_shells() -> dict[str, Any]:
+def _available_shells() -> dict[str, type[shell_completion.ShellComplete]]:
     """Return the mapping of supported shell names to click completion classes.
 
     Uses click's internal registry so the list always matches what click

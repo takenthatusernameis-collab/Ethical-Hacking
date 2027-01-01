@@ -206,13 +206,13 @@ def _subtract_networks(
                 try:
                     if r_net.version == 4:
                         diffs: list[Network] = list(
-                            cast(ipaddress.IPv4Network, r_net).address_exclude(
+                            r_net.address_exclude(
                                 cast(ipaddress.IPv4Network, s_net)
                             )
                         )
                     else:
                         diffs = list(
-                            cast(ipaddress.IPv6Network, r_net).address_exclude(
+                            r_net.address_exclude(
                                 cast(ipaddress.IPv6Network, s_net)
                             )
                         )

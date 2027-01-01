@@ -160,7 +160,7 @@ def _fetch_geo_data(ip: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, Any]
     except Exception:  # noqa: BLE001 - urlopen/JSON can raise any failure; swallow to None
         return None
     else:
-        return data
+        return cast(dict[str, Any], data)
 
 
 def _get_cached_or_fetch(

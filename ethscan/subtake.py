@@ -444,7 +444,7 @@ def check_http_fingerprint(hostname: str, timeout: float = 5.0) -> str | None:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
             with urllib.request.urlopen(req, timeout=timeout) as response:
-                body = response.read().decode("utf-8", errors="ignore")
+                body: str = response.read().decode("utf-8", errors="ignore")
                 return body[:5000]
         # ``http.client.BadStatusLine`` (a server that answers with a
         # malformed status line) derives from ``HTTPException`` and not from

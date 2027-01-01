@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any, cast
 
 from ethscan.fileio import csv_writer
 import io
@@ -382,6 +383,13 @@ def _query_raw_with_seams(
         return query_fn(nameserver, zone, timeout, **fallback)
 
 
+def _dns_key_tag(key_data: bytes, flags: int, protocol: int, algorithm: int) -> int:
+    key = cast(Any, dns.rdtypes.ANY.DNSKEY.DNSKEY)(
+        1, DNSKEY_QTYPE, flags, protocol, algorithm, key_data
+    )
+    return dns.dnssec.key_id(key)
+
+
 def _parse_dnskey_response(data: bytes, domain: str) -> dict[str, object]:
     """Parse DNSKEY response."""
     result: dict[str, object] = {
@@ -438,7 +446,7 @@ def _parse_dnskey_response(data: bytes, domain: str) -> dict[str, object]:
                 "protocol": protocol,
                 "algorithm": algorithm,
                 "algorithm_name": ALGORITHM_NAMES.get(algorithm, f"Unknown({algorithm})"),
-                "key_tag": dns.dnssec.key_id(dns.rdtypes.ANY.DNSKEY.DNSKEY(1, DNSKEY_QTYPE, key_flags, protocol, algorithm, key_data)) if DNS_AVAILABLE else None,
+                "key_tag": _dns_key_tag(key_data, key_flags, protocol, algorithm) if DNS_AVAILABLE else None,
                 "key_data": key_data.hex() if key_data else "",
             })
 
