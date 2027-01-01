@@ -57,3 +57,29 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - None pending. Repository is fully green. If future work is needed, pick one high-value, verifiable improvement and reproduce it first; do not speculate or weaken safety controls.
+
+# Session (Fri Jan 01 2027, post-completion full-gate re-verification at HEAD aee17eb)
+## This session
+- No pending assignment; HANDOFF_NEXT/NEXT_TASK said "none pending". Reconciled first-hand: true HEAD is `aee17eb` (docs-only on `28d5bd1`; code identical to the committed version-test fix in `28d5bd1`/aee17eb). `git status` clean before edits; no `ethscan/` or `tests/` changes.
+- Re-ran the FULL gate first-hand at `aee17eb`: `pytest -q` -> 78102 passed, 148 skipped, 0 failed (740.53s); `coverage report --fail-under=100` -> TOTAL 17662/0/6804/0 = 100% (`COV_EXIT=0`); `mypy --no-incremental --strict ethscan/` (1.15.0) -> Success, 60 files; `ruff check .` clean; `check_readme.py` -> 54 commands, 0 drift; `scripts/verify_oracles.sh` -> ORACLE_EXIT=0 (all 58 scripts 0).
+- Inspected the remaining documented "known limitations" and confirmed each is NOT a defect:
+  - Remaining AF_INET-hardcoded transports: STALE. All of ldap/memcached/redis/smb/snmp/dnssec/osdetect already use `getaddrinfo` + `socket.socket(family, ...)` (verified via grep); only ping/trace/stale intentionally use AF_INET by design for raw/ICMP.
+  - `config --validate` "missing-base ambiguity": reproduced and is working as designed — a valid command with a target but no base still scans correctly (127.0.0.1:80 -> open_ports [] with the config's timeout applied); unknown/typo options ARE reported (`timeot` -> warning); a non-mapping `defaults` IS rejected via `_parse_error`. No silent-wrong-answer found.
+  - PBKDF2+NTLM: intentional and correctly reported — `hash --algorithm ntlm --salt ... --iterations ...` returns `"error": "Algorithm 'ntlm' does not support PBKDF2 (no hashlib name)."` with exit 0 and a clear message; CLI also rejects `NTLM` as an invalid `--algorithm` value (case-sensitive enum). Not a defect.
+  - `mac._extract_oui` "8 hex chars" TASK.md note: STALE; function returns 6 (24-bit), docstring/tests agree.
+
+## What changed
+- No `ethscan/` or test changes. Only HANDOFF_NEXT.md/NEXT_TASK.md/TASK.md handoff updates (uncommitted; controller commits).
+
+## Verified
+- Full suite + branch coverage at `aee17eb`: 78102 passed, 148 skipped, 0 failed; TOTAL 100%; `COV_EXIT=0`.
+- strict mypy 1.15.0 clean (60 source files); ruff clean; README 54/54 no drift; oracles exit 0; `git diff --check` clean; `git status` clean before doc edits.
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- No code change was warranted: repo is fully green and every remaining "limitation" is either stale or intentional/by-design (evidence above). Did not fabricate work or repeat verification-only sessions as progress.
+
+## Next task
+- None pending. Repository fully green at `aee17eb` with 100% branch coverage and all gates current. If future work is required, reproduce one concrete issue first and implement the smallest safe change + regression test + full gate; do not re-run the completed sdist matrix or the resolved AF_INET/PBKF2NLM/missing-base items.
