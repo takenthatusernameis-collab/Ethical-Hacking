@@ -1,15 +1,28 @@
-# Next task — reconcile the mypy 1.15 toolchain discrepancy (`load_config` decision closed: no code change)
+# Next task — make `mypy --strict ethscan/` clean (11 errors in 8 files); optional hardening
 
 ## Status
-- HEAD `3699aee` (docs-only on `3030c09`); code at `3030c09` (`_set_nested` path-segment guard). The pristine-sdist/interpreter matrix at `3030c09` is complete and green: 3.15.3 sdist 78099/148/0 + 100% coverage; 3.10.22 sdist 78094/153/0 + 100% (non-root, `--network host`; do not retry bridge-netns); 3.14 in-repo 78099/148/0 + 100%. Coverage exits 0.
-- No `ethscan/` or test changes this session; only docs/TASK.md (uncommitted; controller commits).
+- Repo is fully green under the configured (non-strict) mypy and in the stricter paramiko-installed full-suite env: 78100 passed, 148 skipped, 0 failed; coverage 17657/0/6804/0 = 100%; `COV_EXIT=0`. `ruff check .` and `check_readme.py` clean; oracle suite green.
+- Uncommitted test-only fix in `tests/test_ssh.py` (controller commits): explicit `PARAMIKO_AVAILABLE = False` in the unavailable test plus a reload-with-paramiko-absent test, making 100% coverage independent of optional `paramiko` presence. No `ethscan/` changes.
+- Mypy 1.15 reconciliation is closed: fresh `/tmp/mypy_clean_venv` (mypy 1.15.0 + types-PyYAML + types-paramiko + click + dnspython + paramiko) gives `mypy --no-incremental ethscan/` clean (60 files) and `mypy --no-incremental ethscan/ tests/` clean (441 files). The previously reported `config.py:47` and `test_config.py:2717` issues were already fixed in the tree (`yaml = cast(Any, None)`, `assert root is not None`); the stale report came from the incomplete `/tmp/mypy1venv`.
 
-## Next task
-- Reconcile the mypy 1.15 discrepancy first-hand: `/tmp/mypy1venv` (mypy 1.15.0 + `types-PyYAML`, missing click/dnspython/paramiko) reports **33 errors in 11 files** for `mypy ethscan/ tests/` and **3 errors in 3 files** for `mypy ethscan/`.
-  - `ethscan/ssh.py:16`, `ethscan/brute.py:14`: missing paramiko stubs (`types-paramiko`; `types-dnspython` does not exist, so a combined install failed and left the venv incomplete).
-  - `ethscan/config.py:47`: `yaml = None` is incompatible when `types-PyYAML` is installed (real source typing issue under that stub config).
-  - `tests/test_config.py:2717`: `root.value[0][1]` with `root: Node | None` (real test union-attr); add `assert root is not None`.
-  - `tests/test_dns.py`/`test_resolve.py`/`test_subdomains.py`: dnspython `attr-defined` (Resolver/DNSException/from_address) — environment/stub gap; verify the installed dnspython version/`py.typed` before changing code.
-- Fix minimally: install `click`/`dnspython`/`paramiko`/`types-paramiko` in the full-deps venv, add the `assert root is not None`, and handle `config.py:47` with a narrow version-robust annotation (or an ignore only if stable). Resolve dnspython typing via a justified override/stub, not by weakening `ignore_missing_imports`. Target clean `mypy ethscan/` and `mypy ethscan/ tests/`.
-- If any source/test changes are made: rerun focused then full gates (pytest, coverage 100%, ruff, check_readme, oracles) on 3.14 and the affected sdist cells; preserve 100% branch coverage and safety controls; no pragmas/exemptions.
-- Constraints: no `.github/workflows/**` changes; no manual commits (controller commits); smallest reversible change; do not weaken validation. Before starting the older "formatter hostile-shape" gap, re-probe it (a quick all-scalar probe found no crashes; sessions 118/119 fixed findings/smb, so it looks stale/partially fixed). Do not re-run the completed matrix or wheel/editable/extras.
+## Task
+- Fix the 11 `--strict` errors in `ethscan/` so `mypy --strict ethscan/` is clean, without enabling strict globally or changing runtime behavior:
+  - `ssl.py:160,163,181` — `no-any-return` (also fix the ignore at 163 that does not cover `no-any-return`).
+  - `radix.py:209,215` — remove redundant `IPv4Network`/`IPv6Network` casts.
+  - `geo.py:163` — `no-any-return`.
+  - `completion.py:131` — `no-any-return` for `type[ShellComplete]`.
+  - `config.py:857` — `no-any-return` for `bool`.
+  - `version.py:68` — `dns.__version__` not exported; use `dns.version` or a narrow `getattr` fallback (the existing try/except is runtime-safe).
+  - `subtake.py:448` — `no-any-return` for `str | None`.
+  - `dnssec.py:441` — `no-untyped-call` for `DNSKEY(...)`; use a typed construction/helper or a narrowly justified ignore only if stable.
+- If any item cannot be fixed cleanly/behavior-preservingly, stop that item and report it; do not weaken checks, add pragmas/exemptions, or widen `ignore_missing_imports`.
+
+## Verify / constraints
+- Focused: `mypy --strict ethscan/` clean; `pytest tests/test_ssh.py` and any touched module tests; `ruff check .`; `check_readme.py`.
+- If source changes: full suite + coverage must stay 100% (`/tmp/mypy1venv/bin/python -m coverage run -m pytest -q` then `coverage report`; expect ~78100 passed, 148 skipped, 0 failed, 100%), and rerun the oracle suite (`bash scripts/verify_oracles.sh`, expect exit 0). Full suite takes ~12-13 min.
+- No `.github/workflows/**` changes; no manual commits (controller commits); smallest reversible change; preserve 100% branch coverage/safety controls; no coverage pragmas/exemptions.
+- Do not re-run the completed sdist matrix or wheel/editable/extras. Do not start the old formatter hostile-shape gap (repo-wide sweeps pass; report is stale).
+
+## Evidence / logs
+- `/tmp/full_new_pytest.log` (78100 passed), `/tmp/full_new_cov.log` (100%, COV_EXIT=0), `/tmp/mypy_clean_venv`, `/tmp/test_venv` (no paramiko), `/tmp/cov_new`, `/tmp/cov_np`.
+- Working tree diff: `tests/test_ssh.py` (+27/-1), uncommitted.

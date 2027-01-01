@@ -4051,3 +4051,31 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 ## Next task
 - Pending from the last TASK.md session: decide whether `load_config` should signal instead of silently coercing a present non-mapping `defaults`/`commands` to `{}`, without changing the public return contract or breaking `oracle_verify_config.py`. Reproduce first; then either record a no-change decision with evidence or implement the smallest safe signal (CLI-visible warning/error preserving the library return contract) + regression test + oracle mirror if affected + full gate (pytest, coverage 100%, ruff, check_readme, oracles; mypy only if reconciled). Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% branch coverage/safety controls; no coverage pragmas/exemptions; do not weaken validation; rerun focused then full gates on 3.14 and affected sdist cells after any change.
 - Do not re-run the completed sdist matrix or wheel/editable/extras; do not fabricate work or repeat verification-only sessions as progress.
+
+# Session (Fri Jan 01 2027, mypy 1.15 reconciliation closure + optional-dependency coverage fix)
+
+## This session
+- Reconciled the assigned mypy 1.15 task first-hand. The reported issues were stale/venv artifacts: `ethscan/config.py:47` already used `yaml = cast(Any, None)` and `tests/test_config.py:2717` already had `assert root is not None` at tree `d94377e` (the prior handoff's `yaml = None`/missing assert and HEAD `3699aee`/`3030c09` references did not match this clone). The real cause of the reported errors was the incomplete `/tmp/mypy1venv` (missing click/dnspython/paramiko).
+- Built a fresh `/tmp/mypy_clean_venv` (mypy 1.15.0 + types-PyYAML + types-paramiko + click + dnspython + paramiko; `types-dnspython` does not exist, dnspython 2.9.2 is inline-typed). `mypy --no-incremental ethscan/` -> clean (60 source files); `mypy --no-incremental ethscan/ tests/` -> clean (441 source files). No mypy code change needed.
+- While re-running the full suite in `/tmp/mypy1venv` (which has paramiko installed for the mypy stubs), found the suite was 78099 passed but 99% coverage: `ethscan/ssh.py:18-19` (ImportError fallback) and `:463` (unavailable guard) were only covered when paramiko was absent. This was optional-dependency coverage fragility, not a source bug.
+- Fixed it test-only in `tests/test_ssh.py`: `test_get_host_key_info_paramiko_unavailable` now monkeypatches `PARAMIKO_AVAILABLE` False explicitly; new `test_paramiko_import_failure` reloads `ethscan.ssh` with `sys.modules["paramiko"] = None`, asserts the fallback, restores the original module/global, reloads, and asserts the original availability. No `ethscan/` changes.
+- Full suite after the fix in the stricter paramiko-installed env: 78100 passed, 148 skipped, 0 failed; coverage TOTAL 17657/0/6804/0 = 100%; `PYTEST_EXIT=0`, `COV_EXIT=0`. `tests/test_ssh.py` passes in both paramiko-installed and no-paramiko venvs (104 passed each). `ruff check .` clean; `check_readme.py` no drift; `mypy ethscan/ tests/` clean; oracle suite was green before the test-only change (`ORACLE_EXIT=0`) and no source changed since.
+- Updated `HANDOFF_NEXT.md`/`NEXT_TASK.md` with the closure, evidence, and the next task (strict-mode cleanup). All doc/test changes are uncommitted; controller commits.
+
+## What changed
+- `tests/test_ssh.py`: +27/-1 (two test-only changes). `HANDOFF_NEXT.md`, `NEXT_TASK.md`, `TASK.md`: handoff/session docs.
+
+## Verification
+- `/tmp/mypy_clean_venv/bin/mypy --no-incremental ethscan/ tests/` -> Success, 441 source files.
+- Full suite (`/tmp/mypy1venv`, py3.14, paramiko installed): 78100 passed, 148 skipped, 0 failed; coverage 100%; `COV_EXIT=0`.
+- Focused `tests/test_ssh.py`: 104 passed in both `/tmp/mypy1venv` (paramiko installed) and `/tmp/test_venv` (no paramiko).
+- `ruff check .` clean; `check_readme.py` no drift; oracle suite `ORACLE_EXIT=0` (pre-change, test-only diff since).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- The incomplete `/tmp/mypy1venv` produced the apparent mypy errors; a fresh venv with the missing deps resolved them without code changes. The 99% coverage was an optional-dependency artifact; forcing both branches explicitly in tests fixed it without touching source or adding pragmas.
+
+## Next task
+- Make `mypy --strict ethscan/` clean (currently 11 errors in 8 files: `ssl.py:160,163,181`; `radix.py:209,215`; `geo.py:163`; `completion.py:131`; `config.py:857`; `version.py:68`; `subtake.py:448`; `dnssec.py:441`). This is optional hardening; the configured non-strict mypy target is already clean. Fix minimally and behavior-preservingly (typed helpers/`getattr`, remove redundant casts, `dns.version` or narrow `getattr` for `__version__`, narrowly justified stable ignore only if needed). Do not enable strict globally or weaken checks. If source changes: rerun focused tests, strict mypy, ruff, README check, full suite + 100% coverage, and oracles. Constraints: no `.github/workflows/**` changes; no manual commits (controller commits); smallest reversible change; preserve 100% branch coverage and safety controls; no pragmas/exemptions. Do not re-run the completed sdist matrix or wheel/editable/extras. Do not start the old formatter hostile-shape gap (repo-wide sweeps pass; report is stale/partially fixed).

@@ -856,7 +856,8 @@ def test_parse_kexinit_rejects_non_bytes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_host_key_info_paramiko_unavailable() -> None:
+def test_get_host_key_info_paramiko_unavailable(monkeypatch: Any) -> None:
+    monkeypatch.setattr("ethscan.ssh.PARAMIKO_AVAILABLE", False)
     assert _get_host_key_info_paramiko("example.com", 22, 1.0) is None
 
 
@@ -1147,6 +1148,31 @@ def test_paramiko_import_success(monkeypatch: Any) -> None:
             ethscan.ssh.__dict__.pop('paramiko', None)
         else:
             ethscan.ssh.__dict__['paramiko'] = _original_attr
+
+
+def test_paramiko_import_failure(monkeypatch: Any) -> None:
+    """Reload with paramiko unimportable to cover the ImportError fallback."""
+    from importlib import reload
+
+    import ethscan.ssh as ssh_mod
+
+    original_paramiko = sys.modules.get("paramiko")
+    original_attr = ssh_mod.__dict__.get("paramiko")
+    expected_available = original_paramiko is not None
+    monkeypatch.setitem(sys.modules, "paramiko", None)
+
+    try:
+        reload(ssh_mod)
+        assert ssh_mod.PARAMIKO_AVAILABLE is False
+    finally:
+        if original_paramiko is not None:
+            sys.modules["paramiko"] = original_paramiko
+        else:
+            sys.modules.pop("paramiko", None)
+        if original_attr is None:
+            ssh_mod.__dict__.pop("paramiko", None)
+        reload(ssh_mod)
+        assert ssh_mod.PARAMIKO_AVAILABLE is expected_available
 
 
 def test_paramiko_reload_does_not_pollute_module() -> None:
