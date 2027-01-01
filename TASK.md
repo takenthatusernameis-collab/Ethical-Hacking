@@ -4027,3 +4027,27 @@ Probe the `normalize_host`-based commands for the same bare-port inconsistency, 
 
 ## Next task
 - **None pending.** Repo fully green at `3a29078` (code `0272da7`) with 100% branch coverage and all gates/sdist cells current. If future work is required, the highest-value candidate is a contract decision on `load_config` silently coercing a non-mapping `defaults`/`commands` section to `{}` (malformed config loses the scalar with no signal): reproduce it, decide whether a non-silent signal can be added without changing the public return contract or breaking `oracle_verify_config.py`, and only then implement the smallest safe change + regression test + full gate. Otherwise resume only on a concrete reproducible issue. Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% coverage and safety controls; mirror any affected oracle; do not add coverage pragmas/exemptions to force 100%.
+
+# Session (Fri Jan 01 2027, pristine sdist matrix at HEAD 3030c09)
+
+## This session
+- Executed the assigned pristine-sdist/interpreter matrix at true HEAD `3030c09` (the `_set_nested` path-segment guard + tests). Reconciled the stale `36ca6f9`/`3a29078`/`0272da7` references first-hand.
+- Built a pristine sdist from `git archive HEAD` in `/tmp/sdist_head` via the declared setuptools backend; extracted to `/tmp/sdist_run315` and `/tmp/sdist_run310b`; used clean venvs with pytest/coverage/click/PyYAML/dnspython/setuptools.
+- 3.15.3 sdist full: `78099 passed, 148 skipped, 0 failed` (657.36s), coverage **100%** (17657/0/6804/0), `PYTEST_EXIT=0`, `COV_EXIT=0`.
+- 3.10.22 sdist full (non-root, `--network host`, dnspython/setuptools): `78094 passed, 153 skipped, 0 failed/0 errors` (1161.73s), coverage **100%**, `COV_EXIT=0` (verified in-container). The 5-skip delta vs 3.15/3.14 is the five intentional int-to-str digit-limit skips. The bridge-network first attempt had 1 environment failure (`test_osdetect_banners_file_no_results_key_json`: localhost OS-detection notes in the Docker netns) and 9 missed/1 partial branch from that failed path; `--network host` removed both. An early venv without setuptools had 4 packaging failures (`ModuleNotFoundError: No module named 'setuptools'`); installing setuptools fixed them with no code change. The container wrapper's `PYTEST_EXIT` echo was empty due to variable expansion, but the log summary shows 0 failed/0 errors and 0 ERROR lines, so pytest exit 0 is conclusive; coverage exit was separately verified.
+- 3.14.4 in-repo full gate at HEAD: `78099 passed, 148 skipped, 0 failed` (470.37s), coverage **100%**, `PYTEST_EXIT=0`, `COV_EXIT=0`.
+- Quick gates: `ruff check .` clean; `check_readme.py` 54/54 no drift.
+- Mypy open observation: `/tmp/mypy1venv` 1.15.0 reports 41 `import-untyped` yaml errors without `types-PyYAML` and 36 errors in 12 files with it installed (e.g., `tests/test_config.py:2717` union-attr). The prior "mypy clean (441 files)" was not reproduced with this scratch toolchain; not fixed or treated as a gate failure.
+
+## What changed
+- No `ethscan/` or test changes. Only `HANDOFF_NEXT.md`/`NEXT_TASK.md`/`TASK.md` doc updates (uncommitted; controller commits). The 3030c09 fix remains committed.
+
+## Blockers
+- None for the matrix. The mypy toolchain discrepancy is open and separate.
+
+## Approaches already tried / ruled out
+- No code change was warranted: the matrix was the assignment and is green. Did not retry the bridge-netns 3.10 cell (reproduces the environment artifact), did not re-probe wheel/editable/extras, and did not fabricate work. The 3.10 packaging failures were a harness prerequisite (missing setuptools), fixed by installing it.
+
+## Next task
+- Pending from the last TASK.md session: decide whether `load_config` should signal instead of silently coercing a present non-mapping `defaults`/`commands` to `{}`, without changing the public return contract or breaking `oracle_verify_config.py`. Reproduce first; then either record a no-change decision with evidence or implement the smallest safe signal (CLI-visible warning/error preserving the library return contract) + regression test + oracle mirror if affected + full gate (pytest, coverage 100%, ruff, check_readme, oracles; mypy only if reconciled). Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% branch coverage/safety controls; no coverage pragmas/exemptions; do not weaken validation; rerun focused then full gates on 3.14 and affected sdist cells after any change.
+- Do not re-run the completed sdist matrix or wheel/editable/extras; do not fabricate work or repeat verification-only sessions as progress.

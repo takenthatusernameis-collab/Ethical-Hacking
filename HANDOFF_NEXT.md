@@ -1,29 +1,26 @@
-# Next task — pristine sdist/interpreter matrix at the new HEAD after the config path-segment fix
+# Next task — pending `load_config` non-mapping coercion decision; sdist matrix at HEAD 3030c09 is complete
 
 ## Current state
-- Actual HEAD is `b0c5b5b`, not the stale `36ca6f9` in the prior handoff: that commit contains the non-mapping `defaults`/`commands` `load_config` fix and the `resolve.py` mypy `cast` change. The prior handoff's `3a29078`/`0272da7` do not exist in this clone.
-- The working tree now contains one additional **uncommitted** fix (see below). The controller should commit it before the next sdist matrix run.
+- Actual HEAD is `3030c09` (config `_set_nested` path-segment guard + tests + handoff docs). The prior `36ca6f9`/`3a29078`/`0272da7` references are stale for this clone.
+- Working tree: only `HANDOFF_NEXT.md`, `NEXT_TASK.md`, `TASK.md` updated by this session (uncommitted; controller commits). No `ethscan/` or test changes this session.
+- The assigned pristine-sdist/interpreter matrix at `3030c09` is complete and green:
+  - 3.15.3 pristine sdist (built from `git archive HEAD` in `/tmp/sdist_head`, installed in a clean venv with pytest/coverage/click/PyYAML/dnspython/setuptools): **78099 passed, 148 skipped, 0 failed**; coverage **17657/0/6804/0, 100%**; `PYTEST_EXIT=0`, `COV_EXIT=0`.
+  - 3.10.22 pristine sdist, same clean tooling but non-root and `--network host`: **78094 passed, 153 skipped, 0 failed/0 errors**; coverage **100%**, `COV_EXIT=0` (verified in-container); pytest summary clean (0 FAILED/0 ERROR lines). The 5-skip delta vs 3.15/3.14 is exactly the five intentional `sys.version_info < (3, 11)` int-to-str digit-limit skips.
+  - 3.14.4 in-repo full gate at HEAD: **78099 passed, 148 skipped, 0 failed**; coverage **100%**; `PYTEST_EXIT=0`, `COV_EXIT=0`.
+- 3.10 environment findings (do not repeat): the first bridge-network run had 1 environment failure (`test_osdetect_banners_file_no_results_key_json` — localhost OS-detection notes in the Docker netns) plus 9 missed statements/1 partial branch from that failed exception path; `--network host` removed both. An early 3.10 venv without `setuptools` produced 4 `test_packaging.py` failures (`ModuleNotFoundError: No module named 'setuptools'`); installing setuptools fixed them with no code change.
+- Logs: `/tmp/sdist315_full3.log`, `/tmp/sdist310_full3.log` (bridge-netns, superseded), `/tmp/sdist310_full4.log` (clean), `/tmp/full314_after_fix.log`; sdist at `/tmp/sdist_head/dist/ethscan-0.1.0.tar.gz`.
 
-## What changed (working tree, uncommitted)
-- `ethscan/config.py`, `_set_nested`: before mutating, reject any key path containing an empty or whitespace-padded path segment (`commands..ports`, `commands. .ports`, `defaults. timeout`, trailing/leading empty segments), with a clear `ValueError`. Previously these exited 0 and wrote invalid empty command/option names (e.g. command `""`, option `" timeout"`), emitting only warnings.
-- `tests/test_config.py`: parametrized direct `_set_nested` test (8 keys) asserting `ValueError` and no partial mutation, plus a parametrized CLI `config --set` test (8 keys) asserting exit 2, no traceback, and a byte-identical config file.
-- Repro before: `config --set 'commands..ports=80'` exit 0, added command `""` with `ports: 80` plus `Unknown command ''`; `commands. .ports` created command `" "`; `defaults. timeout` created option `" timeout"`.
-- After: those keys exit 2 with `Invalid --set key ...: Config key must not contain empty or whitespace-padded path segments`, and the file is unchanged. Valid keys still work.
+## Quick gates / open observations
+- `ruff check .` clean; `check_readme.py` 54/54 no drift (first-hand this session).
+- **Mypy open discrepancy (separate from the next task):** `/tmp/mypy1venv` mypy 1.15.0 reports 41 `import-untyped` yaml errors without `types-PyYAML` and 36 errors in 12 files with it installed (e.g., `tests/test_config.py:2717` union-attr). The prior handoff's "mypy clean (441 files)" was not reproducible with that scratch toolchain. Reconcile the mypy version/toolchain before treating mypy as green; do not let this block the load_config decision unless it overlaps.
+- Stale note: old TASK.md says `mac._extract_oui` returns 8 hex chars; it returns 6 (docstring/tests agree).
+- Known/intentional: `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
 
-## Verified this session (first-hand, working tree)
-- Focused: `tests/test_config.py` 229 passed; CLI config set/validate 26 passed; new path-segment tests 16 passed.
-- Mutation: replacing the guard with `if False:` -> 16/16 new tests fail; restoring -> 16/16 pass.
-- Coverage: `ethscan/config.py` 100% (630 stmts, 332 branches, 0 miss/partial) with `tests/test_config.py`. Full suite with branch coverage: **78099 passed, 148 skipped in 471.69s**; TOTAL **17657/0/6804/0, 100%**; `COV_EXIT=0`.
-- Quick gates: `ruff check .` clean; `mypy ethscan/ tests/` clean (441 files); `check_readme.py` 54/54 no drift; `scripts/verify_oracles.sh` exit 0 (58/58); `git diff --check` clean.
-- Packaging spot check: built an sdist from the working tree (including the fix) with 3.15.3; extracted it and ran `tests/test_config.py` -> 229 passed under 3.15.3. The sdist ships the fix and the new tests. This is a spot check, not the full sdist suite.
-
-## Unresolved / intentionally out of scope
-- Pristine sdist full suites at the new committed HEAD (3.15.3 and 3.10.22) have not been run; the prior matrix predates the path-segment fix. The working-tree sdist spot check is not a full-suite substitute.
-- Intentional/known: `oracle`/`postgresql` empty-target in-band exit 0; `ethscan/cli.py:4318` unreachable defensive guard; PBKDF2+NTLM intentionally unsupported.
-- The old TASK.md note that `mac._extract_oui` returns 8 hex chars is stale (returns 6; docstring/tests agree).
-- `config --validate` missing-base ambiguity remains a documented/known ambiguity, not a crash.
+## What changed
+- No `ethscan/` or test changes this session. Only handoff/TASK.md doc updates (uncommitted; controller commits). The substantive 3030c09 fix remains committed.
 
 ## Next task
-- After the controller commits the working-tree fix (new HEAD), build pristine sdists from that HEAD and run the FULL suites with branch coverage in clean venvs on **3.15.3** and **3.10.22** (the two cells the prior matrix last ran). Classify any failure as a shipped-file gap (minimal `MANIFEST.in` fix) or environment artifact; fix only on reproduction. Then re-run the in-repo full gate on 3.14 and the new config tests on 3.10/3.15 if not already covered by the sdist runs.
-- Build outside the repo via the declared `setuptools.build_meta` backend (`python -m build` or the throwaway-venv fallback) in a `/tmp` copy; install from the extracted sdist into clean venvs with pytest/coverage/click/PyYAML/dnspython; run `coverage run --branch --source=ethscan -m pytest -q` and require 100%.
-- Do not re-probe wheel/editable/extras unchanged; do not modify `.github/workflows/**`; do not commit manually; smallest reversible change; preserve 100% branch coverage and safety controls; no coverage pragmas/exemptions; mirror affected oracles (formatter output is unchanged, so no oracle mirror is expected); do not fabricate work or repeat verification-only sessions.
+- Pending from the last TASK.md session: decide whether `load_config` should signal, instead of silently coercing, a present non-mapping `defaults`/`commands` value, without changing the public return contract or breaking `oracle_verify_config.py`.
+- Reproduce first with a minimal config, inspect current behavior and oracle expectations, then either (a) record a no-change decision with evidence, or (b) implement the smallest safe signal (e.g., a CLI-visible warning/error that preserves the library return contract) + regression test + mirror any affected oracle + full gate (pytest, coverage 100%, ruff, check_readme, oracles; mypy only if reconciled).
+- Constraints: do not modify `.github/workflows/**`; do not commit manually (controller commits); smallest reversible change; preserve 100% branch coverage and safety controls; no coverage pragmas/exemptions; do not weaken validation; if code/test changes are made, rerun focused then full gates on 3.14 and the affected sdist cells.
+- Do not re-run the completed sdist matrix; do not re-probe wheel/editable/extras; do not fabricate work or repeat verification-only sessions as progress.
