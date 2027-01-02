@@ -174,7 +174,9 @@ def fetch_headers(target: str, timeout: float = 5.0) -> FetchedHeaders:
     The userinfo of the target is dropped before the request is made:
     ``urllib.request`` would keep it in the host it connects to, and
     ``http.client`` would read the text after the last colon of that host
-    as the port.
+    as the port. The request is built from the parsed URL so that an
+    unbracketed IPv6 literal is bracketed before it reaches
+    ``urllib``/``http.client``.
 
     Args:
         target: URL to request.
@@ -191,9 +193,11 @@ def fetch_headers(target: str, timeout: float = 5.0) -> FetchedHeaders:
             Other schemes (for example ``file:``) are rejected so a web
             target cannot be turned into a local file read.
     """
-    ensure_http_url(target)
+    parsed = ensure_http_url(target)
     try:
-        request = urllib.request.Request(strip_userinfo(target), method="HEAD")
+        request = urllib.request.Request(
+            strip_userinfo(parsed.geturl()), method="HEAD"
+        )
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return FetchedHeaders(
                 {key.lower(): value for key, value in response.headers.items()},

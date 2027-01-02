@@ -433,6 +433,71 @@ def test_fetch_headers_offline() -> None:
 
 
 @patch("ethscan.web.urllib.request.urlopen")
+def test_fetch_headers_brackets_unbracketed_ipv6(mock_urlopen: Any) -> None:
+    """An unbracketed IPv6 target is bracketed before the request is built."""
+    mock_response = MagicMock()
+    mock_response.status = 200
+    mock_response.headers = {"Content-Type": "text/html"}
+    mock_urlopen.return_value.__enter__.return_value = mock_response
+
+    headers = fetch_headers("http://2001:db8::1:8080/path", timeout=5.0)
+
+    request = mock_urlopen.call_args.args[0]
+    assert request.full_url == "http://[2001:db8::1]:8080/path"
+    assert headers["content-type"] == "text/html"
+
+
+@patch("ethscan.web.urllib.request.urlopen")
+def test_fetch_headers_brackets_unbracketed_ipv6_with_userinfo(
+    mock_urlopen: Any,
+) -> None:
+    """Userinfo is dropped and the IPv6 literal bracketed in one step."""
+    mock_response = MagicMock()
+    mock_response.status = 200
+    mock_response.headers = {"Content-Type": "text/html"}
+    mock_urlopen.return_value.__enter__.return_value = mock_response
+
+    fetch_headers("http://user:pass@2001:db8::1:8080/path", timeout=5.0)
+
+    request = mock_urlopen.call_args.args[0]
+    assert request.full_url == "http://[2001:db8::1]:8080/path"
+
+
+@patch("ethscan.web.urllib.request.urlopen")
+def test_fetch_headers_keeps_already_bracketed_ipv6(mock_urlopen: Any) -> None:
+    """An already bracketed IPv6 target is not bracketed twice."""
+    mock_response = MagicMock()
+    mock_response.status = 200
+    mock_response.headers = {"Content-Type": "text/html"}
+    mock_urlopen.return_value.__enter__.return_value = mock_response
+
+    fetch_headers("http://user:pass@[2001:db8::1]:8080/path", timeout=5.0)
+
+    request = mock_urlopen.call_args.args[0]
+    assert request.full_url == "http://[2001:db8::1]:8080/path"
+
+
+@patch("ethscan.web.urllib.request.urlopen")
+def test_run_web_checks_brackets_unbracketed_ipv6_with_userinfo(
+    mock_urlopen: Any,
+) -> None:
+    """The command path uses the bracketed URL, not the raw target."""
+    mock_response = MagicMock()
+    mock_response.status = 200
+    mock_response.headers = {"X-Test": "ok"}
+    mock_urlopen.return_value.__enter__.return_value = mock_response
+
+    results = run_web_checks(
+        "http://user:pass@2001:db8::1:8080/path", ["headers"], timeout=5.0
+    )
+
+    assert results["host"] == "2001:db8::1"
+    assert results["port"] == 8080
+    assert mock_urlopen.call_args.args[0].full_url == "http://[2001:db8::1]:8080/path"
+    assert results["headers"]["x-test"] == "ok"  # type: ignore[index]
+
+
+@patch("ethscan.web.urllib.request.urlopen")
 def test_fetch_headers_success(mock_urlopen: Any) -> None:
     mock_response = MagicMock()
     mock_response.headers = {

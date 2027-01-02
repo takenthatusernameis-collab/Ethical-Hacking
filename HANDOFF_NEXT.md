@@ -177,3 +177,28 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - **None pending.** Repository fully green at 100% branch coverage with the userinfo+IPv6 fix and all oracles mirrored. If future work is required, only act on a concrete reproducible issue: reproduce first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no `.github/workflows/**` changes; no manual commits (controller commits).
+
+## Session (Sat Jan 02 2027, web fetch_headers unbracketed-IPv6 fix)
+
+## This session
+- No pending assignment; the prior handoff said the repo was green. Found a reproducible regression from the earlier unbracketed-IPv6 support: `web.fetch_headers` validated the target with `parse_url` (which brackets IPv6) but then passed the raw target to `strip_userinfo`, so the URL handed to `urllib`/`http.client` was still unbracketed. `http.client` received the entire authority including the port as the host with `port=None` (observed via a patched `HTTPConnection.__init__`), so `http://2001:db8::1:8080/path` went to the wrong host/port instead of `[2001:db8::1]:8080`. Affected `web`, `headers`, and `urlcheck` (all funnel through `fetch_headers`/`run_web_checks`).
+- Fixed `ethscan/web.py::fetch_headers` to keep the `ParseResult` from `ensure_http_url` and build the request from `strip_userinfo(parsed.geturl())`, so bracketing and userinfo removal happen on the validated URL. Did not change `strip_userinfo` (its documented contract/oracle still say the URL is otherwise preserved).
+- Added 4 regression tests in `tests/test_web.py`: unbracketed IPv6, unbracketed IPv6 + userinfo, already-bracketed IPv6 (no double bracketing), and `run_web_checks` with userinfo + unbracketed IPv6 (asserts host/port and the exact request URL).
+
+## Verified
+- Regression validity: with `ethscan/web.py` temporarily reverted (sequential `git stash`, no parallel test runs), 3 of the 4 new tests fail with `assert 'http://2001:db8::1:8080/path' == 'http://[2001:db8::1]:8080/path'`; the already-bracketed test passes either way. Restored the fix; all 4 pass.
+- `pytest tests/test_web.py tests/test_headers.py tests/test_urlcheck.py tests/test_fuzz.py -q`: 233 passed.
+- Full suite + branch coverage on the final tree: 78400 passed, 148 skipped, 0 failed (510.33s); TOTAL 17671/0/6808/0 = 100%; COV_EXIT=0.
+- `mypy --no-incremental ethscan/ tests/`: Success, 441 files.
+- `mypy --no-incremental --strict ethscan/`: Success, 60 files after adding `types-PyYAML` to the temp venv; the prior config.py:923 artifact is the known missing-stubs issue, not a code defect.
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift, exit 0.
+- `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
+- `git diff --check` clean; only `ethscan/web.py` (+10/-3) and `tests/test_web.py` (+65) modified. No pragmas/exemptions, no workflow changes, no commits (controller commits).
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- Latent oracle gap still open: `oracle_verify_ldap.py` and `oracle_verify_oracle.py` still bracket without splitting userinfo; their generated cases do not combine userinfo with an unbracketed IPv6 literal, and the sweep exits 0. The real code is fixed; mirror the split/reattach there if those oracles are extended to the combination.
+
+## Next task
+- **None pending** for a code fix: the web IPv6 regression is fixed and the full gate is green. Recommended bounded follow-up (verification-only, no source change): add a userinfo + unbracketed-IPv6 case to `oracle_verify_ldap.py` and `oracle_verify_oracle.py` (and their `tests/test_oracle_verify_*.py` mirrors) using the same split/reattach bracketing as `oracle_verify_target.py`, confirm 0 mismatches and exit 0, then re-run the focused tests and `verify_oracles.sh`. Do not re-run the completed dnspython precedence work, the sdist/wheel matrices, or verification-only sessions as progress.
