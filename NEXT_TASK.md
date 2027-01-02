@@ -1,78 +1,24 @@
-# Next task — add CLI-level regression tests for API URL userinfo + unbracketed IPv6
+# Next task — commit and verify the md4 test-isolation/coverage fix (test-only)
 
-> Status: COMPLETE and committed, with one uncommitted lint fix. HEAD `b3ba004` contains the requested hardening of `tests/test_cli_api_url_ipv6.py` (exact `len(captured) == 1` / no-`u:p@` / bracketed-host assertions in `test_cli_cve_api_url_ipv6` and `test_cli_geo_api_url_ipv6`, plus a working CVE services fixture). That commit left an unused `from pathlib import Path` import in the CVE test, which fails `ruff check .` (F401). The working tree now has that one line removed (`git diff` is exactly that deletion), and the full gate was re-run with the fix: 78444 passed, 148 skipped, 0 failed (500.66s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`; oracles 58/58 exit 0; ruff clean after the fix; `check_readme.py` 54/54 no drift; `mypy --no-incremental --explicit-package-bases ethscan/ tests/` clean, 442 files (the bare invocation trips mypy's duplicate `test_cli`/`tests.test_cli` module detection because `tests/` has no `__init__.py`; `--strict` on `ethscan/` alone is clean at 60 files with mypy 1.15.0). `git diff --check` clean. `c151519` is superseded and must not be treated as a good final state.
+Status: implemented and verified in the working tree; controller commit pending. HEAD `1d6c462` is green but does not contain this fix.
 
-## Status / next task
-- The assigned hardening is complete in `b3ba004`: the two `if captured:` guards are replaced by exact one-request/no-`u:p@`/bracketed-host assertions, and the CVE test now builds a real services fixture and asserts `--no-offline-fallback` behavior. The committed copy has one uncommitted leftover: an unused `from pathlib import Path` in `test_cli_cve_api_url_ipv6` (ruff F401). The working tree currently contains only that one-line deletion (`git diff`), so the next action is to commit it (controller commit) and re-run `ruff check .` plus `pytest tests/test_cli_api_url_ipv6.py -q`. If the controller commits it, the repo is fully green and there is no pending task; otherwise fix/commit that one line before any further work. Do not rewrite history or reuse `c151519`. Otherwise, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate. Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up.
+## Root cause
+The full suite had 2 reproducible failures (`test_run_check_md4_iterations_cap_reports_error`, `test_run_hash_md4_iterations_cap`: 100001 md4 iterations took the 1M hashlib path instead of the 100k pure-Python path) plus coverage gaps in `ethscan/hash.py` (60-61, 160-172, 305).
 
-## Why
-The source fix for API base URLs carrying userinfo plus an unbracketed IPv6
-literal is complete and verified at the module level and end-to-end, but the
-CLI boundary has no committed regression test. A future refactor of the CLI
-argument plumbing (or of the fetchers) could silently reintroduce the bug:
-`http.client` receives `u:p@host:port` as the host with `port=None` and the
-request never goes out, so the command reports a failed lookup.
+Cause: `tests/test_all_assessors_hostile_contract.py` builds its assessor list at module level by importing every `ethscan.*` module, including `ethscan.cli`. That import happened after the OpenSSL MD4 provider became available, so `ethscan.hash` registered `"md4"` at import. The cap tests then used the hashlib path, and the pure-Python PBKDF2 / HMAC-fallback / except branches went uncovered. Running `tests/test_hash.py` alone passed, confirming import-order pollution. Before the fix, full collection had `"md4"` in the registry; after the early import, it did not.
 
-## Task (test-only; no source changes)
-Add CLI-level tests using `click.testing.CliRunner` and a fake
-`urllib.request.urlopen` that records `request.full_url` and returns a valid
-response. Cover at least:
+## Changes (test-only; no source edits)
+- `tests/test_hash.py`: both cap tests force the pure-Python path with `monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)`, matching the existing pure-cap test.
+- `tests/test_all_assessors_hostile_contract.py`: add `import ethscan.hash` before the module-level discovery so the registry is built before the discovery imports `ethscan.cli`.
 
-- `mac --target 00:11:22:33:44:55 --api-url http://u:p@2001:db8::1:18080 --no-cache`
-- `cert --target example.com --api-url http://u:p@2001:db8::1:18092 --no-cache`
-- `cve --cve-id CVE-2024-0001 --api-url http://u:p@2001:db8::1:18093/base --no-cache`
-- `geo --target 8.8.8.8 --geo-api-url http://u:p@2001:db8::1:18090 --no-cache`
+## Verified
+- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (544.68s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `git diff --check`: clean.
+- `mypy --no-incremental --explicit-package-bases` on the two changed files: clean, 2 files.
+- Before the fix, the full-dir `-k` selection failed 2/3; after the fix, 3/3.
 
-For each: assert exit 0, exactly one request, the captured URL contains no
-`u:p@` and has a bracketed host (`http://[2001:db8::1]:<port>/...`), and the
-command handles the fake response (vendor / CT list / CVE data / country).
-Add one unbracketed variant (`http://u:p@::1:<port>...`) per command where
-the CLI accepts it; the module-level and manual CLI probes already prove the
-behavior, so these tests are regression locks. Verify the real option/argument
-names in `ethscan/cli.py` or `--help` before writing; the names above are
-from the current CLI.
-
-## Verification for the next agent
-- New CLI tests, then `pytest tests/test_cli.py -q` and the focused URL tests
-  (`tests/test_target.py tests/test_web.py tests/test_fuzz.py
-  tests/test_mac.py tests/test_cert.py tests/test_cve.py tests/test_geo.py
-  tests/test_oracle_verify_web.py -q`).
-- `mypy --no-incremental ethscan/ tests/`, `mypy --no-incremental --strict ethscan/`,
-  `ruff check .`, `check_readme.py`, `bash scripts/verify_oracles.sh`.
-- Full suite + branch coverage if the test count changes (expect 100%,
-  `COV_EXIT=0`); the current full gate is 78427 passed / 148 skipped / 0 failed
-  (513.81s), TOTAL 17677/0/6808/0 = 100%.
-
-## Constraints
-- Test-only; no pragmas/exemptions, no `.github/workflows/**` changes, no
-  source edits unless a new test fails for a real reason. Controller commits.
-- Do not redo the completed dnspython precedence work, the sdist/wheel
-  matrices, the ldap/oracle oracle follow-up (already committed in `be12732`),
-  or verification-only sessions as progress.
-
-## Already verified (do not redo blindly)
-- `ethscan/target.py::strip_userinfo_bracketed` (parse -> bracket IPv6 -> strip
-  userinfo), applied inside the try blocks of `_fetch_geo_data`,
-  `_fetch_mac_data`, `_fetch_cert_data`, `_fetch_cve_data`, and `fuzz_path`;
-  invalid API URLs still return `None` (verified).
-- `oracle_verify_web.py::bracket_ipv6` now splits/reattaches userinfo; the old
-  oracle returned `None`/ValueError for the same inputs. Oracle sweep 58/58 exit 0.
-- Module e2e with local IPv6 servers, userinfo + bracketed/unbracketed IPv6:
-  geo/mac/cert/cve 8/8 pass. Manual CLI `mac --api-url` bracketed/unbracketed:
-  2/2, exit 0, vendor returned.
-- Full gate: 78427 passed, 148 skipped, 0 failed (513.81s);
-  TOTAL 17677/0/6808/0 = 100%, `COV_EXIT=0`; oracles exit 0; mypy 441 files
-  and strict 60 files clean (mypy 2.5.0); `ruff check .` clean;
-  `check_readme.py` 54/54 no drift; `git diff --check` clean.
-- Working tree: 13 code files changed (6 source: target/geo/mac/cert/cve/fuzz;
-  1 oracle: oracle_verify_web; 6 test files) plus the two handoff docs.
-  No commits (controller commits).
-
-## Known-intentional / latent (not defects)
-- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable
-  defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base
-  ambiguity (documented, not a crash).
-- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function
-  returns 6 (24-bit) and docstring/tests agree.
-- The prior ldap/oracle oracle follow-up is already committed in `be12732`;
-  do not redo it.
+## Next task / constraints
+- Controller: commit the two test-only changes and, if HEAD/count changes, re-run the focused hash/assessor tests and the full gate; otherwise stop. If commits are not authorized, leave the working tree as the source of truth; the repo is green.
+- Do not redo completed dnspython/sdist/ldap-oracle work. No pragmas/exemptions; no `.github/workflows/**` changes; no source edits unless a new reproducible defect is found; do not run source swaps in parallel with test runs; do not commit manually unless authorized.
+- Environment note: bare `mypy ethscan/ tests/` reports an unrelated pre-existing unused-ignore at `tests/test_cli_api_url_ipv6.py:15` under mypy 2.5.0 + Click 8.1.8 (that file was not modified; Click 8.1.8 still accepts `mix_stderr`). Use `--explicit-package-bases` and check the pinned version before touching it.

@@ -32,6 +32,7 @@ from typing import Any, Callable
 import pytest
 
 import ethscan
+import ethscan.hash
 
 Assessor = Callable[[Any], list[Any]]
 

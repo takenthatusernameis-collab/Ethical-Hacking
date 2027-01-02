@@ -567,7 +567,12 @@ def test_run_check_explicit_algorithm() -> None:
     assert result["algorithm"] == "md5"
 
 
-def test_run_check_md4_iterations_cap_reports_error() -> None:
+def test_run_check_md4_iterations_cap_reports_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ethscan.hash
+
+    monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)
     result = run_check(
         "password",
         "1a87747a9ec8f83f194a7b279d89e593",
@@ -978,7 +983,12 @@ def test_compute_pbkdf2_hash_md4_hashlib_iteration_cap(
     assert calls == [("md4", 100_001)]
 
 
-def test_run_hash_md4_iterations_cap() -> None:
+def test_run_hash_md4_iterations_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import ethscan.hash
+
+    monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)
     result = run_hash(["password"], "md4", salt="s", iterations=100_001)
     assert result["results"][0]["error"] is not None
     assert result["results"][0]["hash"] is None

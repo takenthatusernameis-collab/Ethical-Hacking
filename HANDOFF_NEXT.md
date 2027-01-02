@@ -348,3 +348,36 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - Commit the one-line removal of the unused `pathlib.Path` import (controller commit) and re-run `ruff check .` plus `pytest tests/test_cli_api_url_ipv6.py -q`. If it is committed and clean, there is no pending task; stop. Otherwise, the only bounded task is that commit/verification. If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; do not fabricate work or repeat verification-only sessions.
+
+# Session (Sun Jan 02 2027, full-suite md4 isolation/coverage fix)
+
+## This session
+- The prior lint-fix item was already present in HEAD `1d6c462`: `tests/test_cli_api_url_ipv6.py` uses `Path` in the mac/cert tests, so ruff was clean; the handoff's "unused import" note was stale.
+- First-hand full run exposed 2 reproducible failures: `tests/test_hash.py::test_run_check_md4_iterations_cap_reports_error` and `test_run_hash_md4_iterations_cap` (100001 md4 iterations took the 1M hashlib path instead of the 100k pure-Python path), plus coverage gaps in `ethscan/hash.py` (60-61, 160-172, 305).
+- Root cause found by bisection: `tests/test_all_assessors_hostile_contract.py` builds its assessor list at module level by importing every `ethscan.*` module, including `ethscan.cli`; that import happened after the OpenSSL MD4 provider became available, so `ethscan.hash` registered `"md4"` at import. The cap tests then took the hashlib path, and the pure-Python PBKDF2 / HMAC-fallback / except branches went uncovered. Running `tests/test_hash.py` alone passed, confirming import-order pollution. Full-collection state before the fix: `"md4"` in the registry; after the early import: absent.
+- Fix (test-only, no source changes):
+  - `tests/test_hash.py`: both cap tests now force the pure-Python path with `monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)`, matching the existing pure-cap test.
+  - `tests/test_all_assessors_hostile_contract.py`: add `import ethscan.hash` before the module-level discovery so the registry is built before the discovery imports `ethscan.cli`.
+- No pragmas/exemptions, no workflow changes, no source edits. Not committed (controller commits).
+
+## Verified
+- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (544.68s); TOTAL 17677/0/6808/0 = 100%; coverage gate exit 0.
+- `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `git diff --check`: clean.
+- `mypy --no-incremental --explicit-package-bases` on the two changed files: clean, 2 files.
+- Reproduced the pollution before the fix (full-dir `-k` selection: 2 failed, 1 passed) and confirmed 3/3 after; full suite 0 failures.
+- Note: bare `mypy ethscan/ tests/` still reports an unrelated pre-existing unused-ignore at `tests/test_cli_api_url_ipv6.py:15` under mypy 2.5.0 + Click 8.1.8 (that file was not modified; Click 8.1.8 still accepts `mix_stderr`, making the ignore unused). The project gate's pinned Click/mypy combination may differ; do not "fix" it without checking the pinned version.
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+
+## Approaches already tried / failed
+- The prior "unused pathlib import" was stale; the import is used by the mac/cert tests. Do not re-lint it.
+- Repeating the cap tests without forcing the pure path fails whenever md4 is registered; the early import fixes the ambient registry but the explicit delitem keeps the two tests deterministic if md4 is available at import. Keep both.
+- Do not rerun the completed dnspython precedence work, the sdist/wheel matrices, the ldap/oracle follow-up, or verification-only sessions as progress.
+- Do not run source swaps in parallel with test runs; do not commit manually (controller commits).
+
+## Next task
+- Controller: commit the two test-only changes (no source edits) and, if HEAD/count changes, re-run the focused hash/assessor tests and the full gate; otherwise stop. If commits are not authorized, leave the working tree as the source of truth; the repo is green.
+- If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; do not fabricate work or repeat verification-only sessions.
