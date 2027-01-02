@@ -143,3 +143,37 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - None pending. Repository green after the mac userinfo fix. If future work is needed, reproduce one concrete defect first (e.g., probe other URL-authority userinfo paths in modules that parse URLs), then implement the smallest safe change + regression test + full gate; no pragmas/exemptions; no `.github/workflows/**` changes; controller commits.
+
+# Session (Sat Jan 02 2027, userinfo+IPv6 parse_url fix)
+
+## This session
+- Executed the prior handoff's suggested next step (probe other URL-authority userinfo paths) and found a reproducible silent-wrong-result defect in the shared IPv6 bracketing.
+- `ethscan/target.py::_bracket_ipv6_netloc` left the netloc unbracketed when the authority carried userinfo, so `parse_url("https://user@2001:db8::1")` returned `hostname == "2001"` and `.port` raised `ValueError`; `normalize_host` silently returned `"2001"`. The docstring claimed userinfo was intentionally left unchanged, which was the wrong premise.
+- Fixed `_bracket_ipv6_netloc`: split userinfo off the authority (`rpartition("@")`) before bracketing, then reattach it as `userinfo@[host]`, preserving credentials and reading the port. Non-IPv6 and already-bracketed URLs are unchanged (early return / no IPv6 candidate).
+- Added regression tests in `tests/test_target.py`: `test_parse_url_brackets_unbracketed_ipv6_with_userinfo`, `..._with_userinfo_and_port`, `test_parse_url_leaves_userinfo_and_non_ipv6_unchanged`, and `test_normalize_host_keeps_an_unbracketed_ipv6_with_userinfo` (4 tests total: 3 parse_url + 1 normalize_host).
+- Four oracle copies reimplemented the old bracketing and encoded the bug, causing 899 parse_url / 498 url_port mismatches in the test suite. Updated them to split/reattach userinfo: `oracle_verify_target.py` (both `oracle_normalize_host` and `oracle_parse_url`), `tests/test_oracle_verify_target.py` (both copies), `tests/test_target_parsing_property.py::_oracle_bracket`, and `tests/test_fuzz_normalize_base_url_property.py::_bracket_ipv6_netloc`. These are independent oracle re-implementations, not calls into the fixed code.
+- `oracle_verify_ldap.py` and `oracle_verify_oracle.py` still bracket without splitting userinfo, but their generated cases do not combine userinfo with an unbracketed IPv6 literal and `verify_oracles.sh` exits 0. Left untouched to avoid speculative oracle edits; if extended fuzzing adds that combination, mirror the same userinfo split there.
+
+## Verified (this session)
+- `pytest tests/test_target.py -q`: 394 passed (including the 4 new tests).
+- URL-related subset (11 files: target, target parsing property, oracle target, fuzz normalize base URL, mac, web, fuzz, redis, mysql, ldap, mongodb): 1255 passed.
+- Full suite + branch coverage: 78388 passed, 148 skipped, 0 failed; TOTAL 17671/0/6808/0 = 100%; `COV_EXIT=0`.
+- `mypy --no-incremental ethscan/ tests/` (mypy 2.5.0): clean, 441 files. `mypy --no-incremental --strict ethscan/` (mypy 1.15.0 + types-PyYAML/paramiko): clean, 60 files. (The 2.5.0 strict `config.py:923` no-any-return is the known missing-types-PyYAML artifact, not a defect.)
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift, exit 0. `bash scripts/verify_oracles.sh`: exit 0, all 58 scripts 0. Standalone `oracle_verify_target.py`: ALL VERIFICATIONS PASSED.
+- `git diff --check` clean. Working tree has 6 modified files: `ethscan/target.py`, `tests/test_target.py`, `oracle_verify_target.py`, `tests/test_oracle_verify_target.py`, `tests/test_target_parsing_property.py`, `tests/test_fuzz_normalize_base_url_property.py`.
+
+## What changed
+- Source: only `ethscan/target.py` (`_bracket_ipv6_netloc` userinfo split/reattach + docstring).
+- Tests: `tests/test_target.py` (+4 tests).
+- Oracle mirroring: 4 files updated to the corrected bracketing semantics (no implementation calls).
+
+## Blockers
+- None.
+
+## Approaches already tried / ruled out
+- The initial full-suite run exposed 10 failures: 4 packaging tests (missing `setuptools` in the scratch venv — environmental, fixed by installing setuptools) and 6 oracle/property failures caused by the four stale oracle copies encoding the old userinfo behavior. All resolved by installing setuptools and mirroring the userinfo split in the oracles; the full suite then passed.
+- Do not re-run the completed dnspython precedence work, the sdist/wheel matrices, or verification-only sessions as progress.
+- The mac userinfo fix (prior session) is preserved and still passes.
+
+## Next task
+- **None pending.** Repository fully green at 100% branch coverage with the userinfo+IPv6 fix and all oracles mirrored. If future work is required, only act on a concrete reproducible issue: reproduce first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no `.github/workflows/**` changes; no manual commits (controller commits).

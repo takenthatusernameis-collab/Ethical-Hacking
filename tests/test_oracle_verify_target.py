@@ -69,27 +69,34 @@ def oracle_normalize_host(target: str, default_scheme: str = "https://") -> str 
     # Handle unbracketed IPv6 in authority (stdlib misparses this)
     netloc = parsed.netloc
     if netloc and "[" not in netloc:
-        # Check if netloc is an IPv6 literal (possibly with port)
+        # Keep the userinfo out of the bracketing so the host is not
+        # truncated, then restore it on the bracketed authority.
+        userinfo = ""
+        authority = netloc
+        if "@" in authority:
+            userinfo, _, authority = authority.rpartition("@")
+            userinfo += "@"
+        # Check if the authority is an IPv6 literal (possibly with port)
         port_part = None
-        host_part = netloc
-        if ":" in netloc:
-            head, _, tail = netloc.rpartition(":")
+        host_part = authority
+        if ":" in authority:
+            head, _, tail = authority.rpartition(":")
             if tail and tail.isdigit():
                 port_part = tail
                 host_part = head
-        candidates = [host_part, netloc]
+        candidates = [host_part, authority]
         for candidate in candidates:
             try:
                 ip = ipaddress.ip_address(candidate)
             except ValueError:
                 continue
             if isinstance(ip, ipaddress.IPv6Address):
-                # Rebuild netloc with bracketed IPv6
-                if candidate == netloc:
+                # Rebuild the authority with bracketed IPv6, restoring userinfo
+                if candidate == authority:
                     new_netloc = f"[{candidate}]"
                 else:
                     new_netloc = f"[{candidate}]:{port_part or ''}"
-                parsed = parsed._replace(netloc=new_netloc)
+                parsed = parsed._replace(netloc=f"{userinfo}{new_netloc}")
                 break
 
     host = (parsed.hostname or "").lower()
@@ -112,25 +119,32 @@ def oracle_parse_url(url: str) -> ParseResult | None:
 
     netloc = parsed.netloc
     if netloc and "[" not in netloc:
+        # Keep the userinfo out of the bracketing so the host is not
+        # truncated, then restore it on the bracketed authority.
+        userinfo = ""
+        authority = netloc
+        if "@" in authority:
+            userinfo, _, authority = authority.rpartition("@")
+            userinfo += "@"
         port_part = None
-        host_part = netloc
-        if ":" in netloc:
-            head, _, tail = netloc.rpartition(":")
+        host_part = authority
+        if ":" in authority:
+            head, _, tail = authority.rpartition(":")
             if tail and tail.isdigit():
                 port_part = tail
                 host_part = head
-        candidates = [host_part, netloc]
+        candidates = [host_part, authority]
         for candidate in candidates:
             try:
                 ip = ipaddress.ip_address(candidate)
             except ValueError:
                 continue
             if isinstance(ip, ipaddress.IPv6Address):
-                if candidate == netloc:
+                if candidate == authority:
                     new_netloc = f"[{candidate}]"
                 else:
                     new_netloc = f"[{candidate}]:{port_part or ''}"
-                parsed = parsed._replace(netloc=new_netloc)
+                parsed = parsed._replace(netloc=f"{userinfo}{new_netloc}")
                 break
 
     return parsed

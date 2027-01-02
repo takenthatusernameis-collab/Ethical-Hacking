@@ -50,29 +50,38 @@ def _host_of(target: str) -> str:
 
 
 def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
-    """Bracket an unbracketed IPv6 literal in the authority of ``parsed``."""
+    """Bracket an unbracketed IPv6 literal in the authority of ``parsed``.
+
+    The userinfo is kept out of the bracketing so the host is not truncated,
+    then restored on the bracketed authority.
+    """
     netloc = parsed.netloc
     if not netloc or "[" in netloc:
         return parsed
+    userinfo = ""
+    authority = netloc
+    if "@" in authority:
+        userinfo, _, authority = authority.rpartition("@")
+        userinfo += "@"
     port_part: str | None = None
-    host_part = netloc
-    if ":" in netloc:
-        head, _, tail = netloc.rpartition(":")
+    host_part = authority
+    if ":" in authority:
+        head, _, tail = authority.rpartition(":")
         if tail and tail.isdigit():
             port_part = tail
             host_part = head
-    for candidate in (host_part, netloc):
+    for candidate in (host_part, authority):
         try:
             ip = ipaddress.ip_address(candidate)
         except ValueError:
             continue
         if isinstance(ip, ipaddress.IPv4Address):
             continue
-        if candidate == netloc:
+        if candidate == authority:
             new_netloc = "[" + candidate + "]"
         else:
             new_netloc = "[" + candidate + "]:" + (port_part or "")
-        return parsed._replace(netloc=new_netloc)
+        return parsed._replace(netloc=f"{userinfo}{new_netloc}")
     return parsed
 
 

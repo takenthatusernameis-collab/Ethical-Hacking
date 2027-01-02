@@ -79,9 +79,9 @@ def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
     swallow the port if it were tried first. When the literal-with-a-port form
     does not hold a literal, the whole netloc is tried as a bare literal, so a
     target such as ``redis://2001:db8::1`` is bracketed too. A netloc that is
-    already bracketed, that holds no IPv6 literal, or that carries a userinfo
-    is left unchanged, because bracketing it would change the host the user
-    gave.
+    already bracketed or holds no IPv6 literal is left unchanged. The userinfo
+    is stripped from the authority before the host is bracketed and restored
+    afterwards, so credentials are preserved and the host is not truncated.
 
     Args:
         parsed: The result of ``urllib.parse.urlparse``.
@@ -93,6 +93,11 @@ def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
     netloc = parsed.netloc
     if not netloc or "[" in netloc:
         return parsed
+    userinfo = ""
+    authority = netloc
+    if "@" in authority:
+        userinfo, _, authority = authority.rpartition("@")
+        userinfo += "@"
     # A literal with an optional port. The port is the last colon-separated
     # part when it is all digits; the literal is the rest. The literal is
     # tried first, because an IPv6 literal with a port is the common case and
@@ -100,9 +105,9 @@ def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
     # ``2001:db8::1:6379`` is one), which would swallow the port if it were
     # tried first.
     port_part: str | None = None
-    host_part = netloc
-    if ":" in netloc:
-        head, _, tail = netloc.rpartition(":")
+    host_part = authority
+    if ":" in authority:
+        head, _, tail = authority.rpartition(":")
         if tail and tail.isdigit():
             port_part = tail
             host_part = head
@@ -112,7 +117,7 @@ def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
     # the port if it were tried first. When that form does not hold a literal,
     # the whole netloc is tried as a bare literal, so a target such as
     # ``redis://2001:db8::1`` is bracketed too.
-    candidates = [host_part, netloc]
+    candidates = [host_part, authority]
     for candidate in candidates:
         try:
             ip = ipaddress.ip_address(candidate)
@@ -121,11 +126,11 @@ def _bracket_ipv6_netloc(parsed: ParseResult) -> ParseResult:
         # Only bracket IPv6 literals, not IPv4
         if isinstance(ip, ipaddress.IPv4Address):
             continue
-        if candidate == netloc:
-            new_netloc = "[" + candidate + "]"
+        if candidate == authority:
+            bracketed = f"[{candidate}]"
         else:
-            new_netloc = "[" + candidate + "]:" + (port_part or "")
-        return parsed._replace(netloc=new_netloc)
+            bracketed = f"[{candidate}]:{port_part or ''}"
+        return parsed._replace(netloc=f"{userinfo}{bracketed}")
     return parsed
 
 

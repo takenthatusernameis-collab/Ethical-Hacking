@@ -74,27 +74,36 @@ def _oracle_path_of(target: str) -> str:
 
 
 def _oracle_bracket(parsed: ParseResult) -> ParseResult:
-    """Independent oracle for ``_bracket_ipv6_netloc`` (brackets IPv6 only)."""
+    """Independent oracle for ``_bracket_ipv6_netloc`` (brackets IPv6 only).
+
+    The userinfo is kept out of the bracketing so the host is not truncated,
+    then restored on the bracketed authority.
+    """
     netloc = parsed.netloc
     if not netloc or "[" in netloc:
         return parsed
-    host_part = netloc
+    userinfo = ""
+    authority = netloc
+    if "@" in authority:
+        userinfo, _, authority = authority.rpartition("@")
+        userinfo += "@"
+    host_part = authority
     port_part: str | None = None
-    if ":" in netloc:
-        head, _, tail = netloc.rpartition(":")
+    if ":" in authority:
+        head, _, tail = authority.rpartition(":")
         if tail and tail.isdigit():
             host_part = head
             port_part = tail
-    for candidate in (host_part, netloc):
+    for candidate in (host_part, authority):
         try:
             ip = ipaddress.ip_address(candidate)
         except ValueError:
             continue
         if ip.version != 6:
             continue
-        if candidate == netloc:
-            return parsed._replace(netloc="[" + candidate + "]")
-        return parsed._replace(netloc="[" + candidate + "]:" + (port_part or ""))
+        if candidate == authority:
+            return parsed._replace(netloc=f"{userinfo}[{candidate}]")
+        return parsed._replace(netloc=f"{userinfo}[{candidate}]:{port_part or ''}")
     return parsed
 
 

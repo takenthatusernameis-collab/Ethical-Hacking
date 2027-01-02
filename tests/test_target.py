@@ -944,6 +944,30 @@ def test_parse_url_brackets_unbracketed_ipv6_with_port() -> None:
     assert parse_url("https://2001:db8::1:8080").netloc == "[2001:db8::1]:8080"
 
 
+def test_parse_url_brackets_unbracketed_ipv6_with_userinfo() -> None:
+    """Userinfo is preserved while the host is bracketed."""
+    parsed = parse_url("https://user:pass@2001:db8::1")
+    assert parsed.netloc == "user:pass@[2001:db8::1]"
+    assert parsed.hostname == "2001:db8::1"
+    assert parsed.username == "user"
+    assert parsed.password == "pass"
+    assert parsed.port is None
+
+
+def test_parse_url_brackets_unbracketed_ipv6_with_userinfo_and_port() -> None:
+    """Userinfo is preserved and the port is read when both are present."""
+    parsed = parse_url("https://user@2001:db8::1:8080")
+    assert parsed.netloc == "user@[2001:db8::1]:8080"
+    assert parsed.hostname == "2001:db8::1"
+    assert parsed.port == 8080
+
+
+def test_parse_url_leaves_userinfo_and_non_ipv6_unchanged() -> None:
+    """A non-IPv6 URL with userinfo is parsed exactly as urllib does."""
+    url = "https://user:pass@example.com:8443/path"
+    assert parse_url(url) == urlparse(url)
+
+
 def test_parse_url_returns_the_same_result_as_urlparse() -> None:
     """A URL that urllib accepts is parsed exactly as before."""
     for url in (
@@ -1013,6 +1037,12 @@ def test_normalize_host_keeps_an_ipv6_literal() -> None:
     assert normalize_host("2001:db8::1") == "2001:db8::1"
     assert normalize_host("[2001:db8::1]:443") == "2001:db8::1"
     assert normalize_host("https://[::1]:443") == "::1"
+
+
+def test_normalize_host_keeps_an_unbracketed_ipv6_with_userinfo() -> None:
+    """Userinfo does not truncate an unbracketed IPv6 literal."""
+    assert normalize_host("http://user@2001:db8::1") == "2001:db8::1"
+    assert normalize_host("http://user:pass@2001:db8::1:8080") == "2001:db8::1"
 
 
 def test_normalize_host_strips_whitespace() -> None:
