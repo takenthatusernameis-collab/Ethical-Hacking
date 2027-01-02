@@ -1,5 +1,10 @@
 # Next task — add CLI-level regression tests for API URL userinfo + unbracketed IPv6
 
+> Status: COMPLETE in this session (see HANDOFF_NEXT.md). The 10 committed CLI tests plus a new parametrized `recon --geo-api-url` test are present. HEAD `c151519` also contains a source regression (`strip_userinfo_bracketed` returns `url` unchanged); it was restored in the working tree. The controller must commit the working-tree fix on top; do not treat `c151519` as a good final state.
+
+## Status / next task
+- Confirm the controller commit/push contains the one-line source restore and the recon test; re-run `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` and, if the HEAD/count changed, the focused URL suite and full gate. If all green, stop unless a concrete reproducible issue is found. Do not redo the completed dnspython precedence work, sdist/wheel matrices, or the ldap/oracle follow-up.
+
 ## Why
 The source fix for API base URLs carrying userinfo plus an unbracketed IPv6
 literal is complete and verified at the module level and end-to-end, but the

@@ -315,7 +315,7 @@ def strip_userinfo_bracketed(url: str) -> str:
     Raises:
         TargetSpecError: If ``url`` is not a string or cannot be parsed.
     """
-    return url
+    return strip_userinfo(parse_url(url).geturl())
 
 
 def _path_of(target: str) -> str:

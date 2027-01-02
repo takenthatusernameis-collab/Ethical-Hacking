@@ -235,3 +235,36 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 ## Next task
 - Add CLI-level regression tests for `mac --api-url`, `cert --api-url`, `cve --api-url`, and `geo --geo-api-url` with userinfo + bracketed/unbracketed IPv6 (CliRunner + fake `urllib.request.urlopen`, asserting the captured URL has no userinfo and a bracketed host, exit 0, correct response handling). Test-only; verify with the focused URL tests, mypy/ruff/oracles, and the full gate if the count changes. Exact details and constraints are in `NEXT_TASK.md`.
 - Otherwise the repository is fully green at this tree; do not fabricate work or repeat verification-only sessions.
+
+# Session (Sun Jan 02 2027, CLI-level API URL regression tests + c151519 source restore)
+
+## This session
+- Executed the assigned CLI-level regression task. Found that controller checkpoint `c151519` (empty message) added the 10 parametrized mac/cert/cve/geo CLI tests but also reverted `ethscan/target.py::strip_userinfo_bracketed` to `return url`; that made 9/11 new CLI tests and 9 `test_strip_userinfo_bracketed_*` cases fail (the 2 CLI pass-through tests that mock `run_geo`/`run_mac` still passed).
+- Restored the one-line implementation `return strip_userinfo(parse_url(url).geturl())` in the working tree. `git diff` vs `c151519` is exactly that one line.
+- Added `test_recon_geo_api_url_userinfo_ipv6`, parametrized over `http://u:p@2001:db8::1:18090` and `http://u:p@::1:18096`, exercising `recon --modules geo --geo-api-url` through the real fetcher (fake `urllib.request.urlopen`): exit 0, one request, no `u:p@`, bracketed host, country data. Note: the assignment's `geo --geo-api-url` is not a real option (`geo` uses `--api-url`; `recon` uses `--geo-api-url`), and `cve --cve-id` does not exist (cve uses `--target` plus `--services-file`/`--ports`); the new tests use the real options. The 10 committed tests cover `geo --api-url` and `cve --api-url` with both variants.
+- Regression validity proven by a sequential source swap (never parallel with test runs): with the helper temporarily set to `return url`, 9/11 new CLI tests fail (captured URLs still contain `u:p@` and the unbracketed host); restored, 12/12 pass.
+
+## Verified (this session)
+- New/related CLI tests: `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` -> 12 passed. Dedicated `tests/test_cli_api_url_ipv6.py` -> 5 passed. `tests/test_target.py -k strip_userinfo_bracketed` -> 10 passed after restore.
+- Focused URL suite (`test_target`, `test_web`, `test_fuzz`, `test_mac`, `test_cert`, `test_cve`, `test_geo`, `test_oracle_verify_web`): 914 passed.
+- Full `tests/test_cli.py`: 1506 passed.
+- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (504.25s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `mypy --no-incremental ethscan/ tests/` (2.5.0): Success, 442 files. `mypy --no-incremental --strict ethscan/` (1.15.0, `/tmp/mypy115_venv`): Success, 60 files.
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0. `git diff --check`: clean.
+
+## What changed / durable state
+- Working tree: `ethscan/target.py` one-line restore; `tests/test_cli.py` +50 lines (the parametrized recon test). The 10 committed CLI tests are in `c151519`.
+- `c151519` is a controller checkpoint containing the source regression; it is not a good final state. The controller should commit the working-tree fix on top (do not rewrite history or revert `c151519` blindly). Until committed, the working tree is the source of truth.
+- No pragmas/exemptions, no workflow changes, no source edits beyond the restore.
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- The latent ldap/oracle oracle gap was already fixed in `be12732`; do not redo.
+
+## Approaches already tried / ruled out
+- The `c151519` checkpoint is a bad source state, not evidence the fix is broken; do not weaken the tests to accommodate it. Do not re-run the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up.
+- Do not run source swaps in parallel with test runs; do not commit manually (controller commits).
+
+## Next task
+- Confirm the controller commit/push contains the one-line `target.py` restore and the recon test; re-run `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` and, if the HEAD/count changed, the focused URL suite and full gate. If all green, stop unless a concrete reproducible issue is found. Constraints: test-only unless a real defect is reproduced; no pragmas/exemptions; no workflow changes; controller commits. Do not fabricate work or repeat verification-only sessions as progress.

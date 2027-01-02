@@ -28627,3 +28627,53 @@ def test_geo_cli_api_url_userinfo_ipv6(
     assert "/8.8.8.8?fields=" in requested[0]
     payload = json.loads(result.output)
     assert payload["geolocation"]["country"] == "US"
+
+
+@pytest.mark.parametrize(
+    ("api_url", "expected_prefix"),
+    [
+        ("http://u:p@2001:db8::1:18090", "http://[2001:db8::1]:18090/"),
+        ("http://u:p@::1:18096", "http://[::1]:18096/"),
+    ],
+)
+def test_recon_geo_api_url_userinfo_ipv6(
+    monkeypatch: pytest.MonkeyPatch,
+    api_url: str,
+    expected_prefix: str,
+) -> None:
+    """The recon geo module brackets the IPv6 host in a custom API URL."""
+    monkeypatch.setattr("ethscan.geo._resolve_host", lambda host: "8.8.8.8")
+    requested = _fake_urlopen(
+        monkeypatch,
+        json.dumps(
+            {
+                "status": "success",
+                "country": "US",
+                "countryCode": "US",
+                "city": "Mountain View",
+                "query": "8.8.8.8",
+            }
+        ).encode("utf-8"),
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "recon",
+            "--target",
+            "8.8.8.8",
+            "--modules",
+            "geo",
+            "--geo-api-url",
+            api_url,
+            "--no-geo-cache",
+            "--no-geo-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(requested) == 1, requested
+    assert requested[0].startswith(expected_prefix)
+    assert "u:p@" not in requested[0]
+    assert "/8.8.8.8?fields=" in requested[0]
+    payload = json.loads(result.output)
+    assert payload["geo"]["geolocation"]["country"] == "US"
