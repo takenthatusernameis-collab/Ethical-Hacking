@@ -293,4 +293,34 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 - Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up. Do not re-run verification-only sessions as progress.
 
 ## Next task
-- **None pending.** Repository fully green at `6edc285` with 100% branch coverage and all gates current. If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no workflow changes; controller commits.
+- **None pending** for source work. The assigned CLI regression task is complete and committed; see the verification below. Do not fabricate work or repeat verification-only sessions.
+- If a bounded task is required, the only legitimate one is optional test hardening, not a source fix: replace the `if captured:` guards in `tests/test_cli_api_url_ipv6.py::test_cli_cve_api_url_ipv6` and `::test_cli_geo_api_url_ipv6` with exact `len(captured) == 1`, no-`u:p@`, and bracketed-host assertions mirroring the strong matrix in `tests/test_cli.py`. Those two dedicated tests can currently pass with zero captured requests; the strong matrix already covers the same commands, so this is redundancy cleanup. Verify with the dedicated file, full `tests/test_cli.py`, the focused URL suite, `ruff`, `check_readme.py`, oracles, and the full gate if the count changes.
+- Constraints: test-only; no pragmas/exemptions; no `.github/workflows/**` changes; controller commits. Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up.
+
+# Session (Sun Jan 02 2027, first-hand verification at HEAD 7e6f683)
+
+## This session
+- No source or test change. Confirmed HEAD `7e6f683` is a docs-only commit on top of `6edc285`: `git diff 6edc285..HEAD -- ethscan/ tests/` is empty, so the full-gate result recorded at `6edc285` applies to HEAD's code and tests.
+- Built a clean temp venv (`/tmp/kilo-tmp/kilo/venv`, `pip install -e ".[dev]" paramiko`) and ran first-hand at HEAD:
+  - `tests/test_cli.py -q`: 1507 passed.
+  - Focused URL suite (`test_target`, `test_web`, `test_fuzz`, `test_mac`, `test_cert`, `test_cve`, `test_geo`, `test_oracle_verify_web`): 914 passed.
+  - `tests/test_cli_api_url_ipv6.py`: 5 passed.
+  - `tests/test_target.py -k strip_userinfo_bracketed`: 10 passed.
+  - `bash scripts/verify_oracles.sh`: ORACLE_EXIT=0, 58/58 scripts 0.
+  - `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `git diff --check`: clean.
+- Full gate at `6edc285` (prior session, identical code/tests): 78444 passed, 148 skipped, 0 failed (506.74s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`; `mypy` 442 files clean and strict 60 files clean.
+- No pragmas/exemptions, no workflow changes, no source edits this session. Only this handoff doc and `NEXT_TASK.md` are modified (uncommitted; controller commits).
+
+## Verified / durable state
+- `6edc285` is the good commit: it contains the `strip_userinfo_bracketed` restore (`return strip_userinfo(parse_url(url).geturl())`) and the parametrized `test_recon_geo_api_url_userinfo_ipv6`. `c151519` is a bad checkpoint containing the source regression and must not be reused; `7e6f683` is docs-only on top of `6edc285`.
+- The full gate result at `6edc285` (78444 passed / 148 skipped / 0 failed, 100% branch coverage, oracles 58/58, mypy/ruff/README clean) is valid for HEAD because the code and test trees are byte-identical.
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- The ldap/oracle oracle gap was fixed in `be12732`; do not redo it.
+
+## Approaches already tried / ruled out
+- `c151519` is a bad checkpoint (source regression); do not revert it blindly or treat it as final. `6edc285` is good, `7e6f683` is docs-only.
+- Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up. Do not re-run verification-only sessions as progress.
+- No new source defect was found this session; the repo was already green.
