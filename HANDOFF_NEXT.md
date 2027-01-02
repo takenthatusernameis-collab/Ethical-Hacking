@@ -413,3 +413,32 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 ## Next task
 - Controller: commit the two handoff doc files (`HANDOFF_NEXT.md`, `NEXT_TASK.md`) and confirm the tree is clean; `9566625` is the code/test final state. If a descriptive commit message is required, amend `9566625` only with force-push approval.
 - None pending otherwise. Repository is fully green at `9566625` with 100% branch coverage and all gates current. Do not start new work without a concrete reproducible issue; do not fabricate work or repeat verification-only sessions.
+
+# Session (Sat Jan 02 2027, version-agnostic mypy ignore cleanup)
+
+## This session
+- No prior assignment existed; the handoff listed no pending task. Inspected the repo and reproduced one concrete blocker: repo-wide mypy with the preinstalled Click 8.1.8 reports `tests/test_cli_api_url_ipv6.py:15: error: Unused "type: ignore" comment [unused-ignore]` on `CliRunner(mix_stderr=False)`. The old single-code ignore is version-sensitive: unused on 8.1.8 (kwarg exists) but required on 8.5.1 (kwarg removed), so no single ignore code is clean on both.
+- Changed `tests/test_cli_api_url_ipv6.py` only: imported `cast` and replaced the ignored call with `cast(Any, CliRunner)(mix_stderr=False)`, removing the type ignore. Runtime behavior is unchanged and version-agnostic: on Click 8.1.8 it passes `mix_stderr=False`; on Click 8.5.1 (kwarg removed) the `TypeError` is caught by the existing `except` and falls back to `CliRunner()`, exactly as before. No source (`ethscan/`) changes.
+- Did not commit; controller commits. Working tree contains only this one-file diff plus this handoff doc edit.
+
+## Verified first-hand
+- `mypy --no-incremental --explicit-package-bases ethscan/ tests/` (mypy 2.5.0) with Click 8.1.8 → Success, 442 files.
+- Same command with Click 8.5.1 (`/tmp/kilo-tmp/kilo/click82venv/bin/python -m mypy`) → Success, 442 files.
+- `ruff check tests/test_cli_api_url_ipv6.py` and `ruff check ethscan/ tests/` → clean.
+- `pytest tests/test_cli_api_url_ipv6.py -q` → 5 passed under Click 8.1.8 and 5 passed under Click 8.5.1 (exercises the fallback path).
+- Full suite after the final edit: `pytest -q` → 78444 passed, 148 skipped, 0 failed (533.71s).
+- `git diff --check` → clean. `check_readme.py` → 54 commands, 0 drift.
+
+## Unresolved / notes
+- The old md4-session note "ignore required by Click 8.2+/8.5.1" is superseded by this fix; do not re-add the type ignore.
+- Bare `mypy ethscan/ tests/` (without `--explicit-package-bases`) reports a duplicate-module artifact for `test_cli`/`tests.test_cli`; this is a mypy path-resolution quirk, not a code error. Use the explicit-package-bases form.
+- Known-intentional items from prior handoffs remain: `oracle`/`postgresql` empty-target in-band exit 0, `cli.py:4318` unreachable guard, PBKDF2+NTLM unsupported, `config --validate` missing-base ambiguity, stale TASK.md `mac._extract_oui` "8 hex" note, empty commit message on `9566625`.
+- Commit the two handoff docs and the test-file diff when the controller is ready; do not amend `9566625` without force-push approval.
+
+## Approaches already tried / failed
+- Do not re-add `# type: ignore[call-arg]` to this helper: it is unused on Click 8.1.8. Do not "fix" it by deleting `mix_stderr` or the try/except fallback: the kwarg is desired on 8.1.8 and the fallback preserves behavior on 8.5.1.
+- Do not redo the md4 fix, dnspython precedence work, sdist/wheel matrices, or ldap/oracle follow-up.
+- Do not run source swaps in parallel with test runs; do not commit manually (controller commits).
+
+## Next task
+- None pending. Repository is green under Click 8.1.8 and 8.5.1, full suite green (78444 passed, 148 skipped), mypy clean on both Click versions (442 files), ruff clean. If a bounded task is required, start from a reproducible failing test/mypy case; do not fabricate work or repeat verification-only sessions.

@@ -1,7 +1,7 @@
 """CLI regression tests: API URLs with userinfo + unbracketed IPv6 literals."""
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -12,7 +12,7 @@ from ethscan.cli import cli
 
 def _make_runner() -> CliRunner:
     try:
-        return CliRunner(mix_stderr=False)  # type: ignore[call-arg]
+        return cast(Any, CliRunner)(mix_stderr=False)
     except TypeError:
         return CliRunner()
 
