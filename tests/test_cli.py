@@ -28398,3 +28398,232 @@ def test_mac_api_url_userinfo_ipv6_cli(monkeypatch: pytest.MonkeyPatch) -> None:
     result = runner.invoke(cli, ["mac", "--target", "00:11:22:33:44:55", "--api-url", url, "--no-cache"])
     assert result.exit_code == 0, result.output
     assert called_args["api_url"] == url
+
+
+class _FakeApiResponse:
+    """Minimal context-managed response for the CLI API-fetch tests."""
+
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+        self.headers = {"Content-Type": "application/json"}
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self) -> "_FakeApiResponse":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        return None
+
+
+def _fake_urlopen(monkeypatch: pytest.MonkeyPatch, body: bytes) -> list[str]:
+    """Record the full URL of each request and answer with ``body``."""
+    import urllib.request
+
+    requested: list[str] = []
+
+    def fake_urlopen(request: Any, timeout: Any = None) -> Any:
+        requested.append(request.full_url)
+        return _FakeApiResponse(body)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    return requested
+
+
+def _write_cve_services_file(tmp_path: pathlib.Path) -> pathlib.Path:
+    services_file = tmp_path / "service_report.json"
+    services_file.write_text(
+        json.dumps(
+            {
+                "target": "127.0.0.1",
+                "results": [
+                    {"port": 22, "banner": "SSH-2.0-OpenSSH_7.2p1"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return services_file
+
+
+@pytest.mark.parametrize(
+    ("api_url", "expected_prefix"),
+    [
+        ("http://u:p@2001:db8::1:18080", "http://[2001:db8::1]:18080/"),
+        ("http://u:p@::1:18081", "http://[::1]:18081/"),
+    ],
+)
+def test_mac_cli_api_url_userinfo_ipv6(
+    monkeypatch: pytest.MonkeyPatch,
+    api_url: str,
+    expected_prefix: str,
+) -> None:
+    """The CLI passes the API URL through and the fetcher brackets the IPv6 host."""
+    requested = _fake_urlopen(monkeypatch, b"Example Vendor")
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "mac",
+            "--target",
+            "00:11:22:33:44:55",
+            "--api-url",
+            api_url,
+            "--no-cache",
+            "--no-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(requested) == 1, requested
+    assert requested[0].startswith(expected_prefix)
+    assert "u:p@" not in requested[0]
+    payload = json.loads(result.output)
+    assert payload["mac_data"]["vendor"] == "Example Vendor"
+
+
+@pytest.mark.parametrize(
+    ("api_url", "expected_prefix"),
+    [
+        ("http://u:p@2001:db8::1:18092", "http://[2001:db8::1]:18092/"),
+        ("http://u:p@::1:18094", "http://[::1]:18094/"),
+    ],
+)
+def test_cert_cli_api_url_userinfo_ipv6(
+    monkeypatch: pytest.MonkeyPatch,
+    api_url: str,
+    expected_prefix: str,
+) -> None:
+    """The CLI passes the CT API URL through and the fetcher brackets the IPv6 host."""
+    monkeypatch.setattr("ethscan.cert._resolve_host", lambda host: "93.184.216.34")
+    requested = _fake_urlopen(
+        monkeypatch,
+        json.dumps([{"name_value": "example.com\nwww.example.com"}]).encode("utf-8"),
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "cert",
+            "--target",
+            "example.com",
+            "--api-url",
+            api_url,
+            "--no-cache",
+            "--no-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(requested) == 1, requested
+    assert requested[0].startswith(expected_prefix)
+    assert "u:p@" not in requested[0]
+    assert requested[0].endswith("/?q=%25.example.com&output=json")
+    payload = json.loads(result.output)
+    assert "www.example.com" in payload["subdomains"]
+
+
+@pytest.mark.parametrize(
+    ("api_url", "expected_prefix"),
+    [
+        ("http://u:p@2001:db8::1:18093/base", "http://[2001:db8::1]:18093/base"),
+        ("http://u:p@::1:18095/base", "http://[::1]:18095/base"),
+    ],
+)
+def test_cve_cli_api_url_userinfo_ipv6(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    api_url: str,
+    expected_prefix: str,
+) -> None:
+    """The CLI passes the NVD API URL through and the fetcher brackets the IPv6 host."""
+    services_file = _write_cve_services_file(tmp_path)
+    nvd = {
+        "vulnerabilities": [
+            {
+                "cve": {
+                    "id": "CVE-2016-6210",
+                    "descriptions": [{"lang": "en", "value": "OpenSSH user enumeration"}],
+                    "metrics": {
+                        "cvssMetricV31": [
+                            {"cvssData": {"baseScore": 5.9, "baseSeverity": "MEDIUM"}}
+                        ]
+                    },
+                    "references": [{"url": "https://example.com/advisory"}],
+                }
+            }
+        ]
+    }
+    requested = _fake_urlopen(monkeypatch, json.dumps(nvd).encode("utf-8"))
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "cve",
+            "--target",
+            "127.0.0.1",
+            "--services-file",
+            str(services_file),
+            "--api-url",
+            api_url,
+            "--no-cache",
+            "--no-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(requested) == 1, requested
+    assert requested[0].startswith(expected_prefix)
+    assert "u:p@" not in requested[0]
+    assert requested[0].endswith("?cveId=CVE-2016-6210")
+    payload = json.loads(result.output)
+    assert any(
+        entry.get("source") == "nvd" and entry.get("cve_id") == "CVE-2016-6210"
+        for entry in payload["cve_entries"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("api_url", "expected_prefix"),
+    [
+        ("http://u:p@2001:db8::1:18090", "http://[2001:db8::1]:18090/"),
+        ("http://u:p@::1:18096", "http://[::1]:18096/"),
+    ],
+)
+def test_geo_cli_api_url_userinfo_ipv6(
+    monkeypatch: pytest.MonkeyPatch,
+    api_url: str,
+    expected_prefix: str,
+) -> None:
+    """The CLI passes the geolocation API URL through and the fetcher brackets the IPv6 host."""
+    monkeypatch.setattr("ethscan.geo._resolve_host", lambda host: "8.8.8.8")
+    requested = _fake_urlopen(
+        monkeypatch,
+        json.dumps(
+            {
+                "status": "success",
+                "country": "US",
+                "countryCode": "US",
+                "city": "Mountain View",
+                "query": "8.8.8.8",
+            }
+        ).encode("utf-8"),
+    )
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        [
+            "geo",
+            "--target",
+            "8.8.8.8",
+            "--api-url",
+            api_url,
+            "--no-cache",
+            "--no-offline-fallback",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert len(requested) == 1, requested
+    assert requested[0].startswith(expected_prefix)
+    assert "u:p@" not in requested[0]
+    assert "/8.8.8.8?fields=" in requested[0]
+    payload = json.loads(result.output)
+    assert payload["geolocation"]["country"] == "US"
