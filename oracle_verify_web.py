@@ -195,14 +195,9 @@ def oracle_parse_url(target: str) -> tuple[str, int, bool]:
         raise ValueError("path/query contains a space or control character")
     parsed = urlparse(normalized)
     netloc = parsed.netloc
-    userinfo = ""
-    host_and_port = netloc
-    if "@" in netloc:
-        userinfo, host_and_port = netloc.rsplit("@", 1)
-        userinfo += "@"
-    bracketed = bracket_ipv6(host_and_port)
-    if bracketed != host_and_port:
-        parsed = urlparse(f"{parsed.scheme}://{userinfo}{bracketed}{after_authority}")
+    bracketed = bracket_ipv6(netloc)
+    if bracketed != netloc:
+        parsed = urlparse(f"{parsed.scheme}://{bracketed}{after_authority}")
     host = parsed.hostname
     if not host:
         raise ValueError("empty host")
@@ -486,6 +481,15 @@ def generate_parse_url_inputs() -> list[ParseUrlCase]:
         if target not in seen:
             seen.add(target)
             cases.append(ParseUrlCase(target, desc))
+
+    explicit = (
+        ("http://user:pass@2001:db8::1:8080/path", "userinfo+unbracketed IPv6 with port"),
+        ("https://user@::1:6379", "userinfo+unbracketed IPv6 with port, https"),
+        ("http://user:pass@[2001:db8::1]:8080/path", "userinfo+bracketed IPv6 with port"),
+        ("http://user:pass@2001:db8::1", "userinfo+unbracketed IPv6, default port"),
+    )
+    for target, desc in explicit:
+        add(target, desc)
 
     prefixes = (
         "",
