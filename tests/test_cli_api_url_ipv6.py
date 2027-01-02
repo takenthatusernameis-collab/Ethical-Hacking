@@ -70,7 +70,6 @@ def test_cli_cert_api_url_ipv6(monkeypatch: Any) -> None:
 
 def test_cli_cve_api_url_ipv6(monkeypatch: Any, tmp_path: Any) -> None:
     import json
-    from pathlib import Path
     from tests.test_cli import _write_cve_services_file
     services_file = _write_cve_services_file(tmp_path)
     captured: list[str] = []

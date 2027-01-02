@@ -324,3 +324,27 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 - `c151519` is a bad checkpoint (source regression); do not revert it blindly or treat it as final. `6edc285` is good, `7e6f683` is docs-only.
 - Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up. Do not re-run verification-only sessions as progress.
 - No new source defect was found this session; the repo was already green.
+
+# Session (Sun Jan 02 2027, CLI hardening completion, lint fix, full gate)
+
+## This session
+- Executed the assigned optional hardening. HEAD `b3ba004` already contained it: the `if captured:` guards in `test_cli_cve_api_url_ipv6` and `test_cli_geo_api_url_ipv6` were replaced by exact `len(captured) == 1`, no-`u:p@`, and bracketed-host assertions, and the CVE test now builds a real services fixture and passes `--no-offline-fallback`.
+- Found the committed copy left an unused `from pathlib import Path` in `test_cli_cve_api_url_ipv6`, failing `ruff check .` (F401). Removed that one line in the working tree. `git diff` is exactly that deletion; no source changes, no pragmas/exemptions, no workflow changes, no commits (controller commits).
+- Verified first-hand: dedicated file 5 passed; `test_cli.py -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` 12 passed; `test_target.py -k strip_userinfo_bracketed` 10 passed; focused URL suite 914 passed; full `tests/test_cli.py` 1507 passed; full suite + branch coverage 78444 passed, 148 skipped, 0 failed (500.66s), TOTAL 17677/0/6808/0 = 100%, `COV_EXIT=0`; `verify_oracles.sh` 58/58 exit 0; `ruff check .` clean after the fix; `check_readme.py` 54/54 no drift; `git diff --check` clean.
+- mypy note: `mypy --no-incremental ethscan/ tests/` with mypy 2.5.0 reports the duplicate `test_cli` / `tests.test_cli` modules because `tests/` has no `__init__.py`; adding `--explicit-package-bases` yields Success, 442 files. `mypy --no-incremental --strict ethscan/` (mypy 1.15.0) is clean, 60 files. This is an invocation/config artifact of the missing package marker, not a code defect; the prior bare-invocation claim is not reproducible with these venvs.
+
+## Verified / durable state
+- `b3ba004` is the good hardening commit except for the unused import; the working tree fixes it. The controller must commit the one-line deletion so HEAD matches the tree and ruff is clean at HEAD. Until then, `b3ba004` has a red `ruff` and must not be called final.
+- `c151519` remains a bad checkpoint (source regression); do not reuse it. `6edc285` is the source restore; `b3ba004` is the test hardening on top of `9c83172` (docs).
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- The ldap/oracle oracle gap was fixed in `be12732`; do not redo.
+
+## Approaches already tried / ruled out
+- Do not reuse `c151519` or re-run the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up. Do not re-run verification-only sessions as progress.
+- The mypy duplicate-module error is an invocation artifact (`--explicit-package-bases` fixes it); do not add `tests/__init__.py` or mypy pragmas to chase it.
+
+## Next task
+- Commit the one-line removal of the unused `pathlib.Path` import (controller commit) and re-run `ruff check .` plus `pytest tests/test_cli_api_url_ipv6.py -q`. If it is committed and clean, there is no pending task; stop. Otherwise, the only bounded task is that commit/verification. If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; do not fabricate work or repeat verification-only sessions.
