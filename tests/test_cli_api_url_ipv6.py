@@ -68,21 +68,25 @@ def test_cli_cert_api_url_ipv6(monkeypatch: Any) -> None:
     assert "[2001:db8::1]" in captured[0]
 
 
-def test_cli_cve_api_url_ipv6(monkeypatch: Any) -> None:
+def test_cli_cve_api_url_ipv6(monkeypatch: Any, tmp_path: Any) -> None:
+    import json
+    from pathlib import Path
+    from tests.test_cli import _write_cve_services_file
+    services_file = _write_cve_services_file(tmp_path)
     captured: list[str] = []
-    body = b'{"vulnerabilities": []}'
+    body = json.dumps({"vulnerabilities": []}).encode()
     monkeypatch.setattr("urllib.request.urlopen", _fake_urlopen_factory(captured, body))
-    monkeypatch.setattr("ethscan.cve.urllib.request.urlopen", _fake_urlopen_factory(captured, body))
 
     runner = _make_runner()
     result = runner.invoke(
         cli,
-        ["cve", "--target", "example.com", "--ports", "80", "--api-url", "http://u:p@2001:db8::1:18093/base", "--no-cache"],
+        ["cve", "--target", "127.0.0.1", "--services-file", str(services_file),
+         "--api-url", "http://u:p@2001:db8::1:18093/base", "--no-cache", "--no-offline-fallback"],
     )
     assert result.exit_code == 0, result.output
-    if captured:
-        assert "u:p@" not in captured[0]
-        assert "[2001:db8::1]" in captured[0]
+    assert len(captured) == 1
+    assert "u:p@" not in captured[0]
+    assert "[2001:db8::1]" in captured[0]
 
 
 def test_cli_geo_api_url_ipv6(monkeypatch: Any) -> None:
@@ -97,6 +101,6 @@ def test_cli_geo_api_url_ipv6(monkeypatch: Any) -> None:
         ["geo", "--target", "8.8.8.8", "--api-url", "http://u:p@2001:db8::1:18090", "--no-cache"],
     )
     assert result.exit_code == 0, result.output
-    if captured:
-        assert "u:p@" not in captured[0]
-        assert "[2001:db8::1]" in captured[0]
+    assert len(captured) == 1
+    assert "u:p@" not in captured[0]
+    assert "[2001:db8::1]" in captured[0]
