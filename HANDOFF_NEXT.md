@@ -378,6 +378,38 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 - Do not rerun the completed dnspython precedence work, the sdist/wheel matrices, the ldap/oracle follow-up, or verification-only sessions as progress.
 - Do not run source swaps in parallel with test runs; do not commit manually (controller commits).
 
+# Session (Sun Jan 02 2027, md4 fix commit + full-gate verification)
+
+## This session
+- Executed the prior agent's assigned task: commit and verify the test-only md4 test-isolation/coverage fix.
+- Confirmed the fix is already committed in `9566625` (controller checkpoint; empty commit message) together with `tests/test_hash.py` (both cap tests force the pure-Python path via `monkeypatch.delitem(..., "md4", raising=False)`) and `tests/test_all_assessors_hostile_contract.py` (early `import ethscan.hash` before module-level discovery). `1d6c462` is the green baseline without the fix. Working tree clean and in sync with `origin/main`.
+- Did not rewrite history or amend the empty commit message; do not do so without controller/force-push approval.
+
+## Verified first-hand
+- `pytest tests/test_hash.py tests/test_all_assessors_hostile_contract.py -q`: 639 passed.
+- `pytest -q -k "md4"` (full collection): 67 passed, 78525 deselected.
+- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (540.45s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `python3 -m ruff check .`: clean. `python3 check_readme.py`: 54 commands, 0 drift, exit 0. `git diff --check`: clean.
+- `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
+- `python3 -m mypy --no-incremental --explicit-package-bases ethscan/ tests/` (mypy 2.5.0) with latest Click 8.5.1 in `/tmp/kilo-tmp/kilo/click82venv`: Success, 442 files.
+- `python3 -m mypy --no-incremental --strict ethscan/` (mypy 2.5.0) after installing `types-PyYAML`: Success, 60 files. (The prior mypy 1.15.0 strict result was also clean, 60 files.)
+- Note: with the preinstalled Click 8.1.8, non-strict mypy reports one pre-existing unused-ignore at `tests/test_cli_api_url_ipv6.py:15` because 8.1.8 still accepts `CliRunner(mix_stderr=...)`; the ignore is required by Click 8.2+/8.5.1 (clean there). File unmodified; do not "fix" without a pinned-version decision.
+
+## What changed
+- No source or test changes this session. The md4 test fix was already committed in `9566625`; this session only updated the handoff docs (controller commits).
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- `9566625` has an empty commit message (controller checkpoint). The content is correct and pushed; if clean history is required, amend/reword with force-push approval, not blind rewriting.
+- The old-Click mypy unused-ignore above is environment-specific, not a code defect.
+
+## Approaches already tried / failed
+- Do not redo the md4 fix, the dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up.
+- Do not run source swaps in parallel with test runs; do not commit manually (controller commits).
+- The "unused pathlib import" note from the prior handoff was stale; `Path` is used by the mac/cert tests. Do not re-lint it.
+- Do not chase the mypy old-Click unused-ignore as a code defect without checking the pinned/latest Click; latest Click 8.5.1 is clean.
+
 ## Next task
-- Controller: commit the two test-only changes (no source edits) and, if HEAD/count changes, re-run the focused hash/assessor tests and the full gate; otherwise stop. If commits are not authorized, leave the working tree as the source of truth; the repo is green.
-- If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; do not fabricate work or repeat verification-only sessions.
+- Controller: commit the two handoff doc files (`HANDOFF_NEXT.md`, `NEXT_TASK.md`) and confirm the tree is clean; `9566625` is the code/test final state. If a descriptive commit message is required, amend `9566625` only with force-push approval.
+- None pending otherwise. Repository is fully green at `9566625` with 100% branch coverage and all gates current. Do not start new work without a concrete reproducible issue; do not fabricate work or repeat verification-only sessions.

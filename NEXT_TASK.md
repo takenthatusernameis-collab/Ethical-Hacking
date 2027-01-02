@@ -1,24 +1,29 @@
-# Next task — commit and verify the md4 test-isolation/coverage fix (test-only)
+# Next task — none pending: md4 test-isolation/coverage fix committed and verified
 
-Status: implemented and verified in the working tree; controller commit pending. HEAD `1d6c462` is green but does not contain this fix.
+Status: COMPLETE at commit `9566625` (controller checkpoint with an empty commit message; contains the test-only fix and the handoff docs). `1d6c462` is the green baseline without the fix. Working tree was clean and in sync with `origin/main` before this doc update.
 
-## Root cause
-The full suite had 2 reproducible failures (`test_run_check_md4_iterations_cap_reports_error`, `test_run_hash_md4_iterations_cap`: 100001 md4 iterations took the 1M hashlib path instead of the 100k pure-Python path) plus coverage gaps in `ethscan/hash.py` (60-61, 160-172, 305).
-
-Cause: `tests/test_all_assessors_hostile_contract.py` builds its assessor list at module level by importing every `ethscan.*` module, including `ethscan.cli`. That import happened after the OpenSSL MD4 provider became available, so `ethscan.hash` registered `"md4"` at import. The cap tests then used the hashlib path, and the pure-Python PBKDF2 / HMAC-fallback / except branches went uncovered. Running `tests/test_hash.py` alone passed, confirming import-order pollution. Before the fix, full collection had `"md4"` in the registry; after the early import, it did not.
-
-## Changes (test-only; no source edits)
-- `tests/test_hash.py`: both cap tests force the pure-Python path with `monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)`, matching the existing pure-cap test.
-- `tests/test_all_assessors_hostile_contract.py`: add `import ethscan.hash` before the module-level discovery so the registry is built before the discovery imports `ethscan.cli`.
+## What was done
+- `tests/test_hash.py`: both md4 cap tests force the pure-Python path with `monkeypatch.delitem(ethscan.hash._HASHLIB_ALGORITHMS, "md4", raising=False)`.
+- `tests/test_all_assessors_hostile_contract.py`: add `import ethscan.hash` before module-level discovery so the registry is built before the discovery imports `ethscan.cli`.
+- No source edits, no pragmas/exemptions, no workflow changes. Committed in `9566625` (empty message; do not rewrite history without approval).
 
 ## Verified
-- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (544.68s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `pytest tests/test_hash.py tests/test_all_assessors_hostile_contract.py -q`: 639 passed.
+- `pytest -q -k "md4"` (full collection): 67 passed, 78525 deselected.
+- Full suite + branch coverage: 78444 passed, 148 skipped, 0 failed (540.45s); TOTAL 17677/0/6808/0 = 100%; COV_EXIT=0.
+- `ruff check .`: clean; `check_readme.py`: 54 commands, 0 drift; `git diff --check`: clean.
 - `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
-- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `git diff --check`: clean.
-- `mypy --no-incremental --explicit-package-bases` on the two changed files: clean, 2 files.
-- Before the fix, the full-dir `-k` selection failed 2/3; after the fix, 3/3.
+- `mypy --no-incremental --explicit-package-bases ethscan/ tests/` with Click 8.5.1: Success, 442 files.
+- `mypy --no-incremental --strict ethscan/` with types-PyYAML: Success, 60 files.
+- With preinstalled Click 8.1.8, non-strict mypy reports one pre-existing unused-ignore at `tests/test_cli_api_url_ipv6.py:15` (8.1.8 still accepts `mix_stderr`); latest Click is clean. File unmodified; not a code defect.
 
-## Next task / constraints
-- Controller: commit the two test-only changes and, if HEAD/count changes, re-run the focused hash/assessor tests and the full gate; otherwise stop. If commits are not authorized, leave the working tree as the source of truth; the repo is green.
-- Do not redo completed dnspython/sdist/ldap-oracle work. No pragmas/exemptions; no `.github/workflows/**` changes; no source edits unless a new reproducible defect is found; do not run source swaps in parallel with test runs; do not commit manually unless authorized.
-- Environment note: bare `mypy ethscan/ tests/` reports an unrelated pre-existing unused-ignore at `tests/test_cli_api_url_ipv6.py:15` under mypy 2.5.0 + Click 8.1.8 (that file was not modified; Click 8.1.8 still accepts `mix_stderr`). Use `--explicit-package-bases` and check the pinned version before touching it.
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- `9566625` has an empty commit message; if clean history is required, amend/reword with force-push approval.
+
+## Next task
+- Controller: commit the two handoff doc files (`HANDOFF_NEXT.md`, `NEXT_TASK.md`) and confirm the tree is clean; `9566625` is the code/test final state. If a descriptive commit message is required, amend `9566625` only with force-push approval.
+- None pending otherwise. Repository is fully green at `9566625` with 100% branch coverage and all gates current. Do not redo the md4 fix, dnspython precedence work, sdist/wheel matrices, or ldap/oracle follow-up.
+- If a bounded task is required: controller-only commit-message cleanup (amend `9566625` with force-push approval) or optional test hardening. Otherwise stop; do not fabricate work or repeat verification-only sessions.
+- Constraints: test-only unless a new reproducible defect is found; no pragmas/exemptions; no `.github/workflows/**` changes; controller commits; do not run source swaps in parallel with test runs.
