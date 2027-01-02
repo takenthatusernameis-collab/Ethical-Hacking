@@ -28359,3 +28359,42 @@ def test_cert_invalid_target_is_usage_error() -> None:
         result = runner.invoke(cli, ["cert", "--target", bad_target])
         assert result.exit_code == 2
         assert "Could not parse host from target" in result.output
+
+
+def test_geo_api_url_userinfo_ipv6_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    called_args = {}
+
+    def mock_run_geo(target: Any, timeout: Any = 5.0, use_cache: Any = True, offline_fallback: Any = True, api_url: Any = None, recursive: Any = False, max_depth: Any = 30) -> Any:
+        called_args["api_url"] = api_url
+        return {
+            "target": target,
+            "host": "8.8.8.8",
+            "ip": "8.8.8.8",
+            "timeout": timeout,
+            "use_cache": use_cache,
+            "offline_fallback": offline_fallback,
+            "geolocation": {"status": "success", "country": "US", "cached": False},
+            "notes": [],
+        }
+
+    monkeypatch.setattr("ethscan.cli.run_geo", mock_run_geo)
+    runner = CliRunner()
+    url = "http://u:p@2001:db8::1:18090"
+    result = runner.invoke(cli, ["geo", "--target", "8.8.8.8", "--api-url", url, "--no-cache"])
+    assert result.exit_code == 0, result.output
+    assert called_args["api_url"] == url
+
+
+def test_mac_api_url_userinfo_ipv6_cli(monkeypatch: pytest.MonkeyPatch) -> None:
+    called_args = {}
+
+    def mock_run_mac(target: Any, timeout: Any = 5.0, use_cache: Any = True, api_url: Any = None, **kw: Any) -> Any:
+        called_args["api_url"] = api_url
+        return {"target": target, "mac": "00:11:22:33:44:55", "vendor": "V", "notes": []}
+
+    monkeypatch.setattr("ethscan.cli.run_mac", mock_run_mac)
+    runner = CliRunner()
+    url = "http://u:p@2001:db8::1:18080"
+    result = runner.invoke(cli, ["mac", "--target", "00:11:22:33:44:55", "--api-url", url, "--no-cache"])
+    assert result.exit_code == 0, result.output
+    assert called_args["api_url"] == url
