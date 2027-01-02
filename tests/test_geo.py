@@ -495,6 +495,46 @@ def test_run_geo_custom_api_url(monkeypatch: pytest.MonkeyPatch) -> None:
     assert called_url[0].startswith("https://custom-api.example.com/")
 
 
+@pytest.mark.parametrize(
+    "api_url,expected_prefix",
+    (
+        ("http://u:p@127.0.0.1:18090", "http://127.0.0.1:18090/"),
+        ("http://u:p@2001:db8::1:18090", "http://[2001:db8::1]:18090/"),
+        ("http://u@[2001:db8::1]:18090", "http://[2001:db8::1]:18090/"),
+    ),
+)
+def test_run_geo_custom_api_url_strips_userinfo_and_brackets_ipv6(
+    monkeypatch: pytest.MonkeyPatch, api_url: str, expected_prefix: str
+) -> None:
+    """A custom API URL with credentials still reaches the host, bracketed."""
+    mock_response = {
+        "status": "success",
+        "query": "8.8.8.8",
+        "country": "United States",
+    }
+    mock_data = json.dumps(mock_response).encode("utf-8")
+
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = mock_data
+
+    called_url = []
+
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
+        called_url.append(req.full_url)
+        return mock_urlopen
+
+    monkeypatch.setattr("urllib.request.urlopen", mock_urlopen_func)
+    monkeypatch.setattr("ethscan.geo._resolve_host", lambda h: "8.8.8.8")
+    monkeypatch.setattr("ethscan.geo.CACHE_FILE", Path("/nonexistent/cache.json"))
+
+    run_geo("8.8.8.8", timeout=1.0, api_url=api_url)
+
+    assert len(called_url) == 1
+    assert called_url[0].startswith(expected_prefix)
+    assert "/8.8.8.8?fields=" in called_url[0]
+    assert "u:p@" not in called_url[0]
+
+
 # ---------------------------------------------------------------------------
 # Formatters
 # ---------------------------------------------------------------------------

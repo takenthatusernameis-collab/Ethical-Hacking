@@ -153,6 +153,40 @@ def test_fetch_cve_data_malformed_status_line() -> None:
     assert data is None
 
 
+def test_fetch_cve_data_strips_userinfo_and_brackets_ipv6(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A custom API URL with credentials still reaches the host, bracketed."""
+    called_url = []
+
+    class FakeResponse:
+        def __enter__(self) -> "FakeResponse":
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            return None
+
+        def read(self) -> bytes:
+            return json.dumps({"cveId": "CVE-2024-0001"}).encode("utf-8")
+
+    def fake_urlopen(req: Any, *args: Any, **kwargs: Any) -> FakeResponse:
+        called_url.append(req.full_url)
+        return FakeResponse()
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    for api_url, expected_prefix in (
+        ("http://u:p@127.0.0.1:18093/base", "http://127.0.0.1:18093/base"),
+        ("http://u:p@2001:db8::1:18093/base", "http://[2001:db8::1]:18093/base"),
+        ("http://u@[2001:db8::1]:18093/base", "http://[2001:db8::1]:18093/base"),
+    ):
+        called_url.clear()
+        data = _fetch_cve_data("CVE-2024-0001", timeout=1.0, api_url=api_url)
+        assert data is not None
+        assert len(called_url) == 1
+        assert called_url[0] == expected_prefix + "?cveId=CVE-2024-0001"
+        assert "u:p@" not in called_url[0]
+
+
 class _DeepJsonHandler(socketserver.BaseRequestHandler):
     """Answers every request with a JSON body that nests too deeply."""
 

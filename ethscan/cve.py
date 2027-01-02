@@ -19,7 +19,7 @@ from typing import Any
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
 from ethscan.service import DEFAULT_WORKERS, MAX_WORKERS
-from ethscan.target import normalize_host
+from ethscan.target import normalize_host, strip_userinfo_bracketed
 
 DEFAULT_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 DEFAULT_TIMEOUT = 10.0
@@ -129,8 +129,9 @@ def _fetch_cve_data(
     """Fetch CVE details from the public NVD API."""
     base = (api_url or DEFAULT_API_URL).rstrip("/")
     url = f"{base}?cveId={urllib.parse.quote(cve_id)}"
-    req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
     try:
+        url = strip_userinfo_bracketed(url)
+        req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             try:
                 data = json.loads(response.read().decode("utf-8", errors="replace"))

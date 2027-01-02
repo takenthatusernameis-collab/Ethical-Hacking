@@ -417,6 +417,39 @@ def test_fuzz_path_success(
     assert result == {"path": "/admin", "status_code": 200, "error": None}
 
 
+@pytest.mark.parametrize(
+    "base_url,expected",
+    (
+        ("http://u:p@example.com", "http://example.com/admin"),
+        ("http://u:p@2001:db8::1:8080", "http://[2001:db8::1]:8080/admin"),
+        ("http://u@[2001:db8::1]:8080", "http://[2001:db8::1]:8080/admin"),
+    ),
+)
+def test_fuzz_path_strips_userinfo_and_brackets_ipv6(
+    monkeypatch: pytest.MonkeyPatch, base_url: str, expected: str
+) -> None:
+    """The fuzz request must not carry credentials or an unbracketed literal."""
+    captured = []
+
+    class _FakeResp:
+        status = 200
+
+        def __enter__(self) -> "_FakeResp":
+            return self
+
+        def __exit__(self, *args: Any) -> Literal[False]:
+            return False
+
+    def fake_urlopen(request: Any, timeout: float | None = None) -> _FakeResp:
+        captured.append(request.full_url)
+        return _FakeResp()
+
+    monkeypatch.setattr("ethscan.fuzz.urllib.request.urlopen", fake_urlopen)
+    result = fuzz_path(base_url, "/admin", timeout=1.0)
+    assert result == {"path": "/admin", "status_code": 200, "error": None}
+    assert captured == [expected]
+
+
 def test_run_fuzz_classifies_server_errors_and_rate_limits_not_findings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

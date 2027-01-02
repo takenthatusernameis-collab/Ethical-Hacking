@@ -17,6 +17,7 @@ from ethscan.target import (
     ensure_http_url,
     parse_url,
     strip_userinfo,
+    strip_userinfo_bracketed,
     url_port,
 )
 
@@ -101,7 +102,7 @@ def fuzz_path(base_url: str, path: str, timeout: float = 5.0) -> dict[str, objec
         TargetSpecError: If ``base_url`` is not an ``http`` or ``https`` URL.
     """
     ensure_http_url(base_url)
-    url = _join_url(base_url, path)
+    url = strip_userinfo_bracketed(_join_url(base_url, path))
     request = urllib.request.Request(url, method="GET")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:

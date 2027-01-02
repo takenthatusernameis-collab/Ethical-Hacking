@@ -439,6 +439,38 @@ def test_fetch_mac_data_custom_api_url() -> None:
     assert called_urls[0].startswith("https://custom-api.example.com/")
 
 
+@pytest.mark.parametrize(
+    "api_url,expected_prefix",
+    (
+        ("http://u:p@127.0.0.1:18080", "http://127.0.0.1:18080/"),
+        ("http://u:p@2001:db8::1:18080", "http://[2001:db8::1]:18080/"),
+        ("http://u@[2001:db8::1]:18080", "http://[2001:db8::1]:18080/"),
+    ),
+)
+def test_fetch_mac_data_strips_userinfo_and_brackets_ipv6(
+    api_url: str, expected_prefix: str
+) -> None:
+    """A custom API URL with credentials still reaches the host, bracketed."""
+    called_urls = []
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = b"Vendor"
+
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> MagicMock:
+        called_urls.append(req.full_url)
+        return mock_urlopen
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen_func):
+        result = _fetch_mac_data(
+            "00:1a:2b:3c:4d:5e", timeout=1.0, api_url=api_url
+        )
+
+    assert result is not None
+    assert len(called_urls) == 1
+    assert called_urls[0].startswith(expected_prefix)
+    assert called_urls[0].endswith("/001a2b3c4d5e")
+    assert "u:p@" not in called_urls[0]
+
+
 def test_fetch_mac_data_strips_separators_for_api_url() -> None:
     """The vendor API expects a bare hex MAC, so separators are stripped.
 

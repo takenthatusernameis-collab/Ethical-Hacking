@@ -202,3 +202,36 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - **None pending** for a code fix: the web IPv6 regression is fixed and the full gate is green. Recommended bounded follow-up (verification-only, no source change): add a userinfo + unbracketed-IPv6 case to `oracle_verify_ldap.py` and `oracle_verify_oracle.py` (and their `tests/test_oracle_verify_*.py` mirrors) using the same split/reattach bracketing as `oracle_verify_target.py`, confirm 0 mismatches and exit 0, then re-run the focused tests and `verify_oracles.sh`. Do not re-run the completed dnspython precedence work, the sdist/wheel matrices, or verification-only sessions as progress.
+- That ldap/oracle follow-up is already committed in `be12732` (oracle split/reattach + parametrized mirrors); do not redo it.
+
+# Session (Sun Jan 02 2027, API URL userinfo + unbracketed-IPv6 fix and web oracle repair)
+
+## This session
+- The prior handoff's assigned follow-up was already committed (`be12732`: userinfo split in `oracle_verify_ldap.py`/`oracle_verify_oracle.py` and their mirrors), so I did not redo it. I selected a new bounded defect found by probing API base URLs.
+- Reproducible silent failure: `geo`/`mac`/`cert`/`cve` passed a custom API URL containing userinfo plus an unbracketed IPv6 literal to `urllib`/`http.client`; `http.client` received `u:p@host:port` as the host with `port=None` and the request was never sent (`_fetch_*` returned `None`). `fuzz_path` had the same flaw for a base URL with userinfo + unbracketed IPv6. The web oracle was also stale: `oracle_verify_web.py::bracket_ipv6` did not split userinfo, so it returned `None`/ValueError for the same inputs while the fixed source was correct.
+- Fixed: added `strip_userinfo_bracketed` in `ethscan/target.py` (parse_url to bracket IPv6, then strip_userinfo) and applied it inside the try blocks of `_fetch_geo_data`, `_fetch_mac_data`, `_fetch_cert_data`, `_fetch_cve_data`, and `fuzz_path`, so invalid API URLs still return `None` (verified). Fixed `oracle_verify_web.py::bracket_ipv6` to split/reattach userinfo before bracketing.
+- Added regression tests: helper unit tests in `tests/test_target.py` (8 URL cases + non-string) and fake-`urlopen` URL-construction tests in `tests/test_mac.py`, `tests/test_cert.py`, `tests/test_cve.py`, `tests/test_geo.py`, `tests/test_fuzz.py` (bracketed and unbracketed variants, asserting no `u:p@` and a bracketed host in the captured URL).
+
+## Verified
+- End-to-end with local IPv6 servers, userinfo + bracketed/unbracketed IPv6: geo/mac/cert/cve 8/8 pass (correct vendor/list/data/country, request arrives). Manual CLI `mac --target ... --api-url` bracketed/unbracketed: 2/2 exit 0 with the vendor returned.
+- Focused URL/oracle tests: 914 passed (including `tests/test_oracle_verify_web.py` after the oracle repair).
+- Full suite + branch coverage: 78427 passed, 148 skipped, 0 failed (513.81s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `bash scripts/verify_oracles.sh`: exit 0, 58/58 scripts 0.
+- `mypy --no-incremental ethscan/ tests/`: Success, 441 files (mypy 2.5.0). `mypy --no-incremental --strict ethscan/`: Success, 60 files.
+- `ruff check .`: clean. `check_readme.py`: 54 commands, 0 drift. `git diff --check`: clean.
+- 13 code files changed (6 source: target/geo/mac/cert/cve/fuzz; 1 oracle: oracle_verify_web; 6 test files) plus the two handoff docs. No pragmas/exemptions, no workflow changes, no commits (controller commits).
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- No open source defect found in the remaining HTTP URL builders: `s3.py` builds endpoints from validated bucket/region, `subtake.py` from DNS hostnames, and `web.fetch_headers` was fixed earlier.
+
+## Approaches already tried / ruled out
+- The prior ldap/oracle follow-up was already committed; redoing it would be wasted work.
+- Two `/tmp` probes initially used `http://u:p::1:<port>` (missing the `@` before the host) and failed; that was a probe typo, not a code defect. Corrected probes pass 8/8 module and 2/2 CLI.
+- Do not re-run the completed dnspython precedence work, the sdist/wheel matrices, or verification-only sessions as progress. Do not run source swaps in parallel with test runs.
+- The web oracle was the only stale oracle in the sweep after the web fix; it is repaired and the sweep is green.
+
+## Next task
+- Add CLI-level regression tests for `mac --api-url`, `cert --api-url`, `cve --api-url`, and `geo --geo-api-url` with userinfo + bracketed/unbracketed IPv6 (CliRunner + fake `urllib.request.urlopen`, asserting the captured URL has no userinfo and a bracketed host, exit 0, correct response handling). Test-only; verify with the focused URL tests, mypy/ruff/oracles, and the full gate if the count changes. Exact details and constraints are in `NEXT_TASK.md`.
+- Otherwise the repository is fully green at this tree; do not fabricate work or repeat verification-only sessions.

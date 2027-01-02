@@ -291,6 +291,36 @@ def test_fetch_cert_data_custom_api_url() -> None:
     assert called_url[0].startswith("https://custom.example.com/")
 
 
+@pytest.mark.parametrize(
+    "api_url,expected_prefix",
+    (
+        ("http://u:p@127.0.0.1:18092", "http://127.0.0.1:18092/"),
+        ("http://u:p@2001:db8::1:18092", "http://[2001:db8::1]:18092/"),
+        ("http://u@[2001:db8::1]:18092", "http://[2001:db8::1]:18092/"),
+    ),
+)
+def test_fetch_cert_data_strips_userinfo_and_brackets_ipv6(
+    api_url: str, expected_prefix: str
+) -> None:
+    """A custom API URL with credentials still reaches the host, bracketed."""
+    mock_urlopen = MagicMock()
+    mock_urlopen.__enter__.return_value.read.return_value = b"[]"
+
+    called_url = []
+
+    def mock_urlopen_func(req: Any, *args: Any, **kwargs: Any) -> Any:
+        called_url.append(req.full_url)
+        return mock_urlopen
+
+    with patch("urllib.request.urlopen", side_effect=mock_urlopen_func):
+        _fetch_cert_data("example.com", timeout=1.0, api_url=api_url)
+
+    assert len(called_url) == 1
+    assert called_url[0].startswith(expected_prefix)
+    assert called_url[0].endswith("/?q=%25.example.com&output=json")
+    assert "u:p@" not in called_url[0]
+
+
 def _deep_list_json(n: int) -> bytes:
     return (b"[" * n + b"]" * n)
 

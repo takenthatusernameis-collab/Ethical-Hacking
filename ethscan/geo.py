@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
-from ethscan.target import normalize_host
+from ethscan.target import normalize_host, strip_userinfo_bracketed
 
 DEFAULT_API_URL = "http://ip-api.com/json/"
 DEFAULT_TIMEOUT = 5.0
@@ -145,6 +145,7 @@ def _fetch_geo_data(ip: str, timeout: float = DEFAULT_TIMEOUT) -> dict[str, Any]
     """Fetch geolocation data from the public API."""
     url = f"{DEFAULT_API_URL}{ip}?fields={','.join(FIELDS)}"
     try:
+        url = strip_userinfo_bracketed(url)
         req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             try:

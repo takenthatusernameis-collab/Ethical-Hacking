@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
-from ethscan.target import normalize_host
+from ethscan.target import normalize_host, strip_userinfo_bracketed
 
 DEFAULT_API_URL = "https://crt.sh/"
 DEFAULT_TIMEOUT = 10.0
@@ -130,6 +130,7 @@ def _fetch_cert_data(
     base = (api_url or DEFAULT_API_URL).rstrip("/") + "/"
     url = f"{base}?q=%25.{domain}&output=json"
     try:
+        url = strip_userinfo_bracketed(url)
         req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             raw = response.read().decode("utf-8", errors="replace")

@@ -290,6 +290,33 @@ def strip_userinfo(url: str) -> str:
     return f"{scheme}{separator}{host}{remainder[end:]}"
 
 
+def strip_userinfo_bracketed(url: str) -> str:
+    """Return ``url`` with userinfo removed and IPv6 literals bracketed.
+
+    ``urllib.request`` keeps the userinfo in the host it connects to, and
+    ``http.client`` then reads the text after the last colon of that host as
+    the port. A userinfo carrying a password plus an unbracketed IPv6 literal
+    (``http://user:pass@2001:db8::1:8080``) is therefore refused or sent to
+    the wrong authority. This combines the two fixes the web fetcher and the
+    target parser already use: parse the URL so the literal is bracketed and
+    the credentials are preserved through parsing, then drop the credentials.
+
+    Only the userinfo is removed and only an unbracketed IPv6 literal is
+    bracketed; the scheme, host, port, path, query and fragment are otherwise
+    preserved exactly as :func:`parse_url` returns them.
+
+    Args:
+        url: An absolute URL with a scheme and an authority.
+
+    Returns:
+        The URL without userinfo and with any unbracketed IPv6 literal
+        bracketed, unchanged when it carries neither.
+
+    Raises:
+        TargetSpecError: If ``url`` is not a string or cannot be parsed.
+    """
+    return strip_userinfo(parse_url(url).geturl())
+
 
 def _path_of(target: str) -> str:
     """Return the path+query portion of a raw target string.

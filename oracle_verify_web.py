@@ -160,21 +160,26 @@ def oracle_parse_url(target: str) -> tuple[str, int, bool]:
     def bracket_ipv6(netloc: str) -> str:
         if not netloc or "[" in netloc:
             return netloc
-        host_part, port_part = netloc, None
-        if ":" in netloc:
-            head, _, tail = netloc.rpartition(":")
+        userinfo = ""
+        authority = netloc
+        if "@" in authority:
+            userinfo, _, authority = authority.rpartition("@")
+            userinfo += "@"
+        host_part, port_part = authority, None
+        if ":" in authority:
+            head, _, tail = authority.rpartition(":")
             if tail and tail.isdigit():
                 host_part, port_part = head, tail
-        for candidate in (host_part, netloc):
+        for candidate in (host_part, authority):
             try:
                 address = ipaddress.ip_address(candidate)
             except ValueError:
                 continue
             if isinstance(address, ipaddress.IPv4Address):
                 continue
-            if candidate == netloc:
-                return f"[{candidate}]"
-            return f"[{candidate}]:{port_part or ''}"
+            if candidate == authority:
+                return f"{userinfo}[{candidate}]"
+            return f"{userinfo}[{candidate}]:{port_part or ''}"
         return netloc
 
     normalized = target.strip()

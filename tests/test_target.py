@@ -40,6 +40,7 @@ from ethscan.target import (
     normalize_host,
     parse_url,
     strip_userinfo,
+    strip_userinfo_bracketed,
     url_port,
 )
 
@@ -590,6 +591,35 @@ USERINFO_TARGETS = (
 def test_strip_userinfo_removes_only_the_userinfo(target: str, expected: str) -> None:
     """The userinfo is dropped, everything else is kept as it is."""
     assert strip_userinfo(target) == expected
+
+
+STRIP_USERINFO_BRACKETED_CASES = (
+    ("http://user:pass@example.com/path?q=1#frag", "http://example.com/path?q=1#frag"),
+    ("http://user:pass@example.com", "http://example.com"),
+    ("http://user@example.com:8080", "http://example.com:8080"),
+    ("http://user:pass@2001:db8::1:8080/path", "http://[2001:db8::1]:8080/path"),
+    ("http://user:pass@[2001:db8::1]:8080/path", "http://[2001:db8::1]:8080/path"),
+    ("https://user@[::1]:443", "https://[::1]:443"),
+    ("http://user:pass@fe80::1:8080", "http://[fe80::1]:8080"),
+    ("https://example.com/path", "https://example.com/path"),
+)
+
+
+@pytest.mark.parametrize("target,expected", STRIP_USERINFO_BRACKETED_CASES)
+def test_strip_userinfo_bracketed_removes_userinfo_and_brackets_ipv6(
+    target: str, expected: str
+) -> None:
+    """The API-URL helper drops credentials and brackets an IPv6 literal."""
+    assert strip_userinfo_bracketed(target) == expected
+
+
+@pytest.mark.parametrize("bad_target", (None, 123))
+def test_strip_userinfo_bracketed_rejects_a_non_string_target(bad_target: Any) -> None:
+    """A non-string target is reported as unusable, not a traceback."""
+    with pytest.raises(TargetSpecError) as excinfo:
+        strip_userinfo_bracketed(bad_target)
+    assert "Could not parse host from target" in str(excinfo.value)
+    assert repr(bad_target) in str(excinfo.value)
 
 
 @pytest.mark.parametrize("bad_target", (None, 123))

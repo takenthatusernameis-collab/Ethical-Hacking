@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from ethscan.fileio import load_json, csv_writer, _sanitize_nonfinite
-from ethscan.target import TargetSpecError, parse_url
+from ethscan.target import TargetSpecError, parse_url, strip_userinfo_bracketed
 
 DEFAULT_API_URL = "https://api.macvendors.com/"
 DEFAULT_TIMEOUT = 5.0
@@ -160,6 +160,7 @@ def _fetch_mac_data(
     base = (api_url or DEFAULT_API_URL).rstrip("/") + "/"
     url = f"{base}{_normalize_mac_for_api(mac)}"
     try:
+        url = strip_userinfo_bracketed(url)
         req = urllib.request.Request(url, headers={"User-Agent": "ethscan/0.1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             raw = response.read().decode("utf-8", errors="replace")
