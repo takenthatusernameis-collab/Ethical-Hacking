@@ -59,7 +59,10 @@ def _check_port(port: int | str) -> int:
 def _bracket_ipv6_netloc(parsed: Any) -> tuple[str, int | None]:
     """Bracket an unbracketed IPv6 literal in the authority of parsed.
 
-    Returns (hostname, port) tuple.
+    Returns (hostname, port) tuple. The userinfo is split off the authority
+    before bracketing and restored afterwards, mirroring
+    ethscan.target._bracket_ipv6_netloc, so credentials do not truncate an
+    unbracketed IPv6 literal.
     """
     netloc = parsed.netloc
     if not netloc or "[" in netloc:
@@ -68,15 +71,21 @@ def _bracket_ipv6_netloc(parsed: Any) -> tuple[str, int | None]:
             port = _check_port(port)
         return parsed.hostname or "", port
 
+    userinfo = ""
+    authority = netloc
+    if "@" in authority:
+        userinfo, _, authority = authority.rpartition("@")
+        userinfo += "@"
+
     port_part: str | None = None
-    host_part = netloc
-    if ":" in netloc:
-        head, _, tail = netloc.rpartition(":")
+    host_part = authority
+    if ":" in authority:
+        head, _, tail = authority.rpartition(":")
         if tail and tail.isdigit():
             port_part = tail
             host_part = head
 
-    candidates = [host_part, netloc]
+    candidates = [host_part, authority]
     for candidate in candidates:
         try:
             ip = ipaddress.ip_address(candidate)
@@ -84,10 +93,11 @@ def _bracket_ipv6_netloc(parsed: Any) -> tuple[str, int | None]:
             continue
         if isinstance(ip, ipaddress.IPv4Address):
             continue
-        if candidate == netloc:
+        if candidate == authority:
             new_netloc = "[" + candidate + "]"
         else:
             new_netloc = "[" + candidate + "]:" + (port_part or "")
+        new_netloc = userinfo + new_netloc
         # Re-parse with bracketed netloc
         from urllib.parse import urlparse
         try:
@@ -489,6 +499,7 @@ def verify_normalize_target() -> list[tuple[str, str, str]]:
     hosts = (
         "example.com", "sub.example.com", "localhost", "127.0.0.1",
         "192.168.1.1", "[::1]", "[2001:db8::1]", "[fe80::1]",
+        "2001:db8::1", "::1",
         "host-with-dash.com", "xn--bcher-kva.ch",
     )
     paths = ("", "/", "/path", "/path?q=1", "/path?q=1#frag", "?q=1", "#frag")

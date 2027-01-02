@@ -77,6 +77,13 @@ def oracle_normalize_target(target: str) -> tuple[str, int] | None:
     if "://" in normalized:
         parsed = urlparse(normalized)
 
+        # Mirror ethscan.target._bracket_ipv6_netloc: split userinfo off
+        # the authority before bracketing, so an unbracketed IPv6 literal
+        # behind credentials is not truncated at the first colon. Only the
+        # host and port are returned, so the stripped authority is enough.
+        if "@" in parsed.netloc:
+            parsed = parsed._replace(netloc=parsed.netloc.rpartition("@")[2])
+
         # Handle unbracketed IPv6 in authority (stdlib misparses this)
         netloc = parsed.netloc
         if netloc and "[" not in netloc:
@@ -861,6 +868,7 @@ def verify_normalize_target() -> list[tuple[str, str, str]]:
     hosts = (
         "example.com", "sub.example.com", "localhost", "127.0.0.1",
         "192.168.1.1", "[::1]", "[2001:db8::1]", "[fe80::1]",
+        "2001:db8::1", "::1",
         "host-with-dash.com", "xn--bcher-kva.ch",
     )
     paths = ("", "/", "/path", "/path?q=1", "/path?q=1#frag", "?q=1", "#frag")
