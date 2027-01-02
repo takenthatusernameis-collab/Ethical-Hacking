@@ -1,9 +1,9 @@
 # Next task — add CLI-level regression tests for API URL userinfo + unbracketed IPv6
 
-> Status: COMPLETE in this session (see HANDOFF_NEXT.md). The 10 committed CLI tests plus a new parametrized `recon --geo-api-url` test are present. HEAD `c151519` also contains a source regression (`strip_userinfo_bracketed` returns `url` unchanged); it was restored in the working tree. The controller must commit the working-tree fix on top; do not treat `c151519` as a good final state.
+> Status: COMPLETE and committed. `6edc285` contains the one-line `strip_userinfo_bracketed` restore plus `test_recon_geo_api_url_userinfo_ipv6`; `c151519` is superseded and must not be treated as a good final state. Full gate green at `6edc285`: 78444 passed, 148 skipped, 0 failed (506.74s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`. Focused CLI subset: 12 passed. Focused URL suite: 919 passed. `mypy` 442 files clean; strict `mypy` 60 files clean; `ruff` clean; `check_readme.py` 54/54 no drift; oracles 58/58 exit 0; `git diff --check` clean. Working tree clean before this verification.
 
 ## Status / next task
-- Confirm the controller commit/push contains the one-line source restore and the recon test; re-run `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` and, if the HEAD/count changed, the focused URL suite and full gate. If all green, stop unless a concrete reproducible issue is found. Do not redo the completed dnspython precedence work, sdist/wheel matrices, or the ldap/oracle follow-up.
+- No further action. The assigned source restore and recon regression are committed in `6edc285` (on top of `c151519`); do not rewrite history. If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate. Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up.
 
 ## Why
 The source fix for API base URLs carrying userinfo plus an unbracketed IPv6

@@ -268,3 +268,29 @@ Add one test-only precedence regression: fake `dns` (a `types.ModuleType`) expos
 
 ## Next task
 - Confirm the controller commit/push contains the one-line `target.py` restore and the recon test; re-run `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` and, if the HEAD/count changed, the focused URL suite and full gate. If all green, stop unless a concrete reproducible issue is found. Constraints: test-only unless a real defect is reproduced; no pragmas/exemptions; no workflow changes; controller commits. Do not fabricate work or repeat verification-only sessions as progress.
+
+# Session (Sun Jan 02 2027, final verification at committed HEAD 6edc285)
+
+## This session
+- Executed the assigned confirmation task: verify the controller commit/push contains the one-line `ethscan/target.py` restore and the parametrized `test_recon_geo_api_url_userinfo_ipv6`, then re-run the focused suites and the full gate.
+- Confirmed `origin/main` is `6edc285` (up to date/pushed) and the tree was clean before this handoff update. `6edc285` is a commit on top of `c151519` and includes the restore (`return strip_userinfo(parse_url(url).geturl())`) and the recon test; `c151519`'s source regression is superseded and must not be treated as final.
+- No source or test changes this session. Only this handoff document and `NEXT_TASK.md` were updated (uncommitted; controller commits).
+
+## Verified
+- `pytest tests/test_cli.py -q -k "api_url_userinfo_ipv6 or recon_geo_api_url_userinfo_ipv6"` -> 12 passed.
+- Focused URL suite (target, web, fuzz, mac, cert, cve, geo, oracle_verify_web, dedicated CLI IPv6 file) -> 919 passed.
+- Full suite + branch coverage -> 78444 passed, 148 skipped, 0 failed (506.74s); TOTAL 17677/0/6808/0 = 100%; `COV_EXIT=0`.
+- `mypy --no-incremental ethscan/ tests/` -> Success, 442 files; `mypy --no-incremental --strict ethscan/` -> Success, 60 files.
+- `ruff check .` clean; `check_readme.py` 54 commands, 0 drift; `bash scripts/verify_oracles.sh` -> ORACLE_EXIT=0 (58/58); `git diff --check` clean.
+
+## Unresolved / known-intentional (not defects)
+- `oracle`/`postgresql` empty-target in-band exit 0; `cli.py:4318` unreachable defensive guard; PBKDF2+NTLM unsupported; `config --validate` missing-base ambiguity (documented, not a crash).
+- TASK.md's `mac._extract_oui` "8 hex chars" note is stale; the function returns 6 (24-bit) and docstring/tests agree.
+- The latent ldap/oracle oracle gap was already fixed in `be12732`; do not redo.
+
+## Approaches already tried / ruled out
+- `c151519` is a bad checkpoint (contains the source regression); do not revert it blindly or reuse it as a final state. `6edc285` is the good commit.
+- Do not redo the completed dnspython precedence work, the sdist/wheel matrices, or the ldap/oracle follow-up. Do not re-run verification-only sessions as progress.
+
+## Next task
+- **None pending.** Repository fully green at `6edc285` with 100% branch coverage and all gates current. If future work is required, reproduce one concrete reproducible issue first, then the smallest safe change + regression test + full gate; mirror any affected oracle; preserve 100% branch coverage and safety controls; no pragmas/exemptions; no workflow changes; controller commits.
